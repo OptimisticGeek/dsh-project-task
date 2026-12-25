@@ -1329,6 +1329,7 @@
     if (value === 'archived') return 'archived';
     if (value === 'blocked' || value === 'blocked_by_upstream') return 'blocked';
     if (value === 'active' || value === 'doing') return 'doing';
+    if (value === 'partial') return 'partial';
     if (value === 'skipped' || value === 'cancelled') return 'cancelled';
     return 'open';
   }

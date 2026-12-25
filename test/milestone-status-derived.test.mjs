@@ -4,8 +4,9 @@ import { startDetailServer } from '../lib/detail-server.js'
 import { findBrowser, launchBrowser } from '../test-support/browser.mjs'
 import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } from '../test-support/detail-helpers.mjs'
 
-// 里程碑展示状态由其下任务推导（T-0367 口径）：全部完成→已完成；有阻塞→阻塞；
-// 有进行中→进行中；其余（含部分完成且无进行中）→待开始；无任务→渲染前过滤。
+// 里程碑展示状态由其下任务推导（T-0367/T-0368 口径）：全部完成→已完成；有阻塞→阻塞；
+// 有进行中→进行中；部分完成且无进行中→部分完成；其余→待开始；无任务→渲染前过滤。
+// 圆点按完成百分比配色（--pct 自定义属性）。
 test('real browser: milestone status is derived from its tasks (partial without doing is not in-progress)', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
@@ -39,11 +40,16 @@ test('real browser: milestone status is derived from its tasks (partial without 
     // 全未开始 → 待开始
     await page.waitFor(`document.querySelector('.mlist .mrow .mstate')?.textContent === '待开始'`, { label: 'all-open is not started', timeout: 9000 })
 
-    // 部分完成（t1 完成、t2 未开始）且无进行中 → 仍为待开始，不再误判进行中
+    // 部分完成（t1 完成、t2 未开始）且无进行中 → 部分完成，不再误判进行中
     run(['start', t1], 'start t1')
     run(['done', t1, '--version', 'v-test', '--evidence', 'ok'], 'done t1')
-    await page.waitFor(`document.querySelector('.mlist .mrow .mstate')?.textContent === '待开始'`, { label: 'partial without doing stays not started', timeout: 9000 })
-    assert.equal(await stateOf(), '待开始')
+    await page.waitFor(`document.querySelector('.mlist .mrow .mstate')?.textContent === '部分完成'`, { label: 'partial without doing reads partial', timeout: 9000 })
+    assert.equal(await stateOf(), '部分完成')
+    assert.equal(
+      await page.evaluate(`document.querySelector('.mlist .mrow')?.style.getPropertyValue('--pct')`),
+      '50',
+      'the milestone dot carries the completion percentage',
+    )
 
     // 有进行中 → 进行中
     run(['start', t2], 'start t2')

@@ -118,11 +118,12 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
 /* 里程碑：单列顺序（v7：去左右交错、去阶段层；空里程碑不渲染） */
 .mlist { display: flex; flex-direction: column; }
 .mrow { display: flex; gap: 10px; padding: 6px 0; }
-.mdot { flex: none; margin-top: 10px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); box-shadow: 0 0 0 3px var(--bg); }
-.mrow--done .mdot { background: var(--green); border-color: var(--green); }
-.mrow--doing .mdot { background: var(--accent); border-color: var(--accent); }
+.mdot { flex: none; margin-top: 10px; width: 12px; height: 12px; border-radius: 50%; background: conic-gradient(var(--dot, var(--muted)) calc(var(--pct, 0) * 1%), var(--surface) 0); border: 2px solid var(--muted); box-shadow: 0 0 0 3px var(--bg); }
+.mrow--done .mdot { --dot: var(--green); border-color: var(--green); }
+.mrow--doing .mdot { --dot: var(--accent); border-color: var(--accent); }
+.mrow--partial .mdot { --dot: var(--amber); border-color: var(--amber); }
 .mrow--frontier .mdot { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent-soft); }
-.mrow--blocked .mdot { background: var(--red); border-color: var(--red); }
+.mrow--blocked .mdot { --dot: var(--red); border-color: var(--red); }
 .mrow--archived .mdot { opacity: .55; }
 .mtoggle { margin-left: auto; flex: none; width: 24px; height: 24px; border: 0; border-radius: var(--radius-xs); background: var(--surface-soft); color: var(--muted); font: inherit; font-size: var(--type-xs); line-height: 1; cursor: pointer; }
 .mtoggle:hover, .mtoggle:focus-visible { color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }

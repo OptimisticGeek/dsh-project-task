@@ -12,6 +12,9 @@
   --warn: #995c0a;
   --warn-soft: #fff4df;
   --warn-line: #efd4a5;
+  --partial: #b45309;
+  --partial-soft: #fff3df;
+  --partial-line: #e6c68f;
   --danger: #b94332;
   --danger-soft: #fcf0ed;
   --ok: #147a5b;
@@ -34,6 +37,9 @@
     --warn: #f2bd65;
     --warn-soft: #332817;
     --warn-line: #5b4523;
+    --partial: #ffc36b;
+    --partial-soft: #3d2d15;
+    --partial-line: #5b4523;
     --danger: #ff9f8f;
     --danger-soft: #3b211d;
     --ok: #63d4a7;
@@ -119,6 +125,7 @@ h1#task-title, h1.scope-title {
 .status-doing { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); }
 .status-blocked { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
 .status-done, .status-archived { color: var(--ok); background: var(--accent-soft); border-color: var(--accent-line); }
+.status-partial { color: var(--partial); background: var(--partial-soft); border-color: var(--partial-line); }
 .status-cancelled { color: var(--muted); background: var(--surface-soft); border-color: var(--line); }
 .status-archived::before { border-radius: 2px; }
 .meta-chip {
@@ -455,6 +462,7 @@ button.graph-node { appearance: none; -webkit-appearance: none; cursor: pointer;
 .scope-progress__seg--doing, .scope-dot--doing { background: var(--accent); }
 .scope-progress__seg--blocked, .scope-dot--blocked { background: var(--warn); }
 .scope-progress__seg--open, .scope-dot--open { background: var(--info); }
+.scope-progress__seg--partial, .scope-dot--partial { background: var(--partial); }
 .scope-progress__seg--cancelled, .scope-dot--cancelled { background: var(--danger); opacity: .78; }
 .scope-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 13px; min-width: 0; }
 .scope-legend__item { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--muted); font-size: 11.5px; line-height: 1.55; white-space: nowrap; }
@@ -659,7 +667,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
     --bg: #ffffff; --surface: #ffffff; --surface-soft: #ffffff;
     --text: #111111; --muted: #444444; --line: #bbbbbb;
     --accent: #111111; --accent-soft: #ffffff; --accent-line: #bbbbbb;
-    --warn: #111111; --warn-soft: #ffffff; --warn-line: #bbbbbb;
+  --warn: #111111; --warn-soft: #ffffff; --warn-line: #bbbbbb; --partial: #111111; --partial-soft: #ffffff; --partial-line: #bbbbbb;
     --danger: #111111; --danger-soft: #ffffff;
     --ok: #111111; --info: #111111; --info-soft: #ffffff; --info-line: #bbbbbb;
   }

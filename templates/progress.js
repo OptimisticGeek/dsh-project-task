@@ -34,7 +34,7 @@
   var LANG = /^en/i.test(String((navigator && navigator.language) || 'zh')) ? 'en' : 'zh'
   var STR = {
     '未分组': 'Ungrouped',
-    '项目': 'Project', '进行中': 'In progress', '待开始': 'Ready', '阻塞': 'Blocked', '已完成': 'Done',
+    '项目': 'Project', '进行中': 'In progress', '待开始': 'Ready', '阻塞': 'Blocked', '已完成': 'Done', '部分完成': 'Partially complete',
     '已取消': 'Cancelled', '待核对': 'Needs review', '当前': 'Current', '现在怎么样？': 'How is it going?',
     '整体推进中，但 {n} 个事项需要关注。': 'Overall progressing, but {n} item(s) need attention.',
     '项目推进正常，没有需要处理的事项。': 'Project is progressing normally; nothing needs attention.',
@@ -352,7 +352,7 @@
 
   // ===== 派生（与 lib/progress-data.js 口径一致：叶子、含归档、排除取消） =====
   function leafTasks(d) { return (d.tasks || []).filter(function (x) { return x.role !== 'container' }) }
-  var MILESTONE_STATE_RANK = { doing: 0, open: 1, blocked: 2, done: 3, archived: 4 }
+  var MILESTONE_STATE_RANK = { doing: 0, partial: 1, open: 2, blocked: 3, done: 4, archived: 5 }
   function milestoneUpdateMs(item) {
     var latest = 0
     ;(item.tasks || []).forEach(function (task) {
@@ -455,13 +455,14 @@
     if (st === 'done') return t('已完成')
     if (st === 'doing') return t('进行中')
     if (st === 'blocked') return t('阻塞')
+    if (st === 'partial') return t('部分完成')
     if (st === 'archived') return t('已取消')
     return t('待开始')
   }
   // 里程碑展示状态由其下任务推导（不再直接信任台账手工状态）：
-  // 全部完成→done；有阻塞→blocked；有进行中→doing；其余→open。
-  // 部分完成且无进行中任务不再算进行中：比例由行内进度数字表达，
-  // 避免「没有任何进行中任务却仍显示进行中」的误判（T-0367 确认修复）。
+  // 全部完成→done；有阻塞→blocked；有进行中→doing；部分完成且无进行中→partial；
+  // 其余→open。部分完成不再算进行中：避免「没有任何进行中任务却仍显示进行中」
+  // 的误判（T-0367），圆点同时按完成百分比配色（T-0368）。
   function derivedState(tasks) {
     if (!tasks.length) return 'open'
     var done = 0, blocked = 0, doing = 0
@@ -473,6 +474,7 @@
     if (done === tasks.length) return 'done'
     if (blocked > 0) return 'blocked'
     if (doing > 0) return 'doing'
+    if (done > 0) return 'partial'
     return 'open'
   }
 
@@ -944,6 +946,7 @@
       head.append(btn)
       card.append(head)
       var doneCount = tasks.filter(function (x) { return x.group === 'done' }).length
+      row.style.setProperty('--pct', String(tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0))
       var figBits = [t('{done}/{total} 完成', { done: doneCount, total: tasks.length })]
       if (m.updatedAt) figBits.push(dayTime(m.updatedAt))
       card.append(make('div', 'mfig', figBits.join(' · ')))
