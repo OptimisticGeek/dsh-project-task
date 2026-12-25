@@ -147,6 +147,7 @@ ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
 
 - `open|doing → blocked`；`doing` 必须是本人持有。
 - `--reason` 必填，写入 `context.openLoops`，并出现在下一次开工简报与 release handoff 里。
+- 结构化等待信息（T-0327，全部可选）：`--waiting-on client|boss|tech|other`、`--owner <负责人>`、`--review-on <YYYY-MM-DD>` 写入 `task.blockMeta`；`closeout`/`status` 按等待对象分组 blocked 并对过期复核日标「已逾期」。`unblock` 清除 blockMeta；旧任务无 blockMeta 归「未分类」，不强制回填。reason 仍是自由文本权威，结构只服务分组与复核。
 - 解除：`unblock`（顶层，等价 `task unblock`）；有 holder 回 `doing`，无 holder 回 `open`。
 
 ## 8. 上下文折叠

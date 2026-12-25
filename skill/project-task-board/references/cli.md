@@ -30,7 +30,7 @@ ptask <命令> [子命令] [参数] [--root DIR] [--by ACTOR] [--config FILE] [-
 | `ptask start <id> [--full]` | 就绪检查 → 认领 → 返回开工简报；本人已持有且 `doing` 且同会话时幂等；被同一人的另一会话占用 → `SESSION_HELD`(11) 提醒（含占用方与活动证据，不静默抢占）；不就绪返回 `NOT_READY`(10) |
 | `ptask takeover <id> [--full] [--force]` | 接管同一人另一会话占用的任务：先 `session <短码>` 确认对方已结束；无需 --force；占用方活动新鲜（默认 5 分钟）时拒绝，--force 兜底并记入历史；不跨负责人、不绕依赖/前置 |
 | `ptask done <id> --evidence "..." [--version v] [--allow-empty-evidence] [--force] [--backfill]` | 默认仅当前持有者可完成（另一会话持有 → `SESSION_HELD`，先 takeover）；证据缺省时尝试 git 提交摘要，版本缺省时尝试 git 短 hash（JSON 带 `versionSource`，自动 hash 附 ⚠ 提示）。显式与自动证据均为空 → `INVALID` 拒绝，仅 `--allow-empty-evidence` 显式放行；标题含「发布/部署/release/deploy」的任务须显式 release tag（如 `v1.2.3`）作 `--version`，不接受 git hash。登记了工作树分支且未合并 → `INVALID`，先 `worktree mark-merged` 或加 `--awaiting-merge-owner <负责人> --merge-due <YYYY-MM-DD>` 显式登记等待。`--backfill` 只用于轻量补记且必须显式给版本 |
-| `ptask block <id> --reason "..."` | `open\|doing → blocked`，原因必填并进入未关闭事项 |
+| `ptask block <id> --reason "..." [--waiting-on client\|boss\|tech\|other] [--owner X] [--review-on YYYY-MM-DD]` | `open\|doing → blocked`，原因必填并进入未关闭事项；可选结构化等待信息（`--waiting-on`/`--owner`/`--review-on`），`closeout`/`status` 按等待对象分组并标复核/逾期；旧任务无结构信息照常兼容（归「未分类」） |
 | `ptask unblock <id>` | 有持有者回 `doing`，否则回 `open` |
 | `ptask release <id> [--note "..."] [--force]` | `doing\|blocked → open`，保留「中断于…」的进度，说明写入未关闭事项，下一位 `start` 可见；**本就未被占用（open 且无持有者）时 no-op、不写库**（不再重复嵌套进度/未关闭事项）；另一会话持有 → `SESSION_HELD`：对方已结束就 takeover，仅放回池才 release --force |
 | `ptask handoff <id> --note "..." [--next "..."] [--waiting-on "..."] [--force]` | 一站式交接：释放占用**并**持久化结构化交接（已做/下一步/等待谁/未关闭），下一位 `start` 简报逐字包含；持有者/会话守卫与 release 相同；本就未占用时仅记录交接 |
