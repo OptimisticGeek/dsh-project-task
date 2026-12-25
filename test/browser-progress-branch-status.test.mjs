@@ -15,7 +15,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: branch status shows only lonely terminal branches, marked separately per repository below recent completions, on a single-direction left-rail timeline', { skip: (!HAS_GIT || !findBrowser()) && 'git and a Chromium-family browser are required' }, async () => {
+test('real browser: branch status shows every lonely terminal and recent normal branches on a single-direction left rail, with recent-five pagination, attribution and live updates', { skip: (!HAS_GIT || !findBrowser()) && 'git and a Chromium-family browser are required' }, async () => {
   const world = await makeWorld()
   let server = null
   let browser = null
@@ -33,7 +33,7 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     const now = Date.now()
     const iso = new Date(now - 45000).toISOString()
     const at = (offsetMs) => new Date(now - offsetMs).toISOString()
-    const sha = (ch) => ch.repeat(40)
+    const sha = (ch) => ch.repeat(Math.ceil(40 / ch.length)).slice(0, 40)
     const branch = (name, state, tip, tipAt, extra = {}) => ({ name, state, tip, tipAt, active: true, local: true, remoteTracked: false, remote: false, mergedInto: [], contains: [], lonely: false, ...extra })
     // Five lonely endpoints plus five hidden branches whose verdicts are
     // merged-into-main, merged-elsewhere, local-only or unknown. Only the
@@ -63,10 +63,17 @@ test('real browser: branch status shows only lonely terminal branches, marked se
       branch('feature/local-wip', 'local_only', sha('c'), at(600000), { mergedInto: [{ name: 'main', kind: 'default' }] }),
       branch('feature/merged', 'merged', sha('b'), at(700000), { mergedInto: [{ name: 'main', kind: 'default' }, { name: 'origin/main', kind: 'remote' }] }),
       branch('feature/shipped', 'merged', sha('2'), at(800000), { local: false, remoteTracked: true, remote: true, mergedInto: [{ name: 'origin/main', kind: 'remote' }] }),
+      branch('feature/normal-recent-a', 'merged', sha('a1'), at(5000), { mergedInto: [{ name: 'main', kind: 'default' }, { name: 'origin/main', kind: 'remote' }] }),
+      branch('feature/normal-recent-b', 'merged', sha('b2'), at(10000), { mergedInto: [{ name: 'main', kind: 'default' }, { name: 'origin/main', kind: 'remote' }] }),
+      branch('feature/normal-recent-c', 'merged', sha('c3'), at(20000), { mergedInto: [{ name: 'main', kind: 'default' }, { name: 'origin/main', kind: 'remote' }] }),
+      branch('feature/normal-recent-d', 'merged', sha('d4'), at(30000), { mergedInto: [{ name: 'main', kind: 'default' }, { name: 'origin/main', kind: 'remote' }] }),
+      branch('feature/normal-recent-e', 'merged', sha('e5'), at(40000), { mergedInto: [{ name: 'main', kind: 'default' }, { name: 'origin/main', kind: 'remote' }] }),
       branch('feature/unverified', 'unknown', sha('9'), at(900000), { active: false }),
     ]
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: iso, error: null, fingerprint: 'repo-fp', branches })
-    const hidden = ['feature/closed-child', 'feature/local-wip', 'feature/merged', 'feature/shipped', 'feature/unverified']
+    const hidden = ['feature/closed-child', 'feature/local-wip', 'feature/unverified']
+    const normalRecent = ['feature/normal-recent-a', 'feature/normal-recent-b', 'feature/normal-recent-c', 'feature/normal-recent-d', 'feature/normal-recent-e']
+    const normalAll = [...normalRecent, 'feature/merged', 'feature/shipped']
     const lonelyVisible = ['feature/t-0288-delete-route', 'feature/t-0326-ssh-keys', 'feature/training-llm-mock-ui', 'feature/integration', 'feature/long-lived-experiment']
 
     const registry = await readRegistry(world)
@@ -89,7 +96,7 @@ test('real browser: branch status shows only lonely terminal branches, marked se
         all: [...group.querySelectorAll('.bt-item')].map((item) => item.dataset.btBranch),
         visible: [...group.querySelectorAll('.bt-item')].filter(visible).map((item) => item.dataset.btBranch),
       }))
-      const items = [...sec.querySelectorAll('.bt-item')].map((item) => {
+      const items = [...sec.querySelectorAll('.bt-group--lonely .bt-item')].map((item) => {
         const badge = item.querySelector('.bt-badge')
         const marker = item.querySelector('.bt-marker')
         const card = item.querySelector('.bt-card')
@@ -135,6 +142,26 @@ test('real browser: branch status shows only lonely terminal branches, marked se
           })),
         }
       })
+      const normalItems = [...sec.querySelectorAll('.bt-group--normal .bt-item')].map((item) => {
+        const badge = item.querySelector('.bt-badge')
+        const marker = item.querySelector('.bt-marker')
+        return {
+          name: item.dataset.btBranch,
+          state: item.dataset.btState,
+          lonely: item.dataset.btLonely,
+          cls: item.className,
+          text: item.innerText.replace(/\\s+/g, ' ').trim(),
+          badge: badge?.textContent.trim() || '',
+          badgeClass: badge?.className || '',
+          badgeColor: getComputedStyle(badge).color,
+          markerColor: getComputedStyle(marker).backgroundColor,
+          branchColor: getComputedStyle(item.querySelector('.bt-branch')).color,
+          hasLink: Boolean(item.querySelector('a')),
+          hasAttribution: Boolean(item.querySelector('.bt-attrib')),
+          facts: [...item.querySelectorAll('.bt-fact')].map((fact) => (fact.querySelector('.bt-fact__label')?.textContent || '') + ' ' + (fact.querySelector('.bt-fact__value')?.textContent || '')).map((text) => text.trim()),
+        }
+      })
+      const more = sec.querySelector('.bt-group--normal .bt-more')
       return {
         exists: true,
         view: sec.dataset.btView,
@@ -145,6 +172,8 @@ test('real browser: branch status shows only lonely terminal branches, marked se
         meta: sec.querySelector('.bt-meta')?.innerText.replace(/\\s+/g, ' ').trim() || '',
         groups,
         items,
+        normalItems,
+        normalMore: more ? { text: more.textContent, expanded: more.getAttribute('aria-expanded'), controls: more.getAttribute('aria-controls'), controlsExists: Boolean(document.getElementById(more.getAttribute('aria-controls'))) } : null,
         empty: sec.querySelector('.bt-empty')?.textContent || '',
         timelineText: [...sec.querySelectorAll('.bt-item')].filter(visible).map((item) => item.innerText.replace(/\\s+/g, ' ').trim()).join(' '),
         panelText: panel.innerText.replace(/\\s+/g, ' ').trim(),
@@ -153,8 +182,8 @@ test('real browser: branch status shows only lonely terminal branches, marked se
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       }
     })()`
-    const pendingGeometry = () => page.evaluate(`(() => {
-      const line = document.querySelector('#viewPanel .bt-group--lonely .bt-line')
+    const pendingGeometry = (group) => page.evaluate(`(() => {
+      const line = document.querySelector('#viewPanel .bt-group--${group || 'lonely'} .bt-line')
       const rect = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } }
       const lr = rect(line)
       const rail = getComputedStyle(line, '::before')
@@ -174,7 +203,8 @@ test('real browser: branch status shows only lonely terminal branches, marked se
       await sleep(120)
     }
 
-    // 1. Only lonely endpoints are rendered, with a dedicated badge and group.
+    // 1. Lonely endpoints are always rendered in full; normal branches show the
+    //    five most recent members of the verified merged-into-default state.
     await page.setViewport(1000, 1000)
     await openOverview()
     let view = await page.evaluate(inspect)
@@ -182,15 +212,20 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     assert.equal(view.view, 'overview')
     assert.equal(view.aria, '分支状态')
     assert.equal(view.title, '分支状态')
-    assert.match(view.hint, /只显示孤独分支/)
-    assert.match(view.hint, /终点分支/)
+    assert.match(view.hint, /孤独分支全部显示/)
+    assert.match(view.hint, /正常分支每个仓库按最近提交显示 5 条/)
     assert.equal(view.timelineIndex, view.childClasses.length - 1, 'branch status stays last in overview')
     assert.match(view.childClasses[view.timelineIndex - 1], /sec-recent/, 'branch status stays directly below recent completions')
-    assert.deepEqual(view.counts, ['孤独分支 5'], 'the only top chip counts lonely branches; merged/local/unknown counts are not mixed in')
+    assert.deepEqual(view.counts, ['孤独分支 5', '正常分支 7'], 'top chips count all lonely branches and all normal branches, not just the five visible normal cards')
     assert.match(view.meta, /main · origin\/main/)
-    assert.match(view.meta, /共 10 个分支/, 'meta still reports the repository total for context')
+    assert.match(view.meta, /共 15 个分支/, 'meta still reports the repository total for context')
     assert.match(view.meta, /检测于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}/)
-    assert.deepEqual(view.groups.map((group) => group.key), ['lonely'], 'one dedicated lonely group is rendered')
+    assert.deepEqual(view.groups.map((group) => group.key), ['lonely', 'normal'], 'lonely cards come first, followed by one normal group')
+    assert.deepEqual(view.groups.map((group) => group.open), [true, true], 'both groups are visible by default')
+    assert.match(view.groups[1].cls, /bt-group--normal/)
+    assert.match(view.groups[1].summary, /正常分支/)
+    assert.match(view.groups[1].summary, /7/)
+    assert.deepEqual(view.groups[1].all, normalRecent, 'only the five most recent normal branches are initially in the normal timeline')
     assert.deepEqual(view.groups[0].all, lonelyVisible)
     assert.deepEqual(view.groups[0].visible, lonelyVisible, 'lonely branches are expanded by default')
     assert.match(view.groups[0].cls, /bt-group--lonely/)
@@ -198,6 +233,9 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     assert.equal(view.groups[0].summary.includes('未合并与待跟进'), false)
     assert.equal(view.items.length, 5)
     assert.deepEqual(view.items.map((item) => item.name), lonelyVisible)
+    assert.equal(view.normalItems.length, 5)
+    assert.deepEqual(view.normalItems.map((item) => item.name), normalRecent)
+    assert.deepEqual(view.normalMore, { text: '更多正常分支（余 2 条）', expanded: 'false', controls: view.normalMore.controls, controlsExists: true }, 'normal pagination offers the two older branches and points at the timeline it controls')
     for (const item of view.items) {
       assert.equal(item.state, 'lonely')
       assert.equal(item.lonely, 'true')
@@ -210,6 +248,22 @@ test('real browser: branch status shows only lonely terminal branches, marked se
       assert.match(item.timeTitle, /^最新提交于 \d{4}-\d{2}-\d{2}/)
       assert.equal(item.facts.some((fact) => fact.startsWith('最新提交 ')), true)
     }
+    for (const item of view.normalItems) {
+      assert.equal(item.state, 'merged')
+      assert.equal(item.lonely, 'false')
+      assert.equal(item.badge, '已合并进主分支')
+      assert.equal(item.badgeClass, 'bt-badge bt-badge--merged')
+      assert.equal(item.cls, 'bt-item bt-item--merged')
+      assert.equal(item.branchColor, item.badgeColor, 'normal cards use the green merged semantic colour')
+      assert.equal(item.markerColor, item.badgeColor)
+      assert.equal(item.hasLink, false, 'normal branches do not show task-attribution links')
+      assert.equal(item.hasAttribution, false, 'task attribution remains a lonely-branch-only section')
+      assert.ok(item.facts.some((fact) => /^最新提交 [0-9a-f]{7}$/.test(fact)), 'each normal branch exposes its short commit hash')
+    }
+    const recentNormal = Object.fromEntries(view.normalItems.map((item) => [item.name, item]))
+    assert.deepEqual(recentNormal['feature/normal-recent-a'].facts, ['合并去向 main、origin/main', '最新提交 a1a1a1a'], 'a normal card states its verified merge destination and latest commit')
+    assert.match(view.normalItems[0].text, /^已合并进主分支/)
+    assert.equal(view.normalItems.some((item) => ['feature/merged', 'feature/shipped', 'feature/closed-child', 'feature/local-wip', 'feature/unverified'].includes(item.name)), false, 'older normal branches wait behind More; merged-elsewhere, local-only and unknown branches are never counted as normal')
     const byName = Object.fromEntries(view.items.map((item) => [item.name, item]))
     assert.ok(byName['feature/t-0288-delete-route'].facts.includes('最新提交 6666666'))
     assert.ok(byName['feature/t-0288-delete-route'].facts.includes('内容状态 内容已在 origin/main（补丁等价）'), 'a cherry-picked/squash-equivalent tip is disclosed on the lonely branch card')
@@ -264,8 +318,8 @@ test('real browser: branch status shows only lonely terminal branches, marked se
       if (name !== 'feature/closed-child') assert.equal(view.panelText.includes(name), false, `${name} never appears in the overview panel`)
     }
     assert.equal(view.panelText.split('feature/closed-child').length - 1, 1, 'the hidden child is mentioned only as an already-merged-in fact of the lonely integration branch, never as its own card')
-    for (const mixedLabel of ['未合并与待跟进', '已合并进主分支', '已合并进其他分支', '仅本地已合并', '待核验']) {
-      assert.equal(view.panelText.includes(mixedLabel), false, `non-lonely label ${mixedLabel} is not mixed into branch status`)
+    for (const mixedLabel of ['未合并与待跟进', '已合并进其他分支', '仅本地已合并', '待核验']) {
+      assert.equal(view.panelText.includes(mixedLabel), false, `non-normal state label ${mixedLabel} is not shown as a normal branch`)
     }
     assert.equal(view.overflow, 0)
 
@@ -295,6 +349,40 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     }
     assert.ok(geometry.line.height >= geometry.totalCardHeight, `cards are stacked at full density, never squeezed side by side (${geometry.line.height} vs ${geometry.totalCardHeight})`)
     assert.equal(geometry.overflow, 0)
+    const normalGeometry = await pendingGeometry('normal')
+    assert.equal(normalGeometry.display, 'flex')
+    assert.equal(normalGeometry.direction, 'column', 'normal branches use the same single-direction timeline')
+    assert.deepEqual(normalGeometry.items.map((item) => item.name), normalRecent)
+    for (const item of normalGeometry.items) {
+      assert.ok(Math.abs(item.card.left - normalGeometry.items[0].card.left) <= 1 && Math.abs(item.card.right - normalGeometry.items[0].card.right) <= 1, 'normal cards share the same full-width column')
+      assert.ok(item.card.width > normalGeometry.line.width * 0.8 && item.card.right <= normalGeometry.line.right + 1)
+      assert.equal(item.card.overflow, 0)
+      assert.ok(Math.abs(item.marker.x - normalGeometry.railX) <= 1 && item.marker.x < item.card.left, 'normal nodes also sit on the left rail')
+      assert.ok(item.marker.y >= item.card.top && item.marker.y <= item.card.top + 26)
+    }
+    for (let index = 1; index < normalGeometry.items.length; index += 1) {
+      assert.ok(normalGeometry.items[index].card.top >= normalGeometry.items[index - 1].card.bottom + 5, 'normal branches stack top-to-bottom, never side by side')
+    }
+    assert.ok(normalGeometry.line.height >= normalGeometry.totalCardHeight)
+    assert.equal(normalGeometry.overflow, 0)
+
+    // 1c. Normal branches show five most recent by default; More expands all
+    // remaining branches in the same timeline and the button can collapse back.
+    await page.click('#viewPanel .bt-group--normal .bt-more')
+    await page.waitFor("document.querySelector('#viewPanel .bt-group--normal .bt-more')?.getAttribute('aria-expanded') === 'true' && document.querySelectorAll('#viewPanel .bt-group--normal .bt-item').length === 7", { label: 'normal branches expand to all seven' })
+    view = await page.evaluate(inspect)
+    assert.deepEqual(view.normalItems.map((item) => item.name), normalAll, 'More reveals every remaining normal branch in most-recent-first order')
+    assert.equal(view.normalMore.text, '收起正常分支')
+    assert.equal(view.normalMore.expanded, 'true')
+    assert.equal(view.normalMore.controlsExists, true)
+    assert.deepEqual(view.counts, ['孤独分支 5', '正常分支 7'], 'top counts stay totals while cards expand')
+    assert.equal(view.groups[1].open, true)
+    assert.equal(view.normalItems.some((item) => item.hasAttribution || item.hasLink), false)
+    geometry = await pendingGeometry('normal')
+    assert.equal(geometry.items.length, 7)
+    assert.equal(geometry.direction, 'column')
+    assert.ok(geometry.items.every((item) => item.card.overflow === 0 && item.card.right <= geometry.line.right + 1), 'the expanded normal list remains one full-width column with no clipped content')
+    for (let index = 1; index < geometry.items.length; index += 1) assert.ok(geometry.items[index].card.top >= geometry.items[index - 1].card.bottom + 5)
 
     // 2. Collapsing survives a live refresh; a lonely branch that gains a
     //    downstream merge leaves the panel and a newly lonely branch enters.
@@ -315,12 +403,23 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     assert.deepEqual(view.items.map((item) => item.name), afterPoll, 'newly lonely branch enters; a branch merged into another branch leaves')
     assert.equal(view.groups[0].open, false, 'user-collapsed lonely group stays folded across polling redraw')
     assert.equal(view.groups[0].visible.length, 0)
-    assert.deepEqual(view.counts, ['孤独分支 5'], 'counts recompute from the refreshed lonely set')
+    assert.deepEqual(view.counts, ['孤独分支 5', '正常分支 7'], 'counts recompute from the refreshed snapshot; normal totals remain unchanged')
+    assert.equal(view.groups[1].key, 'normal')
+    assert.equal(view.groups[1].open, true, 'normal group stays open across polling redraw')
+    assert.deepEqual(view.normalItems.map((item) => item.name), normalAll, 'expanded normal list stays expanded across polling redraw')
+    assert.equal(view.normalMore.text, '收起正常分支')
+    assert.equal(view.normalMore.expanded, 'true')
     assert.equal(view.items.find((item) => item.name === 'feature/t-0288-delete-route').facts.includes('已并入的分支 feature/training-llm-mock-ui'), true)
     await page.click('#viewPanel .bt-group--lonely > summary')
     await page.waitFor("document.querySelector('#viewPanel .bt-group--lonely')?.open === true", { label: 'lonely group reopens' })
     view = await page.evaluate(inspect)
     assert.deepEqual(view.groups[0].visible, afterPoll)
+    await page.click('#viewPanel .bt-group--normal .bt-more')
+    await page.waitFor("document.querySelector('#viewPanel .bt-group--normal .bt-more')?.getAttribute('aria-expanded') === 'false' && document.querySelectorAll('#viewPanel .bt-group--normal .bt-item').length === 5", { label: 'normal branches collapse back to recent five' })
+    view = await page.evaluate(inspect)
+    assert.deepEqual(view.normalItems.map((item) => item.name), normalRecent, '收起 returns to the five most recent normal branches')
+    assert.equal(view.normalMore.text, '更多正常分支（余 2 条）')
+    assert.equal(view.groups[1].open, true)
 
     // 3. Only two perspectives exist; coordination never repeats branch status.
     assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '协作'])
@@ -330,7 +429,9 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     const cooperation = await page.evaluate(`(() => { const panel = document.querySelector('#viewPanel'); return { hasBranch: Boolean(panel.querySelector('.bt-sec')), text: panel.innerText, sections: [...panel.querySelectorAll('.sec-title')].map((node) => node.textContent) } })()`)
     assert.equal(cooperation.hasBranch, false)
     assert.equal(cooperation.text.includes('孤独分支'), false)
+    assert.equal(cooperation.text.includes('正常分支'), false)
     assert.equal(cooperation.text.includes('feature/t-0288-delete-route'), false)
+    assert.equal(cooperation.text.includes('feature/normal-recent-a'), false)
     assert.deepEqual(cooperation.sections, ['活跃持有者', '近期完成 · 待核验'])
     for (const legacy of ['outcome', 'delivery', 'execution']) {
       await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=${legacy}`)
@@ -352,6 +453,14 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     assert.ok(geometry.items.every((item) => item.card.overflow === 0), 'long task IDs, reasons and commit subjects are never clipped at 548px')
     assert.ok(geometry.line.height >= geometry.totalCardHeight)
     assert.equal(geometry.overflow, 0)
+    let normalNarrow = await pendingGeometry('normal')
+    assert.equal(normalNarrow.display, 'flex')
+    assert.equal(normalNarrow.direction, 'column')
+    assert.deepEqual(normalNarrow.items.map((item) => item.name), normalRecent)
+    assert.ok(normalNarrow.items.every((item) => Math.abs(item.card.left - normalNarrow.items[0].card.left) <= 1 && item.card.width > normalNarrow.line.width * 0.8))
+    assert.ok(normalNarrow.items.every((item) => Math.abs(item.marker.x - normalNarrow.railX) <= 1 && item.card.overflow === 0))
+    assert.ok(normalNarrow.items.every((item, index) => index === 0 || item.card.top >= normalNarrow.items[index - 1].card.bottom + 5))
+    assert.equal(normalNarrow.overflow, 0)
     await page.setViewport(390, 900)
     await openOverview()
     view = await page.evaluate(inspect)
@@ -370,22 +479,37 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     assert.equal(mobileDelivered.links.length, 2)
     assert.equal(mobileDelivered.pendingLinks.length, 2)
     assert.equal(mobileDelivered.commits.length, 2)
+    assert.deepEqual(view.normalItems.map((item) => item.name), normalRecent, '390px still shows the recent five normal branches in the same order')
+    normalNarrow = await pendingGeometry('normal')
+    assert.equal(normalNarrow.display, 'flex')
+    assert.equal(normalNarrow.direction, 'column')
+    assert.ok(normalNarrow.items.every((item) => Math.abs(item.card.left - normalNarrow.items[0].card.left) <= 1 && item.card.width >= 280))
+    assert.ok(normalNarrow.items.every((item) => Math.abs(item.marker.x - normalNarrow.railX) <= 1 && item.card.overflow === 0), '390px normal cards keep the left rail and never overflow their card')
+    assert.equal(normalNarrow.overflow, 0)
 
-    // 5. When no lonely branch exists, hidden merged/local/unknown branches do
-    //    not leak into the panel: it states that there are no lonely branches.
+    // 5. When no lonely branch exists the panel says so, but normal branches
+    //    still appear on their timeline; local-only, merged-elsewhere and
+    //    unverified branches never leak into the normal group.
     const noLonely = updated.filter((item) => item.isDefault || item.lonely !== true)
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 4000).toISOString(), error: null, fingerprint: 'no-lonely', branches: noLonely })
     await sleep(4200)
     await openOverview()
     view = await page.evaluate(inspect)
     assert.equal(view.exists, true)
-    assert.equal(view.items.length, 0, 'no non-lonely branch is shown when there are zero lonely branches')
-    assert.equal(view.counts.length, 0)
-    assert.equal(view.groups.length, 0)
-    assert.equal(view.empty, '暂无孤独分支')
-    assert.match(view.meta, /共 6 个分支/, 'meta still reflects the six hidden repository branches')
+    assert.equal(view.items.length, 0, 'no lonely cards are rendered when there are zero lonely branches')
+    assert.deepEqual(view.counts, ['正常分支 7'], 'normal count remains visible without any lonely branch')
+    assert.deepEqual(view.groups.map((group) => group.key), ['normal'], 'only the normal group remains, without an empty lonely group box')
+    assert.equal(view.empty, '暂无孤独分支', 'the explicit no-lonely message is still shown above the normal timeline')
+    assert.deepEqual(view.normalItems.map((item) => item.name), normalRecent, 'normal branches still show only the recent five after a fresh load')
+    assert.equal(view.normalMore.text, '更多正常分支（余 2 条）')
+    assert.match(view.meta, /共 11 个分支/, 'meta reflects the remaining normal plus unverified/local-only branches')
+    assert.equal(view.panelText.includes('feature/merged'), false, 'older normal branches stay behind More after a fresh load')
+    assert.equal(view.panelText.includes('feature/shipped'), false)
+    assert.equal(view.panelText.includes('feature/normal-recent-a'), true)
     assert.equal(view.panelText.includes('feature/closed-child'), false)
-    assert.equal(view.panelText.includes('feature/merged'), false)
+    assert.equal(view.panelText.includes('feature/local-wip'), false)
+    assert.equal(view.panelText.includes('feature/unverified'), false)
+    assert.equal(view.overflow, 0)
   } finally {
     if (browser) await browser.close()
     if (server) await server.close()

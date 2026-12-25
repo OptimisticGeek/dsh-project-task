@@ -28,6 +28,9 @@
   // Milestone lists (overview, outcomes, delivery) show at most five
   // milestones per view until the user asks for all of them.
   var MILESTONE_PAGE_SIZE = 5
+  // Normal branches are shown most-recent-first, five per repository until
+  // the reader asks to expand the rest.
+  var BRANCH_NORMAL_PAGE_SIZE = 5
   var LANG = /^en/i.test(String((navigator && navigator.language) || 'zh')) ? 'en' : 'zh'
   var STR = {
     '未分组': 'Ungrouped',
@@ -138,6 +141,8 @@
     '已合并进主分支': 'Merged into main', '已合并进其他分支': 'Merged into another branch', '仅本地已合并': 'Local merge only', '未合并': 'Unmerged', '待核验': 'Needs verification',
     '分支状态': 'Branch status', '分支合并状态': 'Branch merge status', '以分支为主体，未合并分支优先显示；点击分组可折叠': 'Branches are the subjects; unmerged branches come first, click a group to collapse or expand',
     '孤独分支': 'Lonely branch', '只显示孤独分支：与主分支及后续分支均无合并关系的终点分支': 'Lonely branches only: terminal branches with no merge relationship to main or any follow-up branch',
+    '正常分支': 'Normal branches', '孤独分支全部显示；正常分支每个仓库按最近提交显示 5 条，可展开更多': 'All lonely branches are shown; each repository shows its 5 most recent normal branches, with more available to expand',
+    '更多正常分支（余 {n} 条）': 'More normal branches ({n} left)', '收起正常分支': 'Show fewer normal branches',
     '无后续合并，未进入主分支': 'No further merge; not in main', '暂无孤独分支': 'No lonely branches',
     '内容状态': 'Content', '内容已在 {target}（补丁等价）': 'Content already in {target} (patch-equivalent)',
     '工作区': 'Working tree', '{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）': '{n} uncommitted change(s) (tracked {tracked}, untracked {untracked})',
@@ -1193,13 +1198,14 @@
     return box
   }
   function renderBranchItem(item) {
-    // The panel only renders lonely endpoints; older status classes remain in
-    // the API for other consumers but are not mixed into this timeline.
-    var stateKey = 'lonely'
+    // Lonely endpoints stay red; normal branches are the ones verified as
+    // already merged into the default branch and use the green merged style.
+    var normal = item.normal === true
+    var stateKey = normal ? 'merged' : 'lonely'
     var li = make('li', 'bt-item bt-item--' + stateKey)
     li.dataset.btBranch = item.name
     li.dataset.btState = stateKey
-    li.dataset.btLonely = 'true'
+    li.dataset.btLonely = normal ? 'false' : 'true'
     li.append(make('span', 'bt-marker'))
     var card = make('article', 'bt-card')
     var top = make('div', 'bt-top')
@@ -1220,43 +1226,78 @@
     if (item.scope === 'remote') titleRow.append(make('span', 'bt-scope', t('仅远端')))
     card.append(titleRow)
     var facts = make('div', 'bt-facts')
-    facts.append(branchFact(t('合并去向'), t('无后续合并，未进入主分支'), 'bt-fact--target bt-fact--target-bad'))
+    if (normal) {
+      var destinations = (Array.isArray(item.mergedInto) ? item.mergedInto : []).map(function (target) { return target && target.name }).filter(Boolean)
+      facts.append(branchFact(t('合并去向'), destinations.length ? destinations.join('、') : t('主分支'), 'bt-fact--target bt-fact--target-good'))
+    } else {
+      facts.append(branchFact(t('合并去向'), t('无后续合并，未进入主分支'), 'bt-fact--target bt-fact--target-bad'))
+    }
     if (item.tip) facts.append(branchFact(t('最新提交'), String(item.tip).slice(0, 7), 'bt-fact--code bt-fact--commit', item.tip))
     if (Array.isArray(item.contains) && item.contains.length) facts.append(branchFact(t('已并入的分支'), item.contains.join('、'), 'bt-fact--contains', item.contains.join('、')))
     // Supplemental facts carry longer prose: keep them after the primary
     // identity facts and let each occupy its own label/value row so the value
     // wraps under itself instead of orphaning the label.
-    if (item.patchEquivalent) facts.append(branchFact(t('内容状态'), t('内容已在 {target}（补丁等价）', { target: item.patchEquivalentIn || 'main' }), 'bt-fact--equivalent'))
-    if (item.dirty && Number(item.dirty.total) > 0) {
+    if (!normal && item.patchEquivalent) facts.append(branchFact(t('内容状态'), t('内容已在 {target}（补丁等价）', { target: item.patchEquivalentIn || 'main' }), 'bt-fact--equivalent'))
+    if (!normal && item.dirty && Number(item.dirty.total) > 0) {
       facts.append(branchFact(t('工作区'), t('{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）', { n: item.dirty.total, tracked: item.dirty.tracked, untracked: item.dirty.untracked }), 'bt-fact--dirty'))
     }
     card.append(facts)
-    card.append(renderBranchAttribution(item))
+    if (!normal) card.append(renderBranchAttribution(item))
     li.append(card)
     return li
   }
-  function renderBranchGroup(items, repoKey) {
-    var details = make('details', 'bt-group bt-group--lonely')
-    details.dataset.btGroup = 'lonely'
+  function renderBranchGroup(items, repoKey, groupKey, meta) {
+    var normal = groupKey === 'normal'
+    var total = meta && typeof meta.total === 'number' ? meta.total : items.length
+    var details = make('details', 'bt-group bt-group--' + groupKey)
+    details.dataset.btGroup = groupKey
     if (repoKey) details.dataset.btRepo = repoKey
-    var openKey = 'overview:' + (repoKey ? repoKey + ':' : '') + 'lonely'
+    var openKey = 'overview:' + (repoKey ? repoKey + ':' : '') + groupKey
     var open = Object.prototype.hasOwnProperty.call(state.timelineOpen, openKey) ? state.timelineOpen[openKey] === true : true
     details.open = open
     var summary = make('summary', 'bt-group__summary')
     summary.append(make('span', 'bt-group__chevron'), make('span', 'bt-group__dot'))
-    summary.append(make('span', 'bt-group__title', t('孤独分支')), make('span', 'bt-group__count', String(items.length)))
+    summary.append(make('span', 'bt-group__title', t(normal ? '正常分支' : '孤独分支')), make('span', 'bt-group__count', String(total)))
     details.append(summary)
     summary.addEventListener('click', function () { state.timelineOpen[openKey] = !details.open })
+    var lineId = 'bt-' + groupKey + '-list-' + encodeURIComponent(repoKey || 'single').replace(/%/g, '_')
     var line = make('ol', 'bt-line')
+    line.id = lineId
     items.forEach(function (item) { line.append(renderBranchItem(item)) })
     details.append(line)
+    if (normal && total > BRANCH_NORMAL_PAGE_SIZE) {
+      var moreKey = 'branches:normal:' + (repoKey || 'single')
+      var expanded = !!(meta && meta.expanded)
+      var btn = make('button', 'done-more bt-more', expanded ? t('收起正常分支') : t('更多正常分支（余 {n} 条）', { n: total - items.length }))
+      btn.type = 'button'
+      btn.setAttribute('aria-expanded', String(expanded))
+      btn.setAttribute('aria-controls', lineId)
+      btn.addEventListener('click', function () {
+        if (state.moreOpen.has(moreKey)) state.moreOpen.delete(moreKey)
+        else state.moreOpen.add(moreKey)
+        render()
+      })
+      var moreRow = make('div', 'bt-more-row')
+      moreRow.append(btn)
+      details.append(moreRow)
+    }
     return details
   }
   function lonelyItemsOf(panel) {
     var all = Array.isArray(panel && panel.items) ? panel.items : []
     return all.filter(function (item) { return item && item.lonely === true })
   }
-  function branchCountsNode(lonelyCount) {
+  function normalItemsOf(panel) {
+    var all = Array.isArray(panel && panel.items) ? panel.items : []
+    return all.filter(function (item) { return item && item.normal === true }).sort(function (left, right) {
+      var recentLeft = Date.parse(left.tipAt || '')
+      var recentRight = Date.parse(right.tipAt || '')
+      var leftMs = isFinite(recentLeft) ? recentLeft : 0
+      var rightMs = isFinite(recentRight) ? recentRight : 0
+      return (rightMs - leftMs) || String(left.name).localeCompare(String(right.name))
+    })
+  }
+  function branchCountsNode(lonelyCount, normalCount) {
     var summary = make('div', 'bt-counts')
     var count = Number(lonelyCount) || 0
     if (count > 0) {
@@ -1264,14 +1305,22 @@
       chip.append(make('span', 'bt-count__dot'), make('span', '', t('孤独分支')), make('b', '', String(count)))
       summary.append(chip)
     }
+    var normalTotal = Number(normalCount) || 0
+    if (normalTotal > 0) {
+      var normalChip = make('span', 'bt-count bt-count--normal')
+      normalChip.append(make('span', 'bt-count__dot'), make('span', '', t('正常分支')), make('b', '', String(normalTotal)))
+      summary.append(normalChip)
+    }
     return summary
   }
-  // One repository's meta and lonely-only timeline. All other branch verdicts
-  // stay in the API snapshot but are deliberately not rendered here.
+  // One repository's meta plus lonely and normal timelines. Normal branches
+  // are the most recent five until expanded; local-only, merged-elsewhere and
+  // unverified rows stay in the API snapshot but are not shown as normal.
   function branchRepoBody(panel, repoKey) {
     var fragment = document.createDocumentFragment()
     var repo = panel.repo || {}
-    var items = lonelyItemsOf(panel)
+    var lonely = lonelyItemsOf(panel)
+    var normal = normalItemsOf(panel)
     var defaultName = repo.defaultBranch || (panel.trunk && panel.trunk.name) || 'main'
     var meta = make('div', 'bt-meta')
     meta.append(make('span', 'bt-meta__branch', defaultName + (repo.remoteName ? ' · ' + repo.remoteName + '/' + defaultName : '')))
@@ -1281,11 +1330,13 @@
     if (repo.scanOk === false) meta.append(make('span', 'bt-meta__warn', t('后台核验失败')))
     if (!panel.scanned) meta.append(make('span', 'bt-meta__warn', t('待后台核验')))
     fragment.append(meta)
-    if (!items.length) {
-      fragment.append(make('div', 'bt-empty', panel.scanned ? t('暂无孤独分支') : t('尚无分支扫描结果')))
-      return fragment
+    if (!lonely.length) fragment.append(make('div', 'bt-empty', panel.scanned ? t('暂无孤独分支') : t('尚无分支扫描结果')))
+    if (lonely.length) fragment.append(renderBranchGroup(lonely, repoKey, 'lonely'))
+    if (normal.length) {
+      var expanded = state.moreOpen.has('branches:normal:' + (repoKey || 'single'))
+      var shown = expanded ? normal : normal.slice(0, BRANCH_NORMAL_PAGE_SIZE)
+      fragment.append(renderBranchGroup(shown, repoKey, 'normal', { total: normal.length, expanded: expanded }))
     }
-    fragment.append(renderBranchGroup(items, repoKey))
     return fragment
   }
   function renderBranchPanel(c) {
@@ -1299,14 +1350,18 @@
     if (!panels.length) return null
     var workspace = graph.workspace === true
     var totalLonely = 0
-    panels.forEach(function (panel) { totalLonely += lonelyItemsOf(panel).length })
+    var totalNormal = 0
+    panels.forEach(function (panel) {
+      totalLonely += lonelyItemsOf(panel).length
+      totalNormal += normalItemsOf(panel).length
+    })
     var sec = make('section', 'sec bt-sec bt-sec--overview')
     sec.dataset.btView = 'overview'
     sec.setAttribute('aria-label', t('分支状态'))
     var heading = make('div', 'sec-head bt-head')
-    heading.append(make('h2', 'sec-title', t('分支状态')), make('span', 'sec-hint', t('只显示孤独分支：与主分支及后续分支均无合并关系的终点分支')))
+    heading.append(make('h2', 'sec-title', t('分支状态')), make('span', 'sec-hint', t('孤独分支全部显示；正常分支每个仓库按最近提交显示 5 条，可展开更多')))
     sec.append(heading)
-    sec.append(branchCountsNode(totalLonely))
+    sec.append(branchCountsNode(totalLonely, totalNormal))
     if (!workspace) {
       sec.append(branchRepoBody(panels[0], null))
       return sec

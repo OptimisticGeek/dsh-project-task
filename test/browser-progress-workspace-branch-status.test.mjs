@@ -28,7 +28,7 @@ function commit(root, message) {
   git(root, ['commit', '--allow-empty', '--quiet', '-m', message])
 }
 
-test('real browser: a non-git project with nested Git repositories shows per-repository branch status in overview only, updates on poll, and stays within narrow layouts', { skip: (!HAS_GIT || !findBrowser()) && 'git and a Chromium-family browser are required' }, async () => {
+test('real browser: a non-git project with nested Git repositories shows per-repository lonely and normal branch timelines in overview only, updates on poll, and stays within narrow layouts', { skip: (!HAS_GIT || !findBrowser()) && 'git and a Chromium-family browser are required' }, async () => {
   const world = await makeWorld()
   let server = null
   let browser = null
@@ -114,7 +114,7 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
             visible: [...group.querySelectorAll('.bt-item')].filter(visible).map((item) => item.dataset.btBranch),
             all: [...group.querySelectorAll('.bt-item')].map((item) => item.dataset.btBranch),
           })),
-          items: [...panel.querySelectorAll('.bt-item')].map((item) => ({
+          items: [...panel.querySelectorAll('.bt-group--lonely .bt-item')].map((item) => ({
             name: item.dataset.btBranch,
             state: item.dataset.btState,
             badge: item.querySelector('.bt-badge')?.textContent.trim() || '',
@@ -126,6 +126,13 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
               notes: [...item.querySelectorAll('.bt-attrib__none')].map((note) => note.textContent),
               text: item.querySelector('.bt-attrib')?.innerText.replace(/\\s+/g, ' ').trim() || '',
             },
+          })),
+          normalItems: [...panel.querySelectorAll('.bt-group--normal .bt-item')].map((item) => ({
+            name: item.dataset.btBranch,
+            state: item.dataset.btState,
+            badge: item.querySelector('.bt-badge')?.textContent.trim() || '',
+            facts: [...item.querySelectorAll('.bt-fact')].map((fact) => (fact.querySelector('.bt-fact__label')?.textContent || '') + ' ' + (fact.querySelector('.bt-fact__value')?.textContent || '')).map((text) => text.trim()),
+            hasAttribution: Boolean(item.querySelector('.bt-attrib')),
           })),
         })),
         hasTaskLink: Boolean(sec.querySelector('a')),
@@ -141,7 +148,7 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
     assert.equal(view.sections[view.sections.length - 2], '近期完成', 'branch status sits directly below recent completions')
     assert.equal(view.sections[view.sections.length - 1], '分支状态')
     assert.equal(view.branchIndex, view.childClasses.length - 1, 'branch status is the last overview section')
-    assert.deepEqual(view.counts, ['孤独分支 2'], 'top chips aggregate only lonely branches across every nested repository')
+    assert.deepEqual(view.counts, ['孤独分支 2', '正常分支 1'], 'top chips aggregate lonely branches and normal merged branches across every nested repository')
     assert.deepEqual(view.panels.map((panel) => panel.repo), ['api', 'web'], 'one panel per directly nested primary repository, sorted by folder name')
     assert.deepEqual(view.panels.map((panel) => panel.heading), ['api', 'web'])
     assert.match(view.panels[0].meta, /^main 共 2 个分支 检测于 \d{4}-\d{2}-\d{2}/)
@@ -150,9 +157,9 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
 
     const api = view.panels[0]
     assert.equal(api.text.includes('feature/web-'), false, 'api panel never mixes in web branches')
-    assert.equal(api.text.includes('feature/api-merged'), false, 'a branch already merged into main is not shown')
-    assert.deepEqual(api.groups.map((group) => group.key), ['lonely'], 'only the lonely group is rendered')
-    assert.deepEqual(api.groups.map((group) => group.open), [true])
+    assert.equal(api.text.includes('feature/api-merged'), true, 'a branch verified as merged into main is shown as a normal branch')
+    assert.deepEqual(api.groups.map((group) => group.key), ['lonely', 'normal'], 'api renders its lonely branch first, then its normal branch on the same timeline')
+    assert.deepEqual(api.groups.map((group) => group.open), [true, true])
     assert.equal(api.groups[0].repo, 'api')
     assert.deepEqual(api.groups[0].visible, ['feature/api-open'])
     assert.match(api.groups[0].cls, /bt-group--lonely/)
@@ -167,10 +174,14 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
     assert.deepEqual(api.items[0].attribution.commits, [], 'the api task accounts for its branch commits, so no unknown commit is listed')
     assert.deepEqual(api.items[0].attribution.notes, ['无（1 个分支独有提交均已关联任务）'])
     assert.equal(api.items[0].attribution.text.includes('api 交付项'), false, 'task title stays out of branch card visible text; only the linked ID is shown')
+    assert.deepEqual(api.normalItems, [{ name: 'feature/api-merged', state: 'merged', badge: '已合并进主分支', facts: ['合并去向 main', '最新提交 ' + git(apiDir, ['rev-parse', '--short=7', 'feature/api-merged'])], hasAttribution: false }], 'normal card shows the real merged destination and latest commit, with no lonely-only attribution block')
+    assert.equal(api.groups[1].lineClass.trim(), 'bt-line', 'normal group uses the same single-direction timeline class')
+    assert.equal(api.groups[1].repo, 'api')
 
     const web = view.panels[1]
     assert.equal(web.text.includes('feature/api-'), false, 'web panel never mixes in api branches')
     assert.deepEqual(web.groups.map((group) => group.key), ['lonely'], 'web also renders only its lonely terminal')
+    assert.deepEqual(web.normalItems, [], 'topic is only merged into another pending branch, not into main, so it is not displayed as a normal branch')
     assert.deepEqual(web.groups[0].visible, ['feature/web-integration'], 'topic is already merged into integration, so only the terminal integration is lonely')
     const webByName = Object.fromEntries(web.items.map((item) => [item.name, item]))
     assert.equal(web.items.length, 1)
@@ -209,7 +220,10 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
     assert.deepEqual(apiAfter.items.find((item) => item.name === 'feature/api-hotfix').attribution.links, [])
     assert.deepEqual(apiAfter.items.find((item) => item.name === 'feature/api-hotfix').attribution.commits.map((line) => line.subject), ['api hotfix work'], 'a new lonely branch with no task delivery lists its unexplained commit')
     assert.equal(apiAfter.groups[0].lineClass.trim(), 'bt-line', 'adding a second lonely branch keeps the same single-direction stacked layout')
-    assert.deepEqual(view.counts, ['孤独分支 3'], 'aggregate lonely count updates with the new nested branch')
+    assert.equal(apiAfter.groups[1].key, 'normal')
+    assert.equal(apiAfter.groups[1].open, true, 'the normal group keeps its own open state while the lonely group is folded')
+    assert.deepEqual(apiAfter.normalItems.map((item) => item.name), ['feature/api-merged'], 'normal branch stays visible and is not mistaken for the newly added lonely branch')
+    assert.deepEqual(view.counts, ['孤独分支 3', '正常分支 1'], 'aggregate lonely count updates with the new nested branch while normal total stays unchanged')
     const webAfter = view.panels.find((panel) => panel.repo === 'web')
     assert.equal(webAfter.groups[0].open, true, 'other repository groups keep their own open state')
     assert.deepEqual(webAfter.groups[0].visible, ['feature/web-integration'])

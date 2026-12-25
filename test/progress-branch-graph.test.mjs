@@ -61,6 +61,10 @@ test('progress projection exposes repository branches as subjects with merge des
     assert.equal(byName['feature/local-only'].lonely, false)
     assert.equal(byName['feature/merged'].lonely, false)
     assert.equal(byName['feature/unverified'].lonely, false)
+    assert.equal(byName['feature/merged'].normal, true, 'a branch verified as merged into the default branch is classified normal')
+    for (const name of ['feature/local-only', 'feature/topic', 'feature/integration', 'feature/unmerged', 'feature/unverified']) {
+      assert.equal(byName[name].normal, false, `${name} is not counted as a normal merged branch`)
+    }
     assert.equal(byName['feature/unmerged'].patchEquivalent, true)
     assert.equal(byName['feature/unmerged'].patchEquivalentIn, 'origin/main')
     assert.deepEqual(byName['feature/unmerged'].dirty, { tracked: 2, untracked: 1, total: 3 })
