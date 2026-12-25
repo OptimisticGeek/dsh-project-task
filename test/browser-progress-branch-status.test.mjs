@@ -160,6 +160,18 @@ test('real browser: branch status shows every lonely terminal and recent normal 
         }
       })
       const more = sec.querySelector('.bt-group--normal .bt-more')
+      const defaultBox = sec.querySelector('.bt-default')
+      const defaultItem = defaultBox?.querySelector('.bt-item')
+      const defaultBranch = defaultBox ? {
+        name: defaultBox.dataset.btDefault || '',
+        state: defaultItem?.dataset.btState || '',
+        lonely: defaultItem?.dataset.btLonely || '',
+        title: defaultBox.querySelector('.bt-default__head .bt-group__title')?.textContent || '',
+        sub: defaultBox.querySelector('.bt-default__head .bt-group__sub')?.textContent || '',
+        text: defaultBox.innerText.replace(/\\s+/g, ' ').trim(),
+        facts: [...defaultBox.querySelectorAll('.bt-fact')].map((fact) => (fact.querySelector('.bt-fact__label')?.textContent || '') + ' ' + (fact.querySelector('.bt-fact__value')?.textContent || '')).map((text) => text.trim()),
+        hasAttribution: Boolean(defaultBox.querySelector('.bt-attrib')),
+      } : null
       return {
         exists: true,
         view: sec.dataset.btView,
@@ -171,6 +183,7 @@ test('real browser: branch status shows every lonely terminal and recent normal 
         groups,
         items,
         normalItems,
+        defaultBranch,
         normalMore: more ? { text: more.textContent, expanded: more.getAttribute('aria-expanded'), controls: more.getAttribute('aria-controls'), controlsExists: Boolean(document.getElementById(more.getAttribute('aria-controls'))) } : null,
         empty: sec.querySelector('.bt-empty')?.textContent || '',
         timelineText: [...sec.querySelectorAll('.bt-item')].filter(visible).map((item) => item.innerText.replace(/\\s+/g, ' ').trim()).join(' '),
@@ -208,16 +221,23 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     let view = await page.evaluate(inspect)
     assert.equal(view.exists, true)
     assert.equal(view.view, 'overview')
-    assert.equal(view.aria, '分支状态')
-    assert.equal(view.title, '分支状态')
-    assert.match(view.hint, /孤独分支全部显示/)
-    assert.match(view.hint, /正常分支每个仓库按最近提交显示 5 条/)
+    assert.equal(view.aria, '分支')
+    assert.equal(view.title, '分支')
+    assert.equal(view.hint, '', 'the section hint was removed; the title is just 分支')
     assert.equal(view.timelineIndex, view.childClasses.length - 1, 'branch status stays last in overview')
     assert.match(view.childClasses[view.timelineIndex - 1], /sec-recent/, 'branch status stays directly below recent completions')
-    assert.deepEqual(view.counts, ['孤独分支 5', '正常分支 7'], 'top chips count all lonely branches and all normal branches, not just the five visible normal cards')
+    assert.deepEqual(view.counts, ['孤立分支 5', '正常分支 7'], 'top chips count all orphan branches and all normal branches, not just the five visible normal cards')
     assert.match(view.meta, /main · origin\/main/)
     assert.match(view.meta, /共 15 个分支/, 'meta still reports the repository total for context')
     assert.match(view.meta, /检测于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}/)
+    assert.ok(view.defaultBranch, 'the default branch is rendered as its own card at the top of the section')
+    assert.equal(view.defaultBranch.name, 'main')
+    assert.equal(view.defaultBranch.state, 'default')
+    assert.equal(view.defaultBranch.lonely, 'false')
+    assert.equal(view.defaultBranch.title, '默认分支')
+    assert.equal(view.defaultBranch.sub, '合并去向的目标主干')
+    assert.equal(view.defaultBranch.hasAttribution, false, 'the default branch card carries no task-attribution block')
+    assert.ok(view.defaultBranch.facts.some((fact) => /^最新提交 [0-9a-f]{7}$/.test(fact)), 'the default branch card shows its latest short commit hash')
     assert.deepEqual(view.groups.map((group) => group.key), ['lonely', 'normal'], 'lonely cards come first, followed by one normal group')
     assert.deepEqual(view.groups.map((group) => group.open), [true, true], 'both groups are visible by default')
     assert.match(view.groups[1].cls, /bt-group--normal/)
@@ -227,9 +247,9 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     assert.deepEqual(view.groups[0].all, lonelyVisible)
     assert.deepEqual(view.groups[0].visible, lonelyVisible, 'lonely branches are expanded by default')
     assert.match(view.groups[0].cls, /bt-group--lonely/)
-    assert.match(view.groups[0].summary, /孤独分支/)
+    assert.match(view.groups[0].summary, /孤立分支/)
     assert.equal(view.groups[0].summary.includes('未合并与待跟进'), false)
-    assert.equal(view.groups[0].title, '孤独分支')
+    assert.equal(view.groups[0].title, '孤立分支')
     assert.equal(view.groups[0].sub, '未进入主分支，且无后续合并', 'lonely semantics are explained once in the group header')
     assert.equal(view.groups[1].title, '正常分支')
     assert.equal(view.groups[1].sub, '已合并进主分支', 'normal semantics are explained once in the group header')
@@ -245,7 +265,7 @@ test('real browser: branch status shows every lonely terminal and recent normal 
       assert.match(item.cls, /bt-item--lonely/)
       assert.equal(item.branchColor, view.groups[0].titleColor, 'branch name uses the lonely group colour')
       assert.equal(item.markerColor, view.groups[0].titleColor)
-      assert.equal(item.text.includes('孤独分支'), false, 'the group heading carries the state; the card itself does not repeat it')
+      assert.equal(item.text.includes('孤立分支'), false, 'the group heading carries the state; the card itself does not repeat it')
       assert.equal(item.facts.some((fact) => fact.startsWith('合并去向 ')), false, 'generic merge destination is redundant with the lonely group meaning and is not repeated per card')
       assert.equal(item.hasLink, ['feature/t-0288-delete-route', 'feature/integration'].includes(item.name), 'only cards with confirmed or pending task links contain anchors')
       assert.match(item.timeTitle, /^最新提交于 \d{4}-\d{2}-\d{2}/)
@@ -382,7 +402,7 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     assert.equal(view.normalMore.text, '收起正常分支')
     assert.equal(view.normalMore.expanded, 'true')
     assert.equal(view.normalMore.controlsExists, true)
-    assert.deepEqual(view.counts, ['孤独分支 5', '正常分支 7'], 'top counts stay totals while cards expand')
+    assert.deepEqual(view.counts, ['孤立分支 5', '正常分支 7'], 'top counts stay totals while cards expand')
     assert.equal(view.groups[1].open, true)
     assert.equal(view.normalItems.some((item) => item.hasAttribution || item.hasLink), false)
     geometry = await pendingGeometry('normal')
@@ -410,7 +430,7 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     assert.deepEqual(view.items.map((item) => item.name), afterPoll, 'newly lonely branch enters; a branch merged into another branch leaves')
     assert.equal(view.groups[0].open, false, 'user-collapsed lonely group stays folded across polling redraw')
     assert.equal(view.groups[0].visible.length, 0)
-    assert.deepEqual(view.counts, ['孤独分支 5', '正常分支 7'], 'counts recompute from the refreshed snapshot; normal totals remain unchanged')
+    assert.deepEqual(view.counts, ['孤立分支 5', '正常分支 7'], 'counts recompute from the refreshed snapshot; normal totals remain unchanged')
     assert.equal(view.groups[1].key, 'normal')
     assert.equal(view.groups[1].open, true, 'normal group stays open across polling redraw')
     assert.deepEqual(view.normalItems.map((item) => item.name), normalAll, 'expanded normal list stays expanded across polling redraw')
@@ -435,7 +455,7 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     await sleep(100)
     const cooperation = await page.evaluate(`(() => { const panel = document.querySelector('#viewPanel'); return { hasBranch: Boolean(panel.querySelector('.bt-sec')), text: panel.innerText, sections: [...panel.querySelectorAll('.sec-title')].map((node) => node.textContent) } })()`)
     assert.equal(cooperation.hasBranch, false)
-    assert.equal(cooperation.text.includes('孤独分支'), false)
+    assert.equal(cooperation.text.includes('孤立分支'), false)
     assert.equal(cooperation.text.includes('正常分支'), false)
     assert.equal(cooperation.text.includes('feature/t-0288-delete-route'), false)
     assert.equal(cooperation.text.includes('feature/normal-recent-a'), false)
@@ -506,7 +526,7 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     assert.equal(view.items.length, 0, 'no lonely cards are rendered when there are zero lonely branches')
     assert.deepEqual(view.counts, ['正常分支 7'], 'normal count remains visible without any lonely branch')
     assert.deepEqual(view.groups.map((group) => group.key), ['normal'], 'only the normal group remains, without an empty lonely group box')
-    assert.equal(view.empty, '暂无孤独分支', 'the explicit no-lonely message is still shown above the normal timeline')
+    assert.equal(view.empty, '暂无孤立分支', 'the explicit no-orphan message is still shown above the normal timeline')
     assert.deepEqual(view.normalItems.map((item) => item.name), normalRecent, 'normal branches still show only the recent five after a fresh load')
     assert.equal(view.normalMore.text, '更多正常分支（余 2 条）')
     assert.match(view.meta, /共 11 个分支/, 'meta reflects the remaining normal plus unverified/local-only branches')
@@ -519,43 +539,51 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     assert.equal(view.overflow, 0)
 
     // 6. A repository that only has its default branch really does have one
-    //    branch: never call that "0 branches" or imply a missing repository.
+    //    branch: it is shown as the default card, never as "0 branches".
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 6000).toISOString(), error: null, fingerprint: 'default-only', branches: branches.filter((item) => item.isDefault) })
     await openOverview()
-    await page.waitFor("document.querySelector('#viewPanel .bt-meta')?.textContent.includes('仅默认分支') && document.querySelectorAll('#viewPanel .bt-item').length === 0", { label: 'default-branch-only snapshot rendered', timeout: 9000 })
+    await page.waitFor("document.querySelector('#viewPanel .bt-default') && document.querySelectorAll('#viewPanel .bt-group').length === 0", { label: 'default-branch-only snapshot rendered', timeout: 9000 })
     view = await page.evaluate(inspect)
     assert.equal(view.exists, true)
     assert.equal(view.items.length, 0)
     assert.equal(view.normalItems.length, 0)
-    assert.deepEqual(view.counts, [], 'there are no lonely or normal non-default branches to count')
-    assert.deepEqual(view.groups, [], 'no empty group boxes are rendered for a default-branch-only repository')
+    assert.deepEqual(view.counts, [], 'there are no orphan or normal non-default branches to count')
+    assert.deepEqual(view.groups, [], 'no group boxes are rendered for a default-branch-only repository')
     assert.equal(view.normalMore, null)
     assert.match(view.meta, /^main · origin\/main 仅默认分支，无其他分支 检测于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/, 'meta names the existing default branch and states there are no other branches')
     assert.equal(view.meta.includes('共 0 个分支'), false, 'zero other branches must never read as zero branches overall')
-    assert.equal(view.empty, '当前只有默认分支 main，暂无其他分支。', 'empty state explains that the default branch exists and nothing is missing or unscanned')
-    assert.equal(view.panelText.includes('暂无孤独分支'), false, 'default-only state is not phrased as only a missing lonely group')
+    assert.ok(view.defaultBranch, 'the default branch is shown as its own card')
+    assert.equal(view.defaultBranch.name, 'main')
+    assert.equal(view.defaultBranch.state, 'default')
+    assert.equal(view.defaultBranch.hasAttribution, false)
+    assert.ok(view.defaultBranch.facts.some((fact) => /^最新提交 [0-9a-f]{7}$/.test(fact)), 'the default card shows its latest commit')
+    assert.equal(view.defaultBranch.facts.some((fact) => fact.startsWith('推送状态 ')), false, 'with no push fact recorded the default card adds no push line')
+    assert.equal(view.empty, '', 'no separate empty box is needed; the default card and meta line convey the state')
+    assert.equal(view.panelText.includes('暂无孤立分支'), false, 'default-only state is not phrased as a missing orphan group')
     assert.equal(view.overflow, 0)
 
     // 7. A default-branch-only repository whose default branch has unpushed
-    //    commits says so in the empty state (ahead, behind, and in-sync cases).
+    //    commits shows that on the default card itself (ahead, behind, synced).
     const defaultWithPush = (push) => [{ name: 'main', isDefault: true, state: 'default', tip: sha('a'), tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: [], push }]
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 7000).toISOString(), error: null, fingerprint: 'default-ahead', branches: defaultWithPush({ hasRemoteTwin: true, ahead: 13, behind: 0 }) })
-    await page.waitFor("document.querySelector('#viewPanel .bt-empty__sync')?.textContent.includes('尚未推送')", { label: 'default-ahead push status rendered', timeout: 9000 })
+    await page.waitFor("document.querySelector('#viewPanel .bt-default .bt-fact--push')?.textContent.includes('尚未推送')", { label: 'default-ahead push status rendered', timeout: 9000 })
     view = await page.evaluate(inspect)
-    assert.match(view.empty, /^当前只有默认分支 main，暂无其他分支。推送状态：本地 main 领先 13 个提交，尚未推送$/, 'the default-only empty state reports the unpushed local default branch')
-    assert.equal(view.meta.includes('本地 main 领先'), false, 'when there are no other branches the push status lives in the empty state, not duplicated in meta')
+    assert.ok(view.defaultBranch.facts.some((fact) => fact === '推送状态 本地 main 领先 13 个提交，尚未推送'), 'the default card reports the unpushed local default branch')
+    assert.equal(view.meta.includes('本地 main 领先'), false, 'push status lives on the default card, not duplicated in meta')
+    assert.equal(view.empty, '', 'no separate empty box; the default card carries the state')
     assert.equal(view.overflow, 0)
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 8000).toISOString(), error: null, fingerprint: 'default-diverged', branches: defaultWithPush({ hasRemoteTwin: true, ahead: 2, behind: 5 }) })
-    await page.waitFor("document.querySelector('#viewPanel .bt-empty__sync')?.textContent.includes('落后')", { label: 'default-diverged push status rendered', timeout: 9000 })
+    await page.waitFor("document.querySelector('#viewPanel .bt-default .bt-fact--push')?.textContent.includes('落后')", { label: 'default-diverged push status rendered', timeout: 9000 })
     view = await page.evaluate(inspect)
-    assert.match(view.empty, /推送状态：本地 main 领先 2、落后 5 个提交$/, 'ahead-and-behind is reported together')
+    assert.ok(view.defaultBranch.facts.some((fact) => fact === '推送状态 本地 main 领先 2、落后 5 个提交'), 'ahead-and-behind is reported together on the default card')
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 9000).toISOString(), error: null, fingerprint: 'default-synced', branches: defaultWithPush({ hasRemoteTwin: true, ahead: 0, behind: 0 }) })
-    await page.waitFor("document.querySelector('#viewPanel .bt-empty__sync')?.textContent.includes('已与远端同步')", { label: 'default-synced push status rendered', timeout: 9000 })
+    await page.waitFor("document.querySelector('#viewPanel .bt-default .bt-fact--push') === null", { label: 'default-synced push status removed', timeout: 9000 })
     view = await page.evaluate(inspect)
-    assert.match(view.empty, /推送状态：已与远端同步$/, 'a fully synced default branch is explicitly confirmed')
+    assert.equal(view.defaultBranch.facts.some((fact) => fact.startsWith('推送状态 ')), false, 'a fully synced default branch adds no push fact')
+    assert.ok(view.defaultBranch.facts.some((fact) => /^最新提交 [0-9a-f]{7}$/.test(fact)), 'the synced default card still shows its latest commit')
 
-    // 8. With other branches present, the default branch push status moves to
-    //    the meta line and each card shows its own push fact only when it has one.
+    // 8. With other branches present, the default branch card carries its push
+    //    status and each branch card shows its own push fact only when it has one.
     const pushBranches = [
       { name: 'main', isDefault: true, state: 'default', tip: sha('a'), tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: [], push: { hasRemoteTwin: true, ahead: 2, behind: 0 } },
       branch('feature/push-ahead', 'merged', sha('b'), at(10000), { lonely: false, mergedInto: [{ name: 'main', kind: 'default' }], push: { hasRemoteTwin: true, ahead: 1, behind: 0 } }),
@@ -564,9 +592,11 @@ test('real browser: branch status shows every lonely terminal and recent normal 
       branch('feature/push-none', 'merged', sha('e'), at(40000), { lonely: false, mergedInto: [{ name: 'main', kind: 'default' }] }),
     ]
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 10000).toISOString(), error: null, fingerprint: 'push-facts', branches: pushBranches })
-    await page.waitFor("document.querySelector('#viewPanel .bt-meta__push')?.textContent.includes('本地 main 领先 2')", { label: 'meta default push status rendered', timeout: 9000 })
+    await page.waitFor("document.querySelector('#viewPanel .bt-default .bt-fact--push')?.textContent.includes('本地 main 领先 2')", { label: 'default card push status rendered', timeout: 9000 })
     view = await page.evaluate(inspect)
-    assert.match(view.meta, /main · origin\/main 共 4 个分支 本地 main 领先 2 个提交，尚未推送 检测于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/, 'the default branch push status appears once in the meta line')
+    assert.ok(view.defaultBranch.facts.some((fact) => fact === '推送状态 本地 main 领先 2 个提交，尚未推送'), 'the default branch card shows its push status')
+    assert.equal(view.meta.includes('本地 main 领先'), false, 'push status lives on the default card, not duplicated in the meta line')
+    assert.match(view.meta, /main · origin\/main 共 4 个分支 检测于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/, 'the meta line keeps repository context without repeating the push status')
     const pushByName = Object.fromEntries(view.normalItems.map((item) => [item.name, item]))
     assert.ok(pushByName['feature/push-ahead'].facts.some((fact) => fact === '推送状态 本地领先 1 个提交，尚未推送'), 'an ahead branch shows its unpushed count')
     assert.ok(pushByName['feature/push-local'].facts.some((fact) => fact === '推送状态 仅本地，尚未推送到远端'), 'a branch without a remote twin is reported as not pushed')

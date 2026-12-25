@@ -75,7 +75,7 @@
     '{n} 小时前': '{n} h ago', '{n} 小时前更新': 'updated {n} h ago', '{n} 天前': '{n} d ago', '{n} 天前更新': 'updated {n} d ago',
     // Perspective panels
     '观测视角': 'Perspective', '总览': 'Overview', '协作': 'Coordination',
-    '总览：项目现在怎样、在做什么、卡在哪里、里程碑与近期完成、分支状态': 'Overview: how the project is doing, what is active, what is blocked, milestones, recent completions and branch status',
+    '总览：项目现在怎样、在做什么、卡在哪里、里程碑与近期完成、分支': 'Overview: how the project is doing, what is active, what is blocked, milestones, recent completions and branches',
     '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验': 'Coordination: for coordinators and on-call owners, focused on who is advancing what, what can be picked up, and what needs coordination or verification',
     '另有 {n} 项待关注，可在总览的卡点里展开查看。': '{n} more need attention; expand Blockers in Overview to see them.',
     '当前没有进行中的任务。': 'No task is in progress right now.', '当前没有待开始的任务。': 'No tasks are ready to start right now.',
@@ -139,9 +139,9 @@
     '当前会话暂无任务；将「仅当前会话」重新勾选即可恢复。': 'No tasks in the current session. Re-check "Current session only" to restore it.',
     '当前用户名下暂无任务；将「仅看我的」重新勾选即可恢复。': 'No tasks under the current user. Re-check "My work only" to restore it.',
     '已合并进主分支': 'Merged into main', '已合并进其他分支': 'Merged into another branch', '仅本地已合并': 'Local merge only', '未合并': 'Unmerged', '待核验': 'Needs verification',
-    '分支状态': 'Branch status', '分支合并状态': 'Branch merge status', '以分支为主体，未合并分支优先显示；点击分组可折叠': 'Branches are the subjects; unmerged branches come first, click a group to collapse or expand',
-    '孤独分支': 'Lonely branch', '只显示孤独分支：与主分支及后续分支均无合并关系的终点分支': 'Lonely branches only: terminal branches with no merge relationship to main or any follow-up branch',
-    '正常分支': 'Normal branches', '孤独分支全部显示；正常分支每个仓库按最近提交显示 5 条，可展开更多': 'All lonely branches are shown; each repository shows its 5 most recent normal branches, with more available to expand',
+    '分支': 'Branches', '分支状态': 'Branch status', '分支合并状态': 'Branch merge status', '以分支为主体，未合并分支优先显示；点击分组可折叠': 'Branches are the subjects; unmerged branches come first, click a group to collapse or expand',
+    '孤立分支': 'Orphan branch', '默认分支': 'Default branch', '合并去向的目标主干': 'Target trunk for merges',
+    '正常分支': 'Normal branches',
     '更多正常分支（余 {n} 条）': 'More normal branches ({n} left)', '收起正常分支': 'Show fewer normal branches',
     '未进入主分支，且无后续合并': 'Not in main and no follow-up merge',
     '仅默认分支，无其他分支': 'Default branch only; no other branches',
@@ -156,7 +156,7 @@
     '本地领先 {ahead} 个提交，尚未推送': 'Local ahead by {ahead} commits, not yet pushed',
     '本地落后 {behind} 个提交': 'Local behind by {behind} commits',
     '已与远端同步': 'In sync with the remote',
-    '无后续合并，未进入主分支': 'No further merge; not in main', '暂无孤独分支': 'No lonely branches',
+    '无后续合并，未进入主分支': 'No further merge; not in main', '暂无孤立分支': 'No orphan branches',
     '内容状态': 'Content', '内容已在 {target}（补丁等价）': 'Content already in {target} (patch-equivalent)',
     '工作区': 'Working tree', '{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）': '{n} uncommitted change(s) (tracked {tracked}, untracked {untracked})',
     '分支内任务': 'Tasks on branch', '暂无已确认任务': 'No confirmed task yet', '归属待核对': 'Ownership to verify',
@@ -242,7 +242,7 @@
     return head.length > max ? head.slice(0, max - 1) + '…' : head
   }
   var VIEWS = [
-    { key: 'overview', label: '总览', title: '总览：项目现在怎样、在做什么、卡在哪里、里程碑与近期完成、分支状态' },
+    { key: 'overview', label: '总览', title: '总览：项目现在怎样、在做什么、卡在哪里、里程碑与近期完成、分支' },
     { key: 'coordination', label: '协作', title: '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验' },
   ]
 
@@ -1219,14 +1219,16 @@
     return box
   }
   function renderBranchItem(item) {
-    // Lonely endpoints stay red; normal branches are the ones verified as
-    // already merged into the default branch and use the green merged style.
+    // The default branch is the trunk target; orphan endpoints stay red;
+    // normal branches are the ones verified as already merged into the
+    // default branch and use the green merged style.
+    var isDefault = item.isDefault === true
     var normal = item.normal === true
-    var stateKey = normal ? 'merged' : 'lonely'
+    var stateKey = isDefault ? 'default' : (normal ? 'merged' : 'lonely')
     var li = make('li', 'bt-item bt-item--' + stateKey)
     li.dataset.btBranch = item.name
     li.dataset.btState = stateKey
-    li.dataset.btLonely = normal ? 'false' : 'true'
+    li.dataset.btLonely = (normal || isDefault) ? 'false' : 'true'
     li.append(make('span', 'bt-marker'))
     var card = make('article', 'bt-card')
     var titleRow = make('div', 'bt-title-row')
@@ -1247,7 +1249,7 @@
     if (item.tip) facts.append(branchFact(t('最新提交'), String(item.tip).slice(0, 7), 'bt-fact--code bt-fact--commit', item.tip))
     // Push status is shown only when it carries information (unpushed local
     // commits, remote-only commits, or a branch with no remote twin yet).
-    var pushText = pushStatusText(item.push, false, '', false)
+    var pushText = pushStatusText(item.push, isDefault, item.name, false)
     if (pushText) facts.append(branchFact(t('推送状态'), pushText, 'bt-fact--push', pushText))
     if (Array.isArray(item.contains) && item.contains.length) facts.append(branchFact(t('已并入的分支'), item.contains.join('、'), 'bt-fact--contains', item.contains.join('、')))
     // Supplemental facts carry longer prose: keep them after the primary
@@ -1258,7 +1260,7 @@
       facts.append(branchFact(t('工作区'), t('{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）', { n: item.dirty.total, tracked: item.dirty.tracked, untracked: item.dirty.untracked }), 'bt-fact--dirty'))
     }
     card.append(facts)
-    if (!normal) card.append(renderBranchAttribution(item))
+    if (!normal && !isDefault) card.append(renderBranchAttribution(item))
     li.append(card)
     return li
   }
@@ -1274,7 +1276,7 @@
     var summary = make('summary', 'bt-group__summary')
     summary.append(make('span', 'bt-group__chevron'), make('span', 'bt-group__dot'))
     summary.append(
-      make('span', 'bt-group__title', t(normal ? '正常分支' : '孤独分支')),
+      make('span', 'bt-group__title', t(normal ? '正常分支' : '孤立分支')),
       make('span', 'bt-group__sub', t(normal ? '已合并进主分支' : '未进入主分支，且无后续合并')),
       make('span', 'bt-group__count', String(total))
     )
@@ -1322,7 +1324,7 @@
     var count = Number(lonelyCount) || 0
     if (count > 0) {
       var chip = make('span', 'bt-count bt-count--lonely')
-      chip.append(make('span', 'bt-count__dot'), make('span', '', t('孤独分支')), make('b', '', String(count)))
+      chip.append(make('span', 'bt-count__dot'), make('span', '', t('孤立分支')), make('b', '', String(count)))
       summary.append(chip)
     }
     var normalTotal = Number(normalCount) || 0
@@ -1332,6 +1334,22 @@
       summary.append(normalChip)
     }
     return summary
+  }
+  // The default branch is the trunk every other branch is measured against, so
+  // it is shown first as its own card (not inside a collapsible group) with
+  // its latest commit and local-vs-remote push status.
+  function renderDefaultBranch(trunk) {
+    var box = make('div', 'bt-default')
+    box.dataset.btDefault = trunk.name || ''
+    var head = make('div', 'bt-default__head')
+    head.append(make('span', 'bt-group__dot'))
+    head.append(make('span', 'bt-group__title', t('默认分支')))
+    head.append(make('span', 'bt-group__sub', t('合并去向的目标主干')))
+    box.append(head)
+    var line = make('ol', 'bt-line')
+    line.append(renderBranchItem(Object.assign({ isDefault: true }, trunk)))
+    box.append(line)
+    return box
   }
   // One repository's meta plus lonely and normal timelines. Normal branches
   // are the most recent five until expanded; local-only, merged-elsewhere and
@@ -1347,29 +1365,21 @@
     meta.append(make('span', 'bt-meta__branch', defaultName + (repo.remoteName ? ' · ' + repo.remoteName + '/' + defaultName : '')))
     if (panel.scanned) {
       meta.append(make('span', 'bt-meta__total', totalBranches > 0 ? t('共 {n} 个分支', { n: totalBranches }) : t('仅默认分支，无其他分支')))
-      // When other branches exist, the default branch's own push status is
-      // repo-level context and belongs in the meta line. When there are no
-      // other branches, the empty state below carries it (including "in sync").
-      if (totalBranches > 0) {
-        var metaPush = pushStatusText(panel.trunk && panel.trunk.push, true, defaultName, false)
-        if (metaPush) meta.append(make('span', 'bt-meta__push', metaPush))
-      }
     }
     if (repo.scannedAt) meta.append(make('span', '', t('检测于 {at}', { at: dayTime(repo.scannedAt) })))
     if (repo.stale) meta.append(make('span', 'bt-meta__warn', t('数据可能已过期')))
     if (repo.scanOk === false) meta.append(make('span', 'bt-meta__warn', t('后台核验失败')))
     if (!panel.scanned) meta.append(make('span', 'bt-meta__warn', t('待后台核验')))
     fragment.append(meta)
+    // The default branch is always shown first when the repository was scanned.
+    if (panel.scanned && panel.trunk && panel.trunk.name) fragment.append(renderDefaultBranch(panel.trunk))
     if (!lonely.length) {
       if (!panel.scanned) {
         fragment.append(make('div', 'bt-empty', t('尚无分支扫描结果')))
-      } else if (totalBranches === 0) {
-        var onlyBox = make('div', 'bt-empty', t('当前只有默认分支 {branch}，暂无其他分支。', { branch: defaultName }))
-        var onlyPush = pushStatusText(panel.trunk && panel.trunk.push, true, defaultName, true)
-        if (onlyPush) onlyBox.append(make('div', 'bt-empty__sync', t('推送状态：{s}', { s: onlyPush })))
-        fragment.append(onlyBox)
-      } else {
-        fragment.append(make('div', 'bt-empty', t('暂无孤独分支')))
+      } else if (totalBranches > 0) {
+        // Only the default branch exists (totalBranches === 0): the default
+        // card above and the meta line already say so, so no extra empty box.
+        fragment.append(make('div', 'bt-empty', t('暂无孤立分支')))
       }
     }
     if (lonely.length) fragment.append(renderBranchGroup(lonely, repoKey, 'lonely'))
@@ -1398,9 +1408,9 @@
     })
     var sec = make('section', 'sec bt-sec bt-sec--overview')
     sec.dataset.btView = 'overview'
-    sec.setAttribute('aria-label', t('分支状态'))
+    sec.setAttribute('aria-label', t('分支'))
     var heading = make('div', 'sec-head bt-head')
-    heading.append(make('h2', 'sec-title', t('分支状态')), make('span', 'sec-hint', t('孤独分支全部显示；正常分支每个仓库按最近提交显示 5 条，可展开更多')))
+    heading.append(make('h2', 'sec-title', t('分支')))
     sec.append(heading)
     sec.append(branchCountsNode(totalLonely, totalNormal))
     if (!workspace) {

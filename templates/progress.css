@@ -301,6 +301,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-group--local .bt-group__hint { color: var(--amber); }
 .bt-empty { padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); font-size: var(--type-sm); line-height: 1.6; overflow-wrap: anywhere; }
 .bt-empty__sync { margin-top: 4px; color: var(--amber); font-size: var(--type-xs); font-weight: 600; overflow-wrap: anywhere; }
+/* The default branch is the trunk target: shown first as its own accent-coloured
+   block (not a collapsible group) with its latest commit and push status. */
+.bt-default { margin-top: var(--space-2); border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent-soft) 26%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); overflow: hidden; }
+.bt-default__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; padding: 8px 11px; font-size: var(--type-sm); line-height: 1.5; font-weight: 650; }
+.bt-default .bt-group__dot { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+.bt-default .bt-group__title { color: var(--accent); }
+.bt-item--default { --bt: var(--accent); }
+.bt-item--default .bt-marker { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.bt-item--default .bt-card { border-color: color-mix(in srgb, var(--accent) 34%, var(--line)); border-left-color: var(--accent); background: var(--surface); }
 
 /* One-direction timeline: every branch runs top-to-bottom along the same left
    rail and gets a full-width card. No branch is ever placed in a second
