@@ -22,7 +22,7 @@ test('progress projection exposes repository branches as subjects with merge des
     const iso = new Date(now - 60000).toISOString()
     const sha = (ch) => ch.repeat(40)
     const branches = [
-      { name: 'main', isDefault: true, state: 'default', tip: sha('a'), tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: ['feature/local-only', 'feature/merged'], push: { hasRemoteTwin: true, ahead: 2, behind: 0 } },
+      { name: 'main', isDefault: true, state: 'default', tip: sha('a'), tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: ['feature/local-only', 'feature/merged'], push: { hasRemoteTwin: true, ahead: 2, behind: 0 }, pushDetail: { linkedTasks: [{ id: 'T-0201', title: 'main delivery', commit: sha('a') }], unpushedCommits: [{ sha: sha('c'), subject: 'unpushed main commit' }], unpushedCommitCount: 1, uniqueCommitCount: 2, truncated: false } },
       { name: 'feature/merged', state: 'merged', tip: sha('b'), tipAt: new Date(now - 500000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [{ name: 'main', kind: 'default' }, { name: 'origin/main', kind: 'remote' }], contains: [], push: { hasRemoteTwin: true, ahead: 0, behind: 0 } },
       { name: 'feature/local-only', state: 'local_only', tip: sha('c'), tipAt: new Date(now - 400000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [{ name: 'main', kind: 'default' }], contains: [], push: { hasRemoteTwin: false, ahead: null, behind: null } },
       { name: 'feature/integration', state: 'unmerged', tip: sha('d'), tipAt: new Date(now - 300000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [], contains: ['feature/topic'], attribution: {
@@ -33,7 +33,7 @@ test('progress projection exposes repository branches as subjects with merge des
         uniqueCommitCount: 4,
         truncated: true,
       } },
-      { name: 'feature/topic', state: 'merged_elsewhere', tip: sha('e'), tipAt: new Date(now - 200000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [{ name: 'feature/integration', kind: 'branch' }], contains: [], push: { hasRemoteTwin: true, ahead: -3, behind: 'abc', extra: 'ignored' } },
+      { name: 'feature/topic', state: 'merged_elsewhere', tip: sha('e'), tipAt: new Date(now - 200000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [{ name: 'feature/integration', kind: 'branch' }], contains: [], push: { hasRemoteTwin: true, ahead: -3, behind: 'abc', extra: 'ignored' }, pushDetail: { linkedTasks: [{ id: 'T-x', title: '', commit: 'not-a-sha' }, { id: 'T-y', title: 'valid task', commit: sha('e') }], unpushedCommits: [{ sha: 'bad', subject: 'dropped' }], unpushedCommitCount: -5, uniqueCommitCount: 'abc', truncated: 'yes' } },
       { name: 'feature/unmerged', state: 'unmerged', tip: sha('f'), tipAt: new Date(now - 100000).toISOString(), active: true, local: false, remoteTracked: true, remote: true, mergedInto: [], contains: [], patchEquivalent: true, patchEquivalentIn: 'origin/main', dirty: { tracked: 2, untracked: 1, total: 3 }, push: { hasRemoteTwin: true, ahead: 1, behind: 2 } },
       { name: 'feature/unverified', state: 'unknown', tip: sha('1'), tipAt: iso, active: false, local: true, remoteTracked: false, remote: false, mergedInto: [], contains: [] },
     ]
@@ -47,7 +47,7 @@ test('progress projection exposes repository branches as subjects with merge des
     assert.equal(graph.repo.stale, false)
     assert.equal(graph.repo.scanOk, true)
     assert.equal(graph.scanned, true)
-    assert.deepEqual(graph.trunk, { name: 'main', tip: sha('a'), tipAt: iso, active: true, push: { hasRemoteTwin: true, ahead: 2, behind: 0 } })
+    assert.deepEqual(graph.trunk, { name: 'main', tip: sha('a'), tipAt: iso, active: true, push: { hasRemoteTwin: true, ahead: 2, behind: 0 }, pushDetail: { linkedTasks: [{ id: 'T-0201', title: 'main delivery', commit: sha('a') }], unpushedCommits: [{ sha: sha('c'), subject: 'unpushed main commit' }], unpushedCommitCount: 1, uniqueCommitCount: 2, truncated: false } })
     assert.deepEqual(graph.counts, { total: 6, merged: 1, merged_elsewhere: 1, local_only: 1, unmerged: 2, unknown: 1 })
     assert.deepEqual(graph.items.map((item) => item.name), ['feature/unmerged', 'feature/integration', 'feature/topic', 'feature/local-only', 'feature/unverified', 'feature/merged'], 'action first: unmerged, merged only elsewhere, local-only, unknown, then merged')
     assert.equal(graph.items.some((item) => 'id' in item || 'title' in item || 'doneAt' in item), false, 'branch rows never carry task identity or completion fields')
@@ -71,6 +71,9 @@ test('progress projection exposes repository branches as subjects with merge des
     assert.deepEqual(byName['feature/unmerged'].push, { hasRemoteTwin: true, ahead: 1, behind: 2 }, 'ahead/behind pass through unchanged')
     assert.deepEqual(byName['feature/topic'].push, { hasRemoteTwin: true, ahead: null, behind: null }, 'invalid ahead/behind values normalize to null and extra fields are dropped')
     assert.equal(byName['feature/unverified'].push, null, 'a branch without a push fact projects as null')
+    assert.deepEqual(byName['feature/topic'].pushDetail, { linkedTasks: [{ id: 'T-x', title: '', commit: null }, { id: 'T-y', title: 'valid task', commit: sha('e') }], unpushedCommits: [], unpushedCommitCount: 0, uniqueCommitCount: 0, truncated: false }, 'pushDetail hardens invalid commits/counts and drops bad shas')
+    assert.equal(byName['feature/unmerged'].pushDetail, null, 'a branch without unpushed detail projects as null')
+    assert.equal(byName['feature/merged'].pushDetail, null, 'a synced branch carries no unpushed detail')
     assert.equal(byName['feature/unmerged'].patchEquivalent, true)
     assert.equal(byName['feature/unmerged'].patchEquivalentIn, 'origin/main')
     assert.deepEqual(byName['feature/unmerged'].dirty, { tracked: 2, untracked: 1, total: 3 })

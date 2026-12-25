@@ -368,3 +368,83 @@ test('branch snapshots record local-vs-remote push status: unpushed default bran
     await cleanupWorld(world)
   }
 })
+
+test('ahead branches record unpushed commits and the tasks that delivered them, including on the default branch, while local-only branches get no unpushed detail', { skip: !HAS_GIT }, async () => {
+  const world = await makeWorld()
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'git-push-detail-fixture')
+    const bare = path.join(world.base, 'push-detail-origin.git')
+    await mkdir(bare)
+    execFileSync('git', ['init', '--bare', '--quiet', bare], { windowsHide: true })
+    git(root, ['init', '-b', 'main', '--quiet'])
+    git(root, ['config', 'user.email', 'pushdetail@example.com'])
+    git(root, ['config', 'user.name', 'Push Detail Test'])
+    commit(root, 'base on main')
+    git(root, ['remote', 'add', 'origin', bare])
+    git(root, ['push', '--quiet', '-u', 'origin', 'main'])
+
+    // feature/ahead gets a pushed base, then two unpushed commits.
+    git(root, ['checkout', '--quiet', '-b', 'feature/ahead'])
+    commit(root, 'feature base')
+    git(root, ['push', '--quiet', '-u', 'origin', 'feature/ahead'])
+    git(root, ['checkout', '--quiet', 'main'])
+    // One unpushed commit on the default branch itself.
+    commit(root, 'main unpushed work')
+    const mainUnpushed = git(root, ['rev-parse', 'HEAD'])
+    git(root, ['checkout', '--quiet', 'feature/ahead'])
+    commit(root, 'task delivered work')
+    const taskCommit = git(root, ['rev-parse', 'HEAD'])
+    commit(root, 'unexplained work')
+    const unexplainedCommit = git(root, ['rev-parse', 'HEAD'])
+    // A branch with no remote twin at all.
+    git(root, ['checkout', '--quiet', '-b', 'feature/local-only'])
+    commit(root, 'local only work')
+    git(root, ['checkout', '--quiet', 'main'])
+
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    const cli = (args, label) => {
+      const result = runCli(world, root, [...args, '--by', 'tester', '--json'])
+      assert.equal(result.status, 0, `${label}: ${result.stderr || result.stdout}`)
+      return JSON.parse(result.stdout)
+    }
+    const taskId = cli(['create', '--title', 'delivered the unpushed work'], 'create task').task.id
+    cli(['start', taskId], `start ${taskId}`)
+    cli(['done', taskId, '--version', taskCommit.slice(0, 7), '--evidence', 'delivered the unpushed work verified'], `done ${taskId}`)
+
+    const synced = await syncGitDelivery(root, { git: {} }, { fetch: false, nowMs: Date.now() })
+    assert.equal(synced.ok, true, JSON.stringify(synced))
+    const byName = Object.fromEntries(readGitRepoState(root).branches.map((entry) => [entry.name, entry]))
+
+    // The default branch is ahead and lists its own unpushed commit.
+    assert.equal(byName.main.push.ahead, 1)
+    assert.deepEqual(byName.main.pushDetail, {
+      linkedTasks: [],
+      unpushedCommits: [{ sha: mainUnpushed, subject: 'main unpushed work' }],
+      unpushedCommitCount: 1,
+      uniqueCommitCount: 1,
+      truncated: false,
+    }, 'the default branch carries an unpushed-work detail with no linked task')
+
+    // feature/ahead links the task that delivered one unpushed commit and
+    // lists the other unpushed commit, which no task references.
+    assert.equal(byName['feature/ahead'].push.ahead, 2)
+    assert.deepEqual(byName['feature/ahead'].pushDetail.linkedTasks, [{ id: taskId, title: 'delivered the unpushed work', commit: taskCommit }])
+    assert.deepEqual(byName['feature/ahead'].pushDetail.unpushedCommits, [{ sha: unexplainedCommit, subject: 'unexplained work' }])
+    assert.equal(byName['feature/ahead'].pushDetail.unpushedCommitCount, 1)
+    assert.equal(byName['feature/ahead'].pushDetail.uniqueCommitCount, 2)
+    assert.equal(byName['feature/ahead'].pushDetail.truncated, false)
+
+    // A branch with no remote twin reports "not pushed" but has no unpushed detail.
+    assert.deepEqual(byName['feature/local-only'].push, { hasRemoteTwin: false, ahead: null, behind: null })
+    assert.equal(byName['feature/local-only'].pushDetail, undefined)
+
+    const frozen = JSON.stringify(byName)
+    assert.equal(frozen.includes('base on main'), false, 'only unpushed commit subjects are reported, not unrelated history')
+    assert.equal(frozen.includes(world.base.replace(/\\/g, '\\\\')), false, 'no host paths leak into the snapshot')
+  } finally {
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})

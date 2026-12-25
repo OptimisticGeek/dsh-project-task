@@ -363,6 +363,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
    tasks are concrete links, pending ownership is amber, and commits without a
    task record stay visible as a compact list instead of disappearing. */
 .bt-attrib { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin-top: 6px; padding-top: 5px; border-top: 1px dashed color-mix(in srgb, var(--red) 24%, var(--line)); }
+/* Unpushed-work block reuses the attribution layout but reads as a warning
+   (amber) like the push-status fact, not as the red orphan-branch divider. */
+.bt-push { border-top-color: color-mix(in srgb, var(--amber) 45%, var(--line)); }
 .bt-attrib__row { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 2px 7px; min-width: 0; font-size: var(--type-xs); line-height: 1.5; }
 .bt-attrib__label { color: var(--muted); white-space: nowrap; }
 .bt-attrib__value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 4px; min-width: 0; }

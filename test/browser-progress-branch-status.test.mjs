@@ -157,6 +157,7 @@ test('real browser: branch status shows every lonely terminal and recent normal 
           hasLink: Boolean(item.querySelector('a')),
           hasAttribution: Boolean(item.querySelector('.bt-attrib')),
           facts: [...item.querySelectorAll('.bt-fact')].map((fact) => (fact.querySelector('.bt-fact__label')?.textContent || '') + ' ' + (fact.querySelector('.bt-fact__value')?.textContent || '')).map((text) => text.trim()),
+          pushBlock: (() => { const box = item.querySelector('.bt-push'); if (!box) return null; return { taskLinks: [...box.querySelectorAll('.bt-attrib__row--tasks a.bt-task')].map((a) => ({ text: a.textContent, href: a.getAttribute('href') || '' })), taskNote: box.querySelector('.bt-attrib__row--tasks .bt-attrib__none')?.textContent || '', commits: [...box.querySelectorAll('.bt-commit')].map((line) => ({ sha: line.querySelector('.bt-commit__sha')?.textContent || '', shaTitle: line.querySelector('.bt-commit__sha')?.title || '', subject: line.querySelector('.bt-commit__subject')?.textContent || '' })), commitNote: box.querySelector('.bt-attrib__row--unknown .bt-attrib__none')?.textContent || '' } })(),
         }
       })
       const more = sec.querySelector('.bt-group--normal .bt-more')
@@ -171,6 +172,7 @@ test('real browser: branch status shows every lonely terminal and recent normal 
         text: defaultBox.innerText.replace(/\\s+/g, ' ').trim(),
         facts: [...defaultBox.querySelectorAll('.bt-fact')].map((fact) => (fact.querySelector('.bt-fact__label')?.textContent || '') + ' ' + (fact.querySelector('.bt-fact__value')?.textContent || '')).map((text) => text.trim()),
         hasAttribution: Boolean(defaultBox.querySelector('.bt-attrib')),
+        pushBlock: (() => { const box = defaultBox.querySelector('.bt-push'); if (!box) return null; return { taskLinks: [...box.querySelectorAll('.bt-attrib__row--tasks a.bt-task')].map((a) => ({ text: a.textContent, href: a.getAttribute('href') || '' })), taskNote: box.querySelector('.bt-attrib__row--tasks .bt-attrib__none')?.textContent || '', commits: [...box.querySelectorAll('.bt-commit')].map((line) => ({ sha: line.querySelector('.bt-commit__sha')?.textContent || '', shaTitle: line.querySelector('.bt-commit__sha')?.title || '', subject: line.querySelector('.bt-commit__subject')?.textContent || '' })), commitNote: box.querySelector('.bt-attrib__row--unknown .bt-attrib__none')?.textContent || '' } })(),
       } : null
       return {
         exists: true,
@@ -602,6 +604,33 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     assert.ok(pushByName['feature/push-local'].facts.some((fact) => fact === '推送状态 仅本地，尚未推送到远端'), 'a branch without a remote twin is reported as not pushed')
     assert.equal(pushByName['feature/push-synced'].facts.some((fact) => fact.startsWith('推送状态 ')), false, 'a fully synced branch adds no push fact')
     assert.equal(pushByName['feature/push-none'].facts.some((fact) => fact.startsWith('推送状态 ')), false, 'a branch with no push fact adds no push fact')
+    assert.equal(view.overflow, 0)
+
+    // 9. Ahead branches render the unpushed-work block: the tasks that
+    //    delivered unpushed commits plus the unpushed commits themselves, on
+    //    both the default card and normal branch cards.
+    const pushDetailBranches = [
+      { name: 'main', isDefault: true, state: 'default', tip: sha('a'), tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: [], push: { hasRemoteTwin: true, ahead: 2, behind: 0 }, pushDetail: { linkedTasks: [{ id: 'T-0301', title: 'main unpushed delivery', commit: sha('a') }], unpushedCommits: [{ sha: sha('c'), subject: 'unpushed main commit one' }, { sha: sha('d'), subject: 'unpushed main commit two' }], unpushedCommitCount: 2, uniqueCommitCount: 2, truncated: false } },
+      branch('feature/push-detail', 'merged', sha('b'), at(10000), { lonely: false, mergedInto: [{ name: 'main', kind: 'default' }], push: { hasRemoteTwin: true, ahead: 1, behind: 0 }, pushDetail: { linkedTasks: [{ id: 'T-0302', title: 'feature unpushed delivery', commit: sha('b') }], unpushedCommits: [], unpushedCommitCount: 0, uniqueCommitCount: 1, truncated: false } }),
+      branch('feature/push-detail-synced', 'merged', sha('e'), at(20000), { lonely: false, mergedInto: [{ name: 'main', kind: 'default' }], push: { hasRemoteTwin: true, ahead: 0, behind: 0 } }),
+    ]
+    saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 11000).toISOString(), error: null, fingerprint: 'push-detail', branches: pushDetailBranches })
+    await page.waitFor("document.querySelector('#viewPanel .bt-default .bt-push') && document.querySelectorAll('#viewPanel .bt-group--normal .bt-push').length === 1", { label: 'push detail blocks rendered', timeout: 9000 })
+    view = await page.evaluate(inspect)
+    const defaultPush = view.defaultBranch.pushBlock
+    assert.ok(defaultPush, 'the default card renders the unpushed-work block')
+    assert.deepEqual(defaultPush.taskLinks.map((link) => link.text), ['T-0301'], 'the unpushed task is listed as a chip')
+    assert.ok(defaultPush.taskLinks[0].href.startsWith('/detail?') && defaultPush.taskLinks[0].href.endsWith('#T-0301'), 'the unpushed task chip links to its detail')
+    assert.deepEqual(defaultPush.commits, [
+      { sha: 'ccccccc', shaTitle: sha('c'), subject: 'unpushed main commit one' },
+      { sha: 'ddddddd', shaTitle: sha('d'), subject: 'unpushed main commit two' },
+    ], 'unpushed commits list short hashes and subjects with the full SHA on hover')
+    const detailByName = Object.fromEntries(view.normalItems.map((item) => [item.name, item]))
+    assert.ok(detailByName['feature/push-detail'].pushBlock, 'an ahead normal branch renders the unpushed-work block')
+    assert.deepEqual(detailByName['feature/push-detail'].pushBlock.taskLinks.map((link) => link.text), ['T-0302'])
+    assert.deepEqual(detailByName['feature/push-detail'].pushBlock.commits, [])
+    assert.equal(detailByName['feature/push-detail'].pushBlock.commitNote, '无（1 个未推送提交均已关联任务）', 'when every unpushed commit is linked, the empty case is stated explicitly')
+    assert.equal(detailByName['feature/push-detail-synced'].pushBlock, null, 'a synced branch renders no unpushed-work block')
     assert.equal(view.overflow, 0)
   } finally {
     if (browser) await browser.close()

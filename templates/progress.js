@@ -156,6 +156,9 @@
     '本地领先 {ahead} 个提交，尚未推送': 'Local ahead by {ahead} commits, not yet pushed',
     '本地落后 {behind} 个提交': 'Local behind by {behind} commits',
     '已与远端同步': 'In sync with the remote',
+    '未推送任务': 'Unpushed tasks', '未推送提交记录': 'Unpushed commits',
+    '未推送提交均无关联任务': 'No task is linked to the unpushed commits',
+    '无（{n} 个未推送提交均已关联任务）': 'None ({n} unpushed commit(s) all linked to tasks)',
     '无后续合并，未进入主分支': 'No further merge; not in main', '暂无孤立分支': 'No orphan branches',
     '内容状态': 'Content', '内容已在 {target}（补丁等价）': 'Content already in {target} (patch-equivalent)',
     '工作区': 'Working tree', '{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）': '{n} uncommitted change(s) (tracked {tracked}, untracked {untracked})',
@@ -1218,6 +1221,52 @@
     box.append(unknown)
     return box
   }
+  // Unpushed-work block for branches ahead of their remote twin: the tasks
+  // that delivered unpushed commits plus the unpushed commits themselves, in
+  // the same visual language as the lonely-branch attribution block.
+  function renderPushDetail(item) {
+    var info = item.pushDetail
+    if (!info) return null
+    var box = make('div', 'bt-attrib bt-push')
+    var tasks = make('div', 'bt-attrib__row bt-attrib__row--tasks')
+    tasks.append(make('span', 'bt-attrib__label', t('未推送任务')))
+    var tasksValue = make('span', 'bt-attrib__value')
+    if (info.linkedTasks.length) {
+      info.linkedTasks.forEach(function (task) {
+        var aria = task.title ? t('打开任务 {id} 详情：{title}', { id: task.id, title: task.title }) : t('打开任务 {id} 详情', { id: task.id })
+        tasksValue.append(detailLink(task.id, task.id, aria, 'bt-task'))
+      })
+    } else {
+      tasksValue.append(make('span', 'bt-attrib__none', t('未推送提交均无关联任务')))
+    }
+    tasks.append(tasksValue)
+    box.append(tasks)
+    var commits = make('div', 'bt-attrib__row bt-attrib__row--unknown')
+    commits.append(make('span', 'bt-attrib__label', t('未推送提交记录')))
+    var commitsValue = make('span', 'bt-attrib__value bt-attrib__value--stack')
+    if (info.unpushedCommits.length) {
+      info.unpushedCommits.forEach(function (commit) {
+        var line = make('span', 'bt-commit')
+        var sha = make('code', 'bt-commit__sha', String(commit.sha).slice(0, 7))
+        sha.title = commit.sha
+        line.append(sha)
+        if (commit.subject) {
+          var subject = make('span', 'bt-commit__subject', commit.subject)
+          subject.title = commit.subject
+          line.append(subject)
+        }
+        line.title = commit.subject ? commit.sha + ' · ' + commit.subject : commit.sha
+        commitsValue.append(line)
+      })
+      var remaining = (info.unpushedCommitCount || info.unpushedCommits.length) - info.unpushedCommits.length
+      if (remaining > 0) commitsValue.append(make('span', 'bt-attrib__none', t('另有 {n} 条未列出', { n: remaining })))
+    } else {
+      commitsValue.append(make('span', 'bt-attrib__none bt-attrib__none--clear', info.uniqueCommitCount > 0 ? t('无（{n} 个未推送提交均已关联任务）', { n: info.uniqueCommitCount }) : t('无')))
+    }
+    commits.append(commitsValue)
+    box.append(commits)
+    return box
+  }
   function renderBranchItem(item) {
     // The default branch is the trunk target; orphan endpoints stay red;
     // normal branches are the ones verified as already merged into the
@@ -1261,6 +1310,8 @@
     }
     card.append(facts)
     if (!normal && !isDefault) card.append(renderBranchAttribution(item))
+    var pushBlock = renderPushDetail(item)
+    if (pushBlock) card.append(pushBlock)
     li.append(card)
     return li
   }
