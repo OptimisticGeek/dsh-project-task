@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 
 import { act, getState } from '../lib/service.js'
 import { normalizeConfig } from '../lib/config.js'
+import { evaluateCloseout } from '../lib/closeout.js'
 import { recordTaskMerged, recordTaskWorktree, worktreeStatus } from '../lib/worktrees.js'
 import { testEnv } from '../test-support/home.mjs'
 
@@ -103,6 +104,15 @@ test('done on a registered unmerged branch is refused until merge is recorded or
     const status = await worktreeStatus(root, CONFIG)
     const entry = status.tasks.find((item) => item.id === id)
     assert.ok(entry && entry.awaitingMerge, 'worktree status surfaces awaitingMerge')
+
+    // R4: closeout surfaces the same obligation from real board data (advisory,
+    // never gates — the task is done; only the branch merge is pending).
+    const closeout = evaluateCloseout((await getState(root, CONFIG)).board)
+    const pending = closeout.awaitingMerge.find((item) => item.id === id)
+    assert.ok(pending, 'closeout lists the awaiting-merge task')
+    assert.equal(pending.owner, 'Tester')
+    assert.equal(pending.due, '2026-12-31')
+    assert.match(closeout.verdict, /awaiting-merge/)
 
     // Recording the real merge afterwards discharges the obligation.
     await writeFile(path.join(wtPath, 'change.txt'), 'delivered\n')
@@ -252,5 +262,17 @@ test('CLI contract: done flags register the wait, text warns, status and show ex
     const status = cli(['worktree', 'status'])
     assert.equal(status.status, 0)
     assert.match(status.stdout, /等待合并/)
+
+    // R4: status and closeout surface the awaiting-merge obligation (advisory).
+    const statusJson = JSON.parse(cli(['status', '--json']).stdout)
+    assert.ok(statusJson.awaitingMerge, 'status JSON surfaces awaitingMerge')
+    assert.equal(statusJson.awaitingMerge.count, 1)
+    assert.match(cli(['status']).stdout, /分支未合并/)
+    const closeoutJson = JSON.parse(cli(['closeout', '--json']).stdout)
+    assert.ok(Array.isArray(closeoutJson.awaitingMerge) && closeoutJson.awaitingMerge.length === 1, 'closeout JSON lists the awaiting-merge task')
+    assert.equal(closeoutJson.awaitingMerge[0].id, id)
+    assert.equal(closeoutJson.awaitingMerge[0].owner, 'Tester')
+    assert.match(closeoutJson.verdict, /awaiting-merge/)
+    assert.match(cli(['closeout']).stdout, /已完成但分支未合并/)
   })
 })

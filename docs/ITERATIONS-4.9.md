@@ -222,3 +222,16 @@
 - **是否新建分支**：**是** —— `20261226-R3-inbox-task-linkage`（用户可见功能+浏览器验证+闭环完整，效果显著；基于当前 HEAD 创建，后续轮次在其上继续）。
 - **验证**：`node --test` 283/283 exit 0；浏览器测试（真实无头 Chromium）验证任务链接渲染与 href；doc-contract 旗标级校验通过（--task 入 schema）。
 - **下一步计划（R4 候选）**：①指令→任务解析口径调研后做 inbox→create-batch 辅助（需先定边界，避免误建）；②提示词 SuperAgent 段落条件化调研（DSH preset 模板能力）；③继续扫描小缺口（如 closeout/status 对 awaiting-merge 的可见性）。
+
+### R4 · awaiting-merge 收口可见性（分支安全网闭合） · 2026-12-26
+
+- **本轮要改进的问题**：T-0316 的 awaiting-merge（任务已完成但登记分支未合并）只在 worktree status 与 done 警告可见；**closeout/status 看不到**——而收口正是「遗忘未合并分支」最高发的时点。分支安全网（T-0316 门禁 + T-0321 审计）差最后一环：收口提醒。调研确认 D7 personOf 已在既往迭代修复，R3 候选中的「指令→任务解析」需先定边界（误建风险）列为后续。
+- **方案对比**：①closeout 增 awaitingMerge  advisory（列表+verdict 提醒+文本分区）+ status 增计数/逾期行——采用，与 bossInbox/branchWarnings 同款「仅提醒不门禁」一致（任务已 done，不阻塞收口）；②awaiting-merge 门禁化（阻塞收口）——否决，违背 T-0316 设计（等待合并是显式登记的合法状态，不应阻塞收口）；③仅 status 不进 closeout——否决，closeout 才是收口时点。
+- **改动内容**：closeout.js `evaluateCloseout` 增 `awaitingMerge`（id/title/branch/owner/due/overdue）+ verdict 提醒 + `formatCloseout` 分区；task.mjs status 增 `awaitingMerge`（count/overdue）JSON + 文本行；均为只读 advisory。
+- **改动前后对比**：
+  - 分支安全网：awaiting-merge 收口不可见 → closeout（JSON 列表+verdict+文本分区，含逾期标记）与 status（count/overdue+文本行）均可见；仍不门禁收口（与 T-0316 一致）。
+  - 测试：283 → **285**（+2 closeout 单元用例；worktree-awaiting-merge 增真实数据→evaluateCloseout 集成断言 + CLI status/closeout 断言）。
+  - 一致性：与 bossInboxUnread/branchWarnings 同款 advisory 模式（提醒不门禁）。
+- **是否新建分支**：**否** —— 小型可观测性改进（advisory 行），按「提升不明显不新建分支」原则留在 `20261226-R3-inbox-task-linkage`；git 提交完整保留本轮成果。
+- **验证**：`node --test` 285/285 exit 0；closeout 单元（逾期/非逾期/无 awaiting-merge 不受影响）+ worktree 集成（真实 awaitingMerge 任务流入 closeout）+ CLI（status/closeout JSON 与文本）全覆盖。
+- **下一步计划（R5 候选）**：①指令→任务解析口径（inbox→create-batch 辅助，需先定「什么是指令可建的任务」边界）；②提示词 SuperAgent 段落条件化调研（DSH preset 模板能力，先读 dsh-doc）；③继续扫描小缺口。
