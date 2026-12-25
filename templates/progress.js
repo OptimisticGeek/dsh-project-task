@@ -141,6 +141,17 @@
     '无后续合并，未进入主分支': 'No further merge; not in main', '暂无孤独分支': 'No lonely branches',
     '内容状态': 'Content', '内容已在 {target}（补丁等价）': 'Content already in {target} (patch-equivalent)',
     '工作区': 'Working tree', '{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）': '{n} uncommitted change(s) (tracked {tracked}, untracked {untracked})',
+    '分支内任务': 'Tasks on branch', '暂无已确认任务': 'No confirmed task yet', '归属待核对': 'Ownership to verify',
+    '未知提交记录': 'Unknown commit records', '另有 {n} 条未列出': '{n} more not listed',
+    '无（{n} 个分支独有提交均已关联任务）': 'None ({n} branch-only commit(s) all linked to tasks)', '无': 'None',
+    '任务归属尚未分析，等待下次 Git 同步': 'Task attribution has not been analyzed yet; wait for the next Git sync',
+    '打开任务 {id} 详情：{title}': 'Open task {id} details: {title}',
+    '版本 {v} 在主分支，不在本分支': 'version {v} is on main, not in this branch',
+    '记录的提交 {v} 不在本分支独有历史中': 'recorded commit {v} is not in this branch-only history',
+    '记录的提交 {v} 在仓库中找不到': 'recorded commit {v} was not found in the repository',
+    '完成版本“{v}”不是可解析的提交 hash': 'completion version "{v}" is not a resolvable commit hash',
+    '提交 {v} 存在于多个仓库，无法判定归属': 'commit {v} exists in multiple repositories; ownership is ambiguous',
+    '多个仓库存在同名分支，无法仅凭分支名判定归属': 'several repositories have this branch name; the recorded branch alone cannot decide ownership',
     '逐个分支查看合并去向：主分支、其他分支或尚未合并': 'Check each branch\'s merge destination: main, another branch, or not merged yet',
     '未合并分支优先显示，附最新提交与核验时间': 'Unmerged branches first, with latest commit and verification time',
     '分支合并风险': 'Branch merge risks', '只列未合并与待核验分支': 'Only unmerged and unverified branches are listed',
@@ -1109,6 +1120,78 @@
     fact.append(val)
     return fact
   }
+  function pendingReasonText(task) {
+    var version = task.version || '—'
+    switch (task.reason) {
+      case 'already_in_main': return t('版本 {v} 在主分支，不在本分支', { v: version })
+      case 'commit_not_found': return t('记录的提交 {v} 在仓库中找不到', { v: version })
+      case 'no_commit_hash': return t('完成版本“{v}”不是可解析的提交 hash', { v: version })
+      case 'ambiguous_repository': return t('提交 {v} 存在于多个仓库，无法判定归属', { v: version })
+      case 'ambiguous_branch': return t('多个仓库存在同名分支，无法仅凭分支名判定归属')
+      default: return t('记录的提交 {v} 不在本分支独有历史中', { v: version })
+    }
+  }
+  function renderBranchAttribution(item) {
+    var box = make('div', 'bt-attrib')
+    var info = item.attribution
+    if (!info) {
+      box.append(make('div', 'bt-attrib__waiting', t('任务归属尚未分析，等待下次 Git 同步')))
+      return box
+    }
+    var linked = make('div', 'bt-attrib__row bt-attrib__row--tasks')
+    linked.append(make('span', 'bt-attrib__label', t('分支内任务')))
+    var linkedValue = make('span', 'bt-attrib__value')
+    if (info.linkedTasks.length) {
+      info.linkedTasks.forEach(function (task) {
+        var aria = task.title ? t('打开任务 {id} 详情：{title}', { id: task.id, title: task.title }) : t('打开任务 {id} 详情', { id: task.id })
+        linkedValue.append(detailLink(task.id, task.id, aria, 'bt-task'))
+      })
+    } else {
+      linkedValue.append(make('span', 'bt-attrib__none', t('暂无已确认任务')))
+    }
+    linked.append(linkedValue)
+    box.append(linked)
+    if (info.pendingTasks.length) {
+      var pending = make('div', 'bt-attrib__row bt-attrib__row--pending')
+      pending.append(make('span', 'bt-attrib__label', t('归属待核对')))
+      var pendingValue = make('span', 'bt-attrib__value')
+      info.pendingTasks.forEach(function (task) {
+        var entry = make('span', 'bt-pending')
+        var aria = task.title ? t('打开任务 {id} 详情：{title}', { id: task.id, title: task.title }) : t('打开任务 {id} 详情', { id: task.id })
+        var link = detailLink(task.id, task.id, aria, 'bt-task bt-task--pending')
+        if (task.title) link.title = aria
+        entry.append(link, make('span', 'bt-pending__why', pendingReasonText(task)))
+        pendingValue.append(entry)
+      })
+      pending.append(pendingValue)
+      box.append(pending)
+    }
+    var unknown = make('div', 'bt-attrib__row bt-attrib__row--unknown')
+    unknown.append(make('span', 'bt-attrib__label', t('未知提交记录')))
+    var unknownValue = make('span', 'bt-attrib__value bt-attrib__value--stack')
+    if (info.unattributedCommits.length) {
+      info.unattributedCommits.forEach(function (commit) {
+        var line = make('span', 'bt-commit')
+        var sha = make('code', 'bt-commit__sha', String(commit.sha).slice(0, 7))
+        sha.title = commit.sha
+        line.append(sha)
+        if (commit.subject) {
+          var subject = make('span', 'bt-commit__subject', commit.subject)
+          subject.title = commit.subject
+          line.append(subject)
+        }
+        line.title = commit.subject ? commit.sha + ' · ' + commit.subject : commit.sha
+        unknownValue.append(line)
+      })
+      var remaining = (info.unattributedCommitCount || info.unattributedCommits.length) - info.unattributedCommits.length
+      if (remaining > 0) unknownValue.append(make('span', 'bt-attrib__none', t('另有 {n} 条未列出', { n: remaining })))
+    } else {
+      unknownValue.append(make('span', 'bt-attrib__none bt-attrib__none--clear', info.uniqueCommitCount > 0 ? t('无（{n} 个分支独有提交均已关联任务）', { n: info.uniqueCommitCount }) : t('无')))
+    }
+    unknown.append(unknownValue)
+    box.append(unknown)
+    return box
+  }
   function renderBranchItem(item) {
     // The panel only renders lonely endpoints; older status classes remain in
     // the API for other consumers but are not mixed into this timeline.
@@ -1148,6 +1231,7 @@
       facts.append(branchFact(t('工作区'), t('{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）', { n: item.dirty.total, tracked: item.dirty.tracked, untracked: item.dirty.untracked }), 'bt-fact--dirty'))
     }
     card.append(facts)
+    card.append(renderBranchAttribution(item))
     li.append(card)
     return li
   }

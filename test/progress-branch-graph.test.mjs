@@ -25,7 +25,14 @@ test('progress projection exposes repository branches as subjects with merge des
       { name: 'main', isDefault: true, state: 'default', tip: sha('a'), tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: ['feature/local-only', 'feature/merged'] },
       { name: 'feature/merged', state: 'merged', tip: sha('b'), tipAt: new Date(now - 500000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [{ name: 'main', kind: 'default' }, { name: 'origin/main', kind: 'remote' }], contains: [] },
       { name: 'feature/local-only', state: 'local_only', tip: sha('c'), tipAt: new Date(now - 400000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [{ name: 'main', kind: 'default' }], contains: [] },
-      { name: 'feature/integration', state: 'unmerged', tip: sha('d'), tipAt: new Date(now - 300000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [], contains: ['feature/topic'] },
+      { name: 'feature/integration', state: 'unmerged', tip: sha('d'), tipAt: new Date(now - 300000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [], contains: ['feature/topic'], attribution: {
+        linkedTasks: [{ id: 'T-0101', title: 'carried delivery', commit: sha('d') }, { id: 'T-0102', title: 'same commit second task', commit: sha('d') }],
+        pendingTasks: [{ id: 'T-0103', title: 'recorded another version', version: 'v9', commit: sha('a'), reason: 'already_in_main' }, { id: 'T-bad', title: '', version: null, commit: '/tmp/leak', reason: 'invented' }],
+        unattributedCommits: [{ sha: sha('e'), subject: 'no task recorded this' }, { sha: 'not-a-sha', subject: 'dropped' }],
+        unattributedCommitCount: 3,
+        uniqueCommitCount: 4,
+        truncated: true,
+      } },
       { name: 'feature/topic', state: 'merged_elsewhere', tip: sha('e'), tipAt: new Date(now - 200000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [{ name: 'feature/integration', kind: 'branch' }], contains: [] },
       { name: 'feature/unmerged', state: 'unmerged', tip: sha('f'), tipAt: new Date(now - 100000).toISOString(), active: true, local: false, remoteTracked: true, remote: true, mergedInto: [], contains: [], patchEquivalent: true, patchEquivalentIn: 'origin/main', dirty: { tracked: 2, untracked: 1, total: 3 } },
       { name: 'feature/unverified', state: 'unknown', tip: sha('1'), tipAt: iso, active: false, local: true, remoteTracked: false, remote: false, mergedInto: [], contains: [] },
@@ -59,6 +66,19 @@ test('progress projection exposes repository branches as subjects with merge des
     assert.deepEqual(byName['feature/unmerged'].dirty, { tracked: 2, untracked: 1, total: 3 })
     assert.equal(byName['feature/integration'].patchEquivalent, false)
     assert.equal(byName['feature/integration'].dirty, null)
+    assert.deepEqual(byName['feature/integration'].attribution.linkedTasks, [
+      { id: 'T-0101', title: 'carried delivery', commit: sha('d') },
+      { id: 'T-0102', title: 'same commit second task', commit: sha('d') },
+    ], 'linked tasks are projected with their delivery commit')
+    assert.deepEqual(byName['feature/integration'].attribution.pendingTasks, [
+      { id: 'T-0103', title: 'recorded another version', version: 'v9', commit: sha('a'), reason: 'already_in_main' },
+      { id: 'T-bad', title: '', version: null, commit: null, reason: 'not_in_branch' },
+    ], 'pending attribution keeps only known reasons and full commit hashes')
+    assert.deepEqual(byName['feature/integration'].attribution.unattributedCommits, [{ sha: sha('e'), subject: 'no task recorded this' }])
+    assert.equal(byName['feature/integration'].attribution.unattributedCommitCount, 3)
+    assert.equal(byName['feature/integration'].attribution.uniqueCommitCount, 4)
+    assert.equal(byName['feature/integration'].attribution.truncated, true)
+    assert.equal(byName['feature/unmerged'].attribution, null, 'old snapshots without attribution stay explicitly not analyzed')
     assert.equal(byName['feature/unmerged'].scope, 'remote')
     assert.equal(byName['feature/unmerged'].tip, sha('f'))
     assert.deepEqual(byName['feature/integration'].contains, ['feature/topic'])
@@ -83,6 +103,7 @@ test('progress projection exposes repository branches as subjects with merge des
     assert.equal(legacy.items[0].name, 'legacy/old')
     assert.equal(legacy.items[0].state, 'unknown')
     assert.equal(legacy.items[0].lonely, false)
+    assert.equal(legacy.items[0].attribution, null)
     assert.deepEqual(legacy.items[0].mergedInto, [])
     assert.equal(legacy.items[0].tip, sha('9'))
   } finally {

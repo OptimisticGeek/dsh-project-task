@@ -8,7 +8,7 @@ import { readGitRepoState } from '../lib/database.js'
 import { discoverWorkspaceRepositories } from '../lib/git.js'
 import { syncGitDelivery } from '../lib/git-monitor.js'
 import { buildProgressView } from '../lib/progress-data.js'
-import { cleanupWorld, initProject, makeWorld } from '../test-support/detail-helpers.mjs'
+import { cleanupWorld, initProject, makeWorld, runCli } from '../test-support/detail-helpers.mjs'
 
 const HAS_GIT = spawnSync('git', ['--version'], { windowsHide: true }).status === 0
 const CONFIG = normalizeConfig({ version: { auto: false, require: false }, git: {}, reclaim: { enabled: false } })
@@ -54,6 +54,7 @@ test('non-git workspace root scans nested repositories independently, projects p
     mergeNoFf(api, 'feature/api-merged', 'merge api feature')
     git(api, ['checkout', '--quiet', '-b', 'feature/api-open'])
     commit(api, 'api open work')
+    const apiOpenCommit = git(api, ['rev-parse', 'HEAD'])
     git(api, ['checkout', '--quiet', 'main'])
 
     // worker: configured non-"origin" remote. worker-merged reaches
@@ -82,7 +83,23 @@ test('non-git workspace root scans nested repositories independently, projects p
     const workerSide = path.join(root, 'worker-side')
     git(worker, ['worktree', 'add', '--quiet', '-b', 'feature/worker-side', workerSide, 'main'])
     commit(workerSide, 'work in linked worktree')
+    const workerSideCommit = git(workerSide, ['rev-parse', 'HEAD'])
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    const cli = (cwd, args, label) => {
+      const result = runCli(world, cwd, [...args, '--by', 'tester', '--json'])
+      assert.equal(result.status, 0, `${label}: ${result.stderr || result.stdout}`)
+      return JSON.parse(result.stdout)
+    }
+    const completedOn = (cwd, title, version) => {
+      const id = cli(root, ['create', '--title', title], `create ${title}`).task.id
+      cli(root, ['start', id], `start ${id}`)
+      cli(cwd, ['done', id, '--version', version, '--evidence', `${title} 已验证`], `done ${id}`)
+      return id
+    }
+    // A delivery explicitly recorded against api's lonely tip.
+    const apiTask = completedOn(api, 'api delivered work item', apiOpenCommit.slice(0, 7))
+    // A delivery on a branch checked out in worker's linked worktree.
+    const workerTask = completedOn(workerSide, 'worker side delivered item', workerSideCommit.slice(0, 7))
 
     const discovered = discoverWorkspaceRepositories(root)
     assert.deepEqual(discovered.map((item) => item.name), ['api', 'worker'])
@@ -129,6 +146,17 @@ test('non-git workspace root scans nested repositories independently, projects p
     assert.equal(workerByName['feature/integration'].lonely, true, 'integration contains topic but is still an unmerged terminal endpoint')
     assert.equal(workerByName['feature/topic'].lonely, false)
     assert.equal(workerByName['feature/worker-merged'].lonely, false)
+    assert.deepEqual(apiByName['feature/api-open'].attribution.linkedTasks, [{ id: apiTask, title: 'api delivered work item', commit: apiOpenCommit }], 'a task delivery hash is attributed only to the repository containing the commit')
+    assert.deepEqual(apiByName['feature/api-open'].attribution.pendingTasks, [])
+    assert.deepEqual(apiByName['feature/api-open'].attribution.unattributedCommits, [])
+    assert.equal(apiByName['feature/api-open'].attribution.uniqueCommitCount, 1)
+    assert.deepEqual(workerByName['feature/worker-side'].attribution.linkedTasks, [{ id: workerTask, title: 'worker side delivered item', commit: workerSideCommit }], 'the linked worktree branch resolves attribution inside its primary repository')
+    assert.equal(workerByName['feature/worker-side'].attribution.unattributedCommitCount, 0)
+    const integrationAttribution = workerByName['feature/integration'].attribution
+    assert.deepEqual(integrationAttribution.linkedTasks, [], 'tasks from another repository never attach to this branch')
+    assert.equal(integrationAttribution.unattributedCommitCount, 3, 'integration work, topic work and their merge commit have no matching task delivery record')
+    assert.deepEqual(integrationAttribution.unattributedCommits.map((item) => item.subject).sort(), ['integration work', 'merge topic into integration', 'topic work'].sort())
+    assert.equal(JSON.stringify(stored.branches).includes(world.base.replace(/\\/g, '\\\\')), false, 'attribution never stores worktree or temporary host paths')
 
     // Read-only progress projection groups branches by nested repository.
     const view = await buildProgressView(root, CONFIG, { projectId: 'prj_workspace_graph', reclaim: { enabled: false } })
@@ -150,6 +178,10 @@ test('non-git workspace root scans nested repositories independently, projects p
     assert.deepEqual(workerPanel.items.slice(0, 2).map((item) => item.name).sort(), ['feature/integration', 'feature/worker-side'], 'both unmerged branches are listed; ties in commit time fall back to branch name')
     assert.deepEqual(workerPanel.items.slice(2).map((item) => item.name), ['feature/topic', 'feature/worker-merged'])
     assert.equal(workerPanel.items.find((item) => item.name === 'feature/topic').mergedInto[0].name, 'feature/integration')
+    const apiOpenView = apiPanel.items.find((item) => item.name === 'feature/api-open')
+    assert.deepEqual(apiOpenView.attribution.linkedTasks.map((task) => task.id), [apiTask], 'progress API projects linked task IDs for the card without running git')
+    assert.deepEqual(apiOpenView.attribution.pendingTasks, [])
+    assert.equal(workerPanel.items.find((item) => item.name === 'feature/integration').attribution.unattributedCommits.length, 3)
     assert.equal(JSON.stringify(view).includes(root.replace(/\\/g, '\\\\')), false, 'API never leaks workspace or nested host paths')
 
     // A fetch failure in one nested repo keeps that repo's previous branches,

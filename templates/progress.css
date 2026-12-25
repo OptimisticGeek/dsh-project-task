@@ -356,6 +356,25 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-fact--code .bt-fact__value { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 650; }
 .bt-fact--contains .bt-fact__value { color: var(--text); font-weight: 650; }
 .bt-fact--checked .bt-fact__value { color: var(--muted); font-weight: 550; }
+/* Attribution separates what is known about tasks from what is not: linked
+   tasks are concrete links, pending ownership is amber, and commits without a
+   task record stay visible as a compact list instead of disappearing. */
+.bt-attrib { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin-top: 6px; padding-top: 5px; border-top: 1px dashed color-mix(in srgb, var(--red) 24%, var(--line)); }
+.bt-attrib__row { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 2px 7px; min-width: 0; font-size: var(--type-xs); line-height: 1.5; }
+.bt-attrib__label { color: var(--muted); white-space: nowrap; }
+.bt-attrib__value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 4px; min-width: 0; }
+.bt-attrib__value--stack { flex-direction: column; align-items: stretch; gap: 1px; }
+.bt-attrib__none { color: var(--muted); font-weight: 550; overflow-wrap: anywhere; }
+.bt-attrib__none--clear { color: var(--text); font-weight: 650; }
+.bt-attrib__waiting { color: var(--muted); font-size: var(--type-xs); line-height: 1.45; }
+.bt-task { display: inline-flex; align-items: center; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: 4px; background: var(--surface); color: var(--accent); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--type-xs); font-weight: 650; line-height: 1.55; text-decoration: none; white-space: nowrap; }
+.bt-task:hover { text-decoration: underline; }
+.bt-task--pending { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 34%, var(--line)); background: color-mix(in srgb, var(--amber-soft) 55%, var(--surface)); }
+.bt-pending { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 1px 5px; max-width: 100%; min-width: 0; margin-right: 4px; }
+.bt-pending__why { color: var(--amber); font-weight: 650; overflow-wrap: anywhere; }
+.bt-commit { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.bt-commit__sha { flex: none; color: var(--amber); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 700; }
+.bt-commit__subject { min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bt-resolved { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--green) 28%, var(--line)); border-radius: var(--radius-pill); background: var(--green-soft); color: var(--green); font-size: var(--type-xs); line-height: 1.55; font-weight: 650; }
 .bt-resolved__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 

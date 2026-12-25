@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { readGitRepoState } from '../lib/database.js'
 import { syncGitDelivery } from '../lib/git-monitor.js'
-import { cleanupWorld, initProject, makeWorld } from '../test-support/detail-helpers.mjs'
+import { cleanupWorld, initProject, makeWorld, runCli } from '../test-support/detail-helpers.mjs'
 
 const HAS_GIT = spawnSync('git', ['--version'], { windowsHide: true }).status === 0
 
@@ -242,6 +242,74 @@ test('branch snapshots distinguish patch-equivalent (cherry-picked) content and 
     assert.deepEqual(pending.dirty, { tracked: 0, untracked: 0, total: 0 }, 'a clean checked-out branch reports zero changes')
     assert.equal(JSON.stringify(repo).includes('dirty-worktree'), false, 'worktree paths never enter the snapshot')
     assert.equal(JSON.stringify(repo).includes(world.base.replace(/\\/g, '\\\\')), false)
+  } finally {
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})
+
+test('lonely branch snapshots attribute explicit task delivery commits, list shared commit tasks, and expose pending or unattributed records without guessing from prose', { skip: !HAS_GIT }, async () => {
+  const world = await makeWorld()
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'git-attribution-fixture')
+    git(root, ['init', '--quiet', '--initial-branch=main'])
+    git(root, ['config', 'user.email', 'attribution@example.com'])
+    git(root, ['config', 'user.name', 'Attribution Test'])
+    commit(root, 'base on main')
+    const baseCommit = git(root, ['rev-parse', 'HEAD'])
+    git(root, ['checkout', '--quiet', '-b', 'feature/delivery'])
+    commit(root, 'known delivery work')
+    const deliveredCommit = git(root, ['rev-parse', 'HEAD'])
+    commit(root, 'unexplained follow-up')
+    const unexplainedCommit = git(root, ['rev-parse', 'HEAD'])
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    const cli = (cwd, args, label) => {
+      const result = runCli(world, cwd, [...args, '--by', 'tester', '--json'])
+      assert.equal(result.status, 0, `${label}: ${result.stderr || result.stdout}`)
+      return JSON.parse(result.stdout)
+    }
+    const completedOnBranch = (title, version) => {
+      const id = cli(root, ['create', '--title', title], `create ${title}`).task.id
+      cli(root, ['start', id], `start ${id}`)
+      cli(root, ['done', id, '--version', version, '--evidence', `${title} 已验证`], `done ${id}`)
+      return id
+    }
+    // Two tasks explicitly point at the same commit in this branch.
+    const first = completedOnBranch('delivered work item', deliveredCommit.slice(0, 7))
+    const second = completedOnBranch('second item on the same delivery commit', deliveredCommit.slice(0, 8))
+    // Completed while checked out on the branch, but records a mainline commit.
+    const recordedOnMain = completedOnBranch('completion whose recorded version is on main', baseCommit.slice(0, 8))
+    // Completed while checked out on the branch with only a human version label.
+    const manual = completedOnBranch('completion with only a human version label', 'v1.2.3')
+    git(root, ['checkout', '--quiet', 'main'])
+    // A completion on main is not specific to the feature branch.
+    completedOnBranch('mainline task outside the feature history', baseCommit.slice(0, 7))
+
+    const synced = await syncGitDelivery(root, { git: {} }, { fetch: false, nowMs: Date.now() })
+    assert.equal(synced.ok, true, JSON.stringify(synced))
+    const stored = readGitRepoState(root)
+    const entry = stored.branches.find((branch) => branch.name === 'feature/delivery')
+    assert.equal(entry.lonely, true)
+    assert.ok(entry.attribution, 'every successful lonely scan carries an attribution record')
+    assert.deepEqual(entry.attribution.linkedTasks, [
+      { id: first, title: 'delivered work item', commit: deliveredCommit },
+      { id: second, title: 'second item on the same delivery commit', commit: deliveredCommit },
+    ], 'all tasks explicitly delivering the carried commit are listed; a task outside the branch is not')
+    assert.deepEqual(entry.attribution.pendingTasks.map((task) => [task.id, task.reason, task.commit]), [
+      [recordedOnMain, 'already_in_main', baseCommit],
+      [manual, 'no_commit_hash', null],
+    ], 'branch-recorded completions that cannot be confirmed as branch-delivered commits are pending with a concrete reason')
+    assert.equal(entry.attribution.pendingTasks[1].version, 'v1.2.3')
+    assert.deepEqual(entry.attribution.unattributedCommits, [{ sha: unexplainedCommit, subject: 'unexplained follow-up' }], 'a commit with no matching task delivery hash is listed by hash and subject')
+    assert.equal(entry.attribution.unattributedCommitCount, 1)
+    assert.equal(entry.attribution.uniqueCommitCount, 2)
+    assert.equal(entry.attribution.truncated, false)
+    assert.equal(stored.branches.find((branch) => branch.isDefault).attribution, undefined, 'the default branch is not annotated as a lonely subject')
+    const frozen = JSON.stringify(stored.branches)
+    assert.equal(frozen.includes('base on main'), false, 'commit subjects are reported, never worktree paths or unrelated history dumps')
+    assert.equal(frozen.includes(world.base.replace(/\\/g, '\\\\')), false)
   } finally {
     if (previousDb === undefined) delete process.env.PTASK_DB_PATH
     else process.env.PTASK_DB_PATH = previousDb

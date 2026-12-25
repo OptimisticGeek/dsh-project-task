@@ -40,10 +40,24 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     // lonely endpoints may reach the DOM.
     const branches = [
       { name: 'main', isDefault: true, state: 'default', lonely: false, tip: sha('a'), tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: ['feature/local-wip', 'feature/merged', 'feature/shipped'] },
-      branch('feature/t-0288-delete-route', 'unmerged', sha('6'), at(100000), { lonely: true, patchEquivalent: true, patchEquivalentIn: 'origin/main' }),
-      branch('feature/t-0326-ssh-keys', 'unmerged', sha('3'), at(200000), { lonely: true, dirty: { tracked: 0, untracked: 0, total: 0 } }),
+      branch('feature/t-0288-delete-route', 'unmerged', sha('6'), at(100000), {
+        lonely: true, patchEquivalent: true, patchEquivalentIn: 'origin/main',
+        attribution: {
+          linkedTasks: [{ id: 'T-0101', title: '集成菜单交付', commit: sha('6') }, { id: 'T-0102', title: '同一交付提交上的第二项任务', commit: sha('6') }],
+          pendingTasks: [{ id: 'T-0104', title: '记录版本在主分支的完成项', version: '3d5192b', commit: sha('a'), reason: 'already_in_main' }, { id: 'T-0105', title: '仅有人工版本的完成项', version: 'v-manual', commit: null, reason: 'no_commit_hash' }],
+          unattributedCommits: [{ sha: sha('8'), subject: 'follow-up commit without a task record' }, { sha: sha('7'), subject: '旧提交：未记录对应任务' }],
+          unattributedCommitCount: 2, uniqueCommitCount: 3, truncated: false,
+        },
+      }),
+      branch('feature/t-0326-ssh-keys', 'unmerged', sha('3'), at(200000), {
+        lonely: true, dirty: { tracked: 0, untracked: 0, total: 0 },
+        attribution: { linkedTasks: [], pendingTasks: [], unattributedCommits: [{ sha: sha('9'), subject: 'clean branch commit with no recorded task' }], unattributedCommitCount: 1, uniqueCommitCount: 1, truncated: false },
+      }),
       branch('feature/training-llm-mock-ui', 'unmerged', sha('0'), at(300000), { lonely: true }),
-      branch('feature/integration', 'unmerged', sha('1'), at(400000), { lonely: true, contains: ['feature/closed-child'], dirty: { tracked: 2, untracked: 1, total: 3 } }),
+      branch('feature/integration', 'unmerged', sha('1'), at(400000), {
+        lonely: true, contains: ['feature/closed-child'], dirty: { tracked: 2, untracked: 1, total: 3 },
+        attribution: { linkedTasks: [{ id: 'T-0107', title: '集成分支交付项', commit: sha('1') }], pendingTasks: [], unattributedCommits: [], unattributedCommitCount: 0, uniqueCommitCount: 2, truncated: false },
+      }),
       branch('feature/long-lived-experiment', 'unmerged', sha('4'), at(500000), { lonely: true }),
       branch('feature/closed-child', 'merged_elsewhere', sha('e'), at(150000), { mergedInto: [{ name: 'feature/integration', kind: 'branch' }] }),
       branch('feature/local-wip', 'local_only', sha('c'), at(600000), { mergedInto: [{ name: 'main', kind: 'default' }] }),
@@ -96,6 +110,16 @@ test('real browser: branch status shows only lonely terminal branches, marked se
           timeTitle: item.querySelector('.bt-when')?.getAttribute('title') || '',
           hasLink: Boolean(item.querySelector('a')),
           facts: [...item.querySelectorAll('.bt-fact')].map((fact) => (fact.querySelector('.bt-fact__label')?.textContent || '') + ' ' + (fact.querySelector('.bt-fact__value')?.textContent || '')).map((text) => text.trim()),
+          attribution: {
+            labels: [...item.querySelectorAll('.bt-attrib__label')].map((label) => label.textContent),
+            links: [...item.querySelectorAll('.bt-attrib__row--tasks a.bt-task')].map((link) => ({ text: link.textContent, href: link.getAttribute('href') || '', target: link.target, title: link.title, cls: link.className })),
+            pendingLinks: [...item.querySelectorAll('.bt-attrib__row--pending a.bt-task')].map((link) => ({ text: link.textContent, href: link.getAttribute('href') || '', target: link.target, title: link.title, cls: link.className })),
+            pending: [...item.querySelectorAll('.bt-pending')].map((entry) => ({ id: entry.querySelector('a')?.textContent || '', why: entry.querySelector('.bt-pending__why')?.textContent || '' })),
+            commits: [...item.querySelectorAll('.bt-commit')].map((line) => ({ sha: line.querySelector('.bt-commit__sha')?.textContent || '', shaTitle: line.querySelector('.bt-commit__sha')?.title || '', subject: line.querySelector('.bt-commit__subject')?.textContent || '', title: line.title })),
+            notes: [...item.querySelectorAll('.bt-attrib__none')].map((note) => note.textContent),
+            waiting: item.querySelector('.bt-attrib__waiting')?.textContent || '',
+            text: item.querySelector('.bt-attrib')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+          },
           factLayouts: Object.fromEntries([...item.querySelectorAll('.bt-fact')].map((fact) => {
             const label = fact.querySelector('.bt-fact__label')
             const value = fact.querySelector('.bt-fact__value')
@@ -176,7 +200,7 @@ test('real browser: branch status shows only lonely terminal branches, marked se
       assert.equal(item.badgeClass, 'bt-badge bt-badge--lonely')
       assert.match(item.cls, /bt-item--lonely/)
       assert.equal(item.branchColor, item.badgeColor, 'branch name uses the lonely semantic colour')
-      assert.equal(item.hasLink, false)
+      assert.equal(item.hasLink, ['feature/t-0288-delete-route', 'feature/integration'].includes(item.name), 'only cards with confirmed or pending task links contain anchors')
       assert.ok(item.facts.includes('合并去向 无后续合并，未进入主分支'), `${item.name} explains why it is lonely`)
       assert.match(item.timeTitle, /^最新提交于 \d{4}-\d{2}-\d{2}/)
       assert.equal(item.facts.some((fact) => fact.startsWith('最新提交 ')), true)
@@ -201,6 +225,34 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     assert.equal(byName['feature/training-llm-mock-ui'].facts.some((fact) => fact.startsWith('内容状态 ')), false)
     assert.ok(byName['feature/integration'].facts.includes('已并入的分支 feature/closed-child'), 'a lonely terminal still lists older branches already merged into it')
     assert.equal(byName['feature/integration'].facts.some((fact) => fact === '已并入的分支 feature/training-llm-mock-ui'), false)
+    const delivered = byName['feature/t-0288-delete-route'].attribution
+    assert.deepEqual(delivered.labels, ['分支内任务', '归属待核对', '未知提交记录'], 'each lonely card separates confirmed tasks, pending ownership and unknown commit records')
+    assert.deepEqual(delivered.links.map((link) => link.text), ['T-0101', 'T-0102'], 'every task explicitly delivering the carried commit is listed, including several tasks on one commit')
+    assert.ok(delivered.links.every((link) => link.href.startsWith('/detail?') && link.href.endsWith('#T-0101') === (link.text === 'T-0101') && link.target === '_blank'), 'task chips open that task detail rather than acting as inert labels')
+    assert.match(delivered.links[0].title, /^打开任务 T-0101 详情：集成菜单交付$/)
+    assert.deepEqual(delivered.pending.map((entry) => [entry.id, entry.why]), [
+      ['T-0104', '版本 3d5192b 在主分支，不在本分支'],
+      ['T-0105', '完成版本“v-manual”不是可解析的提交 hash'],
+    ], 'branch-recorded completions whose recorded hash does not confirm branch delivery are shown with the concrete reason')
+    assert.deepEqual(delivered.pendingLinks.map((link) => [link.text, link.href.startsWith('/detail?') && link.href.endsWith('#' + link.text), link.cls]), [
+      ['T-0104', true, 'bt-task bt-task--pending'],
+      ['T-0105', true, 'bt-task bt-task--pending'],
+    ], 'pending tasks link to their detail and use a distinct amber chip style')
+    assert.deepEqual(delivered.commits, [
+      { sha: '8888888', shaTitle: sha('8'), subject: 'follow-up commit without a task record', title: `${sha('8')} · follow-up commit without a task record` },
+      { sha: '7777777', shaTitle: sha('7'), subject: '旧提交：未记录对应任务', title: `${sha('7')} · 旧提交：未记录对应任务` },
+    ], 'unknown commits list short hashes and subjects with full values on hover')
+    assert.equal(delivered.text.includes('集成菜单交付'), false, 'only task IDs are shown on the branch card; task titles stay in link titles')
+    const clean = byName['feature/t-0326-ssh-keys'].attribution
+    assert.deepEqual(clean.labels, ['分支内任务', '未知提交记录'], 'no pending row is rendered when nothing needs ownership verification')
+    assert.deepEqual(clean.links, [])
+    assert.deepEqual(clean.notes, ['暂无已确认任务'], 'an empty confirmed list says so explicitly rather than looking analyzed-but-blank')
+    assert.deepEqual(clean.commits.map((line) => [line.sha, line.subject]), [['9999999', 'clean branch commit with no recorded task']])
+    const integrated = byName['feature/integration'].attribution
+    assert.deepEqual(integrated.links.map((link) => link.text), ['T-0107'])
+    assert.deepEqual(integrated.commits, [])
+    assert.deepEqual(integrated.notes, ['无（2 个分支独有提交均已关联任务）'], 'zero unknown commits is stated explicitly')
+    assert.equal(byName['feature/long-lived-experiment'].attribution.waiting, '任务归属尚未分析，等待下次 Git 同步', 'snapshots written before attribution existed do not claim there are no tasks')
     assert.equal(view.timelineText.includes('任务流水线'), false, 'completed tasks are not branch subjects')
     for (const name of hidden) {
       assert.equal(view.items.some((item) => item.name === name), false, `${name} is hidden from branch status`)
@@ -294,7 +346,11 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     assert.ok(geometry.items.every((item) => item.marker.x < item.card.left))
     assert.ok(geometry.items.every((item) => item.card.width >= 280))
     assert.equal(view.overflow, 0, '390px never overflows horizontally')
-    assert.equal(view.items.some((item) => item.hasLink), false)
+    assert.deepEqual(view.items.filter((item) => item.hasLink).map((item) => item.name).sort(), ['feature/integration', 'feature/t-0288-delete-route'], 'task links remain available on narrow screens only on cards that have them')
+    const mobileDelivered = view.items.find((item) => item.name === 'feature/t-0288-delete-route').attribution
+    assert.equal(mobileDelivered.links.length, 2)
+    assert.equal(mobileDelivered.pendingLinks.length, 2)
+    assert.equal(mobileDelivered.commits.length, 2)
 
     // 5. When no lonely branch exists, hidden merged/local/unknown branches do
     //    not leak into the panel: it states that there are no lonely branches.
