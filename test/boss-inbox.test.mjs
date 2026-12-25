@@ -253,3 +253,38 @@ test('R6: next/continue surface unread boss instructions as an advisory (never g
     assert.equal(json(root, ['next']).data.bossInboxUnread, 0)
   })
 })
+
+test('R9: suggest surfaces unread boss instructions as an advisory (never gating the recommendation)', async () => {
+  await withRoot(async (root) => {
+    assert.equal(run(root, ['init']).status, 0)
+    await writeInbox(root, '- 加急：检查导出功能')
+
+    // No ready task yet: the unread-instruction advisory is the actionable signal.
+    const empty = run(root, ['suggest'])
+    assert.equal(empty.status, 0, empty.stderr)
+    assert.match(empty.stdout, /当前没有就绪任务/)
+    assert.match(empty.stdout, /老板指令 1 条未读/)
+
+    // With a ready task: recommendation + advisory (top priority, surfaced first).
+    assert.equal(json(root, ['create', '--title', '待开工任务']).status, 0)
+    const suggested = run(root, ['suggest'])
+    assert.equal(suggested.status, 0, suggested.stderr)
+    assert.match(suggested.stdout, /建议开工/)
+    assert.match(suggested.stdout, /老板指令 1 条未读/)
+    assert.match(suggested.stdout, /最高优先级/)
+
+    // JSON carries the unread count alongside the recommendation.
+    const suggestedJson = json(root, ['suggest'])
+    assert.equal(suggestedJson.status, 0, suggestedJson.stderr)
+    assert.equal(suggestedJson.data.bossInboxUnread, 1)
+    assert.ok(suggestedJson.data.task, 'the recommendation itself is still present')
+
+    // Acking the instruction clears the advisory; the recommendation remains.
+    assert.equal(run(root, ['inbox', 'ack', '--all']).status, 0)
+    const clean = run(root, ['suggest'])
+    assert.equal(clean.status, 0, clean.stderr)
+    assert.match(clean.stdout, /建议开工/)
+    assert.doesNotMatch(clean.stdout, /老板指令/)
+    assert.equal(json(root, ['suggest']).data.bossInboxUnread, 0)
+  })
+})

@@ -290,3 +290,16 @@
 - **是否新建分支**：**是** —— 用户可见的老板通道 UX/正确性改进（依 R1/R3 先例），`20261226-R8-inbox-unread-priority`。
 - **验证**：`node --test` 287/287 exit 0；浏览器测试（真实无头 Chromium）phase2（未读置顶 + 任务链接）+ phase3（>5 条旧未读可见）通过；详情服务重启（核对 node.exe → 17940，health 200）+ daemon restart（88448）后生产同步。
 - **下一步计划（R9 候选）**：①任务详情页双向联动（指令↔任务，中风险，先评估）；②指令→任务解析口径（需先定边界，避免误建）；③SuperAgent 条件化（待用户 DSH 方向，规则 7）。
+
+### R9 · suggest 补齐老板指令 advisory（决策点提示面收尾） · 2026-12-26
+
+- **本轮要改进的问题**：先评估 R8 留下的两个候选并各给理由——任务详情页双向联动：老板在进度页已见「指令→任务」链接（R3/R8），点入任务详情并不需要「这来自哪条指令」（他自己写的），task→instruction 方向价值低、且要在 ~2000 行用户可见模板上冒险 → 放弃；`recommend` 引擎本身完整（priority→createdAt→id 排序 + 理由 + 备选，无逻辑缺口）。查出一致性缺口：`suggest`（只读「建议开工」决策点，next 理由文本引用它）不感知老板通道——R6 给 next/continue 加了 advisory，suggest 同属「我该做什么」决策点，缺失它会破坏「最高优先级通道在每个决策点可见」的保证。
+- **方案对比**：①给 suggest case 加 R6 同款 advisory（JSON `bossInboxUnread` + 文本提醒行，覆盖「有推荐任务」「无就绪任务」两分支，advisory 不门禁推荐）——采用，补全一致性；②让 recommend 排序真正纳入老板通道（如把指令关联任务排前）——否决，老板通道是 advisory 不门禁、指令非任务，会破坏任务排序语义；③不改——否决，决策点缺口仍在。
+- **改动内容**：lib/cli/task.mjs `suggest` case 增老板通道 advisory（listInbox try/catch 容错、两个 JSON 分支带 `bossInboxUnread`、两个文本分支按需追加提醒行，置于「建议开工」之后醒目位）；test/boss-inbox.test.mjs +1 用例（无任务分支 advisory / 有任务分支 advisory+推荐 / JSON / ack 清除）；skill cli.md 的 `ptask inbox` 行补 `suggest`。顶层 `ptask suggest` 与 `ptask task suggest` 经 TASK_SHORT 路由到同一 case，一处改动覆盖两形态。
+- **改动前后对比**：
+  - suggest：未读老板指令 不可见 → 给出推荐任务的同时提醒（文本）/ `bossInboxUnread`（JSON）；无就绪任务时未读指令提醒即为下一步。
+  - 一致性：未读提示面覆盖全部「我该做什么」决策点——status/closeout/next/continue/suggest + 进度页（全部 advisory、不门禁）。
+  - 测试：287 → **288**（+1 用例）。
+- **是否新建分支**：**否** —— 小型一致性改进，按「提升不明显不新建分支」原则留在 `20261226-R8-inbox-unread-priority`。
+- **验证**：`node --test` 288/288 exit 0；boss-inbox 7/7（含新用例）；daemon restart（PID 74276）后生产 `suggest` 冒烟通过（本项目无 ready 任务，安全只读，无 inbox 时正确不显示 advisory）。
+- **下一步计划（R10 候选）**：老板通道的安全高价值改进已接近耗尽；剩余候选 ①指令→任务解析口径（需先定边界，避免误建）；②SuperAgent 条件化（待用户 DSH 方向，规则 7）；③扫描其他面（详情页/git-monitor/timeline）找真实缺口。
