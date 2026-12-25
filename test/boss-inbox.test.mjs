@@ -190,3 +190,25 @@ test('R3: --task records the handling task (loop closure) and validates the id',
     assert.equal(json(root, ['inbox']).data.items[1].task, 'T-0043')
   })
 })
+
+test('R5: parser handles CRLF/BOM/unicode/long lines/mixed markers; --task canonicalizes to T-xxxx', async () => {
+  await withRoot(async (root) => {
+    assert.equal(run(root, ['init']).status, 0)
+    const longLine = '长'.repeat(200)
+    // BOM + CRLF + heading + mixed list markers + bare line + comment + unicode + long line.
+    const content = '\uFEFF# 标题\r\n- 列表甲\r\n* 列表乙\r\n1. 编号丙\r\n裸行丁\r\n<!-- 注释 -->\r\n- ' + longLine
+    await writeInbox(root, content)
+    const listed = json(root, ['inbox'])
+    assert.equal(listed.status, 0, listed.stderr)
+    assert.deepEqual(
+      listed.data.items.map((item) => item.text),
+      ['列表甲', '列表乙', '编号丙', '裸行丁', longLine],
+      'BOM/heading/comment stripped, markers removed, CRLF handled, long line kept whole',
+    )
+    // --task canonicalization: a lowercase reference is stored in ledger form.
+    assert.equal(json(root, ['inbox', 'done', '1', '--task', 't-0042']).data.task, 'T-0042')
+    assert.equal(json(root, ['inbox']).data.items[0].task, 'T-0042')
+    // Mixed case likewise.
+    assert.equal(json(root, ['inbox', 'done', '2', '--task', 'T-0043']).data.task, 'T-0043')
+  })
+})
