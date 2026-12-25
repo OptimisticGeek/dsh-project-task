@@ -288,6 +288,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-group--normal .bt-group__title { color: var(--green); }
 .bt-group--attention .bt-group__title { color: var(--accent); }
 .bt-group--local .bt-group__title { color: var(--amber); }
+.bt-group__sub { min-width: 0; color: var(--muted); font-size: var(--type-xs); line-height: 1.45; font-weight: 550; }
 .bt-group__count { display: inline-flex; min-width: 20px; justify-content: center; padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-soft); color: var(--muted); font-size: var(--type-xs); font-weight: 750; font-variant-numeric: tabular-nums; }
 .bt-group--critical .bt-group__count { background: var(--red-soft); color: var(--red); }
 .bt-group--lonely .bt-group__count { background: var(--red-soft); color: var(--red); }
@@ -330,26 +331,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-item--local_only .bt-card { border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); border-left-color: var(--amber); background: var(--amber-soft); }
 .bt-item--unknown .bt-card { background: var(--surface-soft); }
 .bt-item--merged .bt-card { border-left-color: var(--green); background: var(--surface); }
-.bt-top { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; min-width: 0; }
-.bt-badge { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border: 1px solid transparent; border-radius: var(--radius-pill); font-size: var(--type-xs); line-height: 1.5; font-weight: 700; white-space: nowrap; }
-.bt-badge__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.bt-badge--unmerged { color: var(--red); background: color-mix(in srgb, var(--red-soft) 72%, var(--surface)); border-color: color-mix(in srgb, var(--red) 36%, transparent); }
-.bt-badge--lonely { color: var(--red); background: color-mix(in srgb, var(--red-soft) 72%, var(--surface)); border-color: color-mix(in srgb, var(--red) 36%, transparent); }
-.bt-badge--merged_elsewhere { color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
-.bt-badge--local_only { color: var(--amber); background: color-mix(in srgb, var(--amber-soft) 72%, var(--surface)); border-color: color-mix(in srgb, var(--amber) 36%, transparent); }
-.bt-badge--unknown { color: var(--muted); background: var(--surface-soft); border-color: var(--line); }
-.bt-badge--merged { color: var(--green); background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 28%, transparent); }
 .bt-when { margin-left: auto; color: var(--muted); font-size: var(--type-xs); line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bt-title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; margin-top: 2px; min-width: 0; }
+.bt-title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; min-width: 0; }
 .bt-branch { min-width: 0; color: var(--bt); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--type-sm); line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; }
 .bt-scope { flex: none; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-soft); color: var(--muted); font-size: var(--type-xs); line-height: 1.4; font-weight: 600; white-space: nowrap; }
 .bt-facts { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; margin-top: 3px; min-width: 0; }
 .bt-fact { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px; min-width: 0; max-width: 100%; font-size: var(--type-xs); line-height: 1.45; }
 .bt-fact__label { flex: none; color: var(--muted); }
 .bt-fact__value { min-width: 0; color: var(--text); font-weight: 650; overflow-wrap: anywhere; }
-.bt-fact--target .bt-fact__value { color: var(--bt); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 700; }
-.bt-fact--target-bad .bt-fact__value { color: var(--red); }
-.bt-fact--target-good .bt-fact__value { color: var(--green); }
 .bt-fact--equivalent .bt-fact__value { color: var(--amber); font-weight: 700; }
 .bt-fact--dirty .bt-fact__value { color: var(--amber); font-weight: 700; }
 /* Long supplemental facts are two-column rows: label stays on the value's

@@ -93,11 +93,14 @@ test('real browser: branch status shows every lonely terminal and recent normal 
         open: group.open,
         cls: group.className,
         summary: group.querySelector(':scope > summary')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+        title: group.querySelector(':scope > summary .bt-group__title')?.textContent || '',
+        sub: group.querySelector(':scope > summary .bt-group__sub')?.textContent || '',
+        titleColor: getComputedStyle(group.querySelector(':scope > summary .bt-group__title')).color,
+        dotColor: getComputedStyle(group.querySelector(':scope > summary .bt-group__dot')).backgroundColor,
         all: [...group.querySelectorAll('.bt-item')].map((item) => item.dataset.btBranch),
         visible: [...group.querySelectorAll('.bt-item')].filter(visible).map((item) => item.dataset.btBranch),
       }))
       const items = [...sec.querySelectorAll('.bt-group--lonely .bt-item')].map((item) => {
-        const badge = item.querySelector('.bt-badge')
         const marker = item.querySelector('.bt-marker')
         const card = item.querySelector('.bt-card')
         const branchEl = item.querySelector('.bt-branch')
@@ -107,9 +110,7 @@ test('real browser: branch status shows every lonely terminal and recent normal 
           lonely: item.dataset.btLonely,
           cls: item.className,
           text: item.innerText.replace(/\\s+/g, ' ').trim(),
-          badge: badge?.textContent.trim() || '',
-          badgeClass: badge?.className || '',
-          badgeColor: getComputedStyle(badge).color,
+          hasBadge: Boolean(item.querySelector('.bt-badge')),
           markerColor: getComputedStyle(marker).backgroundColor,
           cardColor: getComputedStyle(card).backgroundColor,
           branchColor: getComputedStyle(branchEl).color,
@@ -143,7 +144,6 @@ test('real browser: branch status shows every lonely terminal and recent normal 
         }
       })
       const normalItems = [...sec.querySelectorAll('.bt-group--normal .bt-item')].map((item) => {
-        const badge = item.querySelector('.bt-badge')
         const marker = item.querySelector('.bt-marker')
         return {
           name: item.dataset.btBranch,
@@ -151,9 +151,7 @@ test('real browser: branch status shows every lonely terminal and recent normal 
           lonely: item.dataset.btLonely,
           cls: item.className,
           text: item.innerText.replace(/\\s+/g, ' ').trim(),
-          badge: badge?.textContent.trim() || '',
-          badgeClass: badge?.className || '',
-          badgeColor: getComputedStyle(badge).color,
+          hasBadge: Boolean(item.querySelector('.bt-badge')),
           markerColor: getComputedStyle(marker).backgroundColor,
           branchColor: getComputedStyle(item.querySelector('.bt-branch')).color,
           hasLink: Boolean(item.querySelector('a')),
@@ -231,6 +229,10 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     assert.match(view.groups[0].cls, /bt-group--lonely/)
     assert.match(view.groups[0].summary, /孤独分支/)
     assert.equal(view.groups[0].summary.includes('未合并与待跟进'), false)
+    assert.equal(view.groups[0].title, '孤独分支')
+    assert.equal(view.groups[0].sub, '未进入主分支，且无后续合并', 'lonely semantics are explained once in the group header')
+    assert.equal(view.groups[1].title, '正常分支')
+    assert.equal(view.groups[1].sub, '已合并进主分支', 'normal semantics are explained once in the group header')
     assert.equal(view.items.length, 5)
     assert.deepEqual(view.items.map((item) => item.name), lonelyVisible)
     assert.equal(view.normalItems.length, 5)
@@ -239,36 +241,41 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     for (const item of view.items) {
       assert.equal(item.state, 'lonely')
       assert.equal(item.lonely, 'true')
-      assert.equal(item.badge, '孤独分支')
-      assert.equal(item.badgeClass, 'bt-badge bt-badge--lonely')
+      assert.equal(item.hasBadge, false, 'lonely state is not repeated as a badge on each card')
       assert.match(item.cls, /bt-item--lonely/)
-      assert.equal(item.branchColor, item.badgeColor, 'branch name uses the lonely semantic colour')
+      assert.equal(item.branchColor, view.groups[0].titleColor, 'branch name uses the lonely group colour')
+      assert.equal(item.markerColor, view.groups[0].titleColor)
+      assert.equal(item.text.includes('孤独分支'), false, 'the group heading carries the state; the card itself does not repeat it')
+      assert.equal(item.facts.some((fact) => fact.startsWith('合并去向 ')), false, 'generic merge destination is redundant with the lonely group meaning and is not repeated per card')
       assert.equal(item.hasLink, ['feature/t-0288-delete-route', 'feature/integration'].includes(item.name), 'only cards with confirmed or pending task links contain anchors')
-      assert.ok(item.facts.includes('合并去向 无后续合并，未进入主分支'), `${item.name} explains why it is lonely`)
       assert.match(item.timeTitle, /^最新提交于 \d{4}-\d{2}-\d{2}/)
       assert.equal(item.facts.some((fact) => fact.startsWith('最新提交 ')), true)
     }
     for (const item of view.normalItems) {
       assert.equal(item.state, 'merged')
       assert.equal(item.lonely, 'false')
-      assert.equal(item.badge, '已合并进主分支')
-      assert.equal(item.badgeClass, 'bt-badge bt-badge--merged')
+      assert.equal(item.hasBadge, false, 'merged state is not repeated as a badge on every normal card')
       assert.equal(item.cls, 'bt-item bt-item--merged')
-      assert.equal(item.branchColor, item.badgeColor, 'normal cards use the green merged semantic colour')
-      assert.equal(item.markerColor, item.badgeColor)
+      assert.equal(item.branchColor, view.groups[1].titleColor, 'normal branch names use the green normal-group colour')
+      assert.equal(item.markerColor, view.groups[1].titleColor)
+      assert.equal(item.text.includes('已合并进主分支'), false, 'the normal group subtitle states the merged status once; cards do not repeat it')
+      assert.equal(item.text.includes('正常分支'), false)
+      assert.equal(item.text.includes('合并去向'), false, 'destination redundant with repository meta and group meaning is removed from normal cards')
       assert.equal(item.hasLink, false, 'normal branches do not show task-attribution links')
       assert.equal(item.hasAttribution, false, 'task attribution remains a lonely-branch-only section')
       assert.ok(item.facts.some((fact) => /^最新提交 [0-9a-f]{7}$/.test(fact)), 'each normal branch exposes its short commit hash')
+      assert.equal(item.facts.length, 1, 'a normal card only keeps the branch-specific latest commit fact')
     }
     const recentNormal = Object.fromEntries(view.normalItems.map((item) => [item.name, item]))
-    assert.deepEqual(recentNormal['feature/normal-recent-a'].facts, ['合并去向 main、origin/main', '最新提交 a1a1a1a'], 'a normal card states its verified merge destination and latest commit')
-    assert.match(view.normalItems[0].text, /^已合并进主分支/)
+    assert.deepEqual(recentNormal['feature/normal-recent-a'].facts, ['最新提交 a1a1a1a'], 'a normal card carries only its branch-specific commit trace')
+    assert.match(view.normalItems[0].text, /^feature\/normal-recent-a/)
+    assert.equal((view.panelText.match(/已合并进主分支/g) || []).length, 1, 'the merged-into-main status appears once at group level despite seven normal branches')
     assert.equal(view.normalItems.some((item) => ['feature/merged', 'feature/shipped', 'feature/closed-child', 'feature/local-wip', 'feature/unverified'].includes(item.name)), false, 'older normal branches wait behind More; merged-elsewhere, local-only and unknown branches are never counted as normal')
     const byName = Object.fromEntries(view.items.map((item) => [item.name, item]))
     assert.ok(byName['feature/t-0288-delete-route'].facts.includes('最新提交 6666666'))
     assert.ok(byName['feature/t-0288-delete-route'].facts.includes('内容状态 内容已在 origin/main（补丁等价）'), 'a cherry-picked/squash-equivalent tip is disclosed on the lonely branch card')
     assert.ok(byName['feature/integration'].facts.includes('工作区 3 处未提交改动（已跟踪 2，未跟踪 1）'), 'uncommitted tracked and untracked work is disclosed')
-    assert.deepEqual(byName['feature/t-0288-delete-route'].facts, ['合并去向 无后续合并，未进入主分支', '最新提交 6666666', '内容状态 内容已在 origin/main（补丁等价）'], 'primary identity facts come first, supplemental content fact stays at the end of the card')
+    assert.deepEqual(byName['feature/t-0288-delete-route'].facts, ['最新提交 6666666', '内容状态 内容已在 origin/main（补丁等价）'], 'lonely card keeps latest commit plus branch-specific supplemental content, with no repeated status or generic destination')
     for (const name of ['feature/t-0288-delete-route', 'feature/integration']) {
       const item = byName[name]
       for (const label of ['内容状态', '工作区'].filter((key) => item.factLayouts[key])) {

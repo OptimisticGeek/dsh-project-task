@@ -109,6 +109,8 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
             repo: group.dataset.btRepo || '',
             open: group.open,
             summary: group.querySelector(':scope > summary')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+            title: group.querySelector(':scope > summary .bt-group__title')?.textContent || '',
+            sub: group.querySelector(':scope > summary .bt-group__sub')?.textContent || '',
             cls: group.className,
             lineClass: group.querySelector('.bt-line')?.className || '',
             visible: [...group.querySelectorAll('.bt-item')].filter(visible).map((item) => item.dataset.btBranch),
@@ -117,7 +119,8 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
           items: [...panel.querySelectorAll('.bt-group--lonely .bt-item')].map((item) => ({
             name: item.dataset.btBranch,
             state: item.dataset.btState,
-            badge: item.querySelector('.bt-badge')?.textContent.trim() || '',
+            hasBadge: Boolean(item.querySelector('.bt-badge')),
+            text: item.innerText.replace(/\\s+/g, ' ').trim(),
             facts: [...item.querySelectorAll('.bt-fact')].map((fact) => (fact.querySelector('.bt-fact__label')?.textContent || '') + ' ' + (fact.querySelector('.bt-fact__value')?.textContent || '')),
             attribution: {
               labels: [...item.querySelectorAll('.bt-attrib__label')].map((label) => label.textContent),
@@ -130,7 +133,8 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
           normalItems: [...panel.querySelectorAll('.bt-group--normal .bt-item')].map((item) => ({
             name: item.dataset.btBranch,
             state: item.dataset.btState,
-            badge: item.querySelector('.bt-badge')?.textContent.trim() || '',
+            hasBadge: Boolean(item.querySelector('.bt-badge')),
+            text: item.innerText.replace(/\\s+/g, ' ').trim(),
             facts: [...item.querySelectorAll('.bt-fact')].map((fact) => (fact.querySelector('.bt-fact__label')?.textContent || '') + ' ' + (fact.querySelector('.bt-fact__value')?.textContent || '')).map((text) => text.trim()),
             hasAttribution: Boolean(item.querySelector('.bt-attrib')),
           })),
@@ -163,18 +167,32 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
     assert.equal(api.groups[0].repo, 'api')
     assert.deepEqual(api.groups[0].visible, ['feature/api-open'])
     assert.match(api.groups[0].cls, /bt-group--lonely/)
+    assert.equal(api.groups[0].title, '孤独分支')
+    assert.equal(api.groups[0].sub, '未进入主分支，且无后续合并')
+    assert.equal(api.groups[1].title, '正常分支')
+    assert.equal(api.groups[1].sub, '已合并进主分支', 'normal status is stated once in the group header')
     assert.equal(api.groups[0].lineClass.trim(), 'bt-line', 'the single-direction timeline has no special alternating mode; one branch uses the same full-width rail layout')
-    assert.deepEqual(api.items.map((item) => [item.name, item.state, item.badge]), [
-      ['feature/api-open', 'lonely', '孤独分支'],
+    assert.deepEqual(api.items.map((item) => [item.name, item.state]), [
+      ['feature/api-open', 'lonely'],
     ])
-    assert.ok(api.items[0].facts.includes('合并去向 无后续合并，未进入主分支'))
+    assert.equal(api.items[0].hasBadge, false, 'lonely state is not repeated as a badge on the real-scan card')
+    assert.equal(api.items[0].text.includes('孤独分支'), false)
+    assert.equal(api.items[0].facts.some((fact) => fact.startsWith('合并去向')), false, 'the redundant generic merge destination is removed')
+    assert.ok(api.items[0].facts.some((fact) => /^最新提交 [0-9a-f]{7}$/.test(fact)))
     assert.deepEqual(api.items[0].attribution.labels, ['分支内任务', '未知提交记录'])
     assert.deepEqual(api.items[0].attribution.links.map((link) => link.text), [apiTask], 'api card links the task whose delivered commit is the branch-only commit of this repository')
     assert.ok(api.items[0].attribution.links[0].href.startsWith('/detail?') && api.items[0].attribution.links[0].href.endsWith('#' + apiTask))
     assert.deepEqual(api.items[0].attribution.commits, [], 'the api task accounts for its branch commits, so no unknown commit is listed')
     assert.deepEqual(api.items[0].attribution.notes, ['无（1 个分支独有提交均已关联任务）'])
     assert.equal(api.items[0].attribution.text.includes('api 交付项'), false, 'task title stays out of branch card visible text; only the linked ID is shown')
-    assert.deepEqual(api.normalItems, [{ name: 'feature/api-merged', state: 'merged', badge: '已合并进主分支', facts: ['合并去向 main', '最新提交 ' + git(apiDir, ['rev-parse', '--short=7', 'feature/api-merged'])], hasAttribution: false }], 'normal card shows the real merged destination and latest commit, with no lonely-only attribution block')
+    assert.equal(api.normalItems.length, 1)
+    assert.equal(api.normalItems[0].name, 'feature/api-merged')
+    assert.equal(api.normalItems[0].state, 'merged')
+    assert.equal(api.normalItems[0].hasBadge, false, 'merged state is not repeated as a badge on the real-scan normal card')
+    assert.equal(api.normalItems[0].text.includes('已合并进主分支'), false)
+    assert.equal(api.normalItems[0].text.includes('合并去向'), false)
+    assert.deepEqual(api.normalItems[0].facts, ['最新提交 ' + git(apiDir, ['rev-parse', '--short=7', 'feature/api-merged'])], 'normal card keeps only its branch-specific latest commit; destination is covered by group and repository meta')
+    assert.equal(api.normalItems[0].hasAttribution, false, 'task attribution remains a lonely-only block')
     assert.equal(api.groups[1].lineClass.trim(), 'bt-line', 'normal group uses the same single-direction timeline class')
     assert.equal(api.groups[1].repo, 'api')
 
@@ -185,7 +203,9 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
     assert.deepEqual(web.groups[0].visible, ['feature/web-integration'], 'topic is already merged into integration, so only the terminal integration is lonely')
     const webByName = Object.fromEntries(web.items.map((item) => [item.name, item]))
     assert.equal(web.items.length, 1)
-    assert.equal(webByName['feature/web-integration'].badge, '孤独分支')
+    assert.equal(webByName['feature/web-integration'].hasBadge, false)
+    assert.equal(webByName['feature/web-integration'].text.includes('孤独分支'), false)
+    assert.equal(webByName['feature/web-integration'].facts.some((fact) => fact.startsWith('合并去向')), false)
     assert.ok(webByName['feature/web-integration'].facts.includes('已并入的分支 feature/web-topic'))
     const webAttribution = webByName['feature/web-integration'].attribution
     assert.deepEqual(webAttribution.links, [], 'an api task is never attributed to a branch in another nested repository')

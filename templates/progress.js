@@ -143,6 +143,7 @@
     '孤独分支': 'Lonely branch', '只显示孤独分支：与主分支及后续分支均无合并关系的终点分支': 'Lonely branches only: terminal branches with no merge relationship to main or any follow-up branch',
     '正常分支': 'Normal branches', '孤独分支全部显示；正常分支每个仓库按最近提交显示 5 条，可展开更多': 'All lonely branches are shown; each repository shows its 5 most recent normal branches, with more available to expand',
     '更多正常分支（余 {n} 条）': 'More normal branches ({n} left)', '收起正常分支': 'Show fewer normal branches',
+    '未进入主分支，且无后续合并': 'Not in main and no follow-up merge',
     '无后续合并，未进入主分支': 'No further merge; not in main', '暂无孤独分支': 'No lonely branches',
     '内容状态': 'Content', '内容已在 {target}（补丁等价）': 'Content already in {target} (patch-equivalent)',
     '工作区': 'Working tree', '{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）': '{n} uncommitted change(s) (tracked {tracked}, untracked {untracked})',
@@ -1106,17 +1107,9 @@
 
   // ===== 分支状态（以分支为主体，仅总览显示） =====
   // Every row is a repository branch, never a task. The branch scanner writes
-  // each branch's merge verdict and destinations into SQLite; this page only
-  // renders that projection. Unmerged / pending branches are open and coloured
-  // first; routine merged-into-main branches and unverified rows start folded.
-  function branchStateText(st) {
-    if (st === 'lonely') return t('孤独分支')
-    if (st === 'merged') return t('已合并进主分支')
-    if (st === 'merged_elsewhere') return t('已合并进其他分支')
-    if (st === 'local_only') return t('仅本地已合并')
-    if (st === 'unmerged') return t('未合并')
-    return t('待核验')
-  }
+  // each branch's merge verdict into SQLite; this page only renders that
+  // projection. State is expressed once at group level, never repeated as a
+  // badge on every card.
   function branchFact(label, value, cls, title) {
     var fact = make('span', 'bt-fact' + (cls ? ' ' + cls : ''))
     fact.append(make('span', 'bt-fact__label', label))
@@ -1208,30 +1201,21 @@
     li.dataset.btLonely = normal ? 'false' : 'true'
     li.append(make('span', 'bt-marker'))
     var card = make('article', 'bt-card')
-    var top = make('div', 'bt-top')
-    var badge = make('span', 'bt-badge bt-badge--' + stateKey)
-    badge.append(make('span', 'bt-badge__dot'), make('span', '', branchStateText(stateKey)))
-    top.append(badge)
-    if (item.tipAt) {
-      var time = make('time', 'bt-when', dayTime(item.tipAt))
-      time.dateTime = item.tipAt
-      time.title = t('最新提交于 {at}', { at: dayTime(item.tipAt) })
-      top.append(time)
-    }
-    card.append(top)
     var titleRow = make('div', 'bt-title-row')
     var branchName = make('code', 'bt-branch', item.name)
     branchName.title = item.name
     titleRow.append(branchName)
     if (item.scope === 'remote') titleRow.append(make('span', 'bt-scope', t('仅远端')))
+    if (item.tipAt) {
+      var time = make('time', 'bt-when', dayTime(item.tipAt))
+      time.dateTime = item.tipAt
+      time.title = t('最新提交于 {at}', { at: dayTime(item.tipAt) })
+      titleRow.append(time)
+    }
     card.append(titleRow)
     var facts = make('div', 'bt-facts')
-    if (normal) {
-      var destinations = (Array.isArray(item.mergedInto) ? item.mergedInto : []).map(function (target) { return target && target.name }).filter(Boolean)
-      facts.append(branchFact(t('合并去向'), destinations.length ? destinations.join('、') : t('主分支'), 'bt-fact--target bt-fact--target-good'))
-    } else {
-      facts.append(branchFact(t('合并去向'), t('无后续合并，未进入主分支'), 'bt-fact--target bt-fact--target-bad'))
-    }
+    // Group headers already state the merge verdict, and repository meta names
+    // the default branch. Cards therefore carry only branch-specific facts.
     if (item.tip) facts.append(branchFact(t('最新提交'), String(item.tip).slice(0, 7), 'bt-fact--code bt-fact--commit', item.tip))
     if (Array.isArray(item.contains) && item.contains.length) facts.append(branchFact(t('已并入的分支'), item.contains.join('、'), 'bt-fact--contains', item.contains.join('、')))
     // Supplemental facts carry longer prose: keep them after the primary
@@ -1257,7 +1241,11 @@
     details.open = open
     var summary = make('summary', 'bt-group__summary')
     summary.append(make('span', 'bt-group__chevron'), make('span', 'bt-group__dot'))
-    summary.append(make('span', 'bt-group__title', t(normal ? '正常分支' : '孤独分支')), make('span', 'bt-group__count', String(total)))
+    summary.append(
+      make('span', 'bt-group__title', t(normal ? '正常分支' : '孤独分支')),
+      make('span', 'bt-group__sub', t(normal ? '已合并进主分支' : '未进入主分支，且无后续合并')),
+      make('span', 'bt-group__count', String(total))
+    )
     details.append(summary)
     summary.addEventListener('click', function () { state.timelineOpen[openKey] = !details.open })
     var lineId = 'bt-' + groupKey + '-list-' + encodeURIComponent(repoKey || 'single').replace(/%/g, '_')
