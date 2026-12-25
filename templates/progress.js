@@ -1360,29 +1360,13 @@
     var all = Array.isArray(panel && panel.items) ? panel.items : []
     return all.filter(function (item) { return item && item.lonely === true })
   }
-  function normalItemsOf(panel) {
-    var all = Array.isArray(panel && panel.items) ? panel.items : []
-    return all.filter(function (item) { return item && item.normal === true }).sort(function (left, right) {
-      var recentLeft = Date.parse(left.tipAt || '')
-      var recentRight = Date.parse(right.tipAt || '')
-      var leftMs = isFinite(recentLeft) ? recentLeft : 0
-      var rightMs = isFinite(recentRight) ? recentRight : 0
-      return (rightMs - leftMs) || String(left.name).localeCompare(String(right.name))
-    })
-  }
-  function branchCountsNode(lonelyCount, normalCount) {
+  function branchCountsNode(lonelyCount) {
     var summary = make('div', 'bt-counts')
     var count = Number(lonelyCount) || 0
     if (count > 0) {
       var chip = make('span', 'bt-count bt-count--lonely')
       chip.append(make('span', 'bt-count__dot'), make('span', '', t('孤立分支')), make('b', '', String(count)))
       summary.append(chip)
-    }
-    var normalTotal = Number(normalCount) || 0
-    if (normalTotal > 0) {
-      var normalChip = make('span', 'bt-count bt-count--normal')
-      normalChip.append(make('span', 'bt-count__dot'), make('span', '', t('正常分支')), make('b', '', String(normalTotal)))
-      summary.append(normalChip)
     }
     return summary
   }
@@ -1402,14 +1386,14 @@
     box.append(line)
     return box
   }
-  // One repository's meta plus lonely and normal timelines. Normal branches
-  // are the most recent five until expanded; local-only, merged-elsewhere and
-  // unverified rows stay in the API snapshot but are not shown as normal.
+  // One repository's meta, default-branch card, and lonely-branch timeline.
+  // Branches already merged into the default branch are deliberately not shown
+  // (the reader does not act on them); local-only, merged-elsewhere and
+  // unverified rows also stay in the API snapshot but are not rendered.
   function branchRepoBody(panel, repoKey) {
     var fragment = document.createDocumentFragment()
     var repo = panel.repo || {}
     var lonely = lonelyItemsOf(panel)
-    var normal = normalItemsOf(panel)
     var defaultName = repo.defaultBranch || (panel.trunk && panel.trunk.name) || 'main'
     var totalBranches = Number(panel.counts && panel.counts.total) || 0
     var meta = make('div', 'bt-meta')
@@ -1434,11 +1418,6 @@
       }
     }
     if (lonely.length) fragment.append(renderBranchGroup(lonely, repoKey, 'lonely'))
-    if (normal.length) {
-      var expanded = state.moreOpen.has('branches:normal:' + (repoKey || 'single'))
-      var shown = expanded ? normal : normal.slice(0, BRANCH_NORMAL_PAGE_SIZE)
-      fragment.append(renderBranchGroup(shown, repoKey, 'normal', { total: normal.length, expanded: expanded }))
-    }
     return fragment
   }
   function renderBranchPanel(c) {
@@ -1452,10 +1431,8 @@
     if (!panels.length) return null
     var workspace = graph.workspace === true
     var totalLonely = 0
-    var totalNormal = 0
     panels.forEach(function (panel) {
       totalLonely += lonelyItemsOf(panel).length
-      totalNormal += normalItemsOf(panel).length
     })
     var sec = make('section', 'sec bt-sec bt-sec--overview')
     sec.dataset.btView = 'overview'
@@ -1463,7 +1440,7 @@
     var heading = make('div', 'sec-head bt-head')
     heading.append(make('h2', 'sec-title', t('分支')))
     sec.append(heading)
-    sec.append(branchCountsNode(totalLonely, totalNormal))
+    sec.append(branchCountsNode(totalLonely))
     if (!workspace) {
       sec.append(branchRepoBody(panels[0], null))
       return sec
