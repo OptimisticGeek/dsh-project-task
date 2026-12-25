@@ -1,0 +1,1572 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { BUILTIN_PROFILES, PERMISSION_GROUPS, PERMISSION_ITEMS, PERMISSION_LABELS, SUPERAGENT_DEFAULTS, LIMIT_LABELS } from '../lib/leader-policy.js'
+import vm from 'node:vm'
+import { act, getState } from '../lib/service.js'
+import { normalizeConfig } from '../lib/config.js'
+import { initOrg, orgStoreFor } from '../lib/org.js'
+import { testEnv } from '../test-support/home.mjs'
+
+const CLIENT = fileURLToPath(new URL('../client.js', import.meta.url))
+const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const CONFIG = normalizeConfig({ version: { auto: false, require: false } })
+
+function stubReact() {
+  let cursor = 0
+  let hooks = []
+  let pending = []
+  let dirty = false
+  const changed = (left, right) =>
+    !left || !right || left.length !== right.length || left.some((value, index) => value !== right[index])
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useState(initial) {
+      const index = cursor++
+      if (!(index in hooks)) hooks[index] = typeof initial === 'function' ? initial() : initial
+      return [
+        hooks[index],
+        (next) => {
+          hooks[index] = typeof next === 'function' ? next(hooks[index]) : next
+          dirty = true
+        },
+      ]
+    },
+    useEffect(fn, deps) {
+      const index = cursor++
+      const previous = hooks[index]
+      if (!previous || changed(previous.deps, deps)) {
+        hooks[index] = { deps }
+        pending.push(fn)
+      }
+    },
+    useCallback(fn, deps) {
+      const index = cursor++
+      const previous = hooks[index]
+      if (previous && !changed(previous.deps, deps)) return previous.fn
+      hooks[index] = { deps, fn }
+      return fn
+    },
+    useRef(value) {
+      const index = cursor++
+      if (!(index in hooks)) hooks[index] = { current: value }
+      return hooks[index]
+    },
+  }
+  return {
+    React,
+    begin() {
+      cursor = 0
+      pending = []
+      dirty = false
+    },
+    effects() {
+      return pending
+    },
+    isDirty() {
+      return dirty
+    },
+  }
+}
+
+async function renderClient(state, options = {}) {
+  const requests = []
+  const downloads = []
+  const openedLinks = []
+  const externalLinks = []
+  const storage = options.storage || {}
+  const mockSettings = structuredClone(options.settings || {
+    globalUsername: '',
+    projects: [{ id: 1, name: state.board?.project || 'demo', username: '', effectiveUsername: '', activeCount: state.board?.tasks?.length || 0, archiveCount: 0 }],
+    selectedProjectId: 1,
+  })
+  const mockSkills = structuredClone(options.skills || {
+    selectedProjectId: 1,
+    skills: ['project-task-board', 'boss-communication'],
+    targets: [{
+      name: 'project', label: '当前项目', path: 'demo/.agents/skills', detected: true, note: '', state: 'linked',
+      skills: [{ name: 'project-task-board', state: 'linked' }, { name: 'boss-communication', state: 'linked' }],
+    }],
+  })
+  const mockMode = structuredClone(options.taskMode || {
+    configured: false, defaultProfile: null, permissions: null, limits: null,
+    profiles: Object.entries(BUILTIN_PROFILES).map(([id, gear]) => ({ id, name: gear.name, description: gear.description, builtin: true, permissions: gear.permissions, limits: gear.limits })),
+    groups: PERMISSION_GROUPS.map((group) => ({ ...group, items: group.items.map((key) => ({ key, label: PERMISSION_ITEMS[key], level: 'ask' })) })),
+    permissionLabels: PERMISSION_LABELS, limitLabels: LIMIT_LABELS, superAgent: { ...SUPERAGENT_DEFAULTS }, notice: '该项目尚未选择默认档位',
+  })
+  const confirmations = []
+  // Optional mock of DSH's right sidebar for the task-mode progress watcher.
+  const intervals = new Map()
+  const openedTabs = []
+  const closedTabs = []
+  const focusedTabs = []
+  if (Array.isArray(options.seedTabs)) openedTabs.push(...options.seedTabs)
+  const registeredTabs = []
+  let nextTab = 0
+  let mountedSession = options.mountedSession ?? 'session-test'
+  let watchReply = options.watch
+  let sidebarExpanded = true
+  let activeTabId = null
+  let sidebarExpands = 0
+  const watchRequests = []
+  const realTimers = options.realTimers === true
+  const windowSetInterval = (fn, ms) => {
+    const real = realTimers ? globalThis.setInterval(fn, ms) : null
+    const id = real === null ? intervals.size + 1 : real
+    intervals.set(id, { fn, ms, real })
+    return id
+  }
+  const windowClearInterval = (id) => {
+    const entry = intervals.get(id)
+    if (entry && entry.real !== null && entry.real !== undefined) globalThis.clearInterval(entry.real)
+    intervals.delete(id)
+  }
+  const detail = options.detail === null ? null : options.detail || { available: true, origin: 'http://127.0.0.1:41739', projectId: 'prj_test', port: 41739, readOnly: true }
+  const refreshSettings = () => {
+    for (const project of mockSettings.projects) project.effectiveUsername = project.username || mockSettings.globalUsername
+    if (!mockSettings.projects.some((project) => project.id === mockSettings.selectedProjectId)) mockSettings.selectedProjectId = mockSettings.projects[0]?.id ?? null
+    return mockSettings
+  }
+  const jsonResponse = (payload, extra = {}) => ({
+    ok: extra.ok !== false,
+    status: extra.status || 200,
+    headers: { get: (name) => (extra.headers || {})[name.toLowerCase()] || 'application/json; charset=utf-8' },
+    json: async () => payload,
+    blob: async () => ({ json: payload }),
+  })
+  const localStorage = {
+    getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null },
+    setItem(key, value) { storage[key] = String(value) },
+    removeItem(key) { delete storage[key] },
+  }
+  const sandbox = {
+    window: {
+      innerWidth: options.viewportWidth || 1280,
+      __DOM_STORAGE__: storage,
+      localStorage,
+      __ModuleLoader__: { load(definition) { sandbox.module = definition } },
+      fetch: async (url, init) => {
+        const text = String(url)
+        const method = init?.method || 'GET'
+        const body = typeof init?.body === 'string' ? init.body : ''
+        requests.push({ url: text, method, body })
+        if (text.includes('/progress-watch')) {
+          watchRequests.push(text)
+          const next = typeof watchReply === 'function' ? await watchReply(text) : watchReply
+          if (next instanceof Error) throw next
+          const payload = next === undefined ? { ok: true, sessionId: 'session-test', taskMode: { active: false, preset: null }, activity: null, progress: null } : next
+          return jsonResponse(payload, { ok: payload.ok !== false, status: payload.ok === false ? 500 : 200 })
+        }
+        if (text.includes('/settings/export')) {
+          if (options.exportFailure) return jsonResponse({ ok: false, code: 'IO_ERROR', message: options.exportFailure }, { ok: false, status: 500 })
+          return jsonResponse({ kind: 'ptask.snapshot', schema: 1 }, { headers: { 'content-disposition': 'attachment; filename="ptask-backup-demo.json"', 'content-type': 'application/json; charset=utf-8' } })
+        }
+        if (text.includes('/settings/username')) {
+          const input = JSON.parse(body)
+          if (input.scope === 'global') mockSettings.globalUsername = String(input.username || '').trim()
+          else {
+            const project = mockSettings.projects.find((entry) => entry.id === input.projectId)
+            if (!project) return jsonResponse({ ok: false, code: 'NOT_FOUND', message: '没有找到所选项目' })
+            project.username = String(input.username || '').trim()
+          }
+          refreshSettings()
+          return jsonResponse({ ok: true, ...mockSettings, saved: { scope: input.scope } })
+        }
+        if (text.includes('/settings/import')) {
+          const input = JSON.parse(body)
+          const parsed = JSON.parse(input.text)
+          return jsonResponse({ ok: true, tasks: parsed.tasks || 0, archived: parsed.archived || 0, settings: mockSettings })
+        }
+        if (text.includes('/skills/install')) {
+          const input = JSON.parse(body)
+          const target = mockSkills.targets.find((entry) => entry.name === input.targets[0])
+          const results = []
+          for (const skill of target.skills) {
+            if (Array.isArray(input.skills) && !input.skills.includes(skill.name)) continue
+            if (skill.state === 'linked') results.push({ name: target.name, skill: skill.name, state: 'linked', path: target.path })
+            else if (skill.state === 'foreign' && !input.force) results.push({ name: target.name, skill: skill.name, state: skill.state, path: target.path })
+            else { skill.state = 'linked'; results.push({ name: target.name, skill: skill.name, state: 'linked', path: target.path }) }
+          }
+          target.state = target.skills.every((skill) => skill.state === 'linked') ? 'linked' : target.state
+          for (const skill of target.skills) skill.installed = ['linked', 'copy', 'drift'].includes(skill.state)
+          target.installed = target.skills.some((skill) => skill.installed)
+          target.installedCount = target.skills.filter((skill) => skill.installed).length
+          return jsonResponse({ ok: true, complete: results.every((item) => item.state === 'linked'), results, status: mockSkills })
+        }
+        if (text.includes('/skills')) return jsonResponse(mockSkills)
+        if (text.includes('/settings/task-mode')) {
+          if (method === 'POST') {
+            const input = JSON.parse(body)
+            if (input.defaultProfile) {
+              let selected = mockMode.profiles.find((profile) => profile.id === input.defaultProfile)
+              if (input.permissions) {
+                selected = { id: 'project-1', name: '项目自定义档位', description: 'custom', builtin: false, permissions: { ...selected.permissions, ...input.permissions }, limits: { ...selected.limits, ...(input.limits || {}) } }
+                const existing = mockMode.profiles.findIndex((profile) => profile.id === 'project-1')
+                if (existing >= 0) mockMode.profiles[existing] = selected; else mockMode.profiles.push(selected)
+              }
+              mockMode.configured = true; mockMode.defaultProfile = selected.id; mockMode.permissions = selected.permissions; mockMode.limits = input.limits || selected.limits
+            }
+            if (input.superAgent) mockMode.superAgent = { ...mockMode.superAgent, ...input.superAgent }
+            mockMode.notice = '已加载项目默认档位；保存档位或限制不等于自动开工。'
+            return jsonResponse({ ...mockMode, saved: true })
+          }
+          return jsonResponse(mockMode)
+        }
+        if (text.includes('/settings')) return jsonResponse({ ok: true, ...refreshSettings() })
+        if (text.includes('/state')) return jsonResponse({ ...state, database: { id: mockSettings.projects[0].id }, detail })
+        return jsonResponse(state)
+      },
+      confirm: (text) => { confirmations.push(String(text)); return options.confirm !== false },
+      open: (url, target, features) => { externalLinks.push({ url, target, features }) },
+      addEventListener() {},
+      removeEventListener() {},
+      setInterval: windowSetInterval,
+      clearInterval: windowClearInterval,
+    },
+    navigator: { language: 'zh-CN' },
+    document: { body: { appendChild() {} }, createElement: () => ({ click() { downloads.push('saved') }, remove() {} }) },
+    URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
+    console,
+    setTimeout,
+    clearTimeout,
+    Buffer,
+  }
+  sandbox.globalThis = sandbox
+  vm.runInNewContext(readFileSync(CLIENT, 'utf8'), sandbox)
+  const registered = {}
+  let currentHooks = stubReact()
+  // One registered module can mount the Tasks tab and the Settings page at the
+  // same time, each with its own hook slots. The facade routes to the active mount.
+  const React = {
+    createElement: (...args) => currentHooks.React.createElement(...args),
+    useState: (...args) => currentHooks.React.useState(...args),
+    useEffect: (...args) => currentHooks.React.useEffect(...args),
+    useCallback: (...args) => currentHooks.React.useCallback(...args),
+    useRef: (...args) => currentHooks.React.useRef(...args),
+  }
+  const plugin = sandbox.module.factory((name) => {
+    if (name === 'react') return React
+    throw new Error(`unexpected require ${name}`)
+  })
+  const effectDisposers = []
+  const clientContext = {
+    slots: {
+      inject: (name, factory) => factory(),
+      register: (registration, fn) => { registered[registration.name] = { options: registration, fn } },
+    },
+    locale: { getLocale: () => ({ active: 'zh' }) },
+    get: (name) => {
+      if (name === 'sidebarRight') {
+        if (options.noSidebar) return undefined
+        if (!options.autoOpen) return { openTab: (kind, opts) => openedLinks.push({ kind, ...opts }) }
+        return {
+          mounted: { getSnapshot: () => mountedSession },
+          openTab: (kind, opts) => {
+            openedLinks.push({ kind, ...opts })
+            const tab = { id: 'tab-' + (++nextTab), kind, contentId: 'page-' + nextTab, title: 'Browser' }
+            openedTabs.push(tab)
+            activeTabId = tab.id
+            sidebarExpanded = true
+            return tab
+          },
+          tabsIn: () => [...openedTabs],
+          close: (id) => {
+            closedTabs.push(id)
+            const index = openedTabs.findIndex((tab) => tab.id === id)
+            if (index >= 0) openedTabs.splice(index, 1)
+            if (activeTabId === id) activeTabId = openedTabs.at(-1)?.id ?? null
+          },
+          focus: (id) => {
+            focusedTabs.push(id)
+            if (openedTabs.some((tab) => tab.id === id)) activeTabId = id
+          },
+          isExpanded: () => sidebarExpanded,
+          toggleExpanded: () => {
+            sidebarExpanded = !sidebarExpanded
+            if (sidebarExpanded) sidebarExpands += 1
+          },
+          active: () => openedTabs.find((tab) => tab.id === activeTabId),
+        }
+      }
+      if (name === 'sidebarRightTabs') return {
+        get: (kind) => (options.noBrowserTab ? undefined : kind === 'browser' ? {} : undefined),
+        register: (definition) => { registeredTabs.push(definition); return () => {} },
+      }
+      if (name === 'configForms') return { get: (namespace) => ({ getSnapshot: () => ({ value: { linkOpening: namespace === 'ui-chat' ? options.linkOpening || 'sidebar' : undefined } }) }) }
+      return undefined
+    },
+  }
+  if (options.autoOpen) clientContext.effect = (fn) => { const dispose = fn(); if (typeof dispose === 'function') effectDisposers.push(dispose); return dispose || (() => {}) }
+  plugin.apply(clientContext)
+  assert.equal(typeof registered['conversation.view']?.fn, 'function')
+  assert.equal(typeof registered['plugins.bundle.config']?.fn, 'function')
+  assert.equal(registered['plugins.bundle.config'].options.name, 'plugins.bundle.config')
+  assert.equal(registered['plugins.bundle.config'].options.key, 'dsh-project-task')
+  assert.equal(registered['plugins.row.config'], undefined, 'settings must not be hidden behind a nested row Configure page')
+  assert.equal(registered['settings.section'], undefined, 'settings live directly on the bundle page rather than a separate Settings section')
+
+  /** Mount one registered surface with its own React hook slots. */
+  function mount(name, props) {
+    const hooks = stubReact()
+    currentHooks = hooks
+    let tree = null
+    const passes = async (limit = 30) => {
+      for (let pass = 0; pass < limit; pass += 1) {
+        currentHooks = hooks
+        hooks.begin()
+        tree = registered[name].fn(props)
+        await Promise.all(hooks.effects().map((effect) => effect()))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        if (!hooks.isDirty() && pass > 2) break
+      }
+    }
+    return { getTree: () => tree, passes }
+  }
+
+  const settings = mount('plugins.bundle.config', { view: 'page' })
+  const main = options.surface === 'settings' ? settings : options.surface === 'panel' ? mount('main', {}) : options.surface === 'dock' ? mount('sidebar.right.pane.tab', { sessionId: options.dockSession || 'session-test' }) : mount('conversation.view', { sessionId: 'session-test' })
+  await main.passes()
+  const getSettings = async () => {
+    await settings.passes()
+    return settings.getTree()
+  }
+  const interactions = Array.isArray(options.interact) ? options.interact : options.interact ? [options.interact] : []
+  for (const interaction of interactions) {
+    await interaction({ getTree: main.getTree, mountSettings: getSettings })
+    await main.passes()
+  }
+  const tree = main.getTree() || {}
+  Object.defineProperty(tree, 'requests', { value: requests, enumerable: false })
+  Object.defineProperty(tree, 'downloads', { value: downloads, enumerable: false })
+  Object.defineProperty(tree, 'mockSettings', { value: mockSettings, enumerable: false })
+  Object.defineProperty(tree, 'openedLinks', { value: openedLinks, enumerable: false })
+  Object.defineProperty(tree, 'externalLinks', { value: externalLinks, enumerable: false })
+  Object.defineProperty(tree, 'mockSkills', { value: mockSkills, enumerable: false })
+  Object.defineProperty(tree, 'confirmations', { value: confirmations, enumerable: false })
+  Object.defineProperty(tree, 'watchRequests', { value: watchRequests, enumerable: false })
+  Object.defineProperty(tree, 'registered', { value: registered, enumerable: false })
+  Object.defineProperty(tree, 'registeredTabs', { value: registeredTabs, enumerable: false })
+  Object.defineProperty(tree, 'openedTabs', { value: openedTabs, enumerable: false })
+  Object.defineProperty(tree, 'closedTabs', { value: closedTabs, enumerable: false })
+  Object.defineProperty(tree, 'focusedTabs', { value: focusedTabs, enumerable: false })
+  Object.defineProperty(tree, 'sidebarState', {
+    value: {
+      get expanded() { return sidebarExpanded },
+      set expanded(value) { sidebarExpanded = value },
+      get activeTabId() { return activeTabId },
+      set activeTabId(value) { activeTabId = value },
+      get expands() { return sidebarExpands },
+    },
+    enumerable: false,
+  })
+  Object.defineProperty(tree, 'tickWatch', {
+    value: async () => {
+      for (const interval of [...intervals.values()]) interval.fn()
+      await new Promise((resolve) => setTimeout(resolve, 12))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    },
+    enumerable: false,
+  })
+  Object.defineProperty(tree, 'setWatchReply', { value: (reply) => { watchReply = reply }, enumerable: false })
+  Object.defineProperty(tree, 'setMountedSession', { value: (value) => { mountedSession = value }, enumerable: false })
+  Object.defineProperty(tree, 'watchIntervals', { value: [...intervals.values()], enumerable: false })
+  return tree
+}
+
+function findNode(node, predicate) {
+  if (node === null || node === undefined || typeof node !== 'object') return null
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const hit = findNode(child, predicate)
+      if (hit) return hit
+    }
+    return null
+  }
+  if (predicate(node)) return node
+  for (const child of node.children || []) {
+    const hit = findNode(child, predicate)
+    if (hit) return hit
+  }
+  return null
+}
+
+function findAllNodes(node, predicate, found = []) {
+  if (node === null || node === undefined || typeof node !== 'object') return found
+  if (Array.isArray(node)) {
+    for (const child of node) findAllNodes(child, predicate, found)
+    return found
+  }
+  if (predicate(node)) found.push(node)
+  for (const child of node.children || []) findAllNodes(child, predicate, found)
+  return found
+}
+
+function walk(node, visit) {
+  if (node === null || node === undefined) return
+  if (typeof node === 'string' || typeof node === 'number') {
+    visit.text(String(node))
+    return
+  }
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, visit)
+    return
+  }
+  if (typeof node === 'object') {
+    if (typeof node.props?.className === 'string') visit.class(node.props.className)
+    for (const child of node.children || []) walk(child, visit)
+  }
+}
+
+function hasClass(node, name) {
+  return typeof node?.props?.className === 'string' && node.props.className.split(/\s+/).includes(name)
+}
+
+function nodesByClass(node, name) {
+  return findAllNodes(node, (candidate) => hasClass(candidate, name))
+}
+
+function nodeText(node) {
+  const parts = []
+  walk(node, { class() {}, text: (text) => parts.push(text) })
+  return parts.join(' ')
+}
+
+function buttonLabels(node) {
+  return findAllNodes(node, (candidate) => candidate.type === 'button').map((button) => nodeText(button).trim())
+}
+
+function assertReadOnlySurface(tree, options = {}) {
+  assert.ok(tree.requests.length > 0, 'view did not load any read-only data')
+  const writesAllowed = (request) => options.allowSettingsWrites === true && request.method === 'POST' && /\/skills\/install$|\/settings\/(username|import)$/.test(new URL(request.url, 'http://localhost').pathname)
+  assert.ok(tree.requests.every((request) => request.method === 'GET' || writesAllowed(request)), `unexpected non-GET request: ${JSON.stringify(tree.requests.filter((request) => request.method !== 'GET' && !writesAllowed(request)))}`)
+  for (const stale of ['/action', '/dsh-project-task/import', '/people', '/version', '/timeline', '/dsh-project-task/task']) {
+    assert.equal(tree.requests.some((request) => request.url.includes(stale)), false, `stale endpoint requested: ${stale}`)
+  }
+  for (const removedClass of ['dpt-modal', 'dpt-modal--detail', 'dpt-detail-section']) {
+    assert.equal(nodesByClass(tree, removedClass).length, 0, `deleted detail modal markup rendered: ${removedClass}`)
+  }
+  for (const anchor of findAllNodes(tree, (node) => node.type === 'a')) {
+    assert.match(
+      anchor.props.href || '',
+      /^http:\/\/127\.0\.0\.1:41739\/detail\?id=prj_test#(?:T-\d+|overview|M-(?:\d{4,}|default)|S-(?:\d{4,}|default))$/,
+      'task and project-structure entries must be ordinary loopback detail links',
+    )
+    assert.equal(anchor.props.target, '_blank')
+    assert.equal(anchor.props.rel, 'noopener noreferrer')
+    assert.equal(typeof anchor.props.onClick, 'function', 'ordinary clicks are delegated to the native DSH sidebar opener')
+  }
+  assert.equal(nodesByClass(tree, 'input').length, 0)
+  assert.equal(nodesByClass(tree, 'textarea').length, 0)
+  const selects = findAllNodes(tree, (node) => node.type === 'select')
+  assert.ok(selects.every((node) => hasClass(node, 'dpt-pref-select') && node.props['data-pref'] === 'owner'), 'only the contextual owner filter remains on the Tasks tab; sort belongs to Settings')
+  const visible = nodeText(tree)
+  assert.equal(/\bptask\b/i.test(visible), false, `view must not render ptask commands or wording: ${visible}`)
+  for (const token of ['--evidence', '--version', '--title', '--priority', '--reason', '--note', '交给 Agent：', 'Ask the Agent:']) {
+    assert.equal(visible.includes(token), false, `view still exposes command guidance token: ${token}`)
+  }
+  for (const staleClass of ['dpt-table', 'dpt-tab', 'dpt-quick', 'dpt-bar', 'dpt-bulkbar', 'dpt-page-btn', 'dpt-pages', 'dpt-people', 'dpt-tree', 'dpt-tree-row']) {
+    assert.equal(nodesByClass(tree, staleClass).length, 0, `old board class rendered: ${staleClass}`)
+  }
+  for (const staleText of ['任务看板', '全局任务树', '回到聚焦', '批量归档']) {
+    assert.equal(visible.includes(staleText), false, `stale view copy rendered: ${staleText}`)
+  }
+  const forbiddenButtons = /^(开始|完成|添加|指派|阻塞|恢复|释放|归档|批量归档|编辑|删除|新建|一键安装|全部任务)$/
+  assert.equal(buttonLabels(tree).some((label) => forbiddenButtons.test(label)), false, `unexpected task-mutating buttons: ${buttonLabels(tree).join(' | ')}`)
+}
+
+async function withRoot(run) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-client-'))
+  try {
+    await run(root)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+async function viewState(root) {
+  const state = await getState(root, CONFIG, {})
+  state.actor = { actor: 'tester', person: 'tester', source: 'git', gitName: 'tester', hasPrefix: false }
+  return state
+}
+
+async function clickText(getTree, text) {
+  const button = findNode(getTree(), (node) => node?.type === 'button' && nodeText(node).trim() === text)
+  assert.ok(button, `button not found: ${text}`)
+  await button.props.onClick()
+}
+
+async function clickButton(tree, setting, value) {
+  const button = findNode(tree, (node) => node?.type === 'button' && node.props['data-setting'] === setting && node.props['data-value'] === value)
+  assert.ok(button, `settings button not found: ${setting}=${value}`)
+  await button.props.onClick()
+}
+
+function leafRows(tree) {
+  return findAllNodes(tree, (node) => hasClass(node, 'dpt-pano-task-row') && !hasClass(node, 'dpt-pano-task-row--parent'))
+}
+
+function leafTitles(tree) {
+  return leafRows(tree).map((row) => nodeText(findNode(row, (node) => hasClass(node, 'dpt-pano-task-title'))).trim())
+}
+
+function prefSelect(tree, pref) {
+  return findNode(tree, (node) => node?.type === 'select' && node.props['data-pref'] === pref)
+}
+
+async function setPref(getTree, pref, value) {
+  const select = prefSelect(getTree(), pref)
+  assert.ok(select, `preference select missing: ${pref}`)
+  select.props.onChange({ target: { value } })
+}
+
+function selectedStatus(tree) {
+  const selected = nodesByClass(tree, 'dpt-status-btn--on')
+  assert.equal(selected.length, 1, 'exactly one status filter must be selected')
+  return nodeText(selected[0]).trim()
+}
+
+function runTaskCli(root, args) {
+  const result = spawnSync(process.execPath, [BIN, '--root', root, ...args], {
+    encoding: 'utf8',
+    windowsHide: true,
+    env: testEnv(),
+  })
+  assert.equal(result.status, 0, `${args.join(' ')} failed: ${result.stderr || result.stdout}`)
+  return result
+}
+
+test('default view is the read-only focus board with one recommendation and no commands', async () => {
+  await withRoot(async (root) => {
+    const low = await act(root, CONFIG, { action: 'create', title: '低优先整理', priority: 'P2', urgency: 3, by: 'tester' }, 'tester')
+    const high = await act(root, CONFIG, { action: 'create', title: '先验证关键路径', priority: 'P0', urgency: 5, notes: '把最关键的路径先验证通。', by: 'tester' }, 'tester')
+    const finished = await act(root, CONFIG, { action: 'create', title: '已经做完的任务', priority: 'P0', by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'start', id: finished.task.id, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'done', id: finished.task.id, version: 'test1', evidence: '已核对', by: 'tester' }, 'tester')
+    const tree = await renderClient(await viewState(root))
+
+    assert.equal(nodesByClass(tree, 'dpt-focus').length, 1)
+    assert.equal(nodesByClass(tree, 'dpt-panorama').length, 0)
+    assert.equal(nodesByClass(tree, 'dpt-nav-btn').length, 2)
+    assert.equal(nodesByClass(tree, 'dpt-nav-btn--on').length, 1)
+    assert.match(nodeText(nodesByClass(tree, 'dpt-nav-btn--on')[0]), /聚焦看板/)
+    const card = findNode(tree, (node) => hasClass(node, 'dpt-focus-card'))
+    assert.ok(card, 'focus card missing')
+    assert.equal(card.props['data-task'], high.task.id)
+    const cardText = nodeText(card)
+    assert.match(cardText, /先验证关键路径/)
+    assert.match(cardText, /把最关键的路径先验证通/)
+    assert.match(cardText, /建议优先关注/)
+    assert.match(nodeText(tree), /P0 优先/)
+    assert.equal(nodesByClass(tree, 'dpt-focus-next-row').length, 1)
+    assert.ok(nodeText(tree).includes('低优先整理'))
+    assert.ok(!nodeText(tree).includes('已经做完的任务'), 'completed task stays out of the focus recommendation')
+    assert.ok(nodeText(tree).includes('想做什么，直接告诉 Agent 即可'))
+    assert.deepEqual([...new Set(buttonLabels(tree))].sort(), ['任务全景', '刷新', '导出', '聚焦看板'].sort())
+    const cardLink = findNode(tree, (node) => hasClass(node, 'dpt-focus-card'))
+    assert.equal(cardLink.type, 'a', 'the recommended task item itself is a native link')
+    assert.equal(cardLink.props.href, `http://127.0.0.1:41739/detail?id=prj_test#${high.task.id}`)
+    assert.equal(typeof cardLink.props.onClick, 'function', 'ordinary click is delegated to the native DSH handler')
+    assert.equal(findAllNodes(tree, (node) => node.type === 'button' && nodeText(node).trim() === '详情').length, 0, 'old JS detail button is gone')
+    assert.equal(nodesByClass(tree, 'dpt-focus-next-row')[0].type, 'a')
+    assert.equal(nodesByClass(tree, 'dpt-focus-next-row')[0].props.href, `http://127.0.0.1:41739/detail?id=prj_test#${low.task.id}`)
+    let prevented = false
+    cardLink.props.onClick({ button: 0, preventDefault: () => { prevented = true } })
+    assert.equal(prevented, true, 'native sidebar handoff prevents a second external navigation')
+    assert.equal(tree.openedLinks.length, 1)
+    assert.equal(tree.openedLinks[0].kind, 'browser', 'task link opens in the DSH right sidebar like a message link')
+    assert.equal(tree.openedLinks[0].params.url, cardLink.props.href)
+    assert.equal(tree.externalLinks.length, 0, 'sidebar mode must not open a separate browser tab')
+    // Modified clicks keep native browser behavior (no forced sidebar open).
+    cardLink.props.onClick({ button: 0, ctrlKey: true, preventDefault: () => { prevented = 'ctrl' } })
+    assert.equal(prevented, true)
+    assert.equal(tree.openedLinks.length, 1)
+    assertReadOnlySurface(tree)
+  })
+})
+
+test('task links follow the native Chat link-opening preference instead of hard-coding a destination', async () => {
+  await withRoot(async (root) => {
+    await act(root, CONFIG, { action: 'create', title: '链接目的地验证', priority: 'P1', by: 'tester' }, 'tester')
+    const state = await viewState(root)
+    const external = await renderClient(state, { linkOpening: 'new-tab' })
+    const card = findNode(external, (node) => hasClass(node, 'dpt-focus-card'))
+    let prevented = false
+    card.props.onClick({ button: 0, preventDefault: () => { prevented = true } })
+    assert.equal(prevented, true)
+    assert.equal(external.openedLinks.length, 0, 'new-tab preference must not force sidebar opening')
+    assert.equal(external.externalLinks.length, 1)
+    assert.deepEqual(external.externalLinks[0], { url: card.props.href, target: '_blank', features: 'noopener,noreferrer' })
+
+    const noBridge = await renderClient(state, { noSidebar: true })
+    const fallback = findNode(noBridge, (node) => hasClass(node, 'dpt-focus-card'))
+    let fallbackPrevented = false
+    fallback.props.onClick({ button: 0, preventDefault: () => { fallbackPrevented = true } })
+    assert.equal(fallbackPrevented, false, 'without the native bridge, the anchor keeps its target=_blank browser behavior')
+    assert.equal(noBridge.openedLinks.length, 0)
+    assert.equal(noBridge.externalLinks.length, 0)
+  })
+})
+
+test('focus continues the acting person\'s in-progress task before queued work', async () => {
+  await withRoot(async (root) => {
+    await act(root, CONFIG, { action: 'create', title: '排队中的事项', priority: 'P0', by: 'tester' }, 'tester')
+    const doing = await act(root, CONFIG, { action: 'create', title: '我正在推进的事', priority: 'P1', by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'start', id: doing.task.id, by: 'tester' }, 'tester')
+    const tree = await renderClient(await viewState(root))
+    const card = findNode(tree, (node) => hasClass(node, 'dpt-focus-card'))
+    assert.ok(card)
+    assert.equal(card.props['data-task'], doing.task.id)
+    assert.match(nodeText(card), /我正在推进的事/)
+    assert.match(nodeText(card), /正在推进/)
+    assert.match(nodeText(tree), /由你负责/)
+    assert.ok(!nodeText(card).includes('排队中的事项'))
+    assert.match(nodeText(findNode(tree, (node) => hasClass(node, 'dpt-focus-next'))), /排队中的事项/)
+    assertReadOnlySurface(tree)
+  })
+})
+
+test('panorama shows hierarchy, leaf-only textual statuses and multi-segment progress in the shared palette', async () => {
+  await withRoot(async (root) => {
+    const parent = await act(root, CONFIG, { action: 'create', title: '发布准备', priority: 'P1', by: 'tester' }, 'tester')
+    const leaf = (title, extra = {}) => act(root, CONFIG, { action: 'create', title, parentId: parent.task.id, by: 'tester', ...extra }, 'tester')
+    await leaf('整理上线清单', { priority: 'P0', urgency: 3, tags: ['发布'] })
+    const doing = await leaf('验证回滚脚本', { priority: 'P1', urgency: 3 })
+    await act(root, CONFIG, { action: 'start', id: doing.task.id, by: 'tester' }, 'tester')
+    const blocked = await leaf('等待灰度审批', { priority: 'P1', urgency: 3 })
+    await act(root, CONFIG, { action: 'block', id: blocked.task.id, reason: '等审批', by: 'tester' }, 'tester')
+    const done = await leaf('完成冒烟测试', { priority: 'P0', urgency: 5, tags: ['发布'] })
+    await act(root, CONFIG, { action: 'start', id: done.task.id, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'done', id: done.task.id, version: 'v1.0.0', evidence: '集成测试通过', by: 'tester' }, 'tester')
+    const cancelled = await leaf('取消旧版入口', { priority: 'P2', urgency: 3 })
+    await act(root, CONFIG, { action: 'start', id: cancelled.task.id, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'update', id: cancelled.task.id, status: 'cancelled', force: true, by: 'tester', person: 'tester' }, 'tester', { cwd: root })
+
+    const tree = await renderClient(await viewState(root), {
+      interact: [
+        async ({ getTree }) => clickText(getTree, '任务全景'),
+        async ({ getTree }) => clickText(getTree, '全部'),
+      ],
+    })
+    assert.equal(nodesByClass(tree, 'dpt-panorama').length, 1)
+    assert.equal(nodesByClass(tree, 'dpt-focus').length, 0)
+    assert.match(nodeText(findNode(tree, (node) => hasClass(node, 'dpt-pano-title'))), /任务全景/)
+    assert.deepEqual(nodesByClass(tree, 'dpt-status-btn').map((node) => nodeText(node).trim()), ['活跃', '进行中', '可开始', '受阻', '已完成', '已取消', '全部'])
+    assert.equal(selectedStatus(tree), '全部')
+
+    const rows = leafRows(tree)
+    assert.equal(rows.length, 5)
+    assert.deepEqual(leafTitles(tree), ['验证回滚脚本', '整理上线清单', '等待灰度审批', '完成冒烟测试', '取消旧版入口'])
+    const expected = {
+      整理上线清单: ['可开始', 'info'],
+      验证回滚脚本: ['进行中', 'debug'],
+      等待灰度审批: ['受阻', 'warn'],
+      完成冒烟测试: ['已完成', 'success'],
+      取消旧版入口: ['已取消', 'error'],
+    }
+    for (const [title, [label, tone]] of Object.entries(expected)) {
+      const row = rows.find((candidate) => nodeText(candidate).includes(title))
+      assert.ok(row, `leaf row missing: ${title}`)
+      assert.ok(row.props.className.split(/\s+/).includes(`dpt-tone--${tone}`), `${title} tone mismatch`)
+      const labels = nodesByClass(row, 'dpt-pano-status')
+      assert.equal(labels.length, 1, `${title} should have one text status label`)
+      assert.equal(nodeText(labels[0]).trim(), label)
+    }
+    const doneRow = rows.find((candidate) => nodeText(candidate).includes('完成冒烟测试'))
+    const doneText = nodeText(doneRow)
+    for (const part of [done.task.id, '完成冒烟测试', 'P0', 'tester', '版本 v1.0.0']) {
+      assert.ok(doneText.includes(part), `useful task info missing from leaf row: ${part} in ${doneText}`)
+    }
+    assert.ok(nodesByClass(doneRow, 'dpt-pano-version').length === 1)
+    for (const forbidden of ['非常紧急', '紧急', '普通', '发布']) {
+      assert.equal(doneText.includes(forbidden), false, `removed urgency/tag value leaked into leaf row: ${forbidden}`)
+    }
+    const allVisibleText = nodeText(tree)
+    for (const forbidden of ['非常紧急', '紧急', '普通', '不紧急', '可延后']) {
+      assert.equal(allVisibleText.includes(forbidden), false, `urgency wording is still visible: ${forbidden}`)
+    }
+
+    const summaries = [
+      findNode(tree, (node) => hasClass(node, 'dpt-pano-milestone-head')),
+      findNode(tree, (node) => hasClass(node, 'dpt-pano-stage-head')),
+      findNode(tree, (node) => hasClass(node, 'dpt-pano-task-row--parent')),
+    ]
+    for (const header of summaries) {
+      assert.ok(header, 'summary row missing')
+      assert.equal(nodesByClass(header, 'dpt-pano-status').length, 0, `summary row must not show a text status: ${nodeText(header)}`)
+      const text = nodeText(header)
+      for (const label of ['可开始', '进行中', '受阻', '已完成', '已取消']) assert.equal(text.includes(label), false, `summary row exposes status word ${label}: ${text}`)
+      const segments = nodesByClass(header, 'dpt-progress-seg')
+      assert.equal(segments.length, 5, `summary bar should show five status segments: ${nodeText(header)}`)
+      assert.deepEqual(segments.map((segment) => ['success', 'debug', 'warn', 'info', 'error'].find((tone) => segment.props.className.includes(`dpt-tone--${tone}`))), ['success', 'debug', 'warn', 'info', 'error'])
+      assert.ok(segments.every((segment) => segment.props.style.width === '20%'))
+      assert.equal(nodesByClass(header, 'dpt-progress-track').length, 1)
+      assert.match(nodeText(findNode(header, (node) => hasClass(node, 'dpt-pano-progress'))), /1\/5/)
+    }
+
+    const overall = findNode(tree, (node) => hasClass(node, 'dpt-pano-overall'))
+    assert.ok(overall, 'overall progress missing')
+    assert.match(nodeText(overall), /总体进度/)
+    assert.match(nodeText(overall), /1\/5/)
+    assert.equal(nodesByClass(overall, 'dpt-progress-seg').length, 5)
+    assert.match(nodeText(tree), /父任务/)
+    assert.match(nodeText(tree), /里程碑/)
+    assert.match(nodeText(tree), /阶段/)
+    assert.ok(!nodeText(tree).includes('全局任务树'))
+    assertReadOnlySurface(tree)
+  })
+})
+
+test('status single-select, owner filter and in-status sort persist; sort is driven from the native settings page', async () => {
+  await withRoot(async (root) => {
+    const create = async (title, priority, by = 'tester') =>
+      (await act(root, CONFIG, { action: 'create', title, priority, by, person: by }, by)).task
+    const a = await create('A 进行中低优先', 'P2')
+    const b = await create('B 进行中高优先', 'P0')
+    const g = await create('G 进行中他人负责', 'P2', 'alice')
+    const c = await create('C 可开始待办', 'P1')
+    const d = await create('D 受阻待办', 'P1')
+    const e = await create('E 已完成事项', 'P0')
+    const f = await create('F 已取消事项', 'P1')
+    for (const task of [a, b, g]) await act(root, CONFIG, { action: 'start', id: task.id, by: task === g ? 'alice' : 'tester', person: task === g ? 'alice' : 'tester' }, task === g ? 'alice' : 'tester')
+    for (const task of [d, e, f]) await act(root, CONFIG, { action: 'start', id: task.id, by: 'tester', person: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'block', id: d.id, reason: '等外部审批', by: 'tester', person: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'done', id: e.id, version: 'v1.0.0', evidence: '已验收', by: 'tester', person: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'update', id: f.id, status: 'cancelled', force: true, by: 'tester', person: 'tester' }, 'tester', { cwd: root })
+    const state = await viewState(root)
+    const stamps = {
+      A: ['2026-01-03T00:00:00.000Z', '2026-01-03T00:00:00.000Z'],
+      B: ['2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'],
+      G: ['2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z'],
+      C: ['2026-01-04T00:00:00.000Z', '2026-01-04T00:00:00.000Z'],
+      D: ['2026-01-05T00:00:00.000Z', '2026-01-05T00:00:00.000Z'],
+      E: ['2026-01-06T00:00:00.000Z', '2026-01-06T00:00:00.000Z'],
+      F: ['2026-01-07T00:00:00.000Z', '2026-01-07T00:00:00.000Z'],
+    }
+    for (const task of state.board.tasks) {
+      const stamp = stamps[task.title[0]]
+      task.createdAt = stamp[0]
+      task.updatedAt = stamp[1]
+    }
+    assert.ok(c && c.status === 'open', 'ready fixture should stay open')
+    // Keep one legacy unassigned open row: newly created rows now default to
+    // their creator, but old ledgers can still contain holder-less work.
+    const legacyOpen = state.board.tasks.find((task) => task.title.startsWith('C '))
+    legacyOpen.holder = null
+    legacyOpen.holderSession = null
+    legacyOpen.claimedAt = null
+    // A legacy row may still carry different casing; the owner option and filter must still merge it with tester.
+    state.board.tasks.find((task) => task.title.startsWith('D ')).holder = 'TESTER'
+    const storage = {}
+    const checked = []
+    const finalTree = await renderClient(state, {
+      storage,
+      interact: [
+        async ({ getTree }) => clickText(getTree, '任务全景'),
+        async ({ getTree }) => {
+          const tree = getTree()
+          assert.equal(selectedStatus(tree), '活跃')
+          assert.equal(prefSelect(tree, 'owner').props.value, 'all')
+          assert.equal(prefSelect(tree, 'sort'), null, 'sort selector is absent from the main panorama toolbar')
+          assert.deepEqual(leafTitles(tree), ['B 进行中高优先', 'A 进行中低优先', 'G 进行中他人负责', 'C 可开始待办', 'D 受阻待办'])
+          const toolbar = findNode(tree, (node) => hasClass(node, 'dpt-pano-toolbar'))
+          assert.ok(nodesByClass(toolbar, 'dpt-status-btn').length >= 5)
+          assert.ok(findAllNodes(toolbar, (node) => node.type === 'select' && node.props['data-pref'] === 'owner').length === 1, 'the contextual owner filter stays with the status filter')
+          assert.equal(findAllNodes(toolbar, (node) => node.type === 'select' && node.props['data-pref'] === 'sort').length, 0, 'sort is no longer a main-view control')
+          assert.equal(nodesByClass(toolbar, 'dpt-sort-control').length, 0)
+          const ownerOptions = findAllNodes(prefSelect(tree, 'owner'), (node) => node.type === 'option').map((node) => [node.props.value, nodeText(node)])
+          assert.equal(ownerOptions.filter(([value, label]) => label.toLowerCase() === 'tester').length, 1, 'case variants of an owner must yield one option')
+          checked.push(...findAllNodes(tree, (node) => node.props?.role === 'radio' && node.props['aria-checked'] === true).map((node) => nodeText(node).trim()))
+        },
+        async ({ getTree }) => clickText(getTree, '全部'),
+        async ({ getTree }) => {
+          assert.deepEqual(leafTitles(getTree()), ['B 进行中高优先', 'A 进行中低优先', 'G 进行中他人负责', 'C 可开始待办', 'D 受阻待办', 'E 已完成事项', 'F 已取消事项'])
+        },
+        async ({ getTree }) => clickText(getTree, '已完成'),
+        async ({ getTree }) => {
+          assert.equal(selectedStatus(getTree()), '已完成')
+          assert.deepEqual(leafTitles(getTree()), ['E 已完成事项'])
+        },
+        async ({ getTree }) => clickText(getTree, '已取消'),
+        async ({ getTree }) => {
+          assert.equal(selectedStatus(getTree()), '已取消')
+          assert.deepEqual(leafTitles(getTree()), ['F 已取消事项'])
+          assert.ok(hasClass(leafRows(getTree())[0], 'dpt-tone--error'))
+        },
+        async ({ getTree }) => clickText(getTree, '活跃'),
+        async ({ getTree }) => setPref(getTree, 'owner', 'tester'),
+        async ({ mountSettings }) => {
+          const settings = await mountSettings()
+          await clickButton(settings, 'sort', 'updated')
+        },
+        async ({ getTree }) => {
+          assert.deepEqual(leafTitles(getTree()), ['A 进行中低优先', 'B 进行中高优先', 'D 受阻待办'], 'sort changed to recently updated while the tester owner filter stayed in the Tasks tab')
+        },
+      ],
+    })
+    assert.equal(selectedStatus(finalTree), '活跃')
+    assert.equal(prefSelect(finalTree, 'owner').props.value, 'tester')
+    assert.equal(prefSelect(finalTree, 'sort'), null)
+    assert.deepEqual(leafTitles(finalTree), ['A 进行中低优先', 'B 进行中高优先', 'D 受阻待办'])
+    assert.ok(nodesByClass(finalTree, 'dpt-pano-version').length === 0)
+    assertReadOnlySurface(finalTree)
+
+    const stored = JSON.parse(storage['dsh-project-task-view-prefs-v1'])
+    assert.deepEqual(stored, { view: 'panorama', status: 'active', owner: 'tester', sort: 'updated' })
+
+    // A brand-new component instance using the same browser storage reopens with the saved view and preferences.
+    let reopened
+    const reopenedTree = await renderClient(state, {
+      storage,
+      interact: [
+        async ({ getTree }) => { reopened = getTree() },
+      ],
+    })
+    assert.equal(selectedStatus(reopened), '活跃')
+    assert.equal(prefSelect(reopened, 'owner').props.value, 'tester')
+    assert.deepEqual(leafTitles(reopened), ['A 进行中低优先', 'B 进行中高优先', 'D 受阻待办'])
+    assert.equal(nodesByClass(reopenedTree, 'dpt-panorama').length, 1)
+    assertReadOnlySurface(reopenedTree)
+
+    // Filtering to an owner with no visible active work yields a read-only empty explanation, not an error.
+    let empty
+    const emptyTree = await renderClient(state, {
+      storage: { 'dsh-project-task-view-prefs-v1': JSON.stringify({ view: 'panorama', status: 'done', owner: 'alice', sort: 'priority' }) },
+      interact: [
+        async ({ getTree }) => { empty = getTree() },
+      ],
+    })
+    assert.equal(selectedStatus(empty), '已完成')
+    assert.equal(nodesByClass(empty, 'dpt-pano-empty').length, 1)
+    assert.match(nodeText(empty), /没有符合条件的任务/)
+    assertReadOnlySurface(emptyTree)
+  })
+})
+
+test('focus and panorama switches persist the preferred view; empty states only describe tasks', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    const focus = await renderClient(state)
+    assert.equal(nodesByClass(focus, 'dpt-focus-empty').length, 1)
+    assert.match(nodeText(focus), /这里还没有任务/)
+    assert.match(nodeText(focus), /想做什么，直接告诉 Agent 即可/)
+    assert.deepEqual([...new Set(buttonLabels(focus))].sort(), ['任务全景', '刷新', '导出', '聚焦看板'].sort())
+    assertReadOnlySurface(focus)
+
+    const backHome = await renderClient(state, {
+      interact: [
+        async ({ getTree }) => clickText(getTree, '任务全景'),
+        async ({ getTree }) => {
+          assert.equal(nodesByClass(getTree(), 'dpt-pano-empty').length, 1)
+          assert.match(nodeText(getTree()), /还没有任务/)
+          assert.match(nodeText(getTree()), /告诉 Agent 想做什么/)
+          assert.equal(nodesByClass(getTree(), 'dpt-focus').length, 0)
+          await clickText(getTree, '聚焦看板')
+        },
+      ],
+    })
+    assert.equal(nodesByClass(backHome, 'dpt-focus').length, 1)
+    assert.equal(nodesByClass(backHome, 'dpt-panorama').length, 0)
+    assertReadOnlySurface(backHome)
+  })
+})
+
+test('plugin-page settings own view, sort, usernames and backups, update an open Tasks tab, and persist for the next visit', async () => {
+  await withRoot(async (root) => {
+    const first = await act(root, CONFIG, { action: 'create', title: '较早日期的任务', priority: 'P0', by: 'tester' }, 'tester')
+    const second = await act(root, CONFIG, { action: 'create', title: '较新日期的任务', priority: 'P2', by: 'tester' }, 'tester')
+    const state = await viewState(root)
+    state.board.tasks.find((task) => task.id === first.task.id).updatedAt = '2026-01-01T00:00:00.000Z'
+    state.board.tasks.find((task) => task.id === second.task.id).updatedAt = '2026-01-09T00:00:00.000Z'
+    const storage = {}
+    let settings = null
+    const tree = await renderClient(state, {
+      storage,
+      interact: [
+        async ({ mountSettings }) => {
+          settings = await mountSettings()
+          assert.equal(nodesByClass(settings, 'dpt-settings').length, 1)
+          const option = (setting, value) => findNode(settings, (node) => node?.type === 'button' && node.props['data-setting'] === setting && node.props['data-value'] === value)
+          const field = (name) => findNode(settings, (node) => node.props?.['data-field'] === name)
+          const action = (name) => findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === name)
+          assert.equal(option('view', 'focus').props['aria-checked'], true)
+          assert.equal(option('view', 'panorama').props['aria-checked'], false)
+          assert.equal(option('sort', 'priority').props['aria-checked'], true)
+          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['▸ 技能', '任务全景', '保存任务模式设置', '保存全局用户名', '保存项目用户名', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
+          assert.equal(field('global-username').props.value, '')
+          assert.equal(field('project-username').props.value, '')
+          assert.equal(field('project-picker').props.value, '1')
+          assert.equal(nodesByClass(settings, 'dpt-settings-select').length, 16, 'project picker, gear, stop point, failure and 12 permission selects')
+          assert.equal(nodesByClass(settings, 'dpt-settings-input').length, 4, 'two usernames plus two numeric task mode limits')
+          await clickButton(settings, 'view', 'panorama')
+          settings = await mountSettings()
+          assert.equal(findNode(settings, (node) => node?.type === 'button' && node.props['data-setting'] === 'view' && node.props['data-value'] === 'panorama').props['aria-checked'], true)
+          await clickButton(settings, 'sort', 'updated')
+          settings = await mountSettings()
+          assert.equal(findNode(settings, (node) => node?.type === 'button' && node.props['data-setting'] === 'sort' && node.props['data-value'] === 'updated').props['aria-checked'], true)
+
+          // Configured usernames: global is the fallback and project overrides it.
+          field('global-username').props.onChange({ target: { value: '全局甲' } })
+          settings = await mountSettings()
+          await action('save-global-username').props.onClick()
+          settings = await mountSettings()
+          assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'global-username').props.value, '全局甲')
+          findNode(settings, (node) => node.props?.['data-field'] === 'project-username').props.onChange({ target: { value: '项目乙' } })
+          settings = await mountSettings()
+          await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'save-project-username').props.onClick()
+          settings = await mountSettings()
+          assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'project-username').props.value, '项目乙')
+          assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /用户名已保存/)
+
+          // JSON backup download and restore both target the selected project.
+          await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'export-backup').props.onClick()
+          settings = await mountSettings()
+          assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /备份已导出/)
+          await findNode(settings, (node) => node.props?.['data-field'] === 'backup-file').props.onChange({
+            target: { files: [{ text: async () => JSON.stringify({ tasks: 2, archived: 1 }) }], value: 'ptask-backup-demo.json' },
+          })
+          settings = await mountSettings()
+          assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /备份已导入.*2 \/ 1/)
+
+          // The bundled skills are visible on the same plugin page and can be synced from there.
+          await action('toggle-skills-panel').props.onClick()
+          settings = await mountSettings()
+          const skillRow = findNode(settings, (node) => node.props?.['data-skill-target'] === 'project')
+          assert.ok(skillRow, 'skills section rendered with the project target')
+          assert.match(nodeText(skillRow), /project-task-board · 已链接/)
+          assert.match(nodeText(skillRow), /boss-communication · 已链接/)
+          await findNode(skillRow, (node) => node?.type === 'button' && node.props?.['data-action'] === 'install-skills').props.onClick()
+          settings = await mountSettings()
+          assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /技能已同步到所选目标/)
+          // The Tasks tab was mounted before Settings opened; it is not remounted below.
+        },
+      ],
+    })
+    assert.equal(nodesByClass(tree, 'dpt-panorama').length, 1)
+    assert.equal(nodesByClass(tree, 'dpt-focus').length, 0)
+    assert.deepEqual(leafTitles(tree), ['较新日期的任务', '较早日期的任务'])
+    assert.deepEqual(JSON.parse(storage['dsh-project-task-view-prefs-v1']), { view: 'panorama', status: 'active', owner: 'all', sort: 'updated' })
+    assert.equal(tree.mockSettings.globalUsername, '全局甲')
+    assert.equal(tree.mockSettings.projects[0].username, '项目乙')
+    assert.equal(tree.mockSettings.projects[0].effectiveUsername, '项目乙')
+    assert.equal(tree.downloads.length, 1)
+    const posts = tree.requests.filter((request) => request.method === 'POST')
+    assert.deepEqual(posts.map((request) => new URL(request.url, 'http://localhost').pathname), ['/api/dsh-project-task/settings/username', '/api/dsh-project-task/settings/username', '/api/dsh-project-task/settings/import', '/api/dsh-project-task/skills/install'])
+    assert.equal(JSON.parse(posts[3].body).targets[0], 'project')
+    assert.equal(JSON.parse(posts[0].body).scope, 'global')
+    assert.equal(JSON.parse(posts[1].body).projectId, 1)
+    assert.deepEqual(JSON.parse(posts[2].body), { projectId: 1, text: JSON.stringify({ tasks: 2, archived: 1 }) })
+    assert.equal(tree.requests.filter((request) => request.url.includes('/settings/export?projectId=1')).length, 1)
+    assertReadOnlySurface(tree, { allowSettingsWrites: true })
+
+    const reopened = await renderClient(state, { storage })
+    assert.equal(nodesByClass(reopened, 'dpt-panorama').length, 1)
+    assert.deepEqual(leafTitles(reopened), ['较新日期的任务', '较早日期的任务'])
+
+    // Stored preferences from before the Settings page existed still open the focus board.
+    const legacy = await renderClient(state, { storage: { 'dsh-project-task-view-prefs-v1': JSON.stringify({ status: 'all', owner: 'tester', sort: 'created' }) } })
+    assert.equal(nodesByClass(legacy, 'dpt-focus').length, 1)
+    assert.equal(nodesByClass(legacy, 'dpt-panorama').length, 0)
+  })
+})
+
+test('plugin settings show per-skill link states and a conflict is overwritten only by explicit force action', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    const skills = {
+      selectedProjectId: 1,
+      skills: ['project-task-board', 'boss-communication'],
+      targets: [{
+        name: 'dsh', label: 'DSH', path: 'C:/Users/demo/.dsh/skills', detected: true, note: '', state: 'partial',
+        skills: [{ name: 'project-task-board', state: 'foreign' }, { name: 'boss-communication', state: 'linked' }],
+      }],
+    }
+    let settings = null
+    const tree = await renderClient(state, {
+      surface: 'settings',
+      skills,
+      interact: [
+        async ({ mountSettings }) => {
+          settings = await mountSettings()
+          // Any installed skill collapses the whole skills panel on entry.
+          await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'toggle-skills-panel').props.onClick()
+          settings = await mountSettings()
+          let row = findNode(settings, (node) => node.props?.['data-skill-target'] === 'dsh')
+          assert.ok(row)
+          assert.match(nodeText(row), /project-task-board · 其他内容占用/)
+          assert.match(nodeText(row), /boss-communication · 已链接/)
+          const normal = findNode(row, (node) => node?.type === 'button' && node.props?.['data-action'] === 'install-skills')
+          const force = findNode(row, (node) => node?.type === 'button' && node.props?.['data-action'] === 'force-skills')
+          assert.ok(normal && force, 'normal sync and explicit force controls are both visible for a conflict')
+          await normal.props.onClick()
+          settings = await mountSettings()
+          assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /存在冲突项，未被覆盖/)
+          row = findNode(settings, (node) => node.props?.['data-skill-target'] === 'dsh')
+          assert.match(nodeText(row), /project-task-board · 其他内容占用/, 'normal sync never overwrites foreign content')
+          assert.ok(findNode(row, (node) => node?.type === 'button' && node.props?.['data-action'] === 'force-skills'))
+          await findNode(row, (node) => node?.type === 'button' && node.props?.['data-action'] === 'force-skills').props.onClick()
+          settings = await mountSettings()
+          assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /技能已同步到所选目标/)
+          row = findNode(settings, (node) => node.props?.['data-skill-target'] === 'dsh')
+          assert.match(nodeText(row), /project-task-board · 已链接/)
+          assert.equal(findNode(row, (node) => node?.type === 'button' && node.props?.['data-action'] === 'force-skills'), null, 'force button disappears once all skills are linked')
+        },
+      ],
+    })
+    assert.equal(tree.confirmations.length, 1)
+    assert.match(tree.confirmations[0], /强制替换会移除/)
+    assert.equal(tree.mockSkills.targets[0].skills[0].state, 'linked')
+    const posts = tree.requests.filter((request) => request.method === 'POST').map((request) => JSON.parse(request.body))
+    assert.deepEqual(posts, [
+      { projectId: 1, targets: ['dsh'], force: false },
+      { projectId: 1, targets: ['dsh'], force: true },
+    ])
+  })
+})
+
+test('the whole skills panel starts open, hides absent assistants, collapses when any one skill is installed and reopens manually', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    const skills = {
+      selectedProjectId: 1, skills: ['project-task-board', 'boss-communication'],
+      targets: [
+        { name: 'dsh', label: 'DSH', path: 'C:/Users/demo/.dsh/skills', detected: true, note: '', state: 'missing', skills: [{ name: 'project-task-board', state: 'missing' }, { name: 'boss-communication', state: 'missing' }] },
+        { name: 'claude', label: 'Claude Code', path: 'C:/Users/demo/.claude/skills', detected: false, note: '', state: 'missing', skills: [{ name: 'project-task-board', state: 'missing' }, { name: 'boss-communication', state: 'missing' }] },
+      ],
+    }
+    let settings = null
+    const tree = await renderClient(state, {
+      surface: 'settings', skills,
+      interact: [async ({ mountSettings }) => {
+        settings = await mountSettings()
+        let section = findNode(settings, (node) => node.props?.['data-section'] === 'skills')
+        assert.equal(section.props['data-skills-panel-expanded'], 'true', 'whole skills panel is expanded when nothing is installed')
+        assert.equal(findNode(section, (node) => node.props?.['data-skill-target'] === 'claude'), null, 'uninstalled AI assistants are not shown')
+        let group = findNode(section, (node) => node.props?.['data-skill-target'] === 'dsh')
+        assert.match(nodeText(group), /本组未安装/)
+        assert.ok(findNode(group, (node) => node.props?.['data-skill-group-body'] === 'dsh'))
+        const installOne = findNode(group, (node) => node?.type === 'button' && node.props?.['data-action'] === 'install-skill' && node.props?.['data-skill-name'] === 'project-task-board')
+        await installOne.props.onClick()
+        settings = await mountSettings()
+        section = findNode(settings, (node) => node.props?.['data-section'] === 'skills')
+        assert.equal(section.props['data-skills-panel-expanded'], 'false', 'installing any single skill marks the group installed and auto-collapses the whole skills panel')
+        assert.match(nodeText(section), /本组已安装 1\/2/)
+        assert.equal(findNode(section, (node) => node.props?.['data-skill-target'] === 'dsh'), null, 'collapsed panel body is hidden')
+        await findNode(section, (node) => node?.type === 'button' && node.props?.['data-action'] === 'toggle-skills-panel').props.onClick()
+        settings = await mountSettings()
+        section = findNode(settings, (node) => node.props?.['data-section'] === 'skills')
+        assert.equal(section.props['data-skills-panel-expanded'], 'true', 'user can reopen the whole installed panel')
+        group = findNode(section, (node) => node.props?.['data-skill-target'] === 'dsh')
+        assert.match(nodeText(group), /project-task-board · 已链接/)
+        assert.match(nodeText(group), /boss-communication · 未安装/)
+        assert.ok(findNode(group, (node) => node.props?.['data-skill-group-body'] === 'dsh'))
+      }],
+    })
+    const posts = tree.requests.filter((request) => request.method === 'POST').map((request) => JSON.parse(request.body))
+    assert.deepEqual(posts, [{ projectId: 1, targets: ['dsh'], force: false, skills: ['project-task-board'] }])
+    assert.equal(tree.mockSkills.targets[0].installed, true)
+    assert.equal(tree.mockSkills.targets[0].installedCount, 1)
+  })
+})
+
+test('plugin settings edit mode limits, fine permissions and SuperAgent config and persist them', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    let settings = null
+    const tree = await renderClient(state, {
+      surface: 'settings',
+      interact: [async ({ mountSettings }) => {
+        settings = await mountSettings()
+        const field = (name) => findNode(settings, (node) => node.props?.['data-field'] === name)
+        assert.equal(field('mode-profile').props.value, '')
+        field('mode-profile').props.onChange({ target: { value: 'milestone-chooser' } })
+        settings = await mountSettings()
+        assert.equal(findNode(settings, (node) => node.props?.['data-permission'] === 'milestones.select').props.value, 'self')
+        findNode(settings, (node) => node.props?.['data-permission'] === 'milestones.structure').props.onChange({ target: { value: 'self' } })
+        settings = await mountSettings()
+        findNode(settings, (node) => node.props?.['data-field'] === 'limit-stop-after').props.onChange({ target: { value: 'goal' } })
+        settings = await mountSettings()
+        findNode(settings, (node) => node.props?.['data-field'] === 'superagent-enabled').props.onChange({ target: { checked: true } })
+        settings = await mountSettings()
+        findNode(settings, (node) => node.props?.['data-field'] === 'limit-max-parallel').props.onChange({ target: { value: '4' } })
+        settings = await mountSettings()
+        await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'save-task-mode').props.onClick()
+        settings = await mountSettings()
+        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /任务模式设置已保存/)
+        assert.match(findNode(settings, (node) => node.props?.['data-field'] === 'mode-profile').props.value, /project-1/)
+        assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'limit-stop-after').props.value, 'goal')
+        assert.equal(findNode(settings, (node) => node.props?.['data-permission'] === 'milestones.structure').props.value, 'self')
+        assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'superagent-enabled').props.checked, true)
+        assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'limit-max-parallel').props.value, 4)
+      }],
+    })
+    const saved = tree.requests.filter((request) => request.method === 'POST').map((request) => JSON.parse(request.body))
+    assert.equal(saved.length, 1)
+    assert.equal(saved[0].defaultProfile, 'milestone-chooser')
+    assert.equal(saved[0].limits.stopAfter, 'goal')
+    assert.equal(saved[0].permissions['milestones.structure'], 'self')
+    assert.equal(saved[0].permissions['scope.adjust'], 'ask')
+    assert.equal(saved[0].superAgent.enabled, true)
+    assert.equal(saved[0].limits.maxParallel, 4)
+    assert.equal(saved[0].superAgent.maxParallelMainSessions, undefined)
+  })
+})
+
+test('focus shows a calm waiting state when every active task is blocked', async () => {
+  await withRoot(async (root) => {
+    const blocked = await act(root, CONFIG, { action: 'create', title: '等待外部结果', by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'block', id: blocked.task.id, reason: '等外部确认', by: 'tester' }, 'tester')
+    const tree = await renderClient(await viewState(root))
+    const empty = findNode(tree, (node) => hasClass(node, 'dpt-focus-empty'))
+    assert.ok(empty)
+    assert.match(nodeText(empty), /现在没有可推进的任务/)
+    assert.match(nodeText(empty), /暂时没有可就绪的任务/)
+    assert.match(nodeText(tree), /已阻塞 1/)
+    assert.equal(nodesByClass(tree, 'dpt-focus-card').length, 0)
+    assertReadOnlySurface(tree)
+  })
+})
+
+test('panorama task rows are native sidebar links; no old detail modal or JS detail fetch remains', async () => {
+  await withRoot(async (root) => {
+    const parent = await act(root, CONFIG, { action: 'create', title: '发布主任务', priority: 'P1', by: 'tester' }, 'tester')
+    const child = await act(root, CONFIG, { action: 'create', title: '实现核心功能', parentId: parent.task.id, priority: 'P0', urgency: 5, tags: ['backend-only'], by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'start', id: child.task.id, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'done', id: child.task.id, version: 'v2.0.0', evidence: '集成测试通过', by: 'tester' }, 'tester')
+    const state = await viewState(root)
+    let childRow = null
+    let parentLink = null
+    const tree = await renderClient(state, {
+      interact: [
+        async ({ getTree }) => clickText(getTree, '任务全景'),
+        async ({ getTree }) => {
+          assert.deepEqual(leafTitles(getTree()), [], 'completed child is hidden by the default active filter')
+          await clickText(getTree, '已完成')
+        },
+        async ({ getTree }) => {
+          parentLink = findNode(getTree(), (node) => node.props?.className === 'dpt-pano-link')
+          assert.equal(parentLink.type, 'a', 'parent task title is also a link')
+          assert.equal(parentLink.props.href, `http://127.0.0.1:41739/detail?id=prj_test#${parent.task.id}`)
+          childRow = leafRows(getTree()).find((candidate) => nodeText(candidate).includes('实现核心功能'))
+          assert.ok(childRow, 'completed leaf row missing after selecting its status colour')
+        },
+      ],
+    })
+    assert.equal(nodesByClass(tree, 'dpt-modal').length, 0, 'old UI detail modal must not be rendered')
+    assert.equal(tree.requests.some((request) => request.url.includes('/dsh-project-task/task')), false, 'opening detail is a link, not a JS fetch')
+    assert.equal(childRow.type, 'a')
+    assert.equal(childRow.props.href, `http://127.0.0.1:41739/detail?id=prj_test#${child.task.id}`)
+    assert.equal(childRow.props.target, '_blank')
+    assert.equal(childRow.props.rel, 'noopener noreferrer')
+    let prevented = false
+    childRow.props.onClick({ button: 0, preventDefault: () => { prevented = true } })
+    assert.equal(prevented, true)
+    assert.equal(tree.openedLinks.length, 1)
+    assert.equal(tree.openedLinks[0].kind, 'browser')
+    assert.equal(tree.openedLinks[0].params.url, `http://127.0.0.1:41739/detail?id=prj_test#${child.task.id}`)
+    assert.equal(tree.externalLinks.length, 0)
+    // Leaf text stays task facts, including completed version and evidence-free facts.
+    assert.match(nodeText(childRow), /实现核心功能/)
+    assert.match(nodeText(childRow), /版本 v2\.0\.0/)
+    assertReadOnlySurface(tree)
+  })
+})
+
+test('task mode exposes project, milestone and stage navigation from focus and panorama while staying read-only', async () => {
+  await withRoot(async (root) => {
+    await initOrg(root, CONFIG)
+    const store = orgStoreFor(root, CONFIG)
+    const created = await store.createMilestone({ name: '任务模式导航', stages: ['数据底座', '界面联动'] }, 'tester')
+    const milestoneCode = created.result.milestone.code
+    const [dataStage, uiStage] = created.result.stages
+    const shipped = await act(root, CONFIG, { action: 'create', title: '已归档交付', priority: 'P1', stageCode: dataStage.code, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'start', id: shipped.task.id, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'done', id: shipped.task.id, version: 'v1.0.0', evidence: '已验收并归档', by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'archive', id: shipped.task.id, by: 'tester' }, 'tester')
+    const primary = await act(root, CONFIG, { action: 'create', title: '当前推荐任务', priority: 'P0', stageCode: dataStage.code, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'start', id: primary.task.id, by: 'tester' }, 'tester')
+    const queued = await act(root, CONFIG, { action: 'create', title: '界面上排队任务', priority: 'P1', stageCode: uiStage.code, by: 'tester' }, 'tester')
+    assert.ok(dataStage.code && uiStage.code && queued.task.id)
+    const state = await viewState(root)
+    const base = 'http://127.0.0.1:41739/detail?id=prj_test#'
+
+    const focus = await renderClient(state)
+    const overviewLink = findNode(focus, (node) => node.type === 'a' && node.props?.['data-scope'] === 'overview')
+    assert.ok(overviewLink, 'focus board exposes the project overview link')
+    assert.equal(overviewLink.props.href, base + 'overview')
+    assert.equal(overviewLink.props.target, '_blank')
+    assert.equal(overviewLink.props.rel, 'noopener noreferrer')
+    assert.equal(typeof overviewLink.props.onClick, 'function')
+    const overviewText = nodeText(findNode(focus, (node) => hasClass(node, 'dpt-focus-overview')))
+    assert.match(overviewText, /项目总览/)
+    assert.match(overviewText, /总体进度 1\/3/, 'focus pulse counts archived delivered work')
+    assert.match(overviewText, /里程碑、阶段与全部任务/)
+    const milestoneLink = findNode(focus, (node) => node.type === 'a' && node.props?.['data-scope'] === 'milestone')
+    const stageLink = findNode(focus, (node) => node.type === 'a' && node.props?.['data-scope'] === 'stage')
+    assert.equal(milestoneLink.props.href, base + milestoneCode)
+    assert.equal(stageLink.props.href, base + dataStage.code)
+    assert.match(nodeText(milestoneLink), /里程碑/)
+    assert.match(nodeText(milestoneLink), /任务模式导航/)
+    assert.match(nodeText(stageLink), /阶段/)
+    assert.match(nodeText(stageLink), /数据底座/)
+    const primaryCard = findNode(focus, (node) => hasClass(node, 'dpt-focus-card'))
+    assert.equal(primaryCard.props.href, base + primary.task.id)
+    assertReadOnlySurface(focus)
+
+    for (const [anchor, expected] of [[overviewLink, base + 'overview'], [milestoneLink, base + milestoneCode], [stageLink, base + dataStage.code]]) {
+      let prevented = false
+      anchor.props.onClick({ button: 0, preventDefault: () => { prevented = true } })
+      assert.equal(prevented, true, 'ordinary clicks are handed to the native sidebar browser')
+      assert.equal(focus.openedLinks.at(-1).kind, 'browser')
+      assert.equal(focus.openedLinks.at(-1).params.url, expected)
+    }
+    assert.equal(focus.externalLinks.length, 0)
+
+    // Without the native detail handoff, scope entries stay readable but never become broken anchors.
+    const noDetail = await renderClient(state, { detail: null })
+    assert.equal(findAllNodes(noDetail, (node) => node.type === 'a' && node.props?.['data-scope']).length, 0)
+    assert.equal(findNode(noDetail, (node) => node.props?.['data-scope'] === 'overview').type, 'div')
+    assert.match(nodeText(findNode(noDetail, (node) => hasClass(node, 'dpt-focus-context'))), /总体进度 1\/3/)
+    assertReadOnlySurface(noDetail)
+
+    const panorama = await renderClient(state, {
+      interact: [async ({ getTree }) => clickText(getTree, '任务全景')],
+    })
+    const panoOverview = findNode(panorama, (node) => hasClass(node, 'dpt-pano-overall'))
+    assert.equal(panoOverview.type, 'a')
+    assert.equal(panoOverview.props.href, base + 'overview')
+    assert.equal(panoOverview.props['data-scope'], 'overview')
+    assert.match(nodeText(panoOverview), /总体进度/)
+    assert.match(nodeText(panoOverview), /项目总览/)
+    assert.match(nodeText(panoOverview), /1\/3/)
+    const panoMilestone = findNode(panorama, (node) => node.type === 'a' && node.props?.['data-scope'] === 'milestone')
+    assert.equal(panoMilestone.props.href, base + milestoneCode)
+    assert.match(nodeText(panoMilestone), /任务模式导航/)
+    assert.equal(typeof panoMilestone.props.onClick, 'function')
+    const panoStages = findAllNodes(panorama, (node) => node.type === 'a' && node.props?.['data-scope'] === 'stage')
+    assert.deepEqual(panoStages.map((node) => node.props.href), [base + dataStage.code, base + uiStage.code])
+    assert.deepEqual(panoStages.map((node) => nodeText(findNode(node, (child) => hasClass(child, 'dpt-pano-stage-name'))).trim()), ['数据底座', '界面联动'])
+    for (const [anchor, expected] of [[panoOverview, base + 'overview'], [panoMilestone, base + milestoneCode], [panoStages[0], base + dataStage.code]]) {
+      let prevented = false
+      anchor.props.onClick({ button: 0, preventDefault: () => { prevented = true } })
+      assert.equal(prevented, true)
+      assert.equal(panorama.openedLinks.at(-1).kind, 'browser')
+      assert.equal(panorama.openedLinks.at(-1).params.url, expected)
+    }
+    assertReadOnlySurface(panorama)
+  })
+})
+
+function watchPayload(signature, extra = {}) {
+  const active = extra.active !== false
+  const doing = Array.isArray(extra.doing) ? extra.doing : []
+  return {
+    ok: true,
+    sessionId: extra.sessionId || 'session-test',
+    taskMode: { active, preset: active ? 'task-mode' : (extra.preset || null) },
+    activity: active ? {
+      signature,
+      hasTasks: extra.hasTasks !== undefined ? extra.hasTasks : doing.length > 0,
+      counts: { total: extra.hasTasks === false ? 0 : 3 },
+      doing,
+    } : null,
+    progress: active && extra.unavailable ? { available: false, error: 'service down' } : active ? { available: true, url: extra.url || 'http://127.0.0.1:41739/progress?id=prj_test' } : null,
+  }
+}
+
+test('task-mode progress watcher reveals the board on task start, reuses only its own tab, and respects collapse and close', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    const tree = await renderClient(state, { autoOpen: true, watch: watchPayload('history', { hasTasks: true }) })
+    await tree.tickWatch()
+    assert.equal(tree.watchRequests[0], '/api/dsh-project-task/progress-watch?sessionId=session-test')
+    assert.equal(tree.watchIntervals.length, 1)
+    assert.equal(tree.watchIntervals[0].ms, 4000, 'the start trigger is a low-frequency check; the opened page refreshes itself')
+    assert.equal(tree.openedLinks.length, 0, 'old/open/completed history alone never steals the right sidebar')
+
+    // Creating or editing a planned task is not a start either.
+    tree.setWatchReply(watchPayload('created-only', { hasTasks: true }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 0)
+
+    // The first task entering doing reveals the live board.
+    tree.setWatchReply(watchPayload('started-1', { doing: ['T-0001'] }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 1)
+    assert.equal(tree.openedLinks[0].kind, 'browser')
+    assert.equal(tree.openedLinks[0].params.url, 'http://127.0.0.1:41739/progress?id=prj_test')
+    assert.equal(tree.openedTabs.length, 1)
+    assert.equal(tree.openedTabs[0].kind, 'browser')
+    assert.equal(tree.sidebarState.activeTabId, 'tab-1', 'a newly opened board is focused and the dock expanded')
+    assert.equal(tree.sidebarState.expanded, true)
+    assert.equal(tree.closedTabs.length, 0)
+
+    // Ordinary progress, decisions, notes and other tasks completing are not
+    // new starts. The page polls itself, so the watcher never reloads it.
+    const requestsBefore = tree.watchRequests.length
+    await tree.tickWatch()
+    assert.ok(tree.watchRequests.length > requestsBefore, 'the start watcher keeps checking')
+    for (const signature of ['progress-1', 'decision-1', 'progress-2']) {
+      tree.setWatchReply(watchPayload(signature, { doing: ['T-0001'] }))
+      await tree.tickWatch()
+    }
+    assert.equal(tree.openedLinks.length, 1, 'ordinary writes never reopen or duplicate the board')
+    assert.deepEqual(tree.focusedTabs, [])
+    assert.deepEqual(tree.closedTabs, [])
+
+    // The user switches to another tab. Normal updates must not steal it back.
+    tree.openedTabs.push({ id: 'user-notes', kind: 'markdown', title: 'User notes' })
+    tree.sidebarState.activeTabId = 'user-notes'
+    tree.setWatchReply(watchPayload('progress-while-reading-notes', { doing: ['T-0001'] }))
+    await tree.tickWatch()
+    assert.equal(tree.sidebarState.activeTabId, 'user-notes')
+    assert.equal(tree.openedLinks.length, 1)
+
+    // A second genuine start refocuses the existing live board; same tab/page,
+    // no replacement, no extra copy and no touch to the user's other tab.
+    tree.setWatchReply(watchPayload('started-2', { doing: ['T-0001', 'T-0002'] }))
+    await tree.tickWatch()
+    assert.deepEqual(tree.focusedTabs, ['tab-1'])
+    assert.equal(tree.sidebarState.activeTabId, 'tab-1')
+    assert.equal(tree.openedLinks.length, 1)
+    assert.equal(tree.openedTabs.length, 2)
+    assert.deepEqual(tree.closedTabs, [])
+
+    // The user collapses the right sidebar while work continues. Progress and
+    // note writes leave it collapsed.
+    tree.sidebarState.expanded = false
+    tree.setWatchReply(watchPayload('note-while-collapsed', { doing: ['T-0001', 'T-0002'] }))
+    await tree.tickWatch()
+    assert.equal(tree.sidebarState.expanded, false, 'ordinary activity never forces a collapsed rail open')
+    assert.deepEqual(tree.focusedTabs, ['tab-1'])
+    assert.equal(tree.sidebarState.expands, 0)
+
+    // A new task starting re-expands the right sidebar on our existing tab.
+    tree.setWatchReply(watchPayload('started-3', { doing: ['T-0001', 'T-0002', 'T-0003'] }))
+    await tree.tickWatch()
+    assert.equal(tree.sidebarState.expanded, true)
+    assert.equal(tree.sidebarState.expands, 1)
+    assert.deepEqual(tree.focusedTabs, ['tab-1', 'tab-1'])
+    assert.equal(tree.openedLinks.length, 1)
+    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['tab-1', 'user-notes'])
+
+    // The user closes our progress tab while the remaining tasks keep running.
+    // Finishing another task and writing notes must not reopen what they closed.
+    const ownedIndex = tree.openedTabs.findIndex((tab) => tab.id === 'tab-1')
+    tree.openedTabs.splice(ownedIndex, 1)
+    tree.sidebarState.activeTabId = 'user-notes'
+    tree.setWatchReply(watchPayload('finished-one-and-note', { doing: ['T-0002', 'T-0003'] }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 1, 'closing the board is respected until the next task starts')
+    assert.equal(tree.sidebarState.activeTabId, 'user-notes')
+    assert.deepEqual(tree.closedTabs, [])
+    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['user-notes'])
+
+    // Transport failures stay contained and never throw into the chat UI or
+    // consume the pending reveal.
+    tree.setWatchReply(new Error('offline'))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 1)
+    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['user-notes'])
+
+    // The next new task start opens a fresh private tab; the user's tab stays.
+    tree.setWatchReply(watchPayload('started-4', { doing: ['T-0002', 'T-0003', 'T-0004'] }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 2)
+    assert.deepEqual(tree.closedTabs, [], 'a closed watcher tab is never passed to close and other tabs are never closed')
+    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['user-notes', 'tab-2'])
+    assert.equal(tree.sidebarState.activeTabId, 'tab-2')
+
+    // Other presets never trigger or disturb the sidebar; returning to task
+    // mode while work is still running reveals our existing board without
+    // creating a duplicate.
+    tree.setWatchReply(watchPayload('standard', { active: false, preset: 'standard' }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 2)
+    assert.equal(tree.sidebarState.activeTabId, 'tab-2')
+    tree.setWatchReply(watchPayload('back-to-task-mode', { doing: ['T-0002', 'T-0003', 'T-0004'] }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 2)
+    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['user-notes', 'tab-2'])
+    assert.equal(tree.focusedTabs.at(-1), 'tab-2')
+  })
+})
+
+test('task-mode progress watcher waits for an actual start and available URL, and observes each mounted session', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    const tree = await renderClient(state, { autoOpen: true, watch: watchPayload('standard', { active: false, preset: 'standard' }) })
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 0, 'other presets never auto-open the progress board')
+
+    tree.setWatchReply(watchPayload('empty-task-mode', { hasTasks: false }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 0, 'an empty project has no board to reveal yet')
+
+    // Creating a task (open, not doing) does not trigger.
+    tree.setWatchReply(watchPayload('created-not-started', { hasTasks: true }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 0)
+
+    // Start happens while the local progress URL is unavailable: remember the
+    // start, but never open a broken tab.
+    tree.setWatchReply(watchPayload('first-running', { doing: ['T-0001'], unavailable: true }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 0)
+
+    // The same running state completes the pending reveal once available; no
+    // additional task write is needed.
+    tree.setWatchReply(watchPayload('first-running', { doing: ['T-0001'] }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 1)
+    assert.equal(tree.openedLinks[0].params.url, 'http://127.0.0.1:41739/progress?id=prj_test')
+
+    // Switching to a session that is already running reveals its board on the
+    // first successful look, using that mounted conversation id.
+    tree.setMountedSession('session-other')
+    tree.setWatchReply(watchPayload('other-running', { sessionId: 'session-other', doing: ['T-0100'] }))
+    await tree.tickWatch()
+    assert.ok(tree.watchRequests.at(-1).includes('sessionId=session-other'))
+    assert.equal(tree.openedLinks.length, 2)
+    assert.equal(tree.sidebarState.activeTabId, 'tab-2')
+  })
+})
+
+test('panorama makes milestone → stage → task hierarchy explicit and keeps stage containers collapsible', async () => {
+  await withRoot(async (root) => {
+    await initOrg(root, CONFIG)
+    const store = orgStoreFor(root, CONFIG)
+    const created = await store.createMilestone({ name: '交付主线', stages: ['需求澄清', '实现交付'] }, 'tester')
+    const milestoneCode = created.result.milestone.code
+    const [clarify, build] = created.result.stages
+    await act(root, CONFIG, { action: 'create', title: '确认验收口径', priority: 'P0', stageCode: clarify.code, by: 'tester' }, 'tester')
+    const active = await act(root, CONFIG, { action: 'create', title: '实现层级重构', priority: 'P1', stageCode: build.code, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'start', id: active.task.id, by: 'tester' }, 'tester')
+    const state = await viewState(root)
+    const findStage = (tree, code) => findNode(tree, (node) => node.props?.['data-stage'] === code && hasClass(node, 'dpt-pano-stage'))
+
+    const tree = await renderClient(state, { interact: [async ({ getTree }) => clickText(getTree, '任务全景')] })
+    assert.match(nodeText(findNode(tree, (node) => hasClass(node, 'dpt-pano-sub'))), /里程碑包含阶段，阶段包含任务/)
+    const list = findNode(tree, (node) => hasClass(node, 'dpt-pano-list'))
+    const milestones = findAllNodes(list, (node) => node.props?.['data-level'] === 'milestone')
+    assert.equal(milestones.length, 1)
+    assert.equal(milestones[0].type, 'section')
+    assert.equal(milestones[0].props['data-milestone'], milestoneCode)
+    assert.equal(hasClass(milestones[0], 'dpt-pano-milestone--open'), true)
+    const milestoneText = nodeText(milestones[0])
+    assert.match(milestoneText, /里程碑/)
+    assert.match(milestoneText, /交付主线/)
+    const stages = findAllNodes(milestones[0], (node) => hasClass(node, 'dpt-pano-stage'))
+    assert.deepEqual(stages.map((stage) => stage.props['data-stage']), [clarify.code, build.code])
+    for (const [index, stage] of stages.entries()) {
+      assert.equal(stage.type, 'section', 'each stage is its own semantic section inside the milestone')
+      assert.equal(stage.props['data-level'], 'stage')
+      assert.equal(hasClass(stage, 'dpt-pano-stage--open'), true)
+      assert.deepEqual(stage.children.map((child) => child.props.className), ['dpt-pano-stage-head', 'dpt-pano-stage-body'], 'stage body comes after its header')
+      // Stage is a full-width peer section, not nested inside a task list or offset as a task child.
+      assert.equal(stages.some((other) => other !== stage && findNode(other, (node) => node === stage)), false)
+      const head = stage.children[0]
+      assert.match(nodeText(head), /阶段/)
+      assert.match(nodeText(head), new RegExp(index === 0 ? '需求澄清' : '实现交付'))
+      const body = stage.children[1]
+      assert.deepEqual(body.children.map((child) => child.props.className), ['dpt-pano-stage-caption', 'dpt-pano-tasks'])
+      assert.match(nodeText(body.children[0]), /阶段内任务/)
+      const tasks = body.children[1]
+      assert.ok(tasks.children.length > 0)
+      for (const row of findAllNodes(tasks, (node) => hasClass(node, 'dpt-pano-task-row'))) {
+        assert.equal(row.props['data-level'], 'task', 'task rows sit inside the stage task list at the lower level')
+      }
+    }
+    assert.deepEqual(nodesByClass(findStage(tree, clarify.code), 'dpt-pano-task-row').map((row) => nodeText(row).match(/T-\d+/)[0]), ['T-0001'])
+    assert.deepEqual(nodesByClass(findStage(tree, build.code), 'dpt-pano-task-row').map((row) => nodeText(row).match(/T-\d+/)[0]), ['T-0002'])
+    // The stage strip owns the hierarchy badge/name/arrow directly; its tasks live only in the body.
+    const buildHead = findStage(tree, build.code).children[0]
+    assert.equal(nodesByClass(buildHead, 'dpt-pano-task-row').length, 0)
+    assert.equal(findNode(buildHead, (node) => node.props?.['data-scope'] === 'stage').props.href, `http://127.0.0.1:41739/detail?id=prj_test#${build.code}`)
+    assertReadOnlySurface(tree)
+
+    const collapse = async ({ getTree }) => {
+      const stage = findStage(getTree(), build.code)
+      assert.ok(stage, 'stage exists before collapsing')
+      findNode(stage, (node) => node.type === 'button' && hasClass(node, 'dpt-pano-caret')).props.onClick()
+    }
+    const expand = async ({ getTree }) => {
+      const stage = findStage(getTree(), build.code)
+      assert.equal(hasClass(stage, 'dpt-pano-stage--open'), false)
+      assert.equal(findNode(stage, (node) => hasClass(node, 'dpt-pano-stage-body')), null, 'collapsed stage hides its child-task region')
+      assert.equal(findNode(stage, (node) => hasClass(node, 'dpt-pano-task-row')), null)
+      assert.match(nodeText(stage.children[0]), /实现交付/, 'collapsed stage keeps its own header, name and navigation link')
+      assert.equal(findNode(stage.children[0], (node) => node.props?.['data-scope'] === 'stage').type, 'a')
+      findNode(stage, (node) => node.type === 'button' && hasClass(node, 'dpt-pano-caret')).props.onClick()
+    }
+    const afterToggle = await renderClient(state, {
+      interact: [
+        async ({ getTree }) => clickText(getTree, '任务全景'),
+        collapse,
+        expand,
+      ],
+    })
+    const expandedStage = findStage(afterToggle, build.code)
+    assert.equal(hasClass(expandedStage, 'dpt-pano-stage--open'), true)
+    assert.equal(nodesByClass(expandedStage, 'dpt-pano-task-row').length, 1, 'expanding restores its tasks')
+  })
+})
+
+function panelState(overrides = {}) {
+  const tasks = overrides.tasks || [
+    { id: 'T-0001', title: '进行中任务', status: 'doing', effectiveStatus: 'doing', priority: 'P1', holder: 'tester', updatedAt: '2026-12-24T02:00:00.000Z', updates: [{ label: '进展', text: '最新动向内容', at: '2026-12-24T02:10:00.000Z' }] },
+    { id: 'T-0002', title: '可开始任务', status: 'open', priority: 'P2', updatedAt: '2026-12-24T01:00:00.000Z' },
+    { id: 'T-0003', title: '受阻任务', status: 'blocked', priority: 'P1', updatedAt: '2026-12-23T01:00:00.000Z', reason: '外部接口未就绪' },
+    { id: 'T-0004', title: '已完成任务', status: 'done', priority: 'P2', updatedAt: '2026-12-22T01:00:00.000Z', doneAt: '2026-12-24T02:30:00.000Z' },
+  ]
+  return {
+    board: { project: 'demo', revision: 7, tasks },
+    milestones: [{ code: 'default', name: '默认', status: 'active', progress: { done: 1, total: 4 } }],
+    archived: [],
+    stages: [],
+    counts: { total: 4, doing: 1, open: 1, blocked: 1, done: 1, cancelled: 0, active: 3 },
+  }
+}
+
+test('the right sidebar dock tab and its guide capsule register through the public path', async () => {
+  const tree = await renderClient(panelState(), { autoOpen: true })
+  const definition = tree.registeredTabs[0]
+  assert.ok(definition, 'a right-sidebar tab type is registered')
+  assert.equal(definition.id, 'dsh-project-task-progress')
+  assert.equal(definition.kind, 'dsh-project-task-progress')
+  assert.equal(typeof definition.title, 'function')
+  const guide = definition.guide[0]
+  assert.equal(guide.id, 'dsh-project-task-progress')
+  assert.equal(typeof guide.title, 'function')
+  assert.ok(guide.description, 'the guide capsule carries a description')
+  const body = tree.registered['sidebar.right.pane.tab']
+  assert.ok(body, 'the dock body is registered')
+  assert.equal(body.options.key, 'dsh-project-task-progress')
+})
+
+test('the dock body hands the capsule click to the in-page browser tab', async () => {
+  const tree = await renderClient(panelState(), { surface: 'dock' })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const opened = tree.openedLinks.find((link) => link.kind === 'browser')
+  assert.ok(opened, 'the dock body opens the URL page in the sidebar browser tab')
+  assert.equal(opened.params.url, 'http://127.0.0.1:41739/progress?id=prj_test')
+  assert.equal(nodeText(tree), '', 'the success path renders no relay UI at all')
+  const failed = await renderClient(panelState(), { surface: 'dock', detail: null })
+  assert.match(nodeText(failed), /打不开项目进度页/, 'an unavailable detail service surfaces as an error card')
+  assert.equal(failed.openedLinks.some((link) => link.kind === 'browser'), false, 'no tab opens when the project cannot resolve')
+})
+test('the watcher reuses an existing progress tab instead of stacking duplicates', async () => {
+  const tree = await renderClient(panelState(), {
+    autoOpen: true,
+    watch: watchPayload('reuse-run', { doing: ['T-0001'] }),
+    seedTabs: [{ id: 'tab-prog', kind: 'browser', params: { url: 'http://127.0.0.1:41739/progress?id=prj_test' } }],
+  })
+  const tabsBefore = tree.openedTabs.length
+  await tree.tickWatch()
+  assert.equal(tree.openedTabs.length, tabsBefore, 'no duplicate browser tab is stacked')
+  assert.equal(tree.focusedTabs.includes('tab-prog'), true, 'the existing tab is focused instead')
+})

@@ -1,0 +1,92 @@
+# 外部工具安装、自检与执行
+
+本文件是通用参考，不包含任何内部项目名称、私有路径或专属流程。
+
+## 安装与检查
+
+在项目根执行：
+
+```bash
+ptask skill install --targets all
+ptask skill install --targets all --skills boss-communication
+ptask skill status
+ptask doctor
+```
+
+每个目标入口下分别创建 `project-task-board` 与 `boss-communication` 两条链接：
+
+| 目标入口 | 安装位置（`<技能名>` 为二者之一） |
+|---|---|
+| `project` | `<项目根>/.agents/skills/<技能名>` |
+| `agents` | `~/.agents/skills/<技能名>` |
+| `dsh` | `~/.dsh/skills/<技能名>` |
+| `zcode` | `~/.zcode/skills/<技能名>` |
+| `workbuddy` | `~/.workbuddy/skills/<技能名>` |
+| `claude` | `~/.claude/skills/<技能名>` |
+| `codex` | `~/.codex/skills/<技能名>` |
+| `trae` | `~/.trae/skills/<技能名>`（部分版本需在设置中导入） |
+
+- `--targets` 用逗号选择入口或传 `all`；`--skills`（别名 `--skill`）用逗号选择技能或传 `all`。默认处理全部入口与两个技能；例如 `~/.dsh/skills/project-task-board` 与 `~/.dsh/skills/boss-communication`。
+- 安装与重新同步由 `ptask skill` CLI 执行，只创建指向插件对应技能源码目录的软链接：`project-task-board` 指向 `skill/project-task-board/`，`boss-communication` 指向 `skill/boss-communication/`。Windows 使用目录 junction（无需管理员权限的软重解析点），其他系统使用目录符号链接。不提供硬链接、复制副本或 `--copy`；每个目标入口、每个技能逐个处理，单个失败不阻断其余项。
+- `linked` 是正确状态，直接跟随对应技能的源稿；`copy`／`drift` 只可能来自该技能旧版遗留副本，下次 `ptask skill install` 会按技能自动替换成软链接；`missing` 未安装；`foreign` 是同名但非该技能所管内容（包括另一技能的旧副本），需明确确认后 `--force` 重建。任务页只读，不提供技能安装入口；安装和移除都通过 `ptask skill` CLI。
+- `skill remove` 只移除解析到本插件对应技能源目录的 `linked` 链接，不删除 `copy`／`drift`／`foreign`、陌生同名目录、其他技能或项目任务数据。可用 `--skills boss-communication` 只移除一个技能而不影响同入口的 `project-task-board`。
+- 仓库通用技能版本为 `project-task-board` `4.1.0-rc.9`、`boss-communication` `0.1.0`；后者独立于 ptask，可单独加载。软链接共享同一份源稿，但已运行工具可能缓存旧技能内容，仍需开启新会话或刷新技能列表。
+
+## 外部工具启动自检
+
+在目标项目根执行：
+
+```bash
+ptask skill status
+ptask whoami --by <工具>:<名字>
+ptask doctor
+ptask status
+ptask ready --limit 3
+```
+
+- `skill status` 确认本工具对应入口下两个技能分别为 `linked`；若是旧版 `copy`／`drift`，运行 `ptask skill install` 按技能同步为指向源码的软链接；`copy` 不再是可接受安装态。
+- `whoami` 确认解析到了正确项目根与身份；`--by` 记录工具身份，人员字段取 git 配置或显式人员参数。
+- `doctor` 检查数据、组织、依赖环、版本与技能；警告按提示处理，不因旧历史数据盲目强改。标签命令已移除，`doctor` 不再报告标签库或草稿统计。
+- `status` 只读查看项目摘要；纯询问状态时不要顺手认领任务。
+
+## ptask 不在 PATH 时
+
+按顺序尝试，任一可用即可：
+
+```bash
+# 1. 已全局安装
+ptask --version
+
+# 2. 通过当前 Node 的全局模块目录定位
+node "$(npm root -g)/dsh-project-task/bin/ptask.mjs" --version
+
+# 3. 从源码运行（换成实际仓库绝对路径）
+node "/path/to/dsh-project-task/bin/ptask.mjs" --version
+```
+
+PowerShell 可以使用 `& "<node 可执行文件>" "<ptask.mjs 绝对路径>" <命令>`；不要假设固定盘符或用户名。后续调用可把可用的启动方式记为命令前缀，参数不变。
+
+## 各工具身份约定
+
+- 工具身份用 `<工具>:<名字>` 记录在 act 字段，例如 `dsh:agent`、`codex:agent`、`workbuddy:agent`；不要用它替代真实负责人。
+- 有 `PTASK_ACTOR` 或宿主自动注入时按其解析；没有时优先显式 `--by`。按需运行 `ptask whoami` 确认来源。
+- 同一项目的 DSH、WorkBuddy、Codex 等只是不同入口，共享同一份 `docs/ptask/`；不另建第二份台账。
+- 各工具没有统一技能目录时，可把 `SKILL.md` 作为项目规则引用，命令仍走 `ptask`。
+
+## 输出、错误与编码
+
+- 默认输出 UTF-8 中文；`--json` 给机器读，文本给人读，不要用正则强行解析人读输出。
+- 常见退出码：`0` 成功；`3 NOT_FOUND`；`4 CONFLICT`；`5 INVALID`；`6 PARSE_ERROR/IO_ERROR`；`7 NO_PROJECT`；`8 DEPENDENCY_CYCLE`；`9 TAG_NOT_FOUND`；`10 NOT_READY`。完整表见 [CLI 参考](cli.md)。
+- 出错先读错误代码与原因；不要默认 `--force`，不要靠反复重试制造重复任务。
+- POSIX 通常默认 UTF-8；Windows 终端乱码时先 `chcp 65001` 或使用支持 UTF-8 的终端。
+
+## 新项目或空台账
+
+- 目录不在全局 SQLite 且没有 `docs/ptask/tasks.json` 旧快照时，只读状态可能显示暂无任务；实际工作可先 `ptask init`。初始化后主库是 `~/.config/ptask/ptask.sqlite`，`docs/ptask/*.json` 只是显式导出的快照，手改快照需用 `ptask admin backup-import <file>` 或设置页导入。
+- 纯查询不需要为了“让状态正常”而新建任务；确实要推进实现、修复或交付时才创建。
+- 简单任务允许先完成再补一条记录；复杂需求先方案确认，再建项认领。
+- 切换项目后先确认 `whoami` 的 root；必要时 `--root "<项目根>"`，避免读到上层仓库的台账。
+
+## 技能与私有内容
+
+通用技能只描述任务协调、表达、证据和现有命令。特定组织的领域术语、需求注册表位置、审批口径、内部地址等由授权环境中的私有说明补充，不写进通用技能稿、示例或测试。若私有说明与通用规则冲突，先保证权限、事实准确与用户明确要求。

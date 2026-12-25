@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "任务",
+    "description": "在 DSH 中查看项目任务，由 Agent 推进；覆盖层级、依赖、进度与备份。",
+    "detail": "docs/INTRO.zh.md"
+  }
+}

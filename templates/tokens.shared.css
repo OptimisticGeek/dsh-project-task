@@ -1,0 +1,26 @@
+/* Shared type / radius / space scale for the read-only progress and detail
+   pages. Single source of truth: edit this file, then run
+   `node tools/sync-tokens.mjs` to splice the block (between the marker pair)
+   into templates/progress.css and templates/detail.css. The spliced blocks are
+   generated; edit the pages outside the markers only. */
+:root {
+  --type-xs: 11px;
+  --type-sm: 12px;
+  --type-md: 13px;
+  --type-lg: 14px;
+  --radius-xs: 6px;
+  --radius-ctrl: 8px;
+  --radius-sm: 10px;
+  --radius: 12px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 10px;
+  --space-4: 12px;
+  --space-5: 14px;
+  --space-6: 16px;
+  --space-7: 20px;
+  --space-8: 24px;
+  --space-9: 26px;
+  --space-10: 40px;
+}

@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { testEnv } from '../test-support/home.mjs'
+import { act } from '../lib/service.js'
+import { normalizeConfig } from '../lib/config.js'
+import { buildProgressView } from '../lib/progress-data.js'
+
+const CONFIG = normalizeConfig({ version: { auto: false, require: false }, reclaim: { enabled: false } })
+const SESSION_A = 'session-aaaaaaaa6666-6666-6666-6666-666666666666'
+
+async function withRoot(run) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-now-next-'))
+  try { await run(root) } finally { await rm(root, { recursive: true, force: true }) }
+}
+
+test('progress projection exposes holder@session, latest progress and ready tasks for default-milestone inbox', async () => {
+  await withRoot(async (root) => {
+    const doing = await act(root, CONFIG, { action: 'create', title: '正在做的进度页优化', priority: 'P1', by: 'alice', holder: 'alice', session: SESSION_A }, 'alice')
+    await act(root, CONFIG, { action: 'start', id: doing.task.id, by: 'alice', session: SESSION_A }, 'alice')
+    await act(root, CONFIG, { action: 'context_progress', id: doing.task.id, text: '已在改进度页：正在做/接下来两段', by: 'alice', session: SESSION_A }, 'alice')
+    const openLow = await act(root, CONFIG, { action: 'create', title: '后续低优先级任务', priority: 'P2', by: 'alice' }, 'alice')
+    const openHigh = await act(root, CONFIG, { action: 'create', title: '后续高优先级任务', priority: 'P0', by: 'alice' }, 'alice')
+
+    const view = await buildProgressView(root, CONFIG, { projectId: 'prj_test' })
+    const doingView = view.tasks.find((task) => task.id === doing.task.id)
+    assert.equal(doingView.group, 'doing')
+    assert.equal(doingView.holderSession, SESSION_A)
+    assert.equal(doingView.holderSessionShort, 'aaaaaaaa')
+    assert.equal(doingView.holderLabel, 'alice@aaaaaaaa')
+    assert.match(doingView.progressText, /正在做\/接下来/)
+    assert.ok(doingView.latestUpdate && doingView.latestUpdate.text, 'latest deliberate update is projected')
+    assert.equal(doingView.milestoneCode, 'default', 'inbox tasks stay in default milestone')
+
+    const ready = view.tasks.filter((task) => task.group === 'open' && task.effectiveStatus === 'open')
+    assert.deepEqual(new Set(ready.map((task) => task.id)), new Set([openLow.task.id, openHigh.task.id]))
+    assert.equal(ready.find((task) => task.id === openHigh.task.id).priority, 'P0')
+  })
+})
+
+test('progress page renders 正在做 outside milestones in overview, keeps 接下来 only where milestones do not carry the task list, and shows holder@session; detail page uses holderLabel', () => {
+  const js = readFileSync(new URL('../templates/progress.js', import.meta.url), 'utf8')
+  const css = readFileSync(new URL('../templates/progress.css', import.meta.url), 'utf8')
+  const detailJs = readFileSync(new URL('../templates/detail.js', import.meta.url), 'utf8')
+  assert.match(js, /function renderOverview\(c\)/)
+  const overviewBody = js.match(/function renderOverview\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
+  assert.ok(overviewBody.includes('renderDoing(c)'), 'overview still renders Doing now')
+  assert.ok(overviewBody.includes('renderMilestones(c'), 'overview leans on milestones for upcoming tasks')
+  assert.equal(overviewBody.includes('renderNext('), false, 'overview does not repeat the Up next queue')
+  assert.match(js, /function renderDelivery\(c\)[\s\S]*?var next = renderNext\(c\)/)
+  assert.match(js, /function renderExecution\(c\)[\s\S]*?var next = renderNext\(c\)/)
+  assert.match(js, /function renderCoordination\(c\)[\s\S]*?var next = renderNext\(c\)/)
+  assert.match(js, /'正在做': 'Doing now'/)
+  assert.match(js, /'接下来': 'Up next'/)
+  assert.match(js, /ownerBadge\(task\)/)
+  assert.match(js, /c\.ready\[0\]/)
+  assert.match(js, /var ready = leaves\.filter/)
+  assert.match(css, /a\.now-row/)
+  assert.match(css, /a\.next-row/)
+  assert.match(detailJs, /task\.holderLabel \|\| task\.holder/)
+  assert.match(detailJs, /scope-task__owner', task\.holderLabel \|\| task\.holder/)
+})

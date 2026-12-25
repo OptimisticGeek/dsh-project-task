@@ -1,0 +1,77 @@
+{
+  "name": "dsh-project-task",
+  "version": "4.8.0",
+  "type": "module",
+  "description": "DeepSeek Harness 任务插件：里程碑/阶段/任务三层、依赖与就绪、可配置用户名、原生侧栏详情链接；全局 SQLite 主库与项目 JSON 快照备份；Web 看板 + 全局 ptask CLI + 内置纯 JS Excel 导出",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "OptimisticGeek",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "task",
+    "project-management",
+    "cli",
+    "ptask"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OptimisticGeek/dsh-project-task.git"
+  },
+  "homepage": "https://github.com/OptimisticGeek/dsh-project-task#readme",
+  "bugs": {
+    "url": "https://github.com/OptimisticGeek/dsh-project-task/issues"
+  },
+  "engines": {
+    "node": ">=24.0.0",
+    "dsh": ">=0.1.5-rc.2"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "bin": {
+    "ptask": "./bin/ptask.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./presets/task-mode": "./presets/task-mode/index.js",
+    "./presets/task-mode/locale/*.json": "./presets/task-mode/locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "bin",
+    "lib/*.js",
+    "lib/cli/*.mjs",
+    "lib/daemon/*.mjs",
+    "templates/*.html",
+    "templates/detail.js",
+    "templates/detail.css",
+    "templates/progress.js",
+    "templates/progress.css",
+    "presets/task-mode",
+    "docs/INTRO.zh.md",
+    "docs/INTRO.en.md",
+    "skill/project-task-board",
+    "skill/boss-communication",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

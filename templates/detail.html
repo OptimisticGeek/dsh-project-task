@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>ptask · 项目详情</title>
+  <link rel="stylesheet" href="/assets/detail.css">
+  <script src="/assets/detail.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✓</span><span>ptask</span><span class="brand-sub" data-i18n="项目详情">项目详情</span></div>
+    <span class="local-badge" data-i18n="仅本机 · 只读">仅本机 · 只读</span>
+  </header>
+
+  <main class="page" id="main">
+    <nav id="context-nav" class="context-nav" aria-label="页面层级与返回导航" data-i18n-aria="页面层级与返回导航" hidden></nav>
+
+    <section id="loading" class="state-card" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <h1 data-i18n="正在读取项目数据…">正在读取项目数据…</h1>
+      <p data-i18n="从已登记的本机任务库实时读取。">从已登记的本机任务库实时读取。</p>
+    </section>
+
+    <section id="error" class="state-card error-card" role="alert" hidden>
+      <div class="error-icon" aria-hidden="true">!</div>
+      <p class="eyebrow" data-i18n="无法打开这个页面">无法打开这个页面</p>
+      <h1 id="error-title" data-i18n="链接无效">链接无效</h1>
+      <p id="error-message" class="error-message"></p>
+      <p id="error-hint" class="error-hint"></p>
+    </section>
+
+    <article id="detail" hidden aria-labelledby="task-title">
+      <header class="task-head">
+        <div class="eyebrow task-breadcrumb"><span data-i18n="任务">任务</span><span class="sep">/</span><span id="task-id"></span></div>
+        <h1 id="task-title"></h1>
+        <div class="hero-meta" aria-label="任务关键状态" data-i18n-aria="任务关键状态">
+          <span id="status-badge" class="status-badge"></span>
+          <span id="hero-priority" class="meta-chip priority-chip"></span>
+          <span id="hero-owner" class="meta-chip"></span>
+          <span id="archived-chip" class="meta-chip archived-chip" hidden data-i18n="已归档">已归档</span>
+        </div>
+      </header>
+
+      <section class="conclusion-card" aria-labelledby="conclusion-heading">
+        <h2 id="conclusion-heading" class="conclusion-label" data-i18n="当前结论">当前结论</h2>
+        <p id="conclusion" class="conclusion"></p>
+        <ul id="delivery-points" class="delivery-points" aria-label="交付与验证结果" data-i18n-aria="交付与验证结果" hidden></ul>
+        <p id="delivery-more-note" class="delivery-more-note" hidden></p>
+        <div id="completion-strip" class="completion-strip" hidden>
+          <div id="completion-version-item" class="completion-item"><span class="completion-label" data-i18n="完成版本">完成版本</span><strong id="done-version"></strong></div>
+          <div id="completion-done-at-item" class="completion-item"><span class="completion-label" data-i18n="完成时间">完成时间</span><time id="done-at"></time></div>
+        </div>
+        <div id="git-delivery" class="git-delivery" aria-label="交付去向" data-i18n-aria="交付去向" hidden></div>
+      </section>
+
+      <div class="layout-grid">
+        <div class="main-column">
+      <section id="decision-section" class="section card decision-card" aria-labelledby="decision-heading">
+        <div class="section-head"><h2 id="decision-heading" data-i18n="关键决策">关键决策</h2><span id="decision-count" class="count-pill"></span></div>
+        <ul id="decision-key-list" class="decision-key-list"></ul>
+      </section>
+      <section id="attention-section" class="section attention-section" aria-labelledby="attention-heading" hidden>
+            <div class="section-head"><h2 id="attention-heading" data-i18n="需要关注">需要关注</h2><span id="attention-count" class="count-pill"></span></div>
+            <ul id="attention-list" class="attention-list"></ul>
+          </section>
+
+          <section id="goal-section" class="section card narrative-card" hidden>
+            <h2 data-i18n="任务目标">任务目标</h2>
+            <p id="goal-body" class="body-text"></p>
+          </section>
+
+          <section id="progress-section" class="section card narrative-card" hidden>
+            <h2 data-i18n="最近进展">最近进展</h2>
+            <p id="progress-body" class="body-text"></p>
+          </section>
+
+          <section id="notes-section" class="section card narrative-card" hidden>
+            <h2 data-i18n="任务说明">任务说明</h2>
+            <p id="notes-body" class="body-text"></p>
+          </section>
+
+          <details id="context-history" class="fold context-history" hidden>
+            <summary>
+              <span data-i18n="过程背景">过程背景</span>
+              <span id="context-history-hint" class="fold-hint"></span>
+            </summary>
+            <div id="context-history-body" class="fold-body context-history-body"></div>
+          </details>
+
+          <section id="evidence-section" class="section card evidence-card" aria-labelledby="evidence-heading">
+            <div class="section-head">
+              <h2 id="evidence-heading" data-i18n="验收结果">验收结果</h2>
+              <span id="evidence-count" class="count-pill"></span>
+            </div>
+            <ul id="evidence-list" class="evidence-list"></ul>
+            <details id="evidence-more" class="evidence-more" hidden>
+              <summary id="evidence-more-summary" data-i18n="展开其余验收结果">展开其余验收结果</summary>
+              <ul id="evidence-more-list" class="evidence-list evidence-list--more"></ul>
+            </details>
+            <p id="evidence-empty" class="empty-note" hidden></p>
+          </section>
+
+          <details id="graph-section" class="fold graph-section graph-fold" hidden>
+            <summary class="graph-fold__summary">
+              <h2 id="graph-heading" data-i18n="关联图谱">关联图谱</h2>
+              <span id="graph-summary" class="count-pill"></span>
+              <span class="fold-hint graph-fold__hint" data-i18n="点击展开关系图">点击展开关系图</span>
+            </summary>
+            <div class="fold-body graph-fold__body">
+              <div id="graph-root" class="relation-graph"></div>
+              <noscript><p class="empty-note" data-i18n="关联图谱需要启用 JavaScript。">关联图谱需要启用 JavaScript。</p></noscript>
+            </div>
+          </details>
+        </div>
+
+        <aside class="side-column" aria-label="任务概览与更多信息" data-i18n-aria="任务概览与更多信息">
+          <section class="section card overview-card" aria-labelledby="overview-heading">
+            <div class="section-head"><h2 id="overview-heading" data-i18n="任务概览">任务概览</h2></div>
+            <dl class="overview-list">
+              <div><dt data-i18n="里程碑 / 阶段">里程碑 / 阶段</dt><dd id="fact-org"></dd></div>
+              <div><dt data-i18n="更新时间">更新时间</dt><dd><time id="fact-updated"></time></dd></div>
+            </dl>
+          </section>
+
+          <section class="section details-panel" aria-label="更多信息" data-i18n-aria="更多信息">
+            <details class="fold">
+              <summary><span data-i18n="补充备注">补充备注</span> <span id="notes-count" class="fold-hint"></span></summary>
+              <div class="fold-body">
+                <p id="notes" class="body-text"></p>
+              </div>
+            </details>
+            <details class="fold">
+              <summary><span data-i18n="历史记录">历史记录</span> <span id="history-count" class="fold-hint"></span></summary>
+              <div class="fold-body"><ol id="history-list" class="log-list"></ol></div>
+            </details>
+            <details class="fold">
+              <summary data-i18n="技术与归档信息">技术与归档信息</summary>
+              <div class="fold-body"><dl id="technical-list" class="technical-list"></dl></div>
+            </details>
+          </section>
+        </aside>
+      </div>
+    </article>
+
+    <article id="scope-view" class="scope-view" aria-labelledby="scope-title" hidden></article>
+  </main>
+
+</body>
+</html>

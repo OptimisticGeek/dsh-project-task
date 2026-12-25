@@ -1,0 +1,441 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
+import { startDetailServer } from '../lib/detail-server.js'
+import { findBrowser, launchBrowser } from '../test-support/browser.mjs'
+import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } from '../test-support/detail-helpers.mjs'
+
+function ok(result, label) {
+  assert.equal(result.status, 0, `${label}: ${result.stderr || result.stdout}`)
+  return result.stdout
+}
+
+function json(result, label) {
+  return JSON.parse(ok(result, label))
+}
+
+const quoted = (value) => JSON.stringify(value)
+
+/** Visible view plus the navigation state users can actually observe. */
+function detailState(page) {
+  return page.evaluate(`(() => {
+    const scope = document.getElementById('scope-view');
+    const detail = document.getElementById('detail');
+    const nav = document.getElementById('context-nav');
+    const error = document.getElementById('error');
+    return {
+      title: document.title,
+      hash: location.hash,
+      path: location.pathname,
+      view: scope && !scope.hidden ? document.querySelector('.scope-page')?.dataset.view : (detail && !detail.hidden ? 'task' : 'none'),
+      scopeTitle: scope && !scope.hidden ? document.getElementById('scope-title')?.textContent : null,
+      taskTitle: detail && !detail.hidden ? document.getElementById('task-title')?.textContent : null,
+      crumbs: [...document.querySelectorAll('.context-crumb')].map((element) => element.textContent),
+      crumbTargets: [...document.querySelectorAll('.context-crumb--link')].map((element) => element.getAttribute('data-nav-target')),
+      back: Boolean(document.querySelector('[data-nav=back]')),
+      forward: Boolean(document.querySelector('[data-nav=forward]')),
+      navHidden: nav ? nav.hidden : null,
+      error: error && !error.hidden ? document.getElementById('error-title')?.textContent : null,
+      errorMessage: error && !error.hidden ? document.getElementById('error-message')?.textContent : null,
+      scrollY: window.scrollY,
+    };
+  })()`)
+}
+
+function waitDetail(page, view, hash, titlePart) {
+  return page.waitFor(`(() => {
+    const loading = document.getElementById('loading');
+    if (!loading || !loading.hidden) return false;
+    const scope = document.getElementById('scope-view');
+    const detail = document.getElementById('detail');
+    const visible = scope && !scope.hidden ? document.querySelector('.scope-page')?.dataset.view : (detail && !detail.hidden ? 'task' : 'none');
+    return visible === ${quoted(view)} && location.hash === ${quoted(hash)} && document.title.includes(${quoted(titlePart)});
+  })()`, { label: `${view} ${hash}` })
+}
+
+test('real browser: task, milestone, stage and overview views render, navigate, go back/forward and recover from errors', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+  const world = await makeWorld()
+  let started = null
+  let browser = null
+  try {
+    const root = await initProject(world, 'browser-alpha')
+    const created = json(runCli(world, root, ['milestone', 'create', '--name', '交付导航', '--description', '让每个层级都能直达与返回', '--stages', '数据层,界面层', '--by', 'tester', '--json']), 'milestone create')
+    const milestoneCode = created.milestone.code
+    const listed = json(runCli(world, root, ['milestone', 'list', '--json']), 'milestone list')
+    const [dataStage, uiStage] = listed.stages.filter((stage) => stage.milestoneCode === milestoneCode)
+    const create = (title, extra = []) => json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--by', 'tester', '--json', ...extra]), `create ${title}`).task
+    const archived = create('已归档的数据任务', ['--stage', dataStage.code])
+    const doing = create('正在推进的数据任务', ['--stage', dataStage.code])
+    const queued = create('待开始的界面任务', ['--stage', uiStage.code])
+    for (const args of [
+      ['start', archived.id, '--by', 'tester'],
+      ['done', archived.id, '--version', 'v1.0.0', '--evidence', '归档前已验证', '--by', 'tester'],
+      ['admin', 'archive', archived.id],
+      ['start', doing.id, '--by', 'tester'],
+      ['note', 'progress', doing.id, '投影已完成，等待界面验证', '--by', 'tester'],
+      ['note', 'decision', doing.id, '决策：采用双载体路由方案。原因是需要同时兼容两种载体。', '--by', 'tester'],
+    ]) ok(runCli(world, root, args), args.join(' '))
+
+    const config = await readRegistry(world)
+    const [projectId] = Object.keys(config.projects)
+    const port = await freePort()
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    started = await startDetailServer({ home: world.home, port })
+    const origin = `http://127.0.0.1:${port}`
+    const base = `${origin}/detail?id=${encodeURIComponent(projectId)}`
+    browser = await launchBrowser({ width: 760, height: 900 })
+    assert.ok(browser, 'browser instance should launch when a browser binary exists')
+    const shots = process.env.PTASK_SCREENSHOT_DIR
+    if (shots) await mkdir(shots, { recursive: true })
+    const capture = async (page, name) => { if (shots) await page.screenshot(path.join(shots, name)) }
+
+    /* -------- a task flows into its milestone, stage and project overview -------- */
+    const page = await browser.newPage()
+    await page.goto(`${base}#${doing.id}`)
+    let state = await detailState(page)
+    assert.equal(state.view, 'task')
+    assert.equal(state.hash, `#${doing.id}`)
+    assert.match(state.title, new RegExp(`^${doing.id} · 正在推进的数据任务 — ptask$`))
+    assert.equal(state.taskTitle, '正在推进的数据任务')
+    assert.deepEqual(state.crumbs, ['browser-alpha', '交付导航', '数据层', doing.id])
+    assert.deepEqual(state.crumbTargets, ['overview', milestoneCode, dataStage.code])
+    assert.equal(state.back, false, 'a directly opened deep link has no earlier in-page entry')
+    assert.equal(state.forward, false)
+    assert.equal(state.error, null)
+    assert.match(await page.evaluate("document.getElementById('detail').innerText"), /投影已完成，等待界面验证/)
+    const decisionBlock = await page.evaluate(`(() => {
+      const section = document.getElementById('decision-section');
+      if (!section) return null;
+      return { hidden: section.hidden, text: section.innerText.replace(/\\s+/g, ' ').trim() };
+    })()`)
+    assert.ok(decisionBlock, 'the task page renders the key-decision section')
+    assert.equal(decisionBlock.hidden, false)
+    assert.match(decisionBlock.text, /关键决策/)
+    assert.match(decisionBlock.text, /决策：采用双载体路由方案/)
+    assert.match(decisionBlock.text, /原因是需要同时兼容两种载体/, 'the full decision reads without extra action')
+    assert.equal(decisionBlock.text.includes('交付物'), false, 'deliverables are no longer duplicated under key decisions')
+    const decisionOverflow = await page.evaluate(`(() => {
+      const items = [...document.querySelectorAll('#decision-section .decision-key-item')];
+      return {
+        page: document.documentElement.scrollWidth <= window.innerWidth + 1,
+        items: items.every((item) => item.scrollWidth <= item.clientWidth + 1),
+      };
+    })()`)
+    assert.equal(decisionOverflow.page, true, 'the task page has no horizontal scroll')
+    assert.equal(decisionOverflow.items, true, 'decision text never overflows its card')
+    const doingBrief = await page.evaluate(`({
+      heading: document.getElementById('conclusion-heading').textContent,
+      answer: document.getElementById('conclusion').textContent,
+      questionDataset: document.getElementById('detail').dataset.conclusionQuestion,
+      basis: document.getElementById('detail').dataset.conclusionBasis,
+    })`)
+    assert.equal(doingBrief.heading, '现在在做什么？')
+    assert.equal(doingBrief.questionDataset, '现在在做什么？')
+    assert.equal(doingBrief.basis, 'progress')
+    assert.equal(doingBrief.answer, '投影已完成，等待界面验证', 'the lead shows real progress without repeating the H1 title')
+    const graphState = await page.evaluate(`({
+      hidden: document.getElementById('graph-section').hidden,
+      nodes: document.querySelectorAll('#graph-root .graph-node').length,
+      summary: document.getElementById('graph-summary').textContent,
+    })`)
+    assert.equal(graphState.hidden, true, 'a task with only milestone/stage/self affiliation renders no large graph')
+    assert.equal(graphState.nodes, 0)
+    assert.equal(graphState.summary, '', 'no empty-graph placeholder or relation count is shown')
+    await capture(page, 'detail-task.png')
+
+    await page.click(`.context-crumb[data-nav-target="${milestoneCode}"]`)
+    await waitDetail(page, 'milestone', `#${milestoneCode}`, `里程碑 · 交付导航`)
+    state = await detailState(page)
+    assert.equal(state.scopeTitle, '交付导航')
+    assert.equal(state.taskTitle, null)
+    assert.deepEqual(state.crumbs, ['browser-alpha', '交付导航'])
+    assert.deepEqual(state.crumbTargets, ['overview'])
+    assert.equal(state.back, true)
+    assert.equal(state.forward, false)
+    assert.equal(state.error, null)
+    let block = await page.evaluate(`(() => {
+      const hero = document.querySelector('.scope-hero-card');
+      const meter = hero.querySelector('.scope-progress');
+      return {
+        now: meter.getAttribute('aria-valuenow'),
+        max: meter.getAttribute('aria-valuemax'),
+        text: hero.innerText.replace(/\\s+/g, ' ').trim(),
+        stages: [...document.querySelectorAll('.scope-stage-card')].map((card) => card.dataset.stage),
+        stageTitles: [...document.querySelectorAll('.scope-stage-card .scope-card__title')].map((item) => item.textContent),
+        tasks: [...document.querySelectorAll('#scope-view .scope-task')].map((item) => [item.dataset.task, item.classList.contains('scope-task--archived')]),
+      };
+    })()`)
+    assert.equal(block.now, '1')
+    assert.equal(block.max, '3')
+    for (const pattern of [/1 \/ 3/, /已完成 1/, /进行中 1/, /待开始 1/, /阻塞 0/, /已取消 0/]) assert.match(block.text, pattern)
+    assert.deepEqual(block.stages, [dataStage.code, uiStage.code])
+    assert.deepEqual(block.stageTitles, ['数据层', '界面层'])
+    assert.deepEqual(new Map(block.tasks), new Map([[doing.id, false], [archived.id, true], [queued.id, false]]))
+    await capture(page, 'detail-milestone.png')
+
+    await page.click(`.scope-stage-card[data-stage="${dataStage.code}"] .scope-card__title`)
+    await waitDetail(page, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    state = await detailState(page)
+    assert.equal(state.scopeTitle, '数据层')
+    assert.deepEqual(state.crumbs, ['browser-alpha', '交付导航', '数据层'])
+    assert.deepEqual(state.crumbTargets, ['overview', milestoneCode])
+    assert.equal(state.back, true)
+    assert.equal(state.forward, false)
+    block = await page.evaluate(`(() => {
+      const hero = document.querySelector('.scope-hero-card');
+      return {
+        now: hero.querySelector('.scope-progress').getAttribute('aria-valuenow'),
+        max: hero.querySelector('.scope-progress').getAttribute('aria-valuemax'),
+        text: hero.innerText.replace(/\\s+/g, ' ').trim(),
+        active: [...document.querySelectorAll('.scope-task-list:not(.scope-task-list--archived) .scope-task')].map((item) => item.dataset.task),
+        archived: [...document.querySelectorAll('.scope-archived .scope-task')].map((item) => item.dataset.task),
+        archivedLabel: document.querySelector('.scope-archived .count-pill')?.textContent,
+        parentHref: document.querySelector('.scope-parent-link')?.getAttribute('href'),
+      };
+    })()`)
+    assert.equal(block.now, '1')
+    assert.equal(block.max, '2')
+    for (const pattern of [/已完成 1/, /进行中 1/, /待开始 0/]) assert.match(block.text, pattern)
+    assert.deepEqual(block.active, [doing.id])
+    assert.deepEqual(block.archived, [archived.id], 'archived work stays visible inside a collapsible group')
+    assert.equal(block.archivedLabel, '1')
+    assert.equal(block.parentHref, `#${milestoneCode}`)
+    await capture(page, 'detail-stage.png')
+
+    // Archived completed work uses the same readable delivery layout: short
+    // lead, scannable result points, completion metadata, no duplicate list.
+    await page.click(`.scope-task[data-task="${archived.id}"]`)
+    await waitDetail(page, 'task', `#${archived.id}`, '已归档的数据任务')
+    const archivedBrief = await page.evaluate(`({
+      heading: document.getElementById('conclusion-heading').textContent,
+      lead: document.getElementById('conclusion').textContent,
+      points: [...document.querySelectorAll('#delivery-points li')].map((item) => item.textContent),
+      listHidden: document.getElementById('delivery-points').hidden,
+      evidenceHidden: document.getElementById('evidence-section').hidden,
+      stripHidden: document.getElementById('completion-strip').hidden,
+      version: document.getElementById('done-version').textContent,
+    })`)
+    assert.equal(archivedBrief.heading, '这项任务交付了什么？')
+    assert.equal(archivedBrief.lead, '已完成并归档。', 'archived delivery lead is concise and does not repeat the title')
+    assert.deepEqual(archivedBrief.points, ['归档前已验证'])
+    assert.equal(archivedBrief.listHidden, false)
+    assert.equal(archivedBrief.evidenceHidden, true, 'evidence already shown as card points is not repeated below')
+    assert.equal(archivedBrief.stripHidden, false)
+    assert.equal(archivedBrief.version, 'v1.0.0')
+    await page.evaluate('history.back()')
+    await waitDetail(page, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+
+    await page.click('.context-crumb[data-nav-target="overview"]')
+    await waitDetail(page, 'overview', '#overview', '项目总览 · browser-alpha')
+    state = await detailState(page)
+    assert.equal(state.scopeTitle, '项目总览')
+    assert.equal(state.taskTitle, null)
+    assert.deepEqual(state.crumbs, ['browser-alpha'])
+    assert.deepEqual(state.crumbTargets, [])
+    assert.equal(state.back, true)
+    assert.equal(state.forward, false)
+    block = await page.evaluate(`(() => {
+      const meter = document.querySelector('.scope-hero-card .scope-progress');
+      return {
+        now: meter.getAttribute('aria-valuenow'),
+        max: meter.getAttribute('aria-valuemax'),
+        text: document.querySelector('.scope-hero-card').innerText.replace(/\\s+/g, ' ').trim(),
+        stats: [...document.querySelectorAll('.scope-stat')].map((item) => item.innerText.replace(/\\s+/g, ' ').trim()),
+        cards: [...document.querySelectorAll('.scope-milestone-card')].map((item) => item.dataset.milestone),
+        chips: [...document.querySelectorAll('.scope-stage-chip')].map((item) => [item.getAttribute('href'), item.textContent.trim()]),
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    })()`)
+    assert.equal(block.now, '1')
+    assert.equal(block.max, '3')
+    for (const pattern of [/1 \/ 3/, /已完成 1/, /进行中 1/, /待开始 1/]) assert.match(block.text, pattern)
+    assert.deepEqual(block.stats, ['1 里程碑', '2 阶段', '2 未归档任务', '1 已归档'])
+    assert.deepEqual(block.cards, [milestoneCode])
+    assert.deepEqual(block.chips.map(([href]) => href), [`#${dataStage.code}`, `#${uiStage.code}`])
+    assert.match(block.chips[0][1], /数据层/)
+    assert.match(block.chips[0][1], /1\/2/)
+    assert.match(block.chips[1][1], /界面层/)
+    assert.ok(block.overflow <= 0, 'overview fits a narrow sidebar without horizontal scrolling')
+    await capture(page, 'detail-overview.png')
+
+    await page.click(`.scope-stage-chip[href="#${uiStage.code}"]`)
+    await waitDetail(page, 'stage', `#${uiStage.code}`, '阶段 · 界面层')
+    state = await detailState(page)
+    assert.equal(state.scopeTitle, '界面层')
+    assert.equal(state.back, true)
+    assert.equal(state.forward, false)
+    block = await page.evaluate(`({
+      now: document.querySelector('.scope-hero-card .scope-progress').getAttribute('aria-valuenow'),
+      max: document.querySelector('.scope-hero-card .scope-progress').getAttribute('aria-valuemax'),
+      badge: document.querySelector('.scope-head .status-badge').textContent,
+      active: [...document.querySelectorAll('.scope-task-list:not(.scope-task-list--archived) .scope-task')].map((item) => item.dataset.task),
+      archived: document.querySelectorAll('.scope-archived .scope-task').length,
+    })`)
+    assert.equal(block.now, '0')
+    assert.equal(block.max, '1')
+    assert.equal(block.badge, '待开始')
+    assert.deepEqual(block.active, [queued.id])
+    assert.equal(block.archived, 0)
+    await page.click('.scope-parent-link')
+    await waitDetail(page, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
+    state = await detailState(page)
+    assert.deepEqual(state.crumbTargets, ['overview'])
+    assert.equal(state.forward, false)
+    await page.click('.context-crumb[data-nav-target="overview"]')
+    await waitDetail(page, 'overview', '#overview', '项目总览')
+    await page.click(`.scope-milestone-card[data-milestone="${milestoneCode}"] .scope-card__title`)
+    await waitDetail(page, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
+    state = await detailState(page)
+    assert.equal(state.scopeTitle, '交付导航')
+    assert.equal(state.error, null)
+
+    /* -------- native history, explicit back/forward, duplicates and scroll restore -------- */
+    const historyPage = await browser.newPage()
+    await historyPage.setViewport(760, 360)
+    await historyPage.goto(`${base}#overview`)
+    await waitDetail(historyPage, 'overview', '#overview', '项目总览')
+    state = await detailState(historyPage)
+    assert.equal(state.back, false)
+    assert.equal(state.forward, false)
+    await historyPage.click(`.scope-milestone-card[data-milestone="${milestoneCode}"] .scope-card__title`)
+    await waitDetail(historyPage, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
+    await historyPage.click(`.scope-stage-card[data-stage="${dataStage.code}"] .scope-card__title`)
+    await waitDetail(historyPage, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    await historyPage.click('.context-crumb[data-nav-target="overview"]')
+    await waitDetail(historyPage, 'overview', '#overview', '项目总览')
+    state = await detailState(historyPage)
+    assert.equal(state.back, true)
+    assert.equal(state.forward, false)
+
+    const scrolled = await historyPage.evaluate('(() => { window.scrollTo(0, 240); return window.scrollY })()')
+    assert.ok(scrolled > 50, `fixture overview should be scrollable at this viewport, got ${scrolled}`)
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    await historyPage.evaluate('history.back()')
+    await waitDetail(historyPage, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    state = await detailState(historyPage)
+    assert.equal(state.back, true)
+    assert.equal(state.forward, true, 'native back reveals the forward control')
+    await historyPage.evaluate('history.forward()')
+    await waitDetail(historyPage, 'overview', '#overview', '项目总览')
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    state = await detailState(historyPage)
+    assert.ok(Math.abs(state.scrollY - scrolled) <= 1, `forward should restore the overview scroll position: expected ${scrolled}, got ${state.scrollY}`)
+    assert.equal(state.forward, false)
+
+    await historyPage.click('[data-nav=back]')
+    await waitDetail(historyPage, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    state = await detailState(historyPage)
+    assert.equal(state.back, true)
+    assert.equal(state.forward, true)
+    await historyPage.click('[data-nav=forward]')
+    await waitDetail(historyPage, 'overview', '#overview', '项目总览')
+    state = await detailState(historyPage)
+    assert.equal(state.forward, false)
+
+    await historyPage.evaluate('history.back()')
+    await waitDetail(historyPage, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    await historyPage.evaluate('history.back()')
+    await waitDetail(historyPage, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
+    state = await detailState(historyPage)
+    assert.equal(state.back, true)
+    assert.equal(state.forward, true)
+    // A new branch truncates forward history.
+    await historyPage.click(`.scope-stage-card[data-stage="${uiStage.code}"] .scope-card__title`)
+    await waitDetail(historyPage, 'stage', `#${uiStage.code}`, '阶段 · 界面层')
+    state = await detailState(historyPage)
+    assert.equal(state.back, true)
+    assert.equal(state.forward, false, 'navigating to a new branch drops forward entries')
+    // Visit the same milestone twice in one trail, then walk back and forward
+    // across the duplicate to ensure controls follow real history entries.
+    await historyPage.click('.scope-parent-link')
+    await waitDetail(historyPage, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
+    await historyPage.evaluate('history.back()')
+    await waitDetail(historyPage, 'stage', `#${uiStage.code}`, '阶段 · 界面层')
+    await historyPage.evaluate('history.back()')
+    await waitDetail(historyPage, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
+    state = await detailState(historyPage)
+    assert.equal(state.back, true)
+    assert.equal(state.forward, true)
+    await historyPage.click('[data-nav=forward]')
+    await waitDetail(historyPage, 'stage', `#${uiStage.code}`, '阶段 · 界面层')
+    await historyPage.click('[data-nav=forward]')
+    await waitDetail(historyPage, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
+    state = await detailState(historyPage)
+    assert.equal(state.back, true)
+    assert.equal(state.forward, false, 'the second visit to the milestone is the last entry, not the first')
+
+    /* -------- narrow viewport and explicit error states -------- */
+    const narrow = await browser.newPage()
+    await narrow.setViewport(390, 860)
+    await narrow.goto(`${base}#overview`)
+    await waitDetail(narrow, 'overview', '#overview', '项目总览')
+    assert.ok(await narrow.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), 'narrow overview has no horizontal overflow')
+    await capture(narrow, 'detail-overview-narrow.png')
+    await narrow.click(`.scope-milestone-card[data-milestone="${milestoneCode}"] .scope-card__title`)
+    await waitDetail(narrow, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
+    assert.ok(await narrow.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), 'narrow milestone has no horizontal overflow')
+    await narrow.click(`.scope-stage-card[data-stage="${dataStage.code}"] .scope-card__title`)
+    await waitDetail(narrow, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    assert.ok(await narrow.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), 'narrow stage has no horizontal overflow')
+    await capture(narrow, 'detail-stage-narrow.png')
+
+    const errors = await browser.newPage()
+    await errors.goto(`${base}#M-9999`)
+    state = await detailState(errors)
+    assert.equal(state.view, 'none')
+    assert.equal(state.navHidden, true)
+    assert.equal(state.error, '没有找到这个里程碑')
+    assert.match(state.errorMessage, /没有找到里程碑/)
+    for (const [hash, expectedTitle, expectedMessage] of [
+      ['#bogus', '页面标识格式不正确', /不是可识别的页面标识/],
+      ['#S-9999', '没有找到这个阶段', /没有找到阶段/],
+      ['#T-9999', '没有找到这个任务', /没有找到任务 T-9999/],
+    ]) {
+      await errors.evaluate(`location.hash = ${quoted(hash)}`)
+      await errors.waitFor(`document.getElementById('error')?.hidden === false && document.getElementById('error-title')?.textContent === ${quoted(expectedTitle)}`, { label: `error ${hash}` })
+      state = await detailState(errors)
+      assert.equal(state.view, 'none')
+      assert.equal(state.navHidden, true)
+      assert.equal(state.error, expectedTitle)
+      assert.match(state.errorMessage, expectedMessage)
+    }
+
+    /* -------- the existing live progress page opens the same detail views -------- */
+    const progress = await browser.newPage()
+    await progress.setViewport(620, 900)
+    await progress.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
+    await progress.waitFor("document.querySelectorAll('.mlist .mrow').length >= 1 && document.querySelectorAll('a[href*=\"#M-\"], a[href*=\"#T-\"]').length >= 2", { label: 'progress links' })
+    const progressChrome = await progress.evaluate(`({
+      statusNodes: Boolean(document.getElementById('syncText') || document.getElementById('syncDot') || document.getElementById('updatedText')),
+      visibleText: document.querySelector('.proj-name')?.parentElement.innerText.replace(/\\s+/g, ' ').trim(),
+    })`)
+    assert.equal(progressChrome.statusNodes, false, 'the progress header shows data only, no sync-status wording or indicator')
+    for (const forbidden of ['已同步', '定时刷新', '正在连接', '上次同步', '连接中断']) assert.equal(progressChrome.visibleText.includes(forbidden), false, `no status copy: ${forbidden}`)
+    const progressLinks = await progress.evaluate(`({
+      overview: document.querySelector('a.ctx-link')?.getAttribute('href'),
+      milestone: document.querySelector('a.mname')?.getAttribute('href'),
+      milestoneText: document.querySelector('.mlist .mcard')?.innerText.replace(/\\s+/g, ' ').trim(),
+      tasks: [...document.querySelectorAll('a.trow')].map((item) => item.getAttribute('href')),
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+    })`)
+    assert.equal(progressLinks.overview, `/detail?id=${encodeURIComponent(projectId)}#overview`)
+    assert.equal(progressLinks.milestone, `/detail?id=${encodeURIComponent(projectId)}#${milestoneCode}`)
+    assert.match(progressLinks.milestoneText, /交付导航/)
+    assert.ok(progressLinks.tasks.includes(`/detail?id=${encodeURIComponent(projectId)}#${doing.id}`), 'progress page links the active task to detail')
+    assert.ok(progressLinks.overflow <= 0)
+
+    // 详情链接在新标签打开（不遮挡、较完整展示），不再是同页跳转或弹框
+    const tabAttrs = await progress.evaluate(`(() => ({
+      milestone: document.querySelector('a.mname')?.getAttribute('target'),
+      task: document.querySelector('a.trow[href$="#${doing.id}"]')?.getAttribute('target'),
+    }))()`)
+    assert.equal(tabAttrs.milestone, '_blank', 'milestone detail opens in a new tab')
+    assert.equal(tabAttrs.task, '_blank', 'task detail opens in a new tab')
+  } finally {
+    if (browser) await browser.close()
+    if (started) await started.close()
+    delete process.env.PTASK_DB_PATH
+    await cleanupWorld(world)
+  }
+})

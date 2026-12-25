@@ -1,0 +1,83 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { startDetailServer } from '../lib/detail-server.js'
+import { findBrowser, launchBrowser } from '../test-support/browser.mjs'
+import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } from '../test-support/detail-helpers.mjs'
+
+const STEP_STATES = ['done', 'doing', 'blocked', 'open', 'archived', 'unknown']
+
+// The phased-goal section is a vertical timeline: one node per milestone on a
+// center spine, status carried by a colored dot (not a text label), the first
+// unclosed node marked as the current frontier, an optional step-goal line and
+// a timestamp. This asserts that shipped structure in a real browser.
+test('real browser: phased goals render as timeline nodes with status dots, a current-frontier mark and timestamps', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+  const world = await makeWorld()
+  let started = null
+  let browser = null
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'progress-goal-steps')
+    const run = (args, label) => {
+      const result = runCli(world, root, [...args, '--by', 'tester', '--json'])
+      assert.equal(result.status, 0, `${label || args.join(' ')}: ${result.stderr || result.stdout}`)
+      return JSON.parse(result.stdout)
+    }
+    const first = run(['milestone', 'create', '--name', '阶段一', '--stages', '交付'], 'milestone one').milestone
+    run(['milestone', 'update', first.code, '--description', '阶段一：验证时间轴节点呈现'], 'describe one')
+    const second = run(['milestone', 'create', '--name', '阶段二'], 'milestone two').milestone
+    const listed = run(['milestone', 'list'], 'milestone list')
+    const stageOne = listed.stages.find((item) => item.milestoneCode === first.code)
+    const stageTwo = listed.stages.find((item) => item.milestoneCode === second.code)
+    const taskOne = run(['create', '--title', '阶段一任务', '--priority', 'P1', '--stage', stageOne.code], 'task one').task.id
+    run(['start', taskOne], 'start one')
+    const taskTwo = run(['create', '--title', '阶段二任务', '--priority', 'P1', '--stage', stageTwo.code], 'task two').task.id
+    run(['start', taskTwo], 'start two')
+
+    const emptyRoot = await initProject(world, 'no-staged-goals')
+    void emptyRoot
+
+    process.env.PTASK_DB_PATH = `${world.home}/.config/ptask/ptask.sqlite`
+    const registry = await readRegistry(world)
+    const entries = Object.keys(registry.projects).map((key) => [key, registry.projects[key]])
+    let projectId = entries[0][0]
+    let emptyProjectId = entries[1][0]
+    if (!String((entries[0][1] || {}).name || '').includes('progress-goal-steps')) {
+      const swap = projectId; projectId = emptyProjectId; emptyProjectId = swap
+    }
+    const port = await freePort()
+    started = await startDetailServer({ home: world.home, port })
+    browser = await launchBrowser({ width: 760, height: 900 })
+    const page = await browser.newPage()
+    await page.setViewport(360, 800)
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.waitFor(`document.querySelectorAll('.mlist .mrow').length === 2`, { label: 'two milestone nodes' })
+
+    const view = await page.evaluate(`(() => {
+      const track = document.querySelector('.mlist');
+      return {
+        rows: document.querySelectorAll('.mlist .mrow').length,
+        frontier: document.querySelectorAll('.mlist .mrow--frontier').length,
+        now: document.querySelectorAll('.mlist .mnow').length,
+        text: track ? track.innerText.replace(/\\s+/g, ' ') : '',
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    })()`)
+    assert.equal(view.rows, 2, 'two milestone nodes on the alternating timeline')
+    assert.equal(view.frontier, 1, 'the frontier ring lands on the first unclosed node')
+    assert.equal(view.now, 1, 'only the first unclosed node is marked current')
+    assert.ok(view.text.includes('阶段一') && view.text.includes('阶段二'), 'nodes follow the advancement order')
+    assert.match(view.text, /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, 'the node carries a timestamp')
+    assert.ok(view.overflow <= 0, 'narrow layout has no horizontal overflow')
+
+    const empty = await browser.newPage()
+    await empty.setViewport(760, 900)
+    await empty.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(emptyProjectId)}`)
+    await empty.waitFor(`document.body.innerText.includes('这个项目还没有任务')`, { label: 'empty project state' })
+  } finally {
+    if (browser) await browser.close()
+    if (started) await started.close()
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})

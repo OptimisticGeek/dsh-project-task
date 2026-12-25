@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Tasks",
+    "description": "Track project tasks in DSH with your Agent: hierarchy, dependencies, progress and backups.",
+    "detail": "docs/INTRO.en.md"
+  }
+}

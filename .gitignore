@@ -1,0 +1,31 @@
+# 依赖与构建产物
+node_modules/
+*.tgz
+
+# Python 辅助脚本缓存
+__pycache__/
+*.pyc
+
+# 本地环境与临时文件
+.env
+.env.*
+*.log
+.tmp/
+tmp/
+
+# 编辑器/系统
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 本地技能安装（ptodo skill install --targets project 会在此建 junction）
+.agents/
+# ptask machine-local project identity
+**/docs/ptask/.local-project.json
+
+# Personal deliverables and machine-local data must never enter git
+# (analysis artifacts, session logs, real project ledgers — especially other projects' data).
+deliverables/
+docs/ptask/
+_skill_probe.mjs

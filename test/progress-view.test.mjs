@@ -1,0 +1,211 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import '../test-support/home.mjs'
+import { mkdtemp, rm, readFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { act, getState } from '../lib/service.js'
+import { storeFor } from '../lib/store.js'
+import { buildProgressView, isHistoricalDone, progressGroupOf } from '../lib/progress-data.js'
+import { execFileSync } from 'node:child_process'
+
+const CONFIG = {
+  batch: { claimLimit: 3 },
+  history: { enabled: true },
+  version: { auto: false, require: false, gitDir: '' },
+  context: { maxDecisions: 50, maxOpenLoops: 20 },
+}
+
+test('live projection expands only doing tasks and exposes deliberate updates, never raw history', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-progress-'))
+  try {
+    execFileSync('git', ['init', '--quiet', '--initial-branch=feat/live', root], { windowsHide: true })
+    await act(root, CONFIG, { action: 'create', title: '正在交付的能力', priority: 'P1', branch: 'feat/live', by: 'Tester' }, 'Tester', { cwd: root })
+    await act(root, CONFIG, { action: 'create', title: '等待开工的任务', priority: 'P2', branch: 'feat/live', by: 'Tester' }, 'Tester', { cwd: root })
+    await act(root, CONFIG, { action: 'start', id: 'T-0001', by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
+    await act(root, CONFIG, { action: 'context_progress', id: 'T-0001', text: '接口已实现，正在验证断线状态', by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
+    await act(root, CONFIG, { action: 'context_decision', id: 'T-0001', text: '进度页采用只读轮询', by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
+    await act(root, CONFIG, { action: 'context_loop', id: 'T-0001', text: '需要确认右栏窄屏布局', by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
+    const state = await getState(root, CONFIG, { cwd: root })
+    const view = await buildProgressView(root, CONFIG, { projectId: 'prj_test' })
+    assert.equal(view.project.id, 'prj_test')
+    assert.equal(view.tasks.length, 2)
+    assert.equal(view.summary.doing, 1)
+    const active = view.tasks.find((task) => task.id === 'T-0001')
+    const parked = view.tasks.find((task) => task.id === 'T-0002')
+    assert.equal(view.tasks[0].id, 'T-0001')
+    assert.equal(active.expanded, true)
+    assert.equal(parked.expanded, false)
+    assert.deepEqual(parked.updates, [])
+    assert.deepEqual(active.updates.map((item) => item.label), ['待决', '决策', '进展', '开工'])
+    assert.equal(active.updates.find((item) => item.label === '进展').text, '接口已实现，正在验证断线状态')
+    assert.equal(active.branch, 'feat/live')
+    assert.equal(view.branch, 'feat/live')
+    assert.equal('branchMismatch' in active, false, 'branch association is informational, never a mismatch warning')
+    assert.equal(JSON.stringify(view).includes(root), false, 'must not leak host project path')
+    assert.equal(JSON.stringify(view).includes('before'), false, 'must not leak raw history snapshots')
+    assert.equal(state.board.tasks.find((task) => task.id === 'T-0002').status, 'open')
+    const staleView = await buildProgressView(root, CONFIG, { staleAfterMs: -1 })
+    const stale = staleView.tasks.find((task) => task.id === 'T-0001')
+    assert.equal(stale.stale, true, 'old doing without recent deliberate writeback is flagged')
+    assert.equal(stale.expanded, false, 'stale doing is not advertised as live')
+    assert.equal(staleView.summary.staleDoing, 1)
+    assert.equal(stale.status, 'doing', 'projection never auto-closes the manual status')
+    assert.ok(stale.updates.length >= 1, 'evidence remains available if user opens the warning')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('progress page assets are self-contained, read-only and render data as text', async () => {
+  const html = await readFile(new URL('../templates/progress.html', import.meta.url), 'utf8')
+  const js = await readFile(new URL('../templates/progress.js', import.meta.url), 'utf8')
+  const css = await readFile(new URL('../templates/progress.css', import.meta.url), 'utf8')
+  assert.match(html, /\/assets\/progress\.js/); assert.match(html, /\/assets\/progress\.css/)
+  assert.doesNotMatch(html, /https?:\/\//, 'no external resources')
+  assert.match(js, /POLL_VISIBLE = 3000/); assert.match(js, /POLL_HIDDEN = 10000/)
+  assert.doesNotMatch(html, /syncText|syncDot|updatedText|正在连接|上次同步/, 'no sync status wording or status indicators in the progress page')
+  assert.doesNotMatch(js, /已同步|定时刷新|实时 ·|连接中断|正在连接|上次同步/, 'script never renders sync status copy')
+  assert.match(js, /visibilitychange/); assert.match(js, /暂时读不到最新进度/); assert.match(js, /不会把旧数据当作最新进度/)
+  assert.match(js, /textContent/); assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
+  assert.match(js, /d\.branch/); assert.doesNotMatch(js, /branchMismatch|错分支写入会被 ptask 拒绝|未绑定分支/)
+  assert.doesNotMatch(html + js + css, /branch-warn/)
+  // 替换版 v7：里程碑单列（无左右交错、无阶段层、空里程碑不渲染）+ 整行可点详情（新标签、无弹框）
+  assert.match(js, /mlist/); assert.match(js, /mrow/); assert.match(js, /mdot/); assert.match(js, /mbody/)
+  assert.doesNotMatch(html + js + css, /mrow--l|mrow--r|mtrack|stage-head/, 'no alternating timeline and no stage layer')
+  assert.doesNotMatch(js, /renderAttn|renderMore|attn-item|more-toggle|tlrow/, 'simplified page drops the attention section and the 更多 block')
+  assert.match(js, /target = '_blank'/, 'detail links open in a new tab, never a modal')
+  assert.doesNotMatch(html + js + css, /drawer|role="dialog"|modal/, 'no modal/drawer detail surface')
+  assert.doesNotMatch(html, /只读窗口/, 'low-value footer copy removed')
+  assert.doesNotMatch(js, /historyExpanded|历史已完成/, 'history fold is not part of the replacement page')
+  assert.doesNotMatch(js, /method:\s*['"]POST|localStorage|sessionStorage/)
+  assert.match(css, /prefers-color-scheme: dark/); assert.match(css, /prefers-reduced-motion/)
+  assert.match(css, /\.mlist/); assert.match(css, /a\.trow:hover/)
+})
+
+test('progress groups map dependency-blocked work to blocked and history is strictly before the latest start', () => {
+  const baseline = Date.parse('2026-12-23T10:00:00.000Z')
+  assert.equal(progressGroupOf({ status: 'doing', effectiveStatus: 'doing' }), 'doing')
+  assert.equal(progressGroupOf({ status: 'doing', effectiveStatus: 'blocked' }), 'doing', 'claimed active work is not demoted by a derived blocker')
+  assert.equal(progressGroupOf({ status: 'open', effectiveStatus: 'open' }), 'open')
+  assert.equal(progressGroupOf({ status: 'open', effectiveStatus: 'blocked' }), 'blocked', 'dependency-blocked work is shown with blockers')
+  assert.equal(progressGroupOf({ status: 'blocked', effectiveStatus: 'blocked' }), 'blocked')
+  assert.equal(progressGroupOf({ status: 'done', effectiveStatus: 'done' }), 'done')
+  assert.equal(progressGroupOf({ status: 'cancelled', effectiveStatus: 'cancelled' }), 'cancelled')
+
+  assert.equal(isHistoricalDone({ status: 'done', doneAt: '2026-12-23T09:59:59.999Z' }, baseline), true, 'strictly earlier is history')
+  assert.equal(isHistoricalDone({ status: 'done', doneAt: '2026-12-23T10:00:00.000Z' }, baseline), false, 'completion at the same instant is not before the start')
+  assert.equal(isHistoricalDone({ status: 'done', doneAt: '2026-12-23T10:00:00.001Z' }, baseline), false, 'completed after the start stays visible')
+  assert.equal(isHistoricalDone({ status: 'done', doneAt: null }, baseline), true, 'missing completion time cannot prove it is current')
+  assert.equal(isHistoricalDone({ status: 'done', doneAt: '2099-01-01T00:00:00.000Z' }, null), true, 'without any real task start all completed work is historical')
+  assert.equal(isHistoricalDone({ status: 'open', doneAt: '2026-12-23T09:00:00.000Z' }, baseline), false)
+})
+
+test('live projection orders doing → open → blocked → done and folds only completions before the latest start', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-progress-order-'))
+  try {
+    const call = (payload) => act(root, CONFIG, { by: 'Tester', person: 'Tester', ...payload }, 'Tester', { cwd: root })
+    const ids = {}
+    for (const [key, title, priority] of [
+      ['active', '当前正在交付', 'P1'],
+      ['recentDone', '本轮并行完成', 'P1'],
+      ['tieDone', '与开始同一时刻完成', 'P2'],
+      ['oldDoneNew', '较早完成较新', 'P2'],
+      ['oldDoneOld', '更早完成较旧', 'P2'],
+      ['plannedOpen', '下一步待开始', 'P0'],
+      ['depBlocker', '依赖目标尚未完成', 'P2'],
+      ['blockedByDep', '依赖未满足被阻塞', 'P0'],
+      ['blockedActual', '等待外部确认被阻塞', 'P0'],
+    ]) {
+      ids[key] = (await call({ action: 'create', title, priority })).task.id
+    }
+    await call({ action: 'dep_add', id: ids.blockedByDep, dependsOn: ids.depBlocker, type: 'hard' })
+    await call({ action: 'start', id: ids.active })
+    await call({ action: 'context_progress', id: ids.active, text: '正在按新顺序刷新右侧看板' })
+    for (const key of ['recentDone', 'tieDone', 'oldDoneNew', 'oldDoneOld']) {
+      await call({ action: 'start', id: ids[key] })
+      await call({ action: 'done', id: ids[key], evidence: `${key} 已完成` })
+    }
+    await call({ action: 'start', id: ids.blockedActual })
+    await call({ action: 'block', id: ids.blockedActual, reason: '等待外部确认' })
+
+    const now = Date.now()
+    const iso = (ms) => new Date(ms).toISOString()
+    const baseline = now - 10 * 60 * 1000
+    await storeFor(root, CONFIG).mutate('fixture_times', 'tester', (board) => {
+      const set = (key, patch) => Object.assign(board.tasks.find((task) => task.id === ids[key]), patch)
+      set('active', { claimedAt: iso(baseline), statusChangedAt: iso(baseline), updatedAt: iso(now - 60 * 1000) })
+      set('recentDone', { claimedAt: iso(now - 20 * 60 * 1000), doneAt: iso(now - 8 * 60 * 1000), statusChangedAt: iso(now - 8 * 60 * 1000), updatedAt: iso(now - 8 * 60 * 1000) })
+      set('tieDone', { claimedAt: iso(now - 25 * 60 * 1000), doneAt: iso(baseline), statusChangedAt: iso(baseline), updatedAt: iso(baseline) })
+      set('oldDoneNew', { claimedAt: iso(now - 90 * 60 * 1000), doneAt: iso(now - 40 * 60 * 1000), statusChangedAt: iso(now - 40 * 60 * 1000), updatedAt: iso(now - 40 * 60 * 1000) })
+      set('oldDoneOld', { claimedAt: iso(now - 100 * 60 * 1000), doneAt: iso(now - 70 * 60 * 1000), statusChangedAt: iso(now - 70 * 60 * 1000), updatedAt: iso(now - 70 * 60 * 1000) })
+      set('blockedActual', { claimedAt: iso(now - 15 * 60 * 1000), statusChangedAt: iso(now - 14 * 60 * 1000), updatedAt: iso(now - 14 * 60 * 1000) })
+      return { changedTasks: Object.values(ids) }
+    })
+
+    const view = await buildProgressView(root, CONFIG, { projectId: 'prj_order', reclaim: { enabled: false } })
+    const byId = Object.fromEntries(view.tasks.map((task) => [task.id, task]))
+    assert.equal(view.tasks.length, 9)
+    assert.equal(view.workStartedAt, iso(baseline), 'baseline is the latest real task start (claimedAt)')
+    assert.deepEqual(view.tasks.map((task) => task.group), ['doing', 'open', 'open', 'blocked', 'blocked', 'done', 'done', 'done', 'done'])
+    assert.equal(view.tasks[0].id, ids.active, 'the P0 open task never jumps ahead of active work')
+    assert.equal(byId[ids.blockedActual].status, 'blocked')
+    assert.equal(byId[ids.blockedByDep].status, 'open', 'ledger status stays open; only its visual group and label reflect the dependency blocker')
+    assert.equal(byId[ids.blockedByDep].group, 'blocked')
+    assert.equal(byId[ids.blockedByDep].statusLabel, '阻塞')
+    assert.equal(byId[ids.active].statusLabel, '进行中')
+    assert.equal(byId[ids.plannedOpen].statusLabel, '待开始')
+    const enView = await buildProgressView(root, CONFIG, { projectId: 'prj_order', reclaim: { enabled: false }, lang: 'en' })
+    const enById = Object.fromEntries(enView.tasks.map((task) => [task.id, task]))
+    assert.equal(enById[ids.plannedOpen].statusLabel, 'Not started', 'English progress uses the same open-work term as task detail')
+    assert.equal(enById[ids.active].statusLabel, 'In progress')
+    assert.deepEqual(
+      view.tasks.filter((task) => task.group === 'done').map((task) => [task.id, task.historicalDone]),
+      [[ids.recentDone, false], [ids.tieDone, false], [ids.oldDoneNew, true], [ids.oldDoneOld, true]],
+      'current completions stay visible newest-first; strictly earlier completions are flagged in newest-first order',
+    )
+    assert.equal(byId[ids.tieDone].historicalDone, false, 'doneAt equal to the start is not before it')
+    assert.equal(byId[ids.recentDone].doneEvidence, 'recentDone 已完成')
+    assert.equal(view.summary.doing, 1)
+    assert.equal(view.summary.staleDoing, 0)
+    assert.equal(view.summary.recentDone, 2)
+    assert.equal(view.summary.historicalDone, 2)
+    assert.equal(view.tasks.filter((task) => task.historicalDone).every((task) => task.group === 'done'), true, 'only completed history is folded')
+
+    // With no task ever started, every completed task is historical; nothing
+    // is folded just for being open/blocked or for having no completion time.
+    const noStarts = {
+      board: { tasks: [
+        { id: 'T-1', status: 'done', doneAt: '2026-01-01T00:00:00.000Z', claimedAt: null },
+        { id: 'T-2', status: 'blocked', claimedAt: null },
+        { id: 'T-3', status: 'open', effectiveStatus: 'blocked', claimedAt: null },
+      ] },
+    }
+    assert.equal(isHistoricalDone(noStarts.board.tasks[0], null), true)
+    assert.equal(isHistoricalDone(noStarts.board.tasks[1], null), false)
+    assert.equal(isHistoricalDone(noStarts.board.tasks[2], null), false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the projection aggregates task decisions newest-first with their task identity', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-decisions-'))
+  try {
+    const a = await act(root, CONFIG, { action: 'create', title: '决策任务甲', priority: 'P1', by: 't' }, 't')
+    const b = await act(root, CONFIG, { action: 'create', title: '决策任务乙', priority: 'P2', by: 't' }, 't')
+    await act(root, CONFIG, { action: 'context_decision', id: a.task.id, text: '决策一', by: 't' }, 't')
+    await act(root, CONFIG, { action: 'context_decision', id: b.task.id, text: '决策二', by: 'u' }, 't')
+    const view = await buildProgressView(root, CONFIG, { projectId: 'prj_test' })
+    assert.equal(view.decisions.length, 2)
+    assert.ok(view.decisions[0].at >= view.decisions[1].at, 'newest decision first')
+    assert.deepEqual(view.decisions.map((entry) => entry.taskId).sort(), [a.task.id, b.task.id].sort())
+    const first = view.decisions.find((entry) => entry.taskId === a.task.id)
+    assert.equal(first.text, '决策一')
+    assert.equal(first.by, 't')
+    assert.equal(first.taskTitle, '决策任务甲')
+    assert.equal(first.summary, '决策一', 'the collapsed line carries the first-sentence summary')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

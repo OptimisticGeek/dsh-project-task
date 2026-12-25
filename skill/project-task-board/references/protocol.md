@@ -1,0 +1,161 @@
+# 协议：三层组织、依赖、就绪、简报与交接
+
+## 1. 三层组织
+
+```
+里程碑 Milestone（M-0001 / default「默认」）
+  └─ 阶段 Stage（S-0001 / default「未分类」）
+       └─ 任务 Task（T-0001，可嵌套子任务，深度 ≤ 5）
+```
+
+- 任务通过 `stageCode` 归属阶段；阶段通过 `milestoneCode` 归属里程碑。任务不直接挂里程碑。
+- `default` 里程碑（「默认」）与 `default` 阶段（「未分类」）是 **inbox**：文件缺失时读取即合成、`ptask init` 时写入，**永远不可删除**；默认阶段不能移动、必须保持 `active`。
+- 新建任务默认 `stageCode=default`；`task create --stage S-0002` 可指定，阶段不存在 → `NOT_FOUND`。
+- 里程碑状态：`active|done|archived`；阶段状态：`pending|active|done|skipped`（默认阶段恒 `active`）。
+- `milestone create --stages a,b` 自动建阶段：首个 `active`，其余 `pending`；不给 `--stages` 则建一个「未分类」。
+- **组织依赖只影响组织自身**：阶段/里程碑依赖未完成时，其 `effectiveStatus=blocked_by_upstream`，但**不会**让任务 `isReady=false`。任务就绪只看任务硬依赖与前置条件。
+
+## 2. 叶子任务状态机
+
+```
+create → open
+open --ptask start--> doing                  （被他人持有/非 open → NOT_READY；被同一人的另一会话占用 → SESSION_HELD 提醒，takeover 接管；强抢他人用兼容别名 claim --force）
+doing | blocked --task release--> open       （写「中断于 …」，可带交接 note）
+doing --ptask done--> done                    （非持有者 → CONFLICT；同一人的另一会话持有 → SESSION_HELD，先 takeover；force 才可完成）
+open | doing|blocked --ptask takeover--> doing （同一人跨会话接管：先 session 查占用方活动确认已结束；活动新鲜拒绝，--force 兜底；不绕依赖/前置）
+open | doing --task block--> blocked         （--reason 追加到 openLoops）
+blocked --unblock--> doing | open            （有 holder 回 doing，否则 open）
+done | cancelled --reopen--> open
+任意非 done --delete/取消--> cancelled       （ptask admin；软删）
+```
+
+- 描述字段（title/priority/notes/parentId/stageCode）走 `task update`；标签与紧急度字段已退出 CLI/UI，旧数据里的值只作兼容保留；
+  状态只能走 `start/release/done/block/unblock/reopen` 等状态动作。
+- `doing` 的叶子任务必须有 holder；父任务 holder 恒为 `null`。
+- 状态变化才更新 `statusChangedAt`；描述字段变化只更新 `updatedAt`。
+- **会话标识与跨会话接管（4.6.0 起，4.7.0 改为引导式）**：每次调用解析会话（`PTASK_SESSION` > DSH 注入的 `DSH_SESSION_ID`），任务记 `createdSession`/`holderSession`。同一项目的多个会话共享台账但各有会话短码。`start/done/release` 遇到**同一人的另一会话**占用 → `SESSION_HELD`(11) **提醒而非死路**：消息给出占用方会话短码、活动证据与下一步。标准流程：`ptask session <短码>`（或 `ptask sessions`）查占用方活动 → 确认对方已结束后 `ptask takeover <id>` 接管（**无需 --force**，历史记 `takeover` 动作与证据快照）。占用方活动新鲜（默认 5 分钟内）时 takeover 拒绝，防两个活会话对抢；`--force` 保留作兜底（会记入历史）。活动信号（ptask 心跳 / DSH 会话日志 / 任务写回）**只作证据不作结论**：长任务静默期所有信号都会变旧，是否接管由你结合项目上下文判断，拿不准就问用户。`list/show/whoami` 显示 `holder@短码`。子代理有自己的会话 ID：进度/决策等**增量写回不受限**且逐条留痕（历史带 `session`），但认领/完成仍按持有会话守卫。旧任务无会话记录时沿用人员级校验。takeover 不跨负责人、不绕过依赖/前置。**4.8.0**：`evaluatePresence` 统一在场策略（takeover 用 5 分钟新鲜窗口、reclaim 用租期窗口；DSH 宿主存活登记权威优先，不可用回退三路证据）；`ptask ping` 只续租心跳；纯读命令不再触发回收清扫（`--no-sweep` 显式跳过），长任务可定期 `ping` 保持在场。
+
+## 3. 依赖与就绪
+
+依赖写在「被依赖方」任务上：`task.dependsOn = [{id, type: hard|soft, note}]`。
+
+| 类型 | 对就绪的影响 |
+|---|---|
+| `hard` | 未完成即阻塞：任务 `effectiveStatus=blocked`，不可 ready/start |
+| `soft` | 只提示，不影响就绪 |
+
+- 依赖目标必须存在（活跃或归档）；不能依赖自己；加边后做全图 DFS，成环 → `DEPENDENCY_CYCLE`（8），**加边回滚、不落盘**。
+- 依赖只能加在**叶子任务**上；给父任务 `task dep add` 会报 `INVALID`（父任务由子任务汇总）。
+- 归档中的 `done` 任务仍可满足依赖（派生时合并活跃+归档任务表）。
+- 「被依赖」= 反向边（`blocking`），只读派生，不落库。
+
+**就绪（isReady）的完整判据**：
+
+1. 是叶子任务（没有子任务）；
+2. `status === 'open'`；
+3. 没有 holder；
+4. 所属阶段、里程碑都未 `archived`；
+5. `effectiveStatus === 'open'`，即：所有 `hard` 依赖都 `done`，且所有必填前置条件都满足。
+
+> `effectiveStatus` 优先反映硬依赖/前置：`done/cancelled` 原样返回；否则有 blocker 就是 `blocked`，再否则是原状态。
+
+**前置条件（AND 门）**：
+
+| type | 判定 |
+|---|---|
+| `task_done` | 指定任务 `status=done` |
+| `tag_done` | 该标签下所有非 cancelled 任务都 done，且至少一条 |
+| `resource_approved` | 本任务指定资料 `status=approved` |
+| `commit_exists` | 指定提交在仓库中存在（git 不可用 → 未满足） |
+| `manual_confirm` | 人工 `pre confirm` 后满足 |
+
+`required=false` 恒满足（仅提示）。除 `manual_confirm` 外都在读取时实时计算，不会过期。
+
+**派生字段（只读、永不落库）**：
+
+| 字段 | 含义 |
+|---|---|
+| `effectiveStatus` | 硬依赖/前置后的有效状态 |
+| `isReady` | 是否可被 `ptask start` |
+| `blocking` | 哪些任务依赖我（反向边） |
+| `preconditions[].satisfied` | 前置条件实时判定结果 |
+| `staleResources` | 已被替换（`superseded`）的资料 |
+| `stageName / milestoneCode / milestoneName` | 组织归属 |
+| `parentProgress` | 父任务 `done/total` |
+| 阶段/里程碑 `effectiveStatus/progress` | `blocked_by_upstream` 与完成度 |
+| `counts.ready / counts.blockedEffective` | 就绪数、有效阻塞数 |
+| 遗留标签 `usageCount` | 仅兼容旧数据/导出；CLI 不再提供标签命令，界面不展示 |
+
+## 4. 开工简报（ptask start）
+
+```bash
+ptask start T-0007
+```
+
+`start` 一次完成「检查就绪 → 认领 → 组装简报」，不需要再 `task get`。简报字段：
+
+| 字段 | 内容 |
+|---|---|
+| `task` | id/title/priority/status/effectiveStatus |
+| `stage` / `milestone` | 编码与名称 |
+| `goal` / `progress` | `context.goal` / `context.progress` |
+| `decisions` | 最近 3 条决策 |
+| `upstreamDone` | 已完成上游：版本、证据、进度（交接） |
+| `upstreamPending` | 未完成上游及状态 |
+| `changes` | 资料被替换、上游在本任务创建后有更新等提醒 |
+| `resources` | 按 draft/approved/superseded 分组 |
+| `openLoops` | 未关闭事项 |
+| `preconditions` | 全部前置及满足情况 |
+| `blocking` | 被依赖任务 |
+| `nextStep` | 下一步建议（未满足前置 → 未关闭事项 → 目标 → 上游证据 → 补 goal） |
+
+- 已在本人名下且 `doing` 且**同会话**：**幂等**，只回简报，不重复认领、不报错。被同一人的另一会话占用 → `SESSION_HELD`(11)（不走幂等）：消息含占用方短码 + 活动证据 + `ptask session`/`ptask takeover` 指引；确认对方已结束后用 `takeover` 接管。
+- 不就绪：`NOT_READY`（10），消息列出「依赖 X 未完成 / 前置 pc-xxxx 未满足」；若任务被他人持有、非 `open` 或阶段/里程碑已归档，也返回 `NOT_READY`（可能没有具体原因，先 `task get` 看 holder）。
+- `start` 没有 `--force`：跨会话接管一律走 `takeover`（它同样不绕过就绪——依赖/前置不满足仍 `NOT_READY`，只能先补依赖/前置）。
+
+## 5. 释放与交接（task release）
+
+```bash
+ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
+```
+
+- 状态 `doing|blocked → open`，holder/claimedAt 清空，记录 `releasedBy`。
+- `context.progress` 改写为 `中断于 <本地时间>：<原进度>`（原进度为空则只写时间）。
+- `--note` 追加一条 `context.openLoops`（也会被后续折叠）。
+- 返回 `handoff`：`{id, title, progress, openLoops, note, nextStep}`；下一位 `ptask start` 会在简报里看到。
+- 非持有者释放 → `CONFLICT`；同一人的另一会话持有 → `SESSION_HELD`(11)：对方已结束就 `takeover` 接管，仅想放回待办池才用 `release --force`。
+
+## 6. 完成与解锁（ptask done）
+
+- 仅当前持有者可完成；同一人的另一会话持有 → `SESSION_HELD`(11)：先 `takeover` 接管再完成（`--force` 兜底）；`--evidence` 缺省时用 `git log --grep=<id>` 的前 3 条提交摘要（无 git 则为空）。
+- 版本解析顺序：显式 `--version` → `version.gitDir` → 会话 cwd → 项目根；优先直接读 `.git`（不依赖子进程），取不到才尝试 `git`。
+- `version.require=true`（默认）且两处都取不到版本 → 拒绝完成（`INVALID`，提示显式传版本）。
+- 若 `context.progress` 为空，自动写入 `完成于 <ISO>：<证据>`。
+- 完成后计算 `unlocked`：所有以本任务为 `hard` 依赖、且自身其余硬依赖都已完成的 `open` 任务；同时追加一条 `dependency_resolved` 历史。
+
+## 7. 阻塞（task block）
+
+- `open|doing → blocked`；`doing` 必须是本人持有。
+- `--reason` 必填，写入 `context.openLoops`，并出现在下一次开工简报与 release handoff 里。
+- 解除：`task unblock`；有 holder 回 `doing`，无 holder 回 `open`。
+
+## 8. 上下文折叠
+
+- `context.decisions` 上限 `context.maxDecisions`（默认 50）；`openLoops` 上限 `context.maxOpenLoops`（默认 20）。
+- 超限时最旧条目被替换为一条 `{by:"system", folded:true, text:"[已折叠 N 条更早决策/未关闭事项，见时间轴]"}`，只保留 1 条摘要 + 最新 `max-1` 条。
+- 被折叠的原文仍保留在 SQLite `history` 表对应事件的 `before/after` 快照里（备份包以 JSON 数组导出），可用 `timeline --scope task` 追溯；旧 `history.jsonl` 只在首次导入时读取。
+
+## 9. 父子、排序与并发
+
+- 父任务 = 容器：有任意子任务即不可 claim/release/done/block；不能挂到自己的后代下；深度 ≤ 5；禁止环。
+- 父任务状态由子任务自底向上派生：全 cancelled → cancelled；非 cancelled 全 done → done（`doneAt` 取最晚）；任一 doing → doing；其余 open。进度按非 cancelled 子任务计算，只在读取时派生。
+- Agent 排序：`priority`（P0 最先）→ `createdAt`（最早）→ id。紧急度不再参与 CLI 推荐理由或展示。
+- 并发：全局 SQLite 使用 WAL、busy timeout、`BEGIN IMMEDIATE` 事务与进程内写队列；任务按行增量写入，历史同事务。多项目共享同一数据库文件但按项目行隔离，锁忙返回 `CONFLICT`。同一任务只允许一个 holder。
+
+## 10. 需求与验收口径
+
+需求正文、验收口径和修订记录由项目自己的权威需求源或业务确认维护，`ptask` 只保存可执行工作、关键决策、阻塞和交付证据。
+
+- 需求清楚时按已确认的范围推进；口径未定且会影响实现方向时，先用 `block --reason` 写清等什么，不要带着未决问题猜测实现。
+- 通用技能不规定任何具体需求目录。项目如需专属登记或三查规则，应在私有环境补充，不写进通用技能稿。
+- 复杂需求先给出方案、里程碑和验收供确认，确认后再认领开发；简单明确任务可按轻量流程先做后补记。
