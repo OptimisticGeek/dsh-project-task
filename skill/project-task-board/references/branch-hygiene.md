@@ -1,0 +1,52 @@
+# 分支卫生（普通任务）
+
+> 适用于 SuperAgent 派工之外的普通任务。ptask 只登记与查询事实，**从不执行 git**；分支的创建、合并、清理都是你的 git 操作，ptask 记录你已完成的结果。SuperAgent 派工流程见 task-mode 提示词与 [protocol.md](protocol.md)。
+
+## 开工同步
+
+- `ptask start` 后先核对真实 git 状态：当前分支、工作区是否干净、是否已身处任务工作树。
+- 分支策略由你定，三选一：
+  1. **直接在当前分支工作**：小改动、单人仓库、无并行冲突风险；
+  2. **专用任务分支**：`ptask/<任务id>-<短名>`，改完合入集成分支；
+  3. **独立 worktree**：多任务并行或需保持主工作区干净——`git worktree add -b <分支> <目录> <基线>` 创建后，运行 `ptask worktree record <任务> --branch <分支> --path <目录> --base <基线>` 登记。
+- 只登记真实由 git 创建的工作树；record 会校验目录存在，不会替你创建。
+- `create --branch` 只是参考元数据，不构成绑定或门禁；真实簿记走 `worktree record`。
+
+## 工作中
+
+- 提交频繁、消息真实；提交消息带上任务 ID（如 `feat: 合并门禁 (T-0316)`）时，`done` 能自动取到证据与交付提交（`git log --grep=<id>`）。
+- 需要协作/备份时及时 push；只存在本地、未推送的分支是分支审计里的「仅本地」风险项。
+- 不混入无关改动：切分支、建 worktree、合并前都先看 `git status`。
+
+## done 合并判据
+
+任务**已登记**分支/工作树且未合并时，`done` 会拒绝（`INVALID`），两条出路：
+
+1. **先合并再完成**：用 git 把任务分支合入集成分支并验证，然后
+   `ptask worktree mark-merged <任务> --into <集成分支> --commit <合并提交>`
+   （可加 `--worktree-removed` / `--branch-deleted` 登记已完成的清理；`--cleaned` 等价两者）。
+2. **暂时合不了**（等评审/等外部/收口后统一合）：
+   `ptask done <任务> --evidence "..." --awaiting-merge-owner <负责人> --merge-due <YYYY-MM-DD>`
+   显式登记等待；后续合并后补 `mark-merged` 即清除等待登记。
+
+未登记分支的任务不受该门禁影响（`--branch` 提示、`doneBranch` 历史快照都不构成义务）。ptask 不推断合并状态：合不合、清不清由你判断并执行 git，mark-merged 只登记事实。
+
+## 释放与交接
+
+- `ptask release` 保留「中断于…」进度与未关闭事项；分支未合并时，把分支/worktree 位置写进 `--note`，下一位 `start` 的简报直接可见。
+- 已登记 awaiting-merge 的任务照常释放；等待登记留在任务上，接手简报会显示负责人与截止。
+
+## 收口审计
+
+- `ptask closeout` / `ptask status` 的 JSON 带 `branchWarnings`（读取缓存，不内联跑 git）；`ptask doctor` 会刷新缓存并报告 `branches` 检查；`ptask worktree audit [--no-cache]` 输出完整明细（分类、落后/年龄、脏文件、stash）。
+- 逾期分支逐条处置：
+  - 有价值且可合 → 合并 + `mark-merged`；
+  - 补丁已等价应用（patch-equivalent）→ 清理分支/工作树；
+  - 仍需要但未合 → 登记 awaiting-merge 或写明保留原因；
+  - 确认废弃 → `git branch -D` / `git worktree remove` + `ptask worktree cleanup-record`。
+- 原则：先保事实（登记），再做清理（git）；**不删除未合并的独有提交**。
+
+## 停车与挽救
+
+- **停车**（短期不继续）：`release` + 交接 note +（分支未合时）awaiting-merge 登记，让接手者从简报看到全部事实。
+- **挽救**（发现陈旧/脏/孤儿分支）：`ptask worktree audit` 看分类 → 按上节处置。已合并的残留工作树及时 `git worktree remove` + `git branch -d` + `cleanup-record`；脏工作树先确认改动已提交或 stash，再清理。
