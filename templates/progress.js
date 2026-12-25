@@ -184,6 +184,10 @@
     '检测于 {at}': 'Checked {at}', '检测于': 'Checked',
     '数据可能已过期': 'Data may be stale', '待后台核验': 'Waiting for background verification', '后台核验失败': 'Background verification failed',
     '未记录': 'Not recorded',
+    // T-0327: structured block waiting info on the blocker list.
+    '客户': 'Client', '老板/决策': 'Boss / decision', '技术/依赖': 'Tech / dependency', '其他': 'Other',
+    '等待：{who}': 'Waiting: {who}', '复核 {date}': 'Review {date}', '复核 {date} · 已逾期': 'Review {date} · overdue',
+    '负责人 {who}': 'Owner {who}',
   }
   function t(zh, subs) {
     var out = LANG === 'en' && STR[zh] ? STR[zh] : zh
@@ -1149,7 +1153,18 @@
     var blockText = make('span', 'block-text', kind === 'blocked' ? (item.reason || item.title) : (item.text || item.title))
     blockText.title = blockText.textContent
     row.append(blockText)
+    // T-0327: structured waiting info — who/what is waited on and review due,
+    // so the boss view shows the blocker's shape, not just free text.
+    if (kind === 'blocked' && item.waitingOn) {
+      var waitingLabel = { client: t('客户'), boss: t('老板/决策'), tech: t('技术/依赖'), other: t('其他') }[item.waitingOn] || item.waitingOn
+      row.append(make('span', 'block-waiting', t('等待：{who}', { who: waitingLabel })))
+    }
+    if (kind === 'blocked' && item.reviewOn) {
+      var reviewText = item.reviewOverdue ? t('复核 {date} · 已逾期', { date: item.reviewOn }) : t('复核 {date}', { date: item.reviewOn })
+      row.append(make('span', item.reviewOverdue ? 'block-review block-review--overdue' : 'block-review', reviewText))
+    }
     if (item.age) row.append(make('span', 'block-age', item.age))
+    if (kind === 'blocked' && item.blockOwner) row.title += ' · ' + t('负责人 {who}', { who: item.blockOwner })
     row.append(make('span', 'block-tag', kind === 'blocked' ? t('阻塞') : t('待核对')))
     return row
   }

@@ -150,6 +150,9 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
 .block-age { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
 .block-tag { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--red); }
 .block-row--stale .block-tag { color: var(--amber); }
+.block-waiting { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--accent); }
+.block-review { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+.block-review--overdue { color: var(--red); font-weight: 650; }
 .block-more { margin-top: 6px; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: none; color: var(--muted); font: inherit; font-size: var(--type-xs); font-weight: 600; padding: 4px 10px; cursor: pointer; }
 .block-more:hover, .block-more:focus-visible { color: var(--text); border-color: var(--accent); }
 .tlrow { display: flex; gap: var(--space-2); align-items: baseline; padding: 4px 0; }
