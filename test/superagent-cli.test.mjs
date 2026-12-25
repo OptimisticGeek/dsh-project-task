@@ -25,6 +25,10 @@ test('SuperAgent flow works end to end through the real ptask CLI', { skip: !HAS
   const policyFile = path.join(base, 'policy.json')
   const stateFile = path.join(base, 'dispatch.json')
   const trees = path.join(base, 'trees')
+  // One coherent world: in-process act() calls (done gate) must see the same
+  // dispatch ledger the CLI writes via PTASK_SUPERAGENT_STATE.
+  const previousState = process.env.PTASK_SUPERAGENT_STATE
+  process.env.PTASK_SUPERAGENT_STATE = stateFile
   const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true }).trim()
   const cli = (...args) => {
     const r = spawnSync(process.execPath, [BIN, '--root', root, '--by', 'Tester', ...args], {
@@ -99,6 +103,8 @@ test('SuperAgent flow works end to end through the real ptask CLI', { skip: !HAS
     assert.match(dis.text, /FORBIDDEN/)
     assert.notEqual(cli('superagent', 'bogus', '--json').code, 0)
   } finally {
+    if (previousState === undefined) delete process.env.PTASK_SUPERAGENT_STATE
+    else process.env.PTASK_SUPERAGENT_STATE = previousState
     await rm(base, { recursive: true, force: true })
   }
 })

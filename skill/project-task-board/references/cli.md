@@ -29,7 +29,7 @@ ptask <命令> [子命令] [参数] [--root DIR] [--by ACTOR] [--config FILE] [-
 | `ptask create --title "..." [--parent id] [--priority P0..P5] [--notes "..."] [--stage S] [--holder X\|--claim] [--blocked-by id]` | 默认归属当前用户/当前会话为负责人，仍是未开始并进入就绪队列。默认归属不是锁：未开始时其他人或其他会话可直接认领并转移归属，无需释放、接管或 `--force`；进行中/阻塞后才有占用保护。ID 自动分配、不复用 |
 | `ptask start <id> [--full]` | 就绪检查 → 认领 → 返回开工简报；本人已持有且 `doing` 且同会话时幂等；被同一人的另一会话占用 → `SESSION_HELD`(11) 提醒（含占用方与活动证据，不静默抢占）；不就绪返回 `NOT_READY`(10) |
 | `ptask takeover <id> [--full] [--force]` | 接管同一人另一会话占用的任务：先 `session <短码>` 确认对方已结束；无需 --force；占用方活动新鲜（默认 5 分钟）时拒绝，--force 兜底并记入历史；不跨负责人、不绕依赖/前置 |
-| `ptask done <id> --evidence "..." [--version v] [--allow-empty-evidence] [--force] [--backfill]` | 默认仅当前持有者可完成（另一会话持有 → `SESSION_HELD`，先 takeover）；证据缺省时尝试 git 提交摘要，版本缺省时尝试 git 短 hash（JSON 带 `versionSource`，自动 hash 附 ⚠ 提示）。显式与自动证据均为空 → `INVALID` 拒绝，仅 `--allow-empty-evidence` 显式放行；标题含「发布/部署/release/deploy」的任务须显式 release tag（如 `v1.2.3`）作 `--version`，不接受 git hash。`--backfill` 只用于轻量补记且必须显式给版本 |
+| `ptask done <id> --evidence "..." [--version v] [--allow-empty-evidence] [--force] [--backfill]` | 默认仅当前持有者可完成（另一会话持有 → `SESSION_HELD`，先 takeover）；证据缺省时尝试 git 提交摘要，版本缺省时尝试 git 短 hash（JSON 带 `versionSource`，自动 hash 附 ⚠ 提示）。显式与自动证据均为空 → `INVALID` 拒绝，仅 `--allow-empty-evidence` 显式放行；标题含「发布/部署/release/deploy」的任务须显式 release tag（如 `v1.2.3`）作 `--version`，不接受 git hash。登记了工作树分支且未合并 → `INVALID`，先 `worktree mark-merged` 或加 `--awaiting-merge-owner <负责人> --merge-due <YYYY-MM-DD>` 显式登记等待。`--backfill` 只用于轻量补记且必须显式给版本 |
 | `ptask block <id> --reason "..."` | `open\|doing → blocked`，原因必填并进入未关闭事项 |
 | `ptask unblock <id>` | 有持有者回 `doing`，否则回 `open` |
 | `ptask release <id> [--note "..."] [--force]` | `doing\|blocked → open`，保留「中断于…」的进度，说明写入未关闭事项，下一位 `start` 可见；另一会话持有 → `SESSION_HELD`：对方已结束就 takeover，仅放回池才 release --force |
@@ -71,6 +71,7 @@ ptask timeline [--type T] [--task id] [--limit N] [--all]
 | 前置条件 | `ptask pre …` | 多个条件 AND；除 `manual_confirm` 外实时判定；必填未满足会阻塞就绪 |
 | 因果 | `ptask cause …` | 纯叙事，不影响就绪／排期；任务因果可镜像反向边 |
 | Git | `ptask git link\|hook …` | 关联仓库或提交；非 git 环境降级，不阻断日常 |
+| 分支/工作树登记 | `ptask worktree status\|record\|mark-merged\|cleanup-record` | 只登记 Agent 已用 git 完成的事实，ptask 不执行 git；`done` 对已登记未合并分支要求先 `mark-merged` 或显式 `--awaiting-merge-owner`+`--merge-due` 登记等待 |
 | 只读详情 | `ptask detail …` | 全局命令，不需要项目；链接只用返回的真实地址，见 [detail.md](detail.md) |
 | 技能 | `ptask skill install\|status\|remove` | `--targets`、`--skills` 按入口和技能分别处理，见 [tools.md](tools.md) |
 

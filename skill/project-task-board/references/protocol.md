@@ -132,6 +132,7 @@ ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
 - 证据门禁：`--evidence` 与自动证据（git 提交摘要）均为空 → `INVALID` 拒绝完成；确无证据可写时用 `--allow-empty-evidence` 显式放行（done JSON 的 `doneEvidence` 不再静默为 null）。
 - 发布/部署门禁：标题含「发布/部署/release/deploy」的任务（标题启发式）必须显式 `--version <release tag>`（如 `v1.2.3`）；git hash 形态的值会被拒绝，拒绝消息附规则说明。
 - `versionSource`（manual/git/none）随 done JSON 输出；版本来自自动 git hash 时附警告，提示发布节点改用显式版本。
+- 合并门禁：任务经 `worktree record` 登记了分支/工作树且未合并 → `INVALID` 拒绝完成。两条出路：① 用 git 完成合并后 `worktree mark-merged <id> --into <集成分支> --commit <合并提交>` 登记；② `--awaiting-merge-owner <负责人> --merge-due <YYYY-MM-DD>` 显式登记等待合并后再完成（done 输出带 ⚠ 等待合并提示；后续 mark-merged 会清除等待登记）。ptask 不执行 git、不推断合并状态，只读登记事实。
 - `version.require=true`（默认）且两处都取不到版本 → 拒绝完成（`INVALID`，提示显式传版本）。
 - 若 `context.progress` 为空，自动写入 `完成于 <ISO>：<证据>`。
 - 完成后计算 `unlocked`：所有以本任务为 `hard` 依赖、且自身其余硬依赖都已完成的 `open` 任务；同时追加一条 `dependency_resolved` 历史。
