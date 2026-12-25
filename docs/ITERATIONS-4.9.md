@@ -195,3 +195,17 @@
 - **是否新建分支**：**是** —— `20261226-R1-progress-inbox-visibility`（效果显著：新功能+浏览器验证+用户可见反馈闭环；基于 feat/4.9-backlog-optimization 当前 HEAD 创建，后续轮次在该分支继续）。
 - **验证**：`node --test` 282/282 exit 0；浏览器测试覆盖渲染/计数/标记/降级；R1 过程中修复两个测试环境问题（进度 API 需 SQLite 项目行=首个写操作产生；测试进程与 CLI 需同一 PTASK_DB_PATH）。
 - **下一步计划（R2 候选）**：§7-5「worktree/policy/progress/superagent 纳入 schema + 文档契约旗标级校验」（补全 T-0323 单一事实源，可量化：契约覆盖命令数 6→10）；备选：inbox→create-batch 一键建任务、D7 personOf 收紧。
+
+### R2 · 四命令纳入 schema + 文档契约旗标级校验 · 2026-12-26
+
+- **本轮要改进的问题**：worktree/policy/progress/superagent 四个命令只有 help.mjs 手写帮助块，不在 `ptask schema --json` 注册表里——机器消费方（agent 自发现）完全看不到它们；文档契约测试只能对它们做动词级校验（旗标级被跳过）；help --all 的手写行与 schema 是两套事实源，且已经漂移（--all 的 worktree 行漏了 T-0321 新增的 audit）。
+- **方案对比**：①四命令作为正式 COMMANDS 条目入 schema，help.mjs 手写块与 --all 手写行删除、由通用渲染（commandHelp 支持 notes 字段承载语义注释）——采用，彻底消除双源；②schema 加平行 customCommands 段但保留手写块——否决，仍是双源（正是 T-0323 要消灭的）；③不动 schema 只扩契约测试——否决，机器发现性问题原样存在。
+- **改动内容**：schema.mjs 增 worktree（5 动作 11 旗标）/policy（5 动作）/progress（link）/superagent（7 动作）条目，语义注释入 `notes` 字段；help.mjs 删四个手写 printHelp 块与 --all 五行手写行（含已漂移的 worktree 行），commandHelp 渲染 notes；doc-contract 测试把四命令移出跳过名单（旗标级校验生效：branch-hygiene.md 的 record --branch/--path/--base、mark-merged --into/--commit、audit --no-cache 全部纳入校验）+ 新增四命令结构 spot check。
+- **改动前后对比**：
+  - schema 命令覆盖：22 → **26**（+4，+18%）；四命令首次机器可读（agent 经 `ptask schema --json` 可发现全部动作/旗标/示例）。
+  - 文档契约：旗标级校验跳过名单 9 → 5；worktree 11 个旗标、policy/superagent/progress 动作结构进入自动校验。
+  - 漂移消除：help --all 与 schema 单一事实源；已漂移的 worktree --all 行（缺 audit）自动修复。
+  - 测试：282 → **282**（+2 spot check 断言并入既有用例；无新增用例——本轮是结构收敛不是新功能）。
+- **是否新建分支**：**否** —— 效果属内部完整性/质量收敛（无新用户可见行为），按「提升不明显不新建分支」原则留在 `20261226-R1-progress-inbox-visibility` 继续；git 历史完整保留本轮成果。
+- **验证**：`node --test` 282/282 exit 0；doc-contract/cli-command-contract 6/6；`ptask worktree --help`/`policy --help` 新渲染人工核验（schema 驱动+notes）；daemon restart 后生产 CLI 同步。
+- **下一步计划（R3 候选）**：①inbox→create-batch 一键建任务（老板指令直接转任务跟踪，闭环增强）；②D7 personOf 回退收紧（低危）；③提示词 SuperAgent 段落条件化调研（需 DSH preset 模板能力，先调研）。

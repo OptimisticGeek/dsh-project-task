@@ -31,8 +31,13 @@ const REFS_DIR = fileURLToPath(new URL('../skill/project-task-board/references/'
 const SCHEMA = schemaJson(null)
 const GLOBAL_FLAG_NAMES = new Set(GLOBAL_FLAGS.map((flag) => flag.name.replace(/^--/, '')))
 
-/** Commands with custom help handlers outside the schema registry. */
-const CUSTOM_HELP_COMMANDS = new Set(['worktree', 'policy', 'progress', 'superagent', 'next', 'continue', 'claim', 'unclaim', 'sessions'])
+/**
+ * Legacy top-level aliases outside the schema registry (verb-level routing is
+ * covered by cli-command-contract.test.mjs). R2 moved worktree/policy/
+ * progress/superagent INTO the schema registry, so they now get full
+ * flag-level validation like every other command.
+ */
+const CUSTOM_HELP_COMMANDS = new Set(['next', 'continue', 'claim', 'unclaim', 'sessions'])
 
 const DOC_FILES = ['cli.md', 'branch-hygiene.md', 'protocol.md', 'tools.md', 'governance.md', 'detail.md']
 
@@ -133,4 +138,20 @@ test('schema advertises the commands the docs rely on (spot checks)', () => {
   const list = task.actions.find((entry) => entry.name === 'list')
   assert.ok(list.flags.some((flag) => flag.name === '--full'), 'schema list documents --full')
   assert.ok(Array.isArray(SCHEMA.topLevelTaskVerbs) && SCHEMA.topLevelTaskVerbs.includes('unblock'), 'schema exposes top-level verbs')
+  // R2: the four DSH-adjacent commands are schema registry entries now.
+  const worktree = commandEntry('worktree')
+  assert.ok(worktree, 'schema has worktree')
+  const record = worktree.actions.find((entry) => entry.name === 'record')
+  const recordFlags = new Set(record.flags.map((flag) => flag.name))
+  for (const flag of ['--branch', '--path', '--base']) assert.ok(recordFlags.has(flag), `worktree record documents ${flag}`)
+  const merged = worktree.actions.find((entry) => entry.name === 'mark-merged')
+  const mergedFlags = new Set(merged.flags.map((flag) => flag.name))
+  for (const flag of ['--into', '--commit']) assert.ok(mergedFlags.has(flag), `worktree mark-merged documents ${flag}`)
+  assert.ok(worktree.actions.some((entry) => entry.name === 'audit'), 'worktree has audit')
+  const policy = commandEntry('policy')
+  assert.ok(policy && ['show', 'profiles', 'set', 'define', 'remove'].every((name) => policy.actions.some((entry) => entry.name === name)), 'policy documents all five actions')
+  const progress = commandEntry('progress')
+  assert.ok(progress && progress.actions.some((entry) => entry.name === 'link'), 'progress documents link')
+  const superagent = commandEntry('superagent')
+  assert.ok(superagent && ['status', 'dispatch', 'start', 'report', 'collect', 'fallback', 'conflict'].every((name) => superagent.actions.some((entry) => entry.name === name)), 'superagent documents all seven actions')
 })
