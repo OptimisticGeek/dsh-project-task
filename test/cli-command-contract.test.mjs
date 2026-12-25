@@ -177,6 +177,9 @@ test('schema and help advertise the top-level task verbs', async () => {
     const helpAll = run(root, ['help', '--all'])
     assert.equal(helpAll.status, 0)
     assert.match(helpAll.stdout, /任务域顶层短命令/, 'help --all explains top-level short verbs')
-    assert.match(helpAll.stdout, /unblock \/ reopen \/ dep|dep \/ sync-parents/, 'top-level verb list includes the new verbs')
+    const verbLine = helpAll.stdout.split('\n').find((line) => line.includes('任务域顶层短命令')) || ''
+    for (const verb of ['unblock', 'reopen', 'dep', 'create-batch', 'sync-parents']) {
+      assert.ok(verbLine.includes(verb), `top-level verb list includes ${verb}`)
+    }
   })
 })

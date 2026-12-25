@@ -54,6 +54,7 @@ ptask <命令> [子命令] [参数] [--root DIR] [--by ACTOR] [--config FILE] [-
 
 ```text
 ptask list [--status S] [--stage S] [--milestone M] [--blocked] [--ready] [--archived] [--query Q] [--limit N] [--all]
+ptask create-batch plan.json [--format json|md] [--dry-run]
 ptask update <id> [--title] [--priority] [--notes] [--goal] [--parent] [--stage] [--role] [--version] [--evidence]
 ptask dep list <id>
 ptask dep add <id> --blocked-by <depId> [--type hard|soft] [--note "..."]
@@ -67,6 +68,7 @@ ptask timeline [--type T] [--task id] [--limit N] [--all]
 - `update` 可修描述字段（title/priority/notes/goal/parent/stage/role/branch）；**状态变化走专用动作**——`update --status` 只允许 `open`/`cancelled`，`doing`/`done`/`blocked` 会被拒绝并指路 `start`/`done`/`block`（避免绕过就绪检查、阻塞原因与交付门禁）。备注是覆盖式，改前先 `show --full` 或 `note progress --append`。
 - 依赖方向是「前者依赖后者」；加边会做全图成环检查，成环不落盘。仅叶子可加任务依赖；归档的 `done` 任务仍可满足依赖。
 - `create --blocked-by` 与建单**同事务**：依赖不存在时整单拒绝（`NOT_FOUND`），不会留下没有依赖边的孤儿任务。
+- `create-batch` 批量规划建单：清单为 JSON 数组（或 `{ "tasks": [...] }`；`--format md` 时提取首个 ```json 围栏块）。每条 `{key?, title, parent?, priority?, notes?, stage?, blockedBy?, branch?, role?}`：`key` 是批内临时引用（parent/blockedBy 可用 key 或现有 `T-xxxx` ID，支持前向引用），`stage` 可用编码或唯一名称；整表一次校验（key 唯一、引用可解析、批内无环）后**单事务提交**，任一条非法整批拒绝、不落盘；`--dry-run` 只预览计划。批量任务归属调用者、open+ready，开工仍需 `start`。
 - `sync-parents` 只处理旧数据或子任务已归档导致父任务未收口的情况，日常父状态会派生。
 
 ## 可选能力：按需查帮助
