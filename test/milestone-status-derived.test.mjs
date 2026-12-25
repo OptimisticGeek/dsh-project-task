@@ -6,7 +6,7 @@ import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } 
 
 // 里程碑展示状态由其下任务推导（T-0367/T-0368 口径）：全部完成→已完成；有阻塞→阻塞；
 // 有进行中→进行中；部分完成且无进行中→部分完成；其余→待开始；无任务→渲染前过滤。
-// 圆点按完成百分比配色（--pct 自定义属性）。
+// 圆点为多色状态占比环：切片按各状态实际任务数划分（T-0369）。
 test('real browser: milestone status is derived from its tasks (partial without doing is not in-progress)', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
@@ -45,10 +45,11 @@ test('real browser: milestone status is derived from its tasks (partial without 
     run(['done', t1, '--version', 'v-test', '--evidence', 'ok'], 'done t1')
     await page.waitFor(`document.querySelector('.mlist .mrow .mstate')?.textContent === '部分完成'`, { label: 'partial without doing reads partial', timeout: 9000 })
     assert.equal(await stateOf(), '部分完成')
-    assert.equal(
-      await page.evaluate(`document.querySelector('.mlist .mrow')?.style.getPropertyValue('--pct')`),
-      '50',
-      'the milestone dot carries the completion percentage',
+    const pie = await page.evaluate(`document.querySelector('.mlist .mrow .mdot')?.style.cssText || ''`)
+    assert.match(pie, /conic-gradient\(/, 'the milestone dot is a status proportion pie')
+    assert.ok(
+      pie.includes('var(--muted)') && pie.includes('var(--green)') && pie.includes('50.00%'),
+      `slices carry the real status proportions (1 open + 1 done): ${pie}`,
     )
 
     // 有进行中 → 进行中

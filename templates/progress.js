@@ -879,6 +879,27 @@
     return sec
   }
   var TASK_GROUP_RANK = { doing: 0, open: 1, blocked: 2, done: 3, cancelled: 4 }
+  var STATUS_PIE_ORDER = ['doing', 'blocked', 'open', 'done', 'cancelled']
+  var STATUS_PIE_COLORS = { doing: 'accent', blocked: 'red', open: 'muted', done: 'green', cancelled: 'line' }
+  // 里程碑圆点 = 多色状态占比环（饼/环形图）：切片按各状态实际任务数划分，
+  // 颜色与行内任务点一致，边框色仍跟随派生状态（T-0369，替代单色填充环）。
+  function statusPie(tasks) {
+    var counts = {}
+    tasks.forEach(function (x) { counts[x.group] = (counts[x.group] || 0) + 1 })
+    var total = tasks.length
+    if (!total) return 'conic-gradient(var(--surface) 0 100%)'
+    var stops = []
+    var acc = 0
+    STATUS_PIE_ORDER.forEach(function (group) {
+      var n = counts[group] || 0
+      if (!n) return
+      var from = (acc / total) * 100
+      acc += n
+      var to = (acc / total) * 100
+      stops.push('var(--' + STATUS_PIE_COLORS[group] + ') ' + from.toFixed(2) + '% ' + to.toFixed(2) + '%')
+    })
+    return 'conic-gradient(' + (stops.join(', ') || 'var(--surface) 0 100%') + ')'
+  }
   // 里程碑内固定排序：状态组（进行中→未开始→阻塞→已完成），
   // 同组内按最后更新时间倒序（T-0367 验收：任务按状态和最后更新时间显示）。
   function orderedMilestoneTasks(tasks) {
@@ -924,7 +945,8 @@
       var st = item.state  // 由其下任务推导，而非台账手工状态
       var isFrontier = c.frontier && m.code === c.frontier.code
       var row = make('div', 'mrow mrow--' + st + (isFrontier ? ' mrow--frontier' : ''))
-      row.append(make('span', 'mdot'))
+      var dot = make('span', 'mdot')
+      row.append(dot)
       var card = make('div', 'mcard')
       var head = make('div', 'mcard-head')
       var mileName = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'mname')
@@ -946,7 +968,7 @@
       head.append(btn)
       card.append(head)
       var doneCount = tasks.filter(function (x) { return x.group === 'done' }).length
-      row.style.setProperty('--pct', String(tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0))
+      dot.style.background = statusPie(tasks)
       var figBits = [t('{done}/{total} 完成', { done: doneCount, total: tasks.length })]
       if (m.updatedAt) figBits.push(dayTime(m.updatedAt))
       card.append(make('div', 'mfig', figBits.join(' · ')))
