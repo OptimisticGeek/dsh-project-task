@@ -73,6 +73,27 @@ PowerShell 可以使用 `& "<node 可执行文件>" "<ptask.mjs 绝对路径>" <
 - 同一项目的 DSH、WorkBuddy、Codex 等只是不同入口，共享同一份 `docs/ptask/`；不另建第二份台账。
 - 各工具没有统一技能目录时，可把 `SKILL.md` 作为项目规则引用，命令仍走 `ptask`。
 
+## 外部工具会话身份接入（PTASK_SESSION）
+
+会话标识（`holderSession`）是跨会话锁定的基础：同一人的两个会话占用同一任务时，后到的 `start/done/release` 会收到 `SESSION_HELD` 提醒，确认对方结束后才能 `takeover`。DSH 会自动注入 `DSH_SESSION_ID`（子代理另有独立 ID），**无需配置**；Codex、Claude Code 等外部工具不会注入任何会话 ID——不设置时 `ptask whoami` 的 `session` 为 `none`，`start/done/release/takeover` 会在 stderr 给出「无会话标识」警告，且任务占用不记录会话、锁定保护不生效（任务仍按人员正常跟踪，不阻断使用）。
+
+接入方法（每个并发会话一个稳定且唯一的标签）：
+
+```bash
+# bash / zsh：在当前会话的 shell 初始化里执行一次
+export PTASK_SESSION="codex-$(date +%Y%m%d%H%M%S)-$$"
+```
+
+```powershell
+# PowerShell：当前会话执行一次
+$env:PTASK_SESSION = "codex-$([guid]::NewGuid().ToString('N').Substring(0,8))"
+```
+
+- 标签建议带工具前缀（如 `codex-`、`claude-`、`shell-`），便于在 `ptask sessions` 里区分入口。
+- 工具若每条命令新起 shell（shell 级 `export` 不会跨命令保留），改用工具自身的环境配置入口设置一次（多数 agent CLI 支持项目级或全局环境变量配置）；设置后以 `ptask whoami --json` 验证：`session` 为标签、`sessionSource` 为 `PTASK_SESSION`。
+- 同一台机器上多个并发会话各用各的标签，`SESSION_HELD`/`takeover` 才能正确工作；`ptask session <短码>` 查看占用方活动证据，`ptask ping` 在长任务静默期为当前会话续租心跳。
+- 纯终端手工操作可以不设：警告只是提醒，命令照常执行；但跨会话协作场景请设置。
+
 ## 输出、错误与编码
 
 - 默认输出 UTF-8 中文；`--json` 给机器读，文本给人读，不要用正则强行解析人读输出。
