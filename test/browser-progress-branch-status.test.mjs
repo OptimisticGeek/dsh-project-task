@@ -40,10 +40,10 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     // lonely endpoints may reach the DOM.
     const branches = [
       { name: 'main', isDefault: true, state: 'default', lonely: false, tip: sha('a'), tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: ['feature/local-wip', 'feature/merged', 'feature/shipped'] },
-      branch('feature/t-0288-delete-route', 'unmerged', sha('6'), at(100000), { lonely: true }),
-      branch('feature/t-0326-ssh-keys', 'unmerged', sha('3'), at(200000), { lonely: true }),
+      branch('feature/t-0288-delete-route', 'unmerged', sha('6'), at(100000), { lonely: true, patchEquivalent: true, patchEquivalentIn: 'origin/main' }),
+      branch('feature/t-0326-ssh-keys', 'unmerged', sha('3'), at(200000), { lonely: true, dirty: { tracked: 0, untracked: 0, total: 0 } }),
       branch('feature/training-llm-mock-ui', 'unmerged', sha('0'), at(300000), { lonely: true }),
-      branch('feature/integration', 'unmerged', sha('1'), at(400000), { lonely: true, contains: ['feature/closed-child'] }),
+      branch('feature/integration', 'unmerged', sha('1'), at(400000), { lonely: true, contains: ['feature/closed-child'], dirty: { tracked: 2, untracked: 1, total: 3 } }),
       branch('feature/long-lived-experiment', 'unmerged', sha('4'), at(500000), { lonely: true }),
       branch('feature/closed-child', 'merged_elsewhere', sha('e'), at(150000), { mergedInto: [{ name: 'feature/integration', kind: 'branch' }] }),
       branch('feature/local-wip', 'local_only', sha('c'), at(600000), { mergedInto: [{ name: 'main', kind: 'default' }] }),
@@ -170,6 +170,10 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     }
     const byName = Object.fromEntries(view.items.map((item) => [item.name, item]))
     assert.ok(byName['feature/t-0288-delete-route'].facts.includes('最新提交 6666666'))
+    assert.ok(byName['feature/t-0288-delete-route'].facts.includes('内容状态 内容已在 origin/main（补丁等价）'), 'a cherry-picked/squash-equivalent tip is disclosed on the lonely branch card')
+    assert.ok(byName['feature/integration'].facts.includes('工作区 3 处未提交改动（已跟踪 2，未跟踪 1）'), 'uncommitted tracked and untracked work is disclosed')
+    assert.equal(byName['feature/t-0326-ssh-keys'].facts.some((fact) => fact.startsWith('工作区 ')), false, 'a clean worktree does not add warning noise')
+    assert.equal(byName['feature/training-llm-mock-ui'].facts.some((fact) => fact.startsWith('内容状态 ')), false)
     assert.ok(byName['feature/integration'].facts.includes('已并入的分支 feature/closed-child'), 'a lonely terminal still lists older branches already merged into it')
     assert.equal(byName['feature/integration'].facts.some((fact) => fact === '已并入的分支 feature/training-llm-mock-ui'), false)
     assert.equal(view.timelineText.includes('任务流水线'), false, 'completed tasks are not branch subjects')

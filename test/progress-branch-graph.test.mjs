@@ -27,7 +27,7 @@ test('progress projection exposes repository branches as subjects with merge des
       { name: 'feature/local-only', state: 'local_only', tip: sha('c'), tipAt: new Date(now - 400000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [{ name: 'main', kind: 'default' }], contains: [] },
       { name: 'feature/integration', state: 'unmerged', tip: sha('d'), tipAt: new Date(now - 300000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [], contains: ['feature/topic'] },
       { name: 'feature/topic', state: 'merged_elsewhere', tip: sha('e'), tipAt: new Date(now - 200000).toISOString(), active: true, local: true, remoteTracked: false, remote: false, mergedInto: [{ name: 'feature/integration', kind: 'branch' }], contains: [] },
-      { name: 'feature/unmerged', state: 'unmerged', tip: sha('f'), tipAt: new Date(now - 100000).toISOString(), active: true, local: false, remoteTracked: true, remote: true, mergedInto: [], contains: [] },
+      { name: 'feature/unmerged', state: 'unmerged', tip: sha('f'), tipAt: new Date(now - 100000).toISOString(), active: true, local: false, remoteTracked: true, remote: true, mergedInto: [], contains: [], patchEquivalent: true, patchEquivalentIn: 'origin/main', dirty: { tracked: 2, untracked: 1, total: 3 } },
       { name: 'feature/unverified', state: 'unknown', tip: sha('1'), tipAt: iso, active: false, local: true, remoteTracked: false, remote: false, mergedInto: [], contains: [] },
     ]
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: iso, error: null, fingerprint: 'repo-fp', branches })
@@ -54,6 +54,11 @@ test('progress projection exposes repository branches as subjects with merge des
     assert.equal(byName['feature/local-only'].lonely, false)
     assert.equal(byName['feature/merged'].lonely, false)
     assert.equal(byName['feature/unverified'].lonely, false)
+    assert.equal(byName['feature/unmerged'].patchEquivalent, true)
+    assert.equal(byName['feature/unmerged'].patchEquivalentIn, 'origin/main')
+    assert.deepEqual(byName['feature/unmerged'].dirty, { tracked: 2, untracked: 1, total: 3 })
+    assert.equal(byName['feature/integration'].patchEquivalent, false)
+    assert.equal(byName['feature/integration'].dirty, null)
     assert.equal(byName['feature/unmerged'].scope, 'remote')
     assert.equal(byName['feature/unmerged'].tip, sha('f'))
     assert.deepEqual(byName['feature/integration'].contains, ['feature/topic'])

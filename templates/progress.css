@@ -348,6 +348,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-fact__value { min-width: 0; color: var(--text); font-weight: 650; overflow-wrap: anywhere; }
 .bt-fact--target .bt-fact__value { color: var(--bt); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 700; }
 .bt-fact--target-bad .bt-fact__value { color: var(--red); }
+.bt-fact--equivalent .bt-fact__value { color: var(--amber); font-weight: 700; }
+.bt-fact--dirty .bt-fact__value { color: var(--amber); font-weight: 700; }
 .bt-fact--code .bt-fact__value { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 650; }
 .bt-fact--contains .bt-fact__value { color: var(--text); font-weight: 650; }
 .bt-fact--checked .bt-fact__value { color: var(--muted); font-weight: 550; }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { readGitRepoState } from '../lib/database.js'
 import { syncGitDelivery } from '../lib/git-monitor.js'
@@ -187,6 +187,61 @@ test('git sync discovers a non-origin remote instead of assuming origin, so deli
     assert.equal(delivered.state, 'merged')
     assert.equal(delivered.lonely, false)
     assert.deepEqual(delivered.mergedInto, [{ name: 'upstream/main', kind: 'remote' }])
+  } finally {
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})
+
+test('branch snapshots distinguish patch-equivalent (cherry-picked) content and count uncommitted worktree changes without exposing paths', { skip: !HAS_GIT }, async () => {
+  const world = await makeWorld()
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'git-patch-and-dirty')
+    git(root, ['init', '--quiet', '--initial-branch=main'])
+    git(root, ['config', 'user.email', 'patch@example.com'])
+    git(root, ['config', 'user.name', 'Patch Test'])
+    await writeFile(path.join(root, 'a.txt'), 'base\n')
+    git(root, ['add', 'a.txt'])
+    git(root, ['commit', '--quiet', '-m', 'base'])
+    git(root, ['checkout', '--quiet', '-b', 'feature/equiv'])
+    await writeFile(path.join(root, 'a.txt'), 'feature change\n')
+    git(root, ['commit', '--quiet', '-am', 'feature change'])
+    const originalTip = git(root, ['rev-parse', 'HEAD'])
+    git(root, ['checkout', '--quiet', 'main'])
+    git(root, ['cherry-pick', '--quiet', originalTip])
+    assert.notEqual(git(root, ['rev-parse', 'HEAD']), originalTip, 'cherry-pick creates a different commit id')
+    git(root, ['checkout', '--quiet', '-b', 'feature/pending'])
+    await writeFile(path.join(root, 'b.txt'), 'pending work\n')
+    git(root, ['add', 'b.txt'])
+    git(root, ['commit', '--quiet', '-m', 'pending work'])
+    git(root, ['checkout', '--quiet', 'main'])
+
+    const dirtyWorktree = path.join(world.base, 'dirty-worktree')
+    const cleanWorktree = path.join(world.base, 'clean-worktree')
+    git(root, ['worktree', 'add', '--quiet', dirtyWorktree, 'feature/equiv'])
+    git(root, ['worktree', 'add', '--quiet', cleanWorktree, 'feature/pending'])
+    await writeFile(path.join(dirtyWorktree, 'a.txt'), 'uncommitted tracked edit\n')
+    await writeFile(path.join(dirtyWorktree, 'new-untracked.txt'), 'untracked\n')
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+
+    const result = await syncGitDelivery(root, { git: {} }, { fetch: false, nowMs: Date.now() })
+    assert.equal(result.ok, true, JSON.stringify(result))
+    const repo = readGitRepoState(root)
+    const byName = Object.fromEntries(repo.branches.map((entry) => [entry.name, entry]))
+    const equivalent = byName['feature/equiv']
+    assert.equal(equivalent.state, 'unmerged', 'cherry-picked content is not an ancestor of main')
+    assert.equal(equivalent.lonely, true, 'it is still a terminal branch candidate for cleanup')
+    assert.equal(equivalent.patchEquivalent, true, 'the tip patch is already applied to main by an equivalent commit')
+    assert.equal(equivalent.patchEquivalentIn, 'main')
+    assert.deepEqual(equivalent.dirty, { tracked: 1, untracked: 1, total: 2 }, 'uncommitted tracked and untracked changes are counted for its checkout')
+    const pending = byName['feature/pending']
+    assert.equal(pending.patchEquivalent, false)
+    assert.equal(pending.patchEquivalentIn, null)
+    assert.deepEqual(pending.dirty, { tracked: 0, untracked: 0, total: 0 }, 'a clean checked-out branch reports zero changes')
+    assert.equal(JSON.stringify(repo).includes('dirty-worktree'), false, 'worktree paths never enter the snapshot')
+    assert.equal(JSON.stringify(repo).includes(world.base.replace(/\\/g, '\\\\')), false)
   } finally {
     if (previousDb === undefined) delete process.env.PTASK_DB_PATH
     else process.env.PTASK_DB_PATH = previousDb

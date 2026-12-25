@@ -139,6 +139,8 @@
     '分支状态': 'Branch status', '分支合并状态': 'Branch merge status', '以分支为主体，未合并分支优先显示；点击分组可折叠': 'Branches are the subjects; unmerged branches come first, click a group to collapse or expand',
     '孤独分支': 'Lonely branch', '只显示孤独分支：与主分支及后续分支均无合并关系的终点分支': 'Lonely branches only: terminal branches with no merge relationship to main or any follow-up branch',
     '无后续合并，未进入主分支': 'No further merge; not in main', '暂无孤独分支': 'No lonely branches',
+    '内容状态': 'Content', '内容已在 {target}（补丁等价）': 'Content already in {target} (patch-equivalent)',
+    '工作区': 'Working tree', '{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）': '{n} uncommitted change(s) (tracked {tracked}, untracked {untracked})',
     '逐个分支查看合并去向：主分支、其他分支或尚未合并': 'Check each branch\'s merge destination: main, another branch, or not merged yet',
     '未合并分支优先显示，附最新提交与核验时间': 'Unmerged branches first, with latest commit and verification time',
     '分支合并风险': 'Branch merge risks', '只列未合并与待核验分支': 'Only unmerged and unverified branches are listed',
@@ -1136,6 +1138,10 @@
     card.append(titleRow)
     var facts = make('div', 'bt-facts')
     facts.append(branchFact(t('合并去向'), t('无后续合并，未进入主分支'), 'bt-fact--target bt-fact--target-bad'))
+    if (item.patchEquivalent) facts.append(branchFact(t('内容状态'), t('内容已在 {target}（补丁等价）', { target: item.patchEquivalentIn || 'main' }), 'bt-fact--equivalent'))
+    if (item.dirty && Number(item.dirty.total) > 0) {
+      facts.append(branchFact(t('工作区'), t('{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）', { n: item.dirty.total, tracked: item.dirty.tracked, untracked: item.dirty.untracked }), 'bt-fact--dirty'))
+    }
     if (item.tip) facts.append(branchFact(t('最新提交'), String(item.tip).slice(0, 7), 'bt-fact--code bt-fact--commit', item.tip))
     if (Array.isArray(item.contains) && item.contains.length) facts.append(branchFact(t('已并入的分支'), item.contains.join('、'), 'bt-fact--contains', item.contains.join('、')))
     card.append(facts)
