@@ -271,76 +271,27 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-repo-panel > .bt-meta { margin-bottom: var(--space-2); }
 .bt-repo-panel > .bt-empty { margin-top: var(--space-2); }
 
-.bt-group { margin-top: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; }
-.bt-group--critical { border-color: color-mix(in srgb, var(--red) 54%, var(--line)); background: color-mix(in srgb, var(--red-soft) 45%, var(--surface)); box-shadow: inset 3px 0 0 var(--red); }
-.bt-group--lonely { border-color: color-mix(in srgb, var(--violet) 46%, var(--line)); background: color-mix(in srgb, var(--violet-soft) 45%, var(--surface)); box-shadow: inset 3px 0 0 var(--violet); }
-.bt-group--normal { border-color: color-mix(in srgb, var(--green) 36%, var(--line)); background: color-mix(in srgb, var(--green-soft) 26%, var(--surface)); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--green) 72%, var(--line)); }
-.bt-group--attention { border-color: color-mix(in srgb, var(--accent) 48%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
-.bt-group--local { border-color: color-mix(in srgb, var(--amber) 46%, var(--line)); background: color-mix(in srgb, var(--amber-soft) 45%, var(--surface)); box-shadow: inset 3px 0 0 var(--amber); }
-.bt-group__summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; padding: 8px 11px; list-style: none; cursor: pointer; color: var(--text); font-size: var(--type-sm); line-height: 1.5; font-weight: 650; user-select: none; }
-.bt-group__summary::-webkit-details-marker { display: none; }
-.bt-group__chevron::before { content: "▸"; display: inline-block; width: 14px; color: var(--muted); }
-.bt-group[open] > .bt-group__summary .bt-group__chevron::before { content: "▾"; }
-.bt-group__summary:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.bt-group__summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.bt-group__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.bt-group--pending .bt-group__dot { background: var(--amber); }
-.bt-group--critical .bt-group__dot { background: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 20%, transparent); }
-.bt-group--lonely .bt-group__dot { background: var(--violet); box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 20%, transparent); }
-.bt-group--normal .bt-group__dot { background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 20%, transparent); }
-.bt-group--attention .bt-group__dot { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
-.bt-group__title { min-width: 0; }
-.bt-group--critical .bt-group__title { color: var(--red); }
-.bt-group--lonely .bt-group__title { color: var(--violet); }
-.bt-group--normal .bt-group__title { color: var(--green); }
-.bt-group--attention .bt-group__title { color: var(--accent); }
-.bt-group--local .bt-group__title { color: var(--amber); }
-.bt-group__sub { min-width: 0; color: var(--muted); font-size: var(--type-xs); line-height: 1.45; font-weight: 550; }
-.bt-group__count { display: inline-flex; min-width: 20px; justify-content: center; padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-soft); color: var(--muted); font-size: var(--type-xs); font-weight: 750; font-variant-numeric: tabular-nums; }
-.bt-group--critical .bt-group__count { background: var(--red-soft); color: var(--red); }
-.bt-group--lonely .bt-group__count { background: var(--violet-soft); color: var(--violet); }
-.bt-group--normal .bt-group__count { background: var(--green-soft); color: var(--green); }
-.bt-group--attention .bt-group__count { background: var(--accent-soft); color: var(--accent); }
-.bt-group--local .bt-group__count { background: var(--amber-soft); color: var(--amber); }
-.bt-group__hint { margin-left: auto; color: var(--red); font-size: var(--type-xs); font-weight: 650; }
-.bt-group--attention .bt-group__hint { color: var(--accent); }
-.bt-group--local .bt-group__hint { color: var(--amber); }
 .bt-empty { padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); font-size: var(--type-sm); line-height: 1.6; overflow-wrap: anywhere; }
 .bt-empty__sync { margin-top: 4px; color: var(--amber); font-size: var(--type-xs); font-weight: 600; overflow-wrap: anywhere; }
-/* The default branch is the trunk target: shown first as its own accent-coloured
-   block (not a collapsible group) with its latest commit and push status. */
-.bt-default { margin-top: var(--space-2); border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent-soft) 26%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); overflow: hidden; }
-.bt-default__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; padding: 8px 11px; font-size: var(--type-sm); line-height: 1.5; font-weight: 650; }
-.bt-default .bt-group__dot { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
-.bt-default .bt-group__title { color: var(--accent); }
+/* The default branch is the trunk target; in the flat list it keeps the accent
+   colour so it reads as the mainline at a glance. */
 .bt-item--default { --bt: var(--accent); }
-.bt-item--default .bt-marker { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .bt-item--default .bt-card { border-color: color-mix(in srgb, var(--accent) 34%, var(--line)); border-left-color: var(--accent); background: var(--surface); }
 
-/* One-direction timeline: every branch runs top-to-bottom along the same left
-   rail and gets a full-width card. No branch is ever placed in a second
-   column, at any viewport width, so long task chains and pending reasons wrap
-   inside the card; long commit subjects use their own ellipsis with a
-   full-value tooltip instead of being clipped by the viewport. */
-.bt-line { position: relative; display: flex; flex-direction: column; gap: 6px; align-items: stretch; margin: 0; padding: 4px 12px 8px 14px; list-style: none; }
-.bt-line::before { content: ""; position: absolute; left: 19px; top: 8px; bottom: 14px; width: 2px; transform: none; border-radius: 1px; background: color-mix(in srgb, var(--muted) 30%, transparent); }
-.bt-item { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 10px; min-width: 0; margin: 0; padding: 4px 0; --bt: var(--muted); }
+/* Flat branch list: cards stacked newest-first, no timeline rail and no
+   markers. Each card is full-width so long task chains, pending reasons and
+   commit subjects wrap inside it instead of being clipped by the viewport. */
+.bt-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bt-item { position: relative; min-width: 0; margin: 0; --bt: var(--muted); }
 .bt-item--unmerged { --bt: var(--violet); }
 .bt-item--lonely { --bt: var(--violet); }
 .bt-item--merged_elsewhere { --bt: var(--accent); }
 .bt-item--local_only { --bt: var(--amber); }
 .bt-item--unknown { --bt: var(--muted); }
 .bt-item--merged { --bt: var(--green); }
-.bt-marker { position: static; z-index: 2; flex: none; width: 12px; height: 12px; margin: 11px 0 0; border-radius: 50%; border: 2px solid var(--bt); background: var(--surface); box-shadow: 0 0 0 3px var(--surface); }
-.bt-item--unmerged .bt-marker { background: var(--violet); box-shadow: 0 0 0 3px var(--violet-soft); }
-.bt-item--lonely .bt-marker { background: var(--violet); box-shadow: 0 0 0 3px var(--violet-soft); }
-.bt-item--merged_elsewhere .bt-marker { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.bt-item--local_only .bt-marker { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
-.bt-item--unknown .bt-marker { background: var(--muted); opacity: .72; }
-.bt-item--merged .bt-marker { background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
-.bt-card { position: relative; flex: 1 1 auto; min-width: 0; padding: 6px 9px 7px; border: 1px solid var(--line); border-left: 3px solid var(--bt); border-radius: 8px; background: var(--surface); }
+.bt-card { position: relative; min-width: 0; padding: 6px 9px 7px; border: 1px solid var(--line); border-left: 3px solid var(--bt); border-radius: 8px; background: var(--surface); }
 .bt-card::after { display: none; }
-.bt-more-row { padding: 0 12px 9px 36px; }
+.bt-more-row { padding: 2px 0 4px; }
 .bt-more-row .done-more { margin-top: 0; }
 .bt-item--unmerged .bt-card { border-color: color-mix(in srgb, var(--violet) 38%, var(--line)); border-left-color: var(--violet); background: var(--violet-soft); }
 .bt-item--lonely .bt-card { border-color: color-mix(in srgb, var(--violet) 38%, var(--line)); border-left-color: var(--violet); background: var(--violet-soft); }
@@ -392,14 +343,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 
 @media (max-width: 560px) {
   .bt-head .sec-hint { flex-basis: 100%; }
-  .bt-group__hint { flex-basis: 100%; margin-left: 0; padding-left: 22px; }
 }
 
-/* The timeline already runs in one direction; phones only tighten spacing. */
+/* The flat branch list needs no rail alignment; phones only tighten spacing. */
 @media (max-width: 520px) {
-  .bt-line { padding: 2px 10px 6px 12px; }
-  .bt-line::before { left: 17px; top: 8px; bottom: 14px; }
-  .bt-more-row { padding-left: 34px; }
   .bt-facts { gap: 3px 9px; }
 }
 

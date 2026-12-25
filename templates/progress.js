@@ -28,9 +28,9 @@
   // Milestone lists (overview, outcomes, delivery) show at most five
   // milestones per view until the user asks for all of them.
   var MILESTONE_PAGE_SIZE = 5
-  // Normal branches are shown most-recent-first, five per repository until
-  // the reader asks to expand the rest.
-  var BRANCH_NORMAL_PAGE_SIZE = 5
+  // The branch list shows the five most recent branches per repository until
+  // the reader expands the rest.
+  var BRANCH_LIST_PAGE_SIZE = 5
   var LANG = /^en/i.test(String((navigator && navigator.language) || 'zh')) ? 'en' : 'zh'
   var STR = {
     '未分组': 'Ungrouped',
@@ -139,11 +139,9 @@
     '当前会话暂无任务；将「仅当前会话」重新勾选即可恢复。': 'No tasks in the current session. Re-check "Current session only" to restore it.',
     '当前用户名下暂无任务；将「仅看我的」重新勾选即可恢复。': 'No tasks under the current user. Re-check "My work only" to restore it.',
     '已合并进主分支': 'Merged into main', '已合并进其他分支': 'Merged into another branch', '仅本地已合并': 'Local merge only', '未合并': 'Unmerged', '待核验': 'Needs verification',
-    '分支': 'Branches', '分支状态': 'Branch status', '分支合并状态': 'Branch merge status', '以分支为主体，未合并分支优先显示；点击分组可折叠': 'Branches are the subjects; unmerged branches come first, click a group to collapse or expand',
-    '独立分支': 'Independent branch', '默认分支': 'Default branch', '合并去向的目标主干': 'Target trunk for merges',
-    '正常分支': 'Normal branches',
-    '更多正常分支（余 {n} 条）': 'More normal branches ({n} left)', '收起正常分支': 'Show fewer normal branches',
-    '尚未合并进主分支，独立于主干': 'Not yet merged into main; independent from the trunk',
+    '分支': 'Branches',
+    '独立分支': 'Independent branch',
+    '展开查看全部（余 {n} 条）': 'Expand to view all ({n} more)', '收起分支列表': 'Collapse branch list',
     '仅默认分支，无其他分支': 'Default branch only; no other branches',
     '当前只有默认分支 {branch}，暂无其他分支。': 'Only the default branch {branch} exists; there are no other branches yet.',
     '推送状态': 'Push status',
@@ -159,7 +157,6 @@
     '未推送任务': 'Unpushed tasks', '未推送提交记录': 'Unpushed commits',
     '未推送提交均无关联任务': 'No task is linked to the unpushed commits',
     '无（{n} 个未推送提交均已关联任务）': 'None ({n} unpushed commit(s) all linked to tasks)',
-    '无后续合并，未进入主分支': 'No further merge; not in main', '暂无独立分支': 'No independent branches',
     '内容状态': 'Content', '内容已在 {target}（补丁等价）': 'Content already in {target} (patch-equivalent)',
     '工作区': 'Working tree', '{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）': '{n} uncommitted change(s) (tracked {tracked}, untracked {untracked})',
     '分支内任务': 'Tasks on branch', '暂无已确认任务': 'No confirmed task yet', '归属待核对': 'Ownership to verify',
@@ -251,7 +248,7 @@
 
   var state = {
     data: null, selected: projectId, blockersOpen: false,
-  recentOpen: false, moreOpen: new Set(), timelineOpen: Object.create(null), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
+  recentOpen: false, moreOpen: new Set(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
     view: VIEWS.some(function (item) { return item.key === (params.get('view') || 'overview') }) ? (params.get('view') || 'overview') : 'overview',
     sessionId: String(params.get('session') || params.get('sessionId') || '').trim(),
     currentUser: null,
@@ -1268,9 +1265,10 @@
     return box
   }
   function renderBranchItem(item) {
-    // The default branch is the trunk target; orphan endpoints stay red;
-    // normal branches are the ones verified as already merged into the
-    // default branch and use the green merged style.
+    // Each branch is a flat list card (no timeline rail or marker). The
+    // default branch is the trunk target (blue); independent branches are
+    // not yet merged into it (violet). The card carries the branch's own
+    // facts; state colour comes from the item class via --bt.
     var isDefault = item.isDefault === true
     var normal = item.normal === true
     var stateKey = isDefault ? 'default' : (normal ? 'merged' : 'lonely')
@@ -1278,7 +1276,6 @@
     li.dataset.btBranch = item.name
     li.dataset.btState = stateKey
     li.dataset.btLonely = (normal || isDefault) ? 'false' : 'true'
-    li.append(make('span', 'bt-marker'))
     var card = make('article', 'bt-card')
     var titleRow = make('div', 'bt-title-row')
     var branchName = make('code', 'bt-branch', item.name)
@@ -1315,47 +1312,6 @@
     li.append(card)
     return li
   }
-  function renderBranchGroup(items, repoKey, groupKey, meta) {
-    var normal = groupKey === 'normal'
-    var total = meta && typeof meta.total === 'number' ? meta.total : items.length
-    var details = make('details', 'bt-group bt-group--' + groupKey)
-    details.dataset.btGroup = groupKey
-    if (repoKey) details.dataset.btRepo = repoKey
-    var openKey = 'overview:' + (repoKey ? repoKey + ':' : '') + groupKey
-    var open = Object.prototype.hasOwnProperty.call(state.timelineOpen, openKey) ? state.timelineOpen[openKey] === true : true
-    details.open = open
-    var summary = make('summary', 'bt-group__summary')
-    summary.append(make('span', 'bt-group__chevron'), make('span', 'bt-group__dot'))
-    summary.append(
-      make('span', 'bt-group__title', t(normal ? '正常分支' : '独立分支')),
-      make('span', 'bt-group__sub', t(normal ? '已合并进主分支' : '尚未合并进主分支，独立于主干')),
-      make('span', 'bt-group__count', String(total))
-    )
-    details.append(summary)
-    summary.addEventListener('click', function () { state.timelineOpen[openKey] = !details.open })
-    var lineId = 'bt-' + groupKey + '-list-' + encodeURIComponent(repoKey || 'single').replace(/%/g, '_')
-    var line = make('ol', 'bt-line')
-    line.id = lineId
-    items.forEach(function (item) { line.append(renderBranchItem(item)) })
-    details.append(line)
-    if (normal && total > BRANCH_NORMAL_PAGE_SIZE) {
-      var moreKey = 'branches:normal:' + (repoKey || 'single')
-      var expanded = !!(meta && meta.expanded)
-      var btn = make('button', 'done-more bt-more', expanded ? t('收起正常分支') : t('更多正常分支（余 {n} 条）', { n: total - items.length }))
-      btn.type = 'button'
-      btn.setAttribute('aria-expanded', String(expanded))
-      btn.setAttribute('aria-controls', lineId)
-      btn.addEventListener('click', function () {
-        if (state.moreOpen.has(moreKey)) state.moreOpen.delete(moreKey)
-        else state.moreOpen.add(moreKey)
-        render()
-      })
-      var moreRow = make('div', 'bt-more-row')
-      moreRow.append(btn)
-      details.append(moreRow)
-    }
-    return details
-  }
   function lonelyItemsOf(panel) {
     var all = Array.isArray(panel && panel.items) ? panel.items : []
     return all.filter(function (item) { return item && item.lonely === true })
@@ -1370,30 +1326,14 @@
     }
     return summary
   }
-  // The default branch is the trunk every other branch is measured against, so
-  // it is shown first as its own card (not inside a collapsible group) with
-  // its latest commit and local-vs-remote push status.
-  function renderDefaultBranch(trunk) {
-    var box = make('div', 'bt-default')
-    box.dataset.btDefault = trunk.name || ''
-    var head = make('div', 'bt-default__head')
-    head.append(make('span', 'bt-group__dot'))
-    head.append(make('span', 'bt-group__title', t('默认分支')))
-    head.append(make('span', 'bt-group__sub', t('合并去向的目标主干')))
-    box.append(head)
-    var line = make('ol', 'bt-line')
-    line.append(renderBranchItem(Object.assign({ isDefault: true }, trunk)))
-    box.append(line)
-    return box
-  }
-  // One repository's meta, default-branch card, and lonely-branch timeline.
-  // Branches already merged into the default branch are deliberately not shown
-  // (the reader does not act on them); local-only, merged-elsewhere and
-  // unverified rows also stay in the API snapshot but are not rendered.
+  // One repository's branches as a single flat list: the default branch plus
+  // every independent branch, newest first, five at a time with an expand
+  // control. No collapsible groups and no timeline rail; each branch is a card
+  // carrying its own facts. Merged-into-default, merged-elsewhere, local-only
+  // and unverified rows stay in the API snapshot but are not rendered.
   function branchRepoBody(panel, repoKey) {
     var fragment = document.createDocumentFragment()
     var repo = panel.repo || {}
-    var lonely = lonelyItemsOf(panel)
     var defaultName = repo.defaultBranch || (panel.trunk && panel.trunk.name) || 'main'
     var totalBranches = Number(panel.counts && panel.counts.total) || 0
     var meta = make('div', 'bt-meta')
@@ -1406,18 +1346,37 @@
     if (repo.scanOk === false) meta.append(make('span', 'bt-meta__warn', t('后台核验失败')))
     if (!panel.scanned) meta.append(make('span', 'bt-meta__warn', t('待后台核验')))
     fragment.append(meta)
-    // The default branch is always shown first when the repository was scanned.
-    if (panel.scanned && panel.trunk && panel.trunk.name) fragment.append(renderDefaultBranch(panel.trunk))
-    if (!lonely.length) {
-      if (!panel.scanned) {
-        fragment.append(make('div', 'bt-empty', t('尚无分支扫描结果')))
-      } else if (totalBranches > 0) {
-        // Only the default branch exists (totalBranches === 0): the default
-        // card above and the meta line already say so, so no extra empty box.
-        fragment.append(make('div', 'bt-empty', t('暂无独立分支')))
-      }
+    if (!panel.scanned) {
+      fragment.append(make('div', 'bt-empty', t('尚无分支扫描结果')))
+      return fragment
     }
-    if (lonely.length) fragment.append(renderBranchGroup(lonely, repoKey, 'lonely'))
+    var branches = []
+    if (panel.trunk && panel.trunk.name) branches.push(Object.assign({ isDefault: true }, panel.trunk))
+    lonelyItemsOf(panel).forEach(function (item) { branches.push(item) })
+    branches.sort(function (left, right) {
+      var lt = Date.parse(left.tipAt || '')
+      var rt = Date.parse(right.tipAt || '')
+      return ((isFinite(rt) ? rt : 0) - (isFinite(lt) ? lt : 0)) || String(left.name).localeCompare(String(right.name))
+    })
+    var listKey = 'branches:flat:' + (repoKey || 'single')
+    var expanded = state.moreOpen.has(listKey)
+    var shown = expanded ? branches : branches.slice(0, BRANCH_LIST_PAGE_SIZE)
+    var list = make('ol', 'bt-list')
+    shown.forEach(function (item) { list.append(renderBranchItem(item)) })
+    fragment.append(list)
+    if (branches.length > BRANCH_LIST_PAGE_SIZE) {
+      var btn = make('button', 'done-more bt-more', expanded ? t('收起分支列表') : t('展开查看全部（余 {n} 条）', { n: branches.length - shown.length }))
+      btn.type = 'button'
+      btn.setAttribute('aria-expanded', String(expanded))
+      btn.addEventListener('click', function () {
+        if (state.moreOpen.has(listKey)) state.moreOpen.delete(listKey)
+        else state.moreOpen.add(listKey)
+        render()
+      })
+      var moreRow = make('div', 'bt-more-row')
+      moreRow.append(btn)
+      fragment.append(moreRow)
+    }
     return fragment
   }
   function renderBranchPanel(c) {
