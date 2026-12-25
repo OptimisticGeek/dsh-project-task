@@ -19,7 +19,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: live progress orders doing → open → blocked → done, folds historical completions by default, and keeps disclosure state across polling', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: live overview keeps milestone summaries free of task lists, shows action queues separately, derives status from tasks and refreshes live facts', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -45,7 +45,7 @@ test('real browser: live progress orders doing → open → blocked → done, fo
     }
     run(['task', 'dep', 'add', ids.blockedByDep, '--blocked-by', ids.depBlocker], 'dep add')
     run(['start', ids.active], 'start active')
-    run(['note', 'progress', ids.active, '正在验证状态顺序与历史收起'])
+    run(['note', 'progress', ids.active, '正在验证状态顺序与里程碑摘要口径'])
     for (const key of ['recentDone', 'oldDoneNew', 'oldDoneOld']) {
       run(['start', ids[key]], `start ${key}`)
       run(['done', ids[key], '--version', 'v-fixture', '--evidence', `${key} 的交付与验证已记录`], `done ${key}`)
@@ -79,62 +79,63 @@ test('real browser: live progress orders doing → open → blocked → done, fo
     if (shots) await mkdir(shots, { recursive: true })
     const capture = async (name) => { if (shots) await page.screenshot(path.join(shots, name)) }
     await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
-    await page.waitFor("document.querySelector('.counts')", { label: 'progress rendered' })
+    await page.waitFor("document.querySelector('.counts') && document.querySelector('.sec-milestones')", { label: 'progress rendered' })
 
     const snapshot = () => page.evaluate(`(() => {
       const counts = document.querySelector('.counts')?.innerText.replace(/\\s+/g, ' ') || '';
+      const milestones = document.querySelector('.sec-milestones');
       return {
         counts,
-        milestoneClass: document.querySelector('.mrow')?.className || '',
-        rows: [...document.querySelectorAll('a.trow')].map((n) => n.getAttribute('href')),
-        moreText: document.querySelector('.mbody .list-more')?.textContent || '',
-        moreExpanded: document.querySelector('.mbody .list-more')?.getAttribute('aria-expanded') || '',
-        moreControls: document.querySelector('.mbody .list-more')?.getAttribute('aria-controls') || '',
-        toggleAria: document.querySelector('.mtoggle')?.getAttribute('aria-expanded'),
+        tabs: [...document.querySelectorAll('.view-tab')].map((node) => node.textContent),
+        sections: [...document.querySelectorAll('#viewPanel > .sec .sec-title')].map((node) => node.textContent),
+        milestoneRows: [...document.querySelectorAll('.sec-milestones .mrow')].map((row) => ({ cls: row.className, name: row.querySelector('.mname')?.textContent || '', state: row.querySelector('.mstate')?.textContent || '', fig: row.querySelector('.mfig')?.textContent || '' })),
+        milestoneText: milestones?.innerText.replace(/\\s+/g, ' ').trim() || '',
+        embeddedTaskUi: document.querySelectorAll('.sec-milestones a.trow, .sec-milestones .mbody, .sec-milestones .mtask-list, .mtoggle').length,
+        flatTaskRows: document.querySelectorAll('#viewPanel a.trow').length,
+        doingIds: [...document.querySelectorAll('#viewPanel .sec-now a.now-row .t-id')].map((node) => node.textContent),
+        nextIds: [...document.querySelectorAll('#viewPanel .sec-next a.next-row .t-id')].map((node) => node.textContent),
+        recentIds: [...document.querySelectorAll('#viewPanel .sec-recent a.done-row .t-id')].map((node) => node.textContent),
         concl: document.body.innerText.includes('卡在哪'),
+        progress: document.querySelector('#viewPanel .sec-now .now-progress-text')?.textContent || '',
         forbiddenCopy: /绑定分支|错分支|未绑定分支|branchMismatch/.test(document.body.innerText),
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     })()`)
 
     let view = await snapshot()
+    assert.deepEqual(view.tabs, ['总览', '协作'])
+    assert.deepEqual(view.sections, ['正在做', '卡点', '接下来', '里程碑', '近期完成'])
     assert.match(view.counts, /1 进行中/, 'the doing group is counted first')
     assert.match(view.counts, /2 待开始/)
     assert.match(view.counts, /2 阻塞/, 'dependency-blocked work reads as blocked')
     assert.match(view.counts, /3 已完成/)
-    assert.match(view.milestoneClass, /mrow--blocked/, 'milestone status is derived from its tasks (has blocked)')
     assert.equal(view.concl, true, 'the conclusion answers 卡在哪')
-    assert.equal(view.rows.length, 5, 'an expanded milestone shows at most five tasks before More')
-    const firstFiveRanks = view.rows.map((href) => ({ [ids.active]: 0, [ids.depBlocker]: 1, [ids.plannedOpen]: 1, [ids.blockedByDep]: 2, [ids.blockedActual]: 2 })[href.split('#')[1]])
-    assert.deepEqual(firstFiveRanks, [0, 1, 1, 2, 2], 'the first five milestone tasks are ordered doing → open → blocked; done comes last and is capped by five')
-    assert.equal(view.moreText, '更多任务（余 3 条）')
-    assert.equal(view.moreExpanded, 'false')
-    assert.match(view.moreControls, /-tasks$/)
-    assert.equal(view.toggleAria, 'true')
-    assert.ok(view.rows[0].endsWith('#' + ids.active), 'the doing task leads the active list')
+    assert.equal(view.milestoneRows.length, 1, 'one milestone is shown as one compact summary row')
+    assert.match(view.milestoneRows[0].cls, /mrow--blocked/, 'milestone status is derived from its tasks (has blocked)')
+    assert.equal(view.milestoneRows[0].name, `${milestone.code} 实时看板验收`)
+    assert.equal(view.milestoneRows[0].state, '阻塞')
+    assert.match(view.milestoneRows[0].fig, /^3\/8 完成/)
+    assert.equal(view.embeddedTaskUi, 0, 'milestones embed no toggle, task body, More button or task row')
+    assert.equal(view.flatTaskRows, 0, 'overview has no flat task list under the milestone heading')
+    assert.equal(/\bT-\d{4}\b/.test(view.milestoneText), false, 'milestone section never lists task ids')
+    for (const title of ['正在交付实时看板', '下一步待开始的界面验证', '等待外部确认的阻塞任务']) assert.equal(view.milestoneText.includes(title), false)
+    assert.deepEqual(view.doingIds, [ids.active], 'doing work belongs to its own queue')
+    assert.deepEqual(view.nextIds, [ids.plannedOpen, ids.depBlocker], 'ready work is listed by priority in Up next, independent of milestones')
+    assert.deepEqual(view.recentIds, [ids.recentDone, ids.oldDoneNew, ids.oldDoneOld], 'recent completions stay in their own section')
+    assert.match(view.progress, /正在验证状态顺序与里程碑摘要口径/)
     assert.ok(view.overflow <= 0, 'narrow right-sidebar layout has no horizontal overflow')
     assert.equal(view.forbiddenCopy, false, 'no branch-binding warning or unbound-branch noise appears')
+    await capture('progress-overview-420.png')
 
-    await page.click('.mbody .list-more')
-    await page.waitFor("document.querySelectorAll('a.trow').length === 8 && document.querySelector('.mbody .list-more')?.getAttribute('aria-expanded') === 'true'", { label: 'More tasks reveals the full list including completed work' })
+    // A committed progress update refreshes in place without producing any
+    // milestone task list or collapsing the milestone summary.
+    run(['note', 'progress', ids.active, '轮询刷新后仍只有里程碑摘要'], 'new progress for active task')
+    await page.waitFor("document.querySelector('#viewPanel .sec-now .now-progress-text')?.textContent.includes('轮询刷新后仍只有里程碑摘要')", { label: 'live progress refresh', timeout: 9000 })
     view = await snapshot()
-    assert.equal(view.moreText, '收起任务')
-    for (const key of ['active', 'recentDone', 'oldDoneNew', 'oldDoneOld', 'plannedOpen', 'depBlocker', 'blockedByDep', 'blockedActual']) {
-      assert.ok(view.rows.some((href) => href.endsWith('#' + ids[key])), `fully expanded milestone keeps ${key} visible, including completed tasks`)
-    }
-
-    // A committed progress update must not reset the list back to five or collapse the milestone.
-    run(['note', 'progress', ids.active, '轮询刷新后仍保留展开状态'], 'new progress for active task')
-    await page.waitFor("document.querySelector('.mtoggle')?.getAttribute('aria-expanded') === 'true' && document.querySelectorAll('a.trow').length === 8 && document.querySelector('.mbody .list-more')?.getAttribute('aria-expanded') === 'true'", { label: 'expanded task list survives silent refresh', timeout: 9000 })
-
-    await page.click('.mbody .list-more')
-    await page.waitFor("document.querySelectorAll('a.trow').length === 5 && document.querySelector('.mbody .list-more')?.getAttribute('aria-expanded') === 'false' && document.querySelector('.mbody .list-more')?.textContent === '更多任务（余 3 条）'", { label: 'Show fewer tasks collapses back to five' })
-
-    await page.click('.mtoggle')
-    await page.waitFor("document.querySelectorAll('a.trow').length === 0 && document.querySelector('.mtoggle')?.getAttribute('aria-expanded') === 'false'", { label: 'collapse on demand' })
-
-    await page.click('.mtoggle')
-    await page.waitFor("document.querySelectorAll('a.trow').length === 5 && document.querySelector('.mtoggle')?.getAttribute('aria-expanded') === 'true'", { label: 're-expand starts from the first five tasks again' })
+    assert.equal(view.progress, '轮询刷新后仍只有里程碑摘要')
+    assert.equal(view.milestoneRows.length, 1)
+    assert.equal(view.embeddedTaskUi, 0)
+    assert.equal(view.flatTaskRows, 0)
   } finally {
     if (browser) await browser.close()
     if (started) await started.close()

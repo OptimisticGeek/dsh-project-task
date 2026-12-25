@@ -126,9 +126,6 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
 .mstate { color: var(--muted); font-size: var(--type-xs); white-space: nowrap; }
 .mnow { flex: none; color: var(--accent); background: var(--accent-soft); font-size: var(--type-xs); font-weight: 700; border-radius: var(--radius-pill); padding: 0 8px; line-height: 1.7; }
 .mfig { margin-top: 2px; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
-.mtoggle { margin-left: auto; flex: none; width: 24px; height: 24px; border: 0; border-radius: var(--radius-xs); background: var(--surface-soft); color: var(--muted); font: inherit; font-size: var(--type-xs); line-height: 1; cursor: pointer; }
-.mtoggle:hover, .mtoggle:focus-visible { color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
-.mbody { margin: 2px 0 10px 22px; padding: var(--space-2) 0 0 12px; border-left: 2px solid var(--line); }
 .mnote { color: var(--muted); font-size: var(--type-xs); padding: 2px 0; }
 /* 卡点：紧凑单行清单 */
 .block-list { display: flex; flex-direction: column; gap: 6px; }
@@ -352,7 +349,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
   }
   body { background: #ffffff; }
   .shell { max-width: none; padding: 0; }
-  .mtoggle, .more-toggle, .retry, .skel, .ctx-link, select.proj, .views, .done-more, .block-more, .scope-toggle { display: none !important; }
+.more-toggle, .retry, .skel, .ctx-link, select.proj, .views, .done-more, .block-more, .scope-toggle { display: none !important; }
   a { color: inherit; text-decoration: none; }
   .concl, a.attn-item, .more-body, .empty, .error-card, .mcard, .done-list { break-inside: avoid; }
 }

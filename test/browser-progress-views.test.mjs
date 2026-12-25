@@ -19,7 +19,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: one live project can be read through five distinct perspective panels without reloading', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: project progress exposes exactly two distinct perspectives — overview for project state and coordination for people/handoff — with milestones as summary rows only', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -60,7 +60,7 @@ test('real browser: one live project can be read through five distinct perspecti
       run(['done', ids[key], '--evidence', evidence, '--version', version], `done ${key}`)
     }
     // A legacy/integration completion can arrive without a recorded version;
-    // project it through the real store so the coordination lens can flag it.
+    // coordination flags it for reconciliation.
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
     await storeFor(root, CONFIG).mutate('views_fixture_missing_version', 'tester', (board) => {
       board.tasks.find((task) => task.id === ids.evidenceMissing).doneVersion = ''
@@ -80,7 +80,7 @@ test('real browser: one live project can be read through five distinct perspecti
     if (shots) await mkdir(shots, { recursive: true })
     const capture = async (name) => { if (shots) await page.screenshot(path.join(shots, name)) }
     await page.goto(url)
-    await page.waitFor("document.querySelector('.view-panel') && document.querySelector('.counts')", { label: 'perspective page rendered' })
+    await page.waitFor("document.querySelector('.view-panel') && document.querySelector('.counts')", { label: 'progress page rendered' })
     await page.evaluate("window.__viewSwitchMarker = 'same-document'")
 
     const snapshot = () => page.evaluate(`(() => {
@@ -102,11 +102,11 @@ test('real browser: one live project can be read through five distinct perspecti
         doneIds: [...document.querySelectorAll('.view-panel a.done-row .t-id')].map((node) => node.textContent),
         versions: [...document.querySelectorAll('.view-panel .done-version')].map((node) => node.textContent),
         missingVersion: [...document.querySelectorAll('.view-panel .done-version--missing')].map((node) => node.textContent),
-        outcomeTitles: [...document.querySelectorAll('.view-panel .outcome-title')].map((node) => node.textContent),
-        outcomeEvidence: [...document.querySelectorAll('.view-panel .outcome-evidence')].map((node) => node.textContent),
         unitRows: [...document.querySelectorAll('.view-panel a.trow .t-id')].map((node) => node.textContent),
         nextSection: !!document.querySelector('.view-panel .sec-next'),
         nextRows: [...document.querySelectorAll('.view-panel .sec-next a.next-row .t-id')].map((node) => node.textContent),
+        hasBranchPanel: Boolean(panel?.querySelector('.bt-sec')),
+        branches: Boolean(panel?.querySelector('.bt-sec')),
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     })()`)
@@ -115,150 +115,76 @@ test('real browser: one live project can be read through five distinct perspecti
       await page.waitFor(`document.querySelector('#viewTab-${key}')?.getAttribute('aria-selected') === 'true' && document.querySelector('#viewPanel')?.getAttribute('aria-labelledby') === 'viewTab-${key}'`, { label: `switch to ${key}` })
     }
 
-    // --- Default overview: same live facts, now future-facing before completed ---
+    // --- Overview: project state and delivery; milestones are summaries only ---
     let view = await snapshot()
     assert.equal(view.title, 'browser-progress-views')
-    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '结果', '交付', '执行', '协作'])
-    assert.deepEqual(view.tabs.map((tab) => tab.key), ['overview', 'outcome', 'delivery', 'execution', 'coordination'])
+    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '协作'], 'only two non-overlapping perspectives are offered')
+    assert.deepEqual(view.tabs.map((tab) => tab.key), ['overview', 'coordination'])
     assert.equal(view.tablistRole, 'tablist')
     assert.equal(view.tablistLabel, '观测视角')
     assert.ok(view.tabs.every((tab) => tab.role === 'tab' && tab.controls === 'viewPanel'))
     assert.deepEqual(view.tabs.filter((tab) => tab.selected === 'true').map((tab) => tab.key), ['overview'])
-    assert.deepEqual(view.tabs.map((tab) => tab.tabIndex), ['0', '-1', '-1', '-1', '-1'])
+    assert.deepEqual(view.tabs.map((tab) => tab.tabIndex), ['0', '-1'])
     assert.equal(view.panelRole, 'tabpanel')
     assert.equal(view.panelLabelledBy, 'viewTab-overview')
     assert.equal(view.view, 'overview')
     assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}`, 'default overview keeps a clean shareable URL')
-    assert.deepEqual(view.sections, ['正在做', '里程碑', '近期完成', '卡点'], 'overview lets milestones carry upcoming tasks instead of repeating an Up next list')
-    assert.equal(view.nextSection, false, 'overview has no Up next section')
-    assert.deepEqual(view.nextRows, [], 'overview duplicates no ready-task queue outside milestones')
+    assert.deepEqual(view.sections, ['正在做', '卡点', '接下来', '里程碑', '近期完成'], 'overview puts action first, then milestone summaries, recent completions last; branch panel needs a git repo')
+    assert.equal(view.hasBranchPanel, false, 'no repository snapshot means no fabricated branch panel')
     assert.match(view.concl[0], /现在怎么样/)
     assert.match(view.concl[0], /刚完成/)
     assert.ok(view.concl[0].includes(ids.evidenceMissing))
     assert.ok(view.text.includes(progressText), 'overview shows the active task latest progress')
-    assert.ok(view.unitRows.includes(ids.designReady) && view.unitRows.includes(ids.readyP0), 'overview still shows ready tasks through the expanded milestone')
-    assert.ok(view.text.includes('多视角面板') && view.text.includes('观测基线'), 'overview shows milestone status')
+    assert.equal(view.nextSection, true, 'overview owns the ready-task queue now that milestones carry no tasks')
+    assert.deepEqual(view.nextRows, [ids.readyP0, ids.designReady], 'ready tasks are listed by priority outside milestones')
+    assert.deepEqual(view.unitRows, [], 'overview renders no flat task rows under milestones')
     assert.deepEqual(view.doneIds, [ids.evidenceMissing, ids.implDone, ids.designDone, ids.baseDone], 'overview recent completions are newest-first')
     assert.deepEqual(view.versions, ['v-impl', 'v-design', 'v-base'], 'overview shows delivery version badges where recorded')
-    assert.equal(view.unitRows.length, 5, 'the expanded in-progress milestone shows at most five tasks before More')
-    assert.equal(view.unitRows[0], ids.active, 'active work still leads inside the expanded milestone')
-    assert.ok(view.unitRows.includes(ids.evidenceMissing), 'the first five already include a completed task because non-done work is fewer than five')
-    assert.equal(await page.evaluate("document.querySelector('.mbody .list-more')?.textContent"), '更多任务（余 2 条）')
-    await page.click('.mbody .list-more')
-    await page.waitFor("document.querySelectorAll('.mbody a.trow').length === 7 && document.querySelector('.mbody .list-more')?.getAttribute('aria-expanded') === 'true'", { label: 'More tasks shows every task of the in-progress milestone' })
-    const allMilestoneTasks = await page.evaluate("[...document.querySelectorAll('.mbody a.trow .t-id')].map((node) => node.textContent)")
-    assert.deepEqual(new Set(allMilestoneTasks), new Set([ids.active, ids.implDone, ids.designReady, ids.readyP0, ids.blocked, ids.designDone, ids.evidenceMissing]), 'More tasks includes completed tasks as well as active ones')
-    assert.deepEqual(allMilestoneTasks.slice(0, 4).sort(), [ids.active, ids.blocked, ids.designReady, ids.readyP0].sort(), 'doing and open tasks lead, blocked follows')
-    assert.deepEqual(allMilestoneTasks.slice(4).sort(), [ids.designDone, ids.evidenceMissing, ids.implDone].sort(), 'completed tasks are shown last in the full list')
-    assert.equal(await page.evaluate("document.querySelector('.mbody .list-more')?.textContent"), '收起任务')
-    await page.click('.mbody .list-more')
-    await page.waitFor("document.querySelectorAll('.mbody a.trow').length === 5 && document.querySelector('.mbody .list-more')?.getAttribute('aria-expanded') === 'false'", { label: 'Show fewer tasks collapses back to five' })
+    const milestones = await page.evaluate(`(() => ({
+      rows: [...document.querySelectorAll('.view-panel .sec-milestones .mrow')].map((row) => ({
+        cls: row.className,
+        name: row.querySelector('.mname')?.textContent,
+        state: row.querySelector('.mstate')?.textContent,
+        fig: row.querySelector('.mfig')?.textContent,
+        href: row.querySelector('.mname')?.getAttribute('href') || '',
+        target: row.querySelector('.mname')?.getAttribute('target') || '',
+        toggle: Boolean(row.querySelector('.mtoggle')),
+      })),
+      embedded: document.querySelectorAll('.view-panel .mbody, .view-panel .mtask-list, .view-panel .mtoggle, .view-panel .sec-milestones a.trow').length,
+      sectionText: document.querySelector('.view-panel .sec-milestones')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+    }))()`)
+    assert.equal(milestones.rows.length, 2, 'one compact row per milestone')
+    assert.deepEqual(milestones.rows.map((row) => row.name), [`${activeMilestone.code} 多视角面板`, `${doneMilestone.code} 观测基线`], 'unfinished milestone precedes the attained one')
+    assert.match(milestones.rows[0].cls, /mrow--blocked/)
+    assert.equal(milestones.rows[0].state, '阻塞')
+    assert.match(milestones.rows[0].fig, /^3\/7 完成/)
+    assert.equal(milestones.rows[0].target, '_blank')
+    assert.ok(milestones.rows[0].href.includes('#' + activeMilestone.code), 'milestone title opens its own detail')
+    assert.equal(milestones.rows[0].toggle, false, 'milestone rows are not expandable task lists')
+    assert.match(milestones.rows[1].cls, /mrow--done/)
+    assert.equal(milestones.rows[1].state, '已完成')
+    assert.match(milestones.rows[1].fig, /^1\/1 完成/)
+    assert.equal(milestones.embedded, 0, 'no toggle, task body, list More button or task anchor under milestones')
+    assert.equal(/\bT-\d{4}\b/.test(milestones.sectionText), false, 'milestone section never lists task ids')
+    for (const taskId of [ids.active, ids.blocked, ids.readyP0, ids.designReady, ids.implDone]) assert.equal(milestones.sectionText.includes(taskId), false)
+    for (const title of ['实现视角切换与差异化面板', '等待验收环境确认', '补充交互设计验收清单']) assert.equal(milestones.sectionText.includes(title), false, 'milestone area shows no task titles')
     assert.equal(view.overflow, 0)
     await capture('view-overview.png')
 
-    // An attained milestone defaults to collapsed with a real boolean ARIA
-    // state; expanding it must also reveal its completed tasks.
-    const attainedToggle = await page.evaluate(`(() => {
-      const find = () => [...document.querySelectorAll('.mrow')].find((row) => row.querySelector('.mname')?.textContent.startsWith(${JSON.stringify(doneMilestone.code + ' ')}));
-      const row = find();
-      const button = row?.querySelector('.mtoggle');
-      const before = button?.getAttribute('aria-expanded');
-      button?.click();
-      const next = find()?.querySelector('.mtoggle');
-      const body = document.getElementById(next?.getAttribute('aria-controls') || '');
-      return { before, after: next?.getAttribute('aria-expanded'), tasks: body ? [...body.querySelectorAll('a.trow .t-id')].map((node) => node.textContent) : [] };
-    })()`)
-    assert.deepEqual(attainedToggle, { before: 'false', after: 'true', tasks: [ids.baseDone] }, 'an attained milestone has a boolean collapsed state and expands to its completed task')
-    await page.evaluate(`(() => {
-      const row = [...document.querySelectorAll('.mrow')].find((item) => item.querySelector('.mname')?.textContent.startsWith(${JSON.stringify(doneMilestone.code + ' ')}));
-      if (row?.querySelector('.mtoggle')?.getAttribute('aria-expanded') === 'true') row.querySelector('.mtoggle').click();
-    })()`)
-
-    // --- Outcomes: results, milestone attainment and attention, no owner/session or queue noise ---
-    await clickView('outcome')
-    view = await snapshot()
-    assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}&view=outcome`)
-    assert.equal(view.marker, 'same-document', 'switching perspectives never reloads the page')
-    assert.deepEqual(view.sections, ['里程碑达成', '近期交付成果', '需要关注与拍板'])
-    assert.match(view.concl[0], /结果怎么样/)
-    assert.ok(view.text.includes('1/2 个里程碑已达成'))
-    assert.ok(view.text.includes('M-') && view.text.includes('多视角面板') && view.text.includes('观测基线'))
-    assert.ok(view.text.includes('还差') && view.text.includes('已达成'))
-    assert.deepEqual(view.outcomeTitles, ['完成核验但未记录版本', '接入里程碑分组与阶段进度', '完成视角交互设计评审'], 'outcomes surface the newest three delivered results first')
-    assert.equal(view.outcomeEvidence[1], '结果证据丙：接入里程碑分组与阶段进度。')
-    assert.ok(view.text.includes('另有 1 项近期完成'))
-    assert.ok(view.text.includes('需要关注与拍板') && view.text.includes(ids.blocked))
-    assert.ok(!view.text.includes('负责人 tester'), 'outcome lens hides owner/session detail')
-    assert.ok(!view.text.includes('补充交互设计验收清单'), 'outcome lens does not duplicate the ready-task queue')
-    assert.equal(view.nextSection, false, 'outcome lens has no Up next queue')
-    assert.equal(view.overflow, 0)
-    await capture('view-outcome.png')
-
-    // --- Delivery: milestone/stage progress, next before completed, recent completions grouped by milestone ---
-    await clickView('delivery')
-    view = await snapshot()
-    assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}&view=delivery`)
-    assert.equal(view.marker, 'same-document')
-    assert.deepEqual(view.sections, ['里程碑与阶段', '正在做', '接下来', '近期完成 · 按里程碑', '风险与待决'])
-    assert.equal(view.nextSection, true, 'delivery keeps Up next as a cross-milestone priority queue')
-    assert.deepEqual(view.unitRows, [], 'delivery milestones are progress summaries without task rows, so the queue is not duplicated')
-    assert.ok(view.sections.indexOf('接下来') < view.sections.indexOf('近期完成 · 按里程碑'))
-    const delivery = await page.evaluate(`(() => ({
-      miles: [...document.querySelectorAll('.view-panel .dmile')].map((card) => ({
-        className: card.className,
-        title: card.querySelector('.dmile-name')?.textContent,
-        state: card.querySelector('.dstate')?.textContent,
-        fig: card.querySelector('.dmile-fig')?.textContent,
-        meta: card.querySelector('.dmile-meta')?.textContent,
-        stages: [...card.querySelectorAll('.dstage')].map((row) => ({ name: row.querySelector('.dstage-name')?.textContent, fig: row.querySelector('.dstage-fig')?.textContent })),
-      })),
-      groups: [...document.querySelectorAll('.view-panel .dgroup')].map((group) => ({ name: group.querySelector('.dgroup-title')?.textContent, ids: [...group.querySelectorAll('.done-row .t-id')].map((node) => node.textContent) })),
-      ready: [...document.querySelectorAll('.view-panel a.next-row')].map((node) => node.innerText.replace(/\\s+/g, ' ').trim()),
-    }))()`)
-    assert.equal(delivery.miles.length, 2)
-    assert.ok(delivery.miles[0].className.includes('dmile--blocked'), 'unfinished milestone is listed before the attained one')
-    assert.deepEqual(delivery.miles[0].stages, [{ name: '设计', fig: '1/2' }, { name: '实现', fig: '1/2' }, { name: '验证', fig: '1/3' }], 'delivery shows per-stage progress')
-    assert.match(delivery.miles[0].meta, /还差 4 项/)
-    assert.ok(delivery.miles[1].className.includes('dmile--done'))
-    assert.equal(delivery.miles[1].state, '已完成')
-    assert.equal(delivery.miles[1].fig, '1/1')
-    assert.equal(delivery.miles[1].stages.length, 0, 'attained milestone is kept compact')
-    assert.deepEqual(delivery.groups.map((group) => group.name), ['多视角面板', '观测基线'], 'recent completions are grouped by milestone')
-    assert.deepEqual(delivery.groups[0].ids, [ids.evidenceMissing, ids.implDone, ids.designDone])
-    assert.deepEqual(delivery.groups[1].ids, [ids.baseDone])
-    assert.match(delivery.ready[0], new RegExp(ids.readyP0), 'P0 ready work leads the next queue')
-    assert.ok(view.text.includes(ids.blocked) && view.text.includes('等待验收环境确认'))
-    assert.equal(view.overflow, 0)
-    await capture('view-delivery.png')
-
-    // --- Execution: task-level density, versions/evidence, queue and blockers, no milestone aggregate ---
-    await clickView('execution')
-    view = await snapshot()
-    assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}&view=execution`)
-    assert.equal(view.marker, 'same-document')
-    assert.deepEqual(view.sections, ['正在做', '接下来', '近期完成', '卡点'])
-    assert.equal(view.nextSection, true, 'execution keeps the actionable queue because it shows no milestones')
-    assert.deepEqual(view.unitRows, [], 'execution shows no expanded milestone task rows')
-    assert.ok(view.text.includes(progressText))
-    assert.match(view.text, /负责人 tester/)
-    assert.ok(view.text.includes(ids.readyP0) && view.text.includes('补充交互设计验收清单'))
-    assert.deepEqual(view.doneIds, [ids.evidenceMissing, ids.implDone, ids.designDone, ids.baseDone])
-    assert.ok(view.text.includes('v-impl') && view.text.includes('结果证据丙：接入里程碑分组与阶段进度'))
-    assert.ok(view.text.includes('结果证据丁：核验完成但尚未记录交付版本'))
-    assert.ok(view.text.includes(ids.blocked) && view.text.includes('等待验收环境确认'))
-    assert.equal(view.concl.length, 0, 'execution lens starts directly with task-level work rather than a summary card')
-    assert.equal(view.overflow, 0)
-    await capture('view-execution.png')
-
-    // --- Coordination: owner/session load, freshness, handoff queue, reconciliation needs ---
+    // --- Coordination: people/handoff/freshness/reconciliation; no milestone or branch duplication ---
     await clickView('coordination')
     view = await snapshot()
     assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}&view=coordination`)
-    assert.equal(view.marker, 'same-document')
-    assert.deepEqual(view.sections, ['活跃持有者', '接下来', '需要协调', '近期完成 · 待核验'])
-    assert.equal(view.nextSection, true, 'coordination keeps the handoff queue because it shows no milestones')
-    assert.deepEqual(view.unitRows, [], 'coordination shows no expanded milestone task rows')
-    assert.ok(view.sections.indexOf('接下来') < view.sections.indexOf('近期完成 · 待核验'), 'handoff queue is read before completed work')
+    assert.equal(view.marker, 'same-document', 'switching perspectives never reloads the page')
+    assert.equal(view.view, 'coordination')
+    assert.deepEqual(view.sections, ['活跃持有者', '待接手', '需要协调', '近期完成 · 待核验'])
+    assert.equal(view.nextSection, true, 'coordination frames the ready queue as work to pick up')
+    assert.deepEqual(view.nextRows, [ids.readyP0, ids.designReady])
+    assert.deepEqual(view.unitRows, [])
+    assert.equal(view.hasBranchPanel, false, 'branch status is not repeated in coordination')
+    assert.equal(view.text.includes('feature/'), false)
+    assert.ok(view.sections.indexOf('待接手') < view.sections.indexOf('近期完成 · 待核验'), 'handoff queue is read before completed work')
+    assert.equal(view.concl.length, 1)
     assert.match(view.concl[0], /协作观察/)
     assert.match(view.concl[0], /1 个负责人 \/ 会话正在推进/)
     assert.match(view.concl[0], /近 24 小时 4 项，其中 1 项证据或版本待补/)
@@ -268,6 +194,7 @@ test('real browser: one live project can be read through five distinct perspecti
         count: card.querySelector('.owner-count')?.textContent,
         tasks: [...card.querySelectorAll('a.owner-task')].map((row) => ({ id: row.querySelector('.t-id')?.textContent, title: row.querySelector('.owner-task-title')?.textContent, when: row.querySelector('.owner-when')?.innerText.replace(/\\s+/g, ' ').trim() })),
       })),
+      readyTitle: document.querySelector('.view-panel .sec-next .sec-title')?.textContent,
       ready: [...document.querySelectorAll('.view-panel a.next-row .t-id')].map((node) => node.textContent),
       recentIds: [...document.querySelectorAll('.view-panel .sec-coordination-recent a.done-row .t-id')].map((node) => node.textContent),
     }))()`)
@@ -276,14 +203,16 @@ test('real browser: one live project can be read through five distinct perspecti
     assert.equal(coordination.owners[0].count, '1 项进行中')
     assert.deepEqual(coordination.owners[0].tasks.map((task) => task.id), [ids.active])
     assert.match(coordination.owners[0].tasks[0].when, /更新/)
+    assert.equal(coordination.readyTitle, '待接手')
     assert.deepEqual(coordination.ready, [ids.readyP0, ids.designReady])
     assert.deepEqual(coordination.recentIds, [ids.evidenceMissing, ids.implDone, ids.designDone, ids.baseDone])
     assert.deepEqual(view.versions, ['未记录版本', 'v-impl', 'v-design', 'v-base'], 'coordination marks the missing delivery version instead of hiding it')
     assert.deepEqual(view.missingVersion, ['未记录版本'])
+    assert.equal(view.text.includes('等待验收环境确认'), true, 'blocked work needing coordination remains visible')
     assert.equal(view.overflow, 0)
     await capture('view-coordination.png')
 
-    // Keyboard roving tabs wrap across the same five lenses.
+    // Keyboard roving tabs wrap across the two perspectives.
     const afterArrowRight = await page.evaluate(`(() => {
       const current = document.querySelector('#viewTab-coordination');
       current.focus();
@@ -295,45 +224,47 @@ test('real browser: one live project can be read through five distinct perspecti
       const current = document.querySelector('#viewTab-overview');
       current.focus();
       current.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
-      return { focus: document.activeElement?.id, selected: document.querySelector('.view-tab[aria-selected="true"]')?.id };
+      return { focus: document.activeElement?.id, selected: document.querySelector('.view-tab[aria-selected="true"]')?.id, url: location.pathname + location.search };
     })()`)
-    assert.deepEqual(afterArrowLeft, { focus: 'viewTab-coordination', selected: 'viewTab-coordination' }, 'ArrowLeft wraps back to coordination')
+    assert.deepEqual(afterArrowLeft, { focus: 'viewTab-coordination', selected: 'viewTab-coordination', url: `/progress?id=${encodeURIComponent(projectId)}&view=coordination` }, 'ArrowLeft wraps back to coordination')
 
-    // A silent poll refresh keeps the selected lens and updates its live facts.
-    await clickView('execution')
-    const liveProgress = '实时写回：执行视角保持选中并自动刷新进展'
-    run(['note', 'progress', ids.active, liveProgress], 'live progress while viewing execution')
-    await page.waitFor(`document.querySelector('#viewPanel')?.innerText.includes(${JSON.stringify(liveProgress)})`, { label: 'execution view refreshes live progress', timeout: 9000 })
+    // A silent poll refresh keeps the selected perspective and updates live facts.
+    await clickView('overview')
+    const liveProgress = '实时写回：总览保持选中并自动刷新进展'
+    run(['note', 'progress', ids.active, liveProgress], 'live progress while viewing overview')
+    await page.waitFor(`document.querySelector('#viewPanel')?.innerText.includes(${JSON.stringify(liveProgress)})`, { label: 'overview refreshes live progress', timeout: 9000 })
     view = await snapshot()
-    assert.equal(view.view, 'execution', 'polling refresh does not reset the perspective')
-    assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}&view=execution`)
+    assert.equal(view.view, 'overview', 'polling refresh does not reset the perspective')
+    assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}`)
     assert.equal(view.marker, 'same-document')
 
-    // A shared deep link restores each lens directly; an unknown lens falls back to overview.
+    // A shared deep link restores the coordination lens; unknown and retired lenses fall back to overview.
     const deep = await browser.newPage()
     await deep.setViewport(880, 886)
-    await deep.goto(`${url}&view=delivery`)
-    await deep.waitFor("document.querySelector('#viewTab-delivery')?.getAttribute('aria-selected') === 'true' && document.querySelector('.counts')", { label: 'delivery deep link restored' })
+    await deep.goto(`${url}&view=coordination`)
+    await deep.waitFor("document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true' && document.querySelector('.counts')", { label: 'coordination deep link restored' })
     const restored = await deep.evaluate(`({
       selected: document.querySelector('.view-tab[aria-selected="true"]')?.id,
       sections: [...document.querySelectorAll('.view-panel .sec-title')].map((node) => node.textContent),
-      miles: document.querySelectorAll('.view-panel .dmile').length,
       labelledBy: document.querySelector('#viewPanel')?.getAttribute('aria-labelledby'),
     })`)
-    assert.deepEqual(restored, { selected: 'viewTab-delivery', sections: ['里程碑与阶段', '正在做', '接下来', '近期完成 · 按里程碑', '风险与待决'], miles: 2, labelledBy: 'viewTab-delivery' })
-    await deep.goto(`${url}&view=not-a-real-view`)
-    await deep.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.counts')", { label: 'unknown lens falls back to overview' })
-    assert.equal(await deep.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '总览')
+    assert.deepEqual(restored, { selected: 'viewTab-coordination', sections: ['活跃持有者', '待接手', '需要协调', '近期完成 · 待核验'], labelledBy: 'viewTab-coordination' })
+    for (const retired of ['not-a-real-view', 'outcome', 'delivery', 'execution']) {
+      await deep.goto(`${url}&view=${retired}`)
+      await deep.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.counts')", { label: `${retired} falls back to overview` })
+      assert.equal(await deep.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '总览')
+      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '协作'])
+    }
 
-    // All lenses stay within a narrow right-sidebar width without horizontal scrolling.
+    // Both perspectives stay within a narrow right-sidebar width without horizontal scrolling.
     await page.setViewport(420, 900)
     await page.goto(url)
     await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.view-panel')", { label: 'narrow overview rendered' })
-    for (const key of ['overview', 'outcome', 'delivery', 'execution', 'coordination']) {
+    for (const key of ['overview', 'coordination']) {
       await clickView(key)
       const narrow = await page.evaluate(`({ overflow: document.documentElement.scrollWidth - window.innerWidth, tabsFit: (() => { const nav = document.querySelector('.views'); return nav.scrollWidth <= nav.clientWidth + 1; })() })`)
       assert.ok(narrow.overflow <= 0, `${key}: narrow layout has no horizontal overflow`)
-      assert.equal(narrow.tabsFit, true, `${key}: all five perspective tabs fit in the narrow layout`)
+      assert.equal(narrow.tabsFit, true, `${key}: both perspective tabs fit in the narrow layout`)
       await capture(`view-${key}-420.png`)
     }
   } finally {

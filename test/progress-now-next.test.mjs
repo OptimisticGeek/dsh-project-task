@@ -41,18 +41,29 @@ test('progress projection exposes holder@session, latest progress and ready task
   })
 })
 
-test('progress page renders 正在做 outside milestones in overview, keeps 接下来 only where milestones do not carry the task list, and shows holder@session; detail page uses holderLabel', () => {
+test('progress page keeps milestones as summary-only rows, renders the ready queue separately in overview, shows holder@session and exposes only overview + coordination perspectives', () => {
   const js = readFileSync(new URL('../templates/progress.js', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../templates/progress.css', import.meta.url), 'utf8')
   const detailJs = readFileSync(new URL('../templates/detail.js', import.meta.url), 'utf8')
   assert.match(js, /function renderOverview\(c\)/)
   const overviewBody = js.match(/function renderOverview\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
   assert.ok(overviewBody.includes('renderDoing(c)'), 'overview still renders Doing now')
-  assert.ok(overviewBody.includes('renderMilestones(c'), 'overview leans on milestones for upcoming tasks')
-  assert.equal(overviewBody.includes('renderNext('), false, 'overview does not repeat the Up next queue')
-  assert.match(js, /function renderDelivery\(c\)[\s\S]*?var next = renderNext\(c\)/)
-  assert.match(js, /function renderExecution\(c\)[\s\S]*?var next = renderNext\(c\)/)
-  assert.match(js, /function renderCoordination\(c\)[\s\S]*?var next = renderNext\(c\)/)
+  assert.ok(overviewBody.includes('renderNext(c)'), 'overview owns the ready queue now that milestones no longer embed tasks')
+  assert.ok(overviewBody.includes('renderMilestones(c)'), 'overview still summarizes milestones')
+  assert.ok(overviewBody.includes('renderRecentDone(c)'))
+  assert.ok(overviewBody.includes('renderBranchPanel(c)'), 'overview owns the single branch status panel')
+  assert.ok(overviewBody.indexOf('renderRecentDone(c)') < overviewBody.indexOf('renderBranchPanel(c)'), 'branch status sits below recent completions')
+  assert.equal(overviewBody.includes("'handoff'"), false, 'overview keeps the Up next wording')
+  const coordinationBody = js.match(/function renderCoordination\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
+  assert.ok(coordinationBody.includes("renderNext(c, 'handoff')"), 'coordination frames ready tasks as work to pick up')
+  assert.equal(coordinationBody.includes('renderBranchPanel'), false, 'branch status is not repeated in coordination')
+  const viewsBody = js.match(/var VIEWS = \[([\s\S]*?)\n  \]/)?.[1] || ''
+  assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'coordination'])
+  assert.equal(/function render(?:Outcome|Delivery|Execution)\(/.test(js), false, 'overlapping perspective renderers were removed')
+  assert.equal(/mTaskRow|mtask-list|classList[^\n]*mbody|make\('div', 'mbody'\)/.test(js), false, 'milestones never embed a task list')
+  const milestonesBody = js.match(/function renderMilestones\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
+  assert.equal(/orderedMilestoneTasks|\.trow\.|mTaskRow|mtoggle|mbody/.test(milestonesBody), false, 'milestone rows contain only milestone summary facts')
+  assert.ok(milestonesBody.includes('detailLink(') && milestonesBody.includes('mfig'), 'each milestone still links to its detail and shows completion figures')
   assert.match(js, /'正在做': 'Doing now'/)
   assert.match(js, /'接下来': 'Up next'/)
   assert.match(js, /ownerBadge\(task\)/)

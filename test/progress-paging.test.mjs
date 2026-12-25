@@ -4,7 +4,7 @@ import { startDetailServer } from '../lib/detail-server.js'
 import { findBrowser, launchBrowser } from '../test-support/browser.mjs'
 import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } from '../test-support/detail-helpers.mjs'
 
-test('real browser: task lists render without paging; the folded 更多 discloses all tasks', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: with no milestones the 82 ready tasks are shown through the Up next queue (five by default, 更多 discloses all) and never as a flat list under 里程碑', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -30,21 +30,44 @@ test('real browser: task lists render without paging; the folded 更多 disclose
     await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
     await page.waitFor("document.querySelector('.counts')", { label: 'page rendered' })
 
-    const view = await page.evaluate(`(() => ({
-      rows: document.querySelectorAll('a.trow').length,
-      paging: Boolean(document.querySelector('.task-more')),
-      moreToggle: Boolean(document.querySelector('.more-toggle')),
-      tlMore: Boolean(document.querySelector('.tl-more')),
-      counts: document.querySelector('.counts')?.innerText.replace(/\\s+/g, ' ') || '',
-      overflow: document.documentElement.scrollWidth - window.innerWidth,
-    }))()`)
-    assert.equal(view.rows, 82, 'with no milestones the page falls back to a single-column list of every active task')
-    assert.equal(view.paging, false, 'the old paging disclosure control is gone')
-    assert.equal(view.moreToggle, false, 'the 更多 block is removed in the simplified page')
-    assert.equal(view.tlMore, false, 'no timeline load-more control')
+    const read = () => page.evaluate(`(() => {
+      const more = document.querySelector('.view-panel .sec-next .list-more');
+      return {
+        sections: [...document.querySelectorAll('#viewPanel .sec-title')].map((node) => node.textContent),
+        milestoneRows: document.querySelectorAll('.view-panel .sec-milestones .mrow').length,
+        milestoneNote: document.querySelector('.view-panel .sec-milestones .mnote')?.textContent || '',
+        flatRows: document.querySelectorAll('.view-panel a.trow').length,
+        embeddedTaskUi: document.querySelectorAll('.view-panel .sec-milestones a.trow, .view-panel .mbody, .view-panel .mtoggle, .view-panel .mtask-list').length,
+        nextRows: document.querySelectorAll('.view-panel .sec-next a.next-row').length,
+        nextTitles: [...document.querySelectorAll('.view-panel .sec-next a.next-row .next-title')].map((node) => node.textContent),
+        more: more ? { text: more.textContent, expanded: more.getAttribute('aria-expanded'), controls: more.getAttribute('aria-controls') } : null,
+        paging: Boolean(document.querySelector('.task-more, .more-toggle, .tl-more')),
+        counts: document.querySelector('.counts')?.innerText.replace(/\\s+/g, ' ') || '',
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    })()`)
+    let view = await read()
+    assert.deepEqual(view.sections, ['接下来', '里程碑', '近期完成'], 'only the ready queue, an empty milestone note and recent completions are shown')
+    assert.equal(view.milestoneRows, 0, 'no invented milestones')
+    assert.equal(view.milestoneNote, '暂无含任务的里程碑', 'the milestone area says there is nothing to summarize instead of falling back to tasks')
+    assert.equal(view.flatRows, 0, 'no flat task list under 里程碑')
+    assert.equal(view.embeddedTaskUi, 0)
+    assert.equal(view.nextRows, 5, 'the ready queue starts with five rows')
+    assert.equal(view.nextTitles.every((title) => title.startsWith('分页夹具任务 ')), true)
+    assert.deepEqual(view.more, { text: '更多接下来（余 77 条）', expanded: 'false', controls: 'nextList' })
+    assert.equal(view.paging, false, 'old paging/timeline controls are gone')
     assert.match(view.counts, /82/, 'the counts line reflects all tasks')
     assert.ok(view.overflow <= 0, 'narrow layout has no horizontal overflow')
-    console.log(`PAGING rows=${view.rows} counts="${view.counts}"`)
+    await page.click('.view-panel .sec-next .list-more')
+    await page.waitFor("document.querySelectorAll('.view-panel .sec-next a.next-row').length === 82 && document.querySelector('.view-panel .sec-next .list-more')?.getAttribute('aria-expanded') === 'true'", { label: 'Up next reveals all 82 ready tasks' })
+    view = await read()
+    assert.equal(view.nextRows, 82, 'More discloses all ready tasks through the queue, not through milestones')
+    assert.equal(view.more.text, '收起接下来')
+    assert.deepEqual(view.sections, ['接下来', '里程碑', '近期完成'])
+    assert.equal(view.flatRows, 0)
+    assert.equal(view.embeddedTaskUi, 0)
+    assert.ok(view.overflow <= 0, 'expanded queue still has no horizontal overflow')
+    console.log(`PAGING rows=${view.nextRows} counts="${view.counts}"`)
   } finally {
     if (browser) await browser.close()
     if (started) await started.close()

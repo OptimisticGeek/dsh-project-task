@@ -130,17 +130,19 @@ test('real browser: live progress shows current write-back and recently complete
         } : null,
         hint: document.querySelector('.sec-recent .sec-hint')?.textContent || '',
         nextSection: !!document.querySelector('.view-panel .sec-next'),
+        nextIds: [...document.querySelectorAll('.view-panel .sec-next a.next-row .t-id')].map((node) => node.textContent),
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     })()`)
 
     let view = await snapshot()
-    const sectionOrder = ['正在做', '里程碑', '近期完成']
+    const sectionOrder = ['正在做', '接下来', '里程碑', '近期完成']
     for (const name of sectionOrder) assert.ok(view.sections.includes(name), `overview contains ${name}`)
     const sectionIndexes = sectionOrder.map((name) => view.sections.indexOf(name))
-    assert.ok(sectionIndexes.every((value, index) => index === 0 || sectionIndexes[index - 1] < value), 'overview order is current work → milestones → recently completed')
-    assert.equal(view.nextSection, false, 'overview does not repeat the ready-task queue that milestones already carry')
-    assert.equal(view.sections.includes('接下来'), false, 'no Up next section appears in overview')
+    assert.ok(sectionIndexes.every((value, index) => index === 0 || sectionIndexes[index - 1] < value), 'overview order is current work → ready queue → milestones → recently completed')
+    assert.equal(view.nextSection, true, 'overview owns the ready-task queue now that milestones are summary-only')
+    assert.equal(view.sections.includes('接下来'), true, 'Up next appears in overview')
+    assert.deepEqual(view.nextIds, [ids.ready], 'the ready task is listed in Up next, not inside a milestone card')
     assert.ok(view.concl.some((row) => /刚完成/.test(row) && row.includes(ids.doneA) && row.includes('刚完成：当前进展卡片')), 'the conclusion also surfaces the newest completed task above the list')
     assert.match(view.ctx, /最近写回 \d{2}:\d{2}/, 'observation surface shows when the project last wrote back')
     assert.equal(view.now.length, 1)

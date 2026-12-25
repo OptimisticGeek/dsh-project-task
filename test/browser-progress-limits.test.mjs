@@ -10,7 +10,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: Doing now and milestone tasks cap at five per list; Up next stays only where milestones do not already carry the task list', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: Doing now and the ready queue each cap at five in overview, coordination offers its own five-item pick-up queue, milestones never carry tasks, and expanded lists survive polling', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -56,12 +56,13 @@ test('real browser: Doing now and milestone tasks cap at five per list; Up next 
         view: document.querySelector('.view-tab[aria-selected="true"]')?.id.replace('viewTab-', ''),
         doing: ids('.view-panel .sec-now a.now-row'),
         next: ids('.view-panel .sec-next a.next-row'),
-        unit: ids('.view-panel .mbody a.trow'),
+        nextTitle: document.querySelector('.view-panel .sec-next .sec-title')?.textContent || '',
+        unit: ids('.view-panel .mbody a.trow, .view-panel .sec-milestones a.trow'),
+        milestoneRows: document.querySelectorAll('.view-panel .sec-milestones .mrow').length,
+        milestoneTaskUi: document.querySelectorAll('.view-panel .sec-milestones .mbody, .view-panel .sec-milestones .mtoggle, .view-panel .sec-milestones .mtask-list, .view-panel .mtask-list').length,
         doingMore: button('.view-panel .sec-now .list-more'),
         nextMore: button('.view-panel .sec-next .list-more'),
         nextSection: !!document.querySelector('.view-panel .sec-next'),
-        taskMore: button('.view-panel .mbody .list-more'),
-        nowText: [...document.querySelectorAll('.view-panel .sec-now a.now-row')].map((row) => row.innerText.replace(/\\s+/g, ' ').trim()),
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     })()`)
@@ -70,106 +71,75 @@ test('real browser: Doing now and milestone tasks cap at five per list; Up next 
       await page.waitFor(`document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-expanded') === '${expectedExpanded}'`, { label: `${selector} expanded=${expectedExpanded}` })
     }
 
+    // Overview: action queues each start from five; milestone is one summary row.
     let view = await state()
     assert.equal(view.view, 'overview')
     assert.equal(view.doing.length, 5, 'Doing now shows at most five rows by default')
     assert.ok(view.doing.every((id) => doing.includes(id)), 'Doing now only contains active tasks')
     assert.deepEqual(view.doingMore, { text: '更多正在做（余 2 条）', expanded: 'false', controls: 'nowList', type: 'button' })
-    assert.equal(view.nextSection, false, 'overview relies on the milestone task list instead of repeating an Up next queue')
-    assert.deepEqual(view.next, [], 'no Up next rows are rendered in overview')
-    assert.equal(view.nextMore, null)
-    assert.equal(view.unit.length, 5, 'the expanded milestone shows at most five tasks by default')
-    assert.equal(view.taskMore.text, '更多任务（余 10 条）')
-    assert.equal(view.taskMore.expanded, 'false')
+    assert.equal(view.nextSection, true, 'overview owns the ready queue now that milestones are summaries only')
+    assert.equal(view.nextTitle, '接下来')
+    assert.equal(view.next.length, 5, 'Up next shows at most five rows by default')
+    assert.ok(view.next.every((id) => ready.includes(id)), 'Up next only contains ready tasks')
+    assert.deepEqual(view.nextMore, { text: '更多接下来（余 3 条）', expanded: 'false', controls: 'nextList', type: 'button' })
+    assert.equal(view.unit.length, 0, 'overview renders no task rows beneath milestones')
+    assert.equal(view.milestoneRows, 1)
+    assert.equal(view.milestoneTaskUi, 0, 'no milestone task accordion exists')
     assert.equal(view.overflow, 0)
 
-    // Expand the two task lists that overview still owns.
     await clickMore('.view-panel .sec-now .list-more', 'true')
-    await clickMore('.view-panel .mbody .list-more', 'true')
+    await clickMore('.view-panel .sec-next .list-more', 'true')
     view = await state()
     assert.deepEqual(new Set(view.doing), new Set(doing), 'More in progress reveals all seven active tasks')
     assert.equal(view.doingMore.text, '收起正在做')
-    assert.equal(view.nextSection, false, 'overview still has no duplicate Up next list after expanding')
-    assert.ok([...doing, ...ready].every((id) => view.unit.includes(id)), 'the expanded milestone carries both active and ready tasks')
-    assert.equal(view.unit.length, 15, 'More tasks reveals the full milestone list')
-    assert.equal(view.taskMore.text, '收起任务')
+    assert.deepEqual(new Set(view.next), new Set(ready), 'More up next reveals all eight ready tasks')
+    assert.equal(view.nextMore.text, '收起接下来')
+    assert.equal(view.unit.length, 0, 'expanding queues never creates a milestone task list')
 
-    // Silent polling keeps every expanded list open and refreshes its content.
-    const liveProgress = '轮询刷新后仍保留正在做与里程碑任务列表的展开状态'
+    // Silent polling keeps both expanded lists open and refreshes their content.
+    const liveProgress = '轮询刷新后仍保留正在做与接下来列表的展开状态'
     run(['note', 'progress', doing[0], liveProgress], 'progress update while lists are expanded')
     await page.waitFor(`[...document.querySelectorAll('.view-panel .sec-now a.now-row')].some((row) => row.innerText.includes(${JSON.stringify(liveProgress)}))`, { label: 'polling refreshes expanded Doing now', timeout: 9000 })
     view = await state()
     assert.equal(view.doing.length, 7)
-    assert.equal(view.next.length, 0)
-    assert.equal(view.unit.length, 15)
+    assert.equal(view.next.length, 8)
     assert.equal(view.doingMore.expanded, 'true')
-    assert.equal(view.taskMore.expanded, 'true')
+    assert.equal(view.nextMore.expanded, 'true')
+    assert.equal(view.milestoneTaskUi, 0)
 
-    // Delivery lens: Doing now and Up next each start from five again and can expand/collapse.
-    await page.click('#viewTab-delivery')
-    await page.waitFor("document.querySelector('#viewTab-delivery')?.getAttribute('aria-selected') === 'true'", { label: 'delivery lens selected' })
-    view = await state()
-    assert.equal(view.doing.length, 5, 'delivery Doing now starts from five')
-    assert.equal(view.next.length, 5, 'delivery Up next starts from five')
-    assert.equal(view.doingMore.text, '更多正在做（余 2 条）')
-    assert.equal(view.nextMore.text, '更多接下来（余 3 条）')
-    await clickMore('.view-panel .sec-now .list-more', 'true')
-    await clickMore('.view-panel .sec-next .list-more', 'true')
-    view = await state()
-    assert.equal(view.doing.length, 7)
-    assert.equal(view.next.length, 8)
-    await clickMore('.view-panel .sec-now .list-more', 'false')
-    await clickMore('.view-panel .sec-next .list-more', 'false')
-    view = await state()
-    assert.equal(view.doing.length, 5)
-    assert.equal(view.next.length, 5)
-    assert.equal(view.doingMore.text, '更多正在做（余 2 条）')
-
-    // Execution lens also caps both at five (previously it showed up to twelve).
-    await page.click('#viewTab-execution')
-    await page.waitFor("document.querySelector('#viewTab-execution')?.getAttribute('aria-selected') === 'true'", { label: 'execution lens selected' })
-    view = await state()
-    assert.equal(view.doing.length, 5, 'execution Doing now starts from five')
-    assert.equal(view.next.length, 5, 'execution Up next starts from five')
-    assert.equal(view.doingMore.text, '更多正在做（余 2 条）')
-    assert.equal(view.nextMore.text, '更多接下来（余 3 条）')
-    await clickMore('.view-panel .sec-now .list-more', 'true')
-    await clickMore('.view-panel .sec-next .list-more', 'true')
-    view = await state()
-    assert.equal(view.doing.length, 7)
-    assert.equal(view.next.length, 8)
-    assert.equal(view.doingMore.text, '收起正在做')
-    assert.equal(view.nextMore.text, '收起接下来')
-
-    // Coordination lens: its Up next / ready-to-pick-up section follows the same five-row rule.
+    // Coordination: owner cards replace Doing now; handoff queue follows its own five-item page and wording.
     await page.click('#viewTab-coordination')
     await page.waitFor("document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true'", { label: 'coordination lens selected' })
     view = await state()
     assert.equal(view.doingMore, null, 'coordination uses owner cards rather than a Doing now list')
-    assert.equal(view.next.length, 5, 'coordination Up next starts from five')
-    assert.equal(view.nextMore.text, '更多接下来（余 3 条）')
+    assert.equal(view.doing.length, 0)
+    assert.equal(view.nextTitle, '待接手')
+    assert.equal(view.next.length, 5, 'coordination pick-up queue starts from five')
+    assert.deepEqual(view.nextMore, { text: '更多待接手（余 3 条）', expanded: 'false', controls: 'nextList', type: 'button' })
+    assert.deepEqual(view.milestoneRows, 0, 'coordination does not repeat milestones')
     await clickMore('.view-panel .sec-next .list-more', 'true')
     view = await state()
-    assert.equal(view.next.length, 8, 'coordination Up next can reveal all eight tasks')
-    assert.equal(view.nextMore.text, '收起接下来')
+    assert.equal(view.next.length, 8, 'coordination pick-up queue can reveal all eight tasks')
+    assert.equal(view.nextMore.text, '收起待接手')
     await clickMore('.view-panel .sec-next .list-more', 'false')
     view = await state()
     assert.equal(view.next.length, 5)
 
-    // Returning to overview restores its own still-expanded lists; collapsing works per list.
+    // Returning to overview restores its own still-expanded queues; collapsing works per list.
     await page.click('#viewTab-overview')
     await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true'", { label: 'overview selected again' })
     view = await state()
     assert.equal(view.doing.length, 7, 'overview keeps its own expanded Doing now state')
-    assert.equal(view.nextSection, false, 'overview never renders an Up next list')
-    assert.equal(view.unit.length, 15, 'overview keeps its expanded milestone task list')
+    assert.equal(view.next.length, 8, 'overview keeps its own expanded Up next state')
+    assert.equal(view.doingMore.expanded, 'true')
+    assert.equal(view.nextMore.expanded, 'true')
     await clickMore('.view-panel .sec-now .list-more', 'false')
-    await clickMore('.view-panel .mbody .list-more', 'false')
+    await clickMore('.view-panel .sec-next .list-more', 'false')
     view = await state()
     assert.equal(view.doing.length, 5)
-    assert.equal(view.unit.length, 5)
+    assert.equal(view.next.length, 5)
     assert.equal(view.doingMore.text, '更多正在做（余 2 条）')
-    assert.equal(view.taskMore.text, '更多任务（余 10 条）')
+    assert.equal(view.nextMore.text, '更多接下来（余 3 条）')
   } finally {
     if (browser) await browser.close()
     if (started) await started.close()

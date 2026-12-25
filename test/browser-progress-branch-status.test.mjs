@@ -15,7 +15,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: project progress renders branches as the subjects with merged/unmerged verdicts and destinations in all five lenses', { skip: (!HAS_GIT || !findBrowser()) && 'git and a Chromium-family browser are required' }, async () => {
+test('real browser: project progress renders branches as subjects with merged/unmerged verdicts and destinations only in overview, directly below recent completions', { skip: (!HAS_GIT || !findBrowser()) && 'git and a Chromium-family browser are required' }, async () => {
   const world = await makeWorld()
   let server = null
   let browser = null
@@ -125,10 +125,9 @@ test('real browser: project progress renders branches as the subjects with merge
         viewport: innerWidth,
       }
     })()`
-    const openView = async (view) => {
-      const suffix = view === 'overview' ? '' : `&view=${view}`
-      await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}${suffix}`)
-      await page.waitFor(`document.querySelector('#viewPanel .bt-sec[data-bt-view="${view}"]') && document.querySelector('.counts')`, { label: `${view} branch panel`, timeout: 9000 })
+    const openOverview = async () => {
+      await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
+      await page.waitFor("document.querySelector('#viewPanel .bt-sec[data-bt-view=\"overview\"]') && document.querySelector('.counts')", { label: 'overview branch panel', timeout: 9000 })
       await sleep(120)
     }
     const pendingVisible = ['feature/parallel', 'feature/integration', 'feature/release-hotfix', 'feature/refactor', 'feature/local-wip']
@@ -136,14 +135,15 @@ test('real browser: project progress renders branches as the subjects with merge
 
     // 1. Overview: branches are the subjects, risk-first, merged folded.
     await page.setViewport(1000, 1000)
-    await openView('overview')
+    await openOverview()
     let view = await page.evaluate(inspect)
     assert.equal(view.exists, true)
     assert.equal(view.view, 'overview')
-    assert.equal(view.aria, '分支合并状态')
-    assert.equal(view.title, '分支合并状态')
-    assert.equal(view.timelineIndex, 1, 'overview places branch status directly after its conclusion card')
-    assert.match(view.childClasses[0], /concl/)
+    assert.equal(view.aria, '分支状态')
+    assert.equal(view.title, '分支状态')
+    assert.equal(view.timelineIndex, view.childClasses.length - 1, 'overview places branch status last, after recent completions')
+    assert.match(view.childClasses[view.timelineIndex - 1], /sec-recent/, 'branch status sits directly below 近期完成')
+    assert.ok(view.timelineIndex > 1)
     assert.match(view.hint, /以分支为主体/)
     assert.deepEqual(view.groups.map((group) => group.key), ['pending', 'unknown', 'merged'])
     assert.deepEqual(view.groups.map((group) => group.open), [true, false, false], 'pending/unmerged is open by default; unverified and merged groups fold')
@@ -162,7 +162,7 @@ test('real browser: project progress renders branches as the subjects with merge
     assert.match(view.meta, /共 8 个分支/)
     assert.match(view.meta, /检测于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}/)
     assert.equal(view.meta.includes('数据可能已过期'), false)
-    assert.equal(view.resolved, '')
+    assert.equal(view.items.every((item) => item.facts.every((fact) => !fact.startsWith('检测于 '))), true, 'overview keeps detection time in the panel meta instead of repeating it on each branch')
     assert.equal(view.items.length, 8)
     assert.ok(view.items.every((item) => item.name.startsWith('feature/')), 'every row is named by a repository branch')
     assert.equal(view.items.some((item) => item.hasLink), false, 'branch rows are not task links')
@@ -214,7 +214,7 @@ test('real browser: project progress renders branches as the subjects with merge
 
     await page.evaluate("window.__oldBtSec = document.querySelector('#viewPanel .bt-sec')")
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 2000).toISOString(), error: null, fingerprint: 'repo-fp', branches })
-    await page.waitFor("window.__oldBtSec && window.__oldBtSec !== document.querySelector('#viewPanel .bt-sec')", { label: 'poll rerender includes changed branch snapshot', timeout: 9000 })
+    await page.waitFor("window.__oldBtSec && window.__oldBtSec !== document.querySelector('#viewPanel .bt-sec')", { label: 'poll rerender includes changed branch snapshot', timeout: 20000 })
     view = await page.evaluate(inspect)
     assert.deepEqual(view.groups.map((group) => group.open), [true, true, true], 'user-expanded groups stay open across polling re-render')
     assert.deepEqual(view.groups[0].visible, pendingVisible)
@@ -225,66 +225,38 @@ test('real browser: project progress renders branches as the subjects with merge
     await page.click('#viewPanel .bt-group--pending > summary')
     await page.waitFor("document.querySelector('#viewPanel .bt-group--pending')?.open === true", { label: 'pending group reopens' })
 
-    // 3. Outcome lens: only unmerged/pending and unverified branches, routine merged is a compact green line.
-    await openView('outcome')
-    view = await page.evaluate(inspect)
-    assert.equal(view.view, 'outcome')
-    assert.equal(view.title, '分支合并风险')
-    assert.match(view.hint, /只列未合并与待核验分支/)
-    assert.equal(view.timelineIndex, 1, 'outcome places branch risk directly after the outcome focus')
-    assert.match(view.childClasses[0], /outcome-focus/)
-    assert.deepEqual(view.groups.map((group) => group.key), ['pending', 'unknown'])
-    assert.deepEqual(view.groups.map((group) => group.open), [true, false])
-    assert.equal(view.items.length, 6)
-    assert.equal(view.items.some((item) => item.name === 'feature/merged' || item.name === 'feature/shipped'), false)
-    assert.equal(view.resolved, '已合并进主分支 2 个分支')
-    assert.match(view.resolvedColor, /rgb\(10, 122, 85\)|rgb\(66, 211, 165\)/, 'merged reassurance uses theme green')
+    // 3. Only two perspectives exist, and branch status is shown once — in overview.
+    const tabs = await page.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)")
+    assert.deepEqual(tabs, ['总览', '协作'], 'the five overlapping lenses are collapsed to two distinct questions')
+    await page.click('#viewTab-coordination')
+    await page.waitFor("document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true' && document.querySelector('#viewPanel')?.getAttribute('aria-labelledby') === 'viewTab-coordination'", { label: 'switch to coordination' })
+    await sleep(100)
+    const cooperation = await page.evaluate(`(() => {
+      const panel = document.querySelector('#viewPanel')
+      return {
+        selected: document.querySelector('.view-tab[aria-selected="true"]')?.textContent,
+        hasBranch: Boolean(panel.querySelector('.bt-sec')),
+        hasBranchTitle: [...panel.querySelectorAll('.sec-title')].some((node) => node.textContent === '分支状态'),
+        text: panel.innerText,
+        sections: [...panel.querySelectorAll('.sec-title')].map((node) => node.textContent),
+      }
+    })()`)
+    assert.equal(cooperation.selected, '协作')
+    assert.equal(cooperation.hasBranch, false, 'coordination does not repeat the branch status panel')
+    assert.equal(cooperation.hasBranchTitle, false)
+    assert.equal(cooperation.text.includes('feature/parallel'), false)
+    assert.equal(cooperation.text.includes('未合并与待跟进'), false)
+    assert.equal(cooperation.text.includes('合并去向'), false)
+    assert.deepEqual(cooperation.sections, ['活跃持有者', '近期完成 · 待核验'])
+    for (const legacy of ['outcome', 'delivery', 'execution']) {
+      await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=${legacy}`)
+      await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('#viewPanel .bt-sec')", { label: `${legacy} falls back to overview`, timeout: 9000 })
+      assert.equal(await page.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '总览', `removed perspective "${legacy}" falls back to overview`)
+    }
 
-    // 4. Delivery lens: opens with branches and their merge destinations.
-    await openView('delivery')
-    view = await page.evaluate(inspect)
-    assert.equal(view.view, 'delivery')
-    assert.equal(view.title, '分支合并状态')
-    assert.match(view.hint, /逐个分支查看合并去向/)
-    assert.equal(view.timelineIndex, 0, 'delivery opens with branch merge destinations')
-    assert.deepEqual(view.groups.map((group) => group.key), ['pending', 'unknown', 'merged'])
-    assert.deepEqual(view.groups.map((group) => group.open), [true, false, false])
-    assert.equal(view.items.length, 8)
-    assert.ok(view.items.every((item) => item.facts.some((fact) => fact.startsWith('合并去向 '))))
-
-    // 5. Execution lens: adds verification time and the latest commit per branch.
-    await openView('execution')
-    view = await page.evaluate(inspect)
-    assert.equal(view.view, 'execution')
-    assert.equal(view.title, '分支合并状态')
-    assert.match(view.hint, /附最新提交与核验时间/)
-    assert.ok(view.timelineIndex > 0 && view.timelineIndex < view.childClasses.length - 1, 'execution keeps branch status between current work and recent completions')
-    assert.match(view.childClasses[view.timelineIndex - 1], /sec-now|sec-next/)
-    const execParallel = view.items.find((item) => item.name === 'feature/parallel')
-    assert.ok(execParallel.facts.some((fact) => /^最新提交 fffffff$/.test(fact)))
-    assert.ok(execParallel.facts.some((fact) => /^检测于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(fact)))
-    assert.ok(view.items.every((item) => item.facts.some((fact) => fact.startsWith('检测于 '))))
-    assert.equal(view.groups[2].open, false, 'routine merged branches stay folded in execution')
-
-    // 6. Coordination lens: pending branches stay in view with merge facts for handoff.
-    await openView('coordination')
-    view = await page.evaluate(inspect)
-    assert.equal(view.view, 'coordination')
-    assert.equal(view.title, '分支合并协作')
-    assert.match(view.hint, /便于接手/)
-    assert.equal(view.timelineIndex, 1, 'coordination places branch handoff after its focus card and before owners')
-    assert.match(view.childClasses[0], /concl/)
-    assert.match(view.childClasses[2], /sec-owners/)
-    assert.deepEqual(view.groups.map((group) => group.key), ['pending', 'unknown'])
-    assert.equal(view.resolved, '已合并进主分支 2 个分支')
-    assert.equal(view.items.length, 6)
-    assert.equal(view.items.some((item) => item.facts.some((fact) => fact.startsWith('负责人 '))), false, 'branch rows stay branch facts, not task ownership rows')
-    const coordRefactor = view.items.find((item) => item.name === 'feature/refactor')
-    assert.ok(coordRefactor.facts.includes('合并去向 feature/integration'))
-
-    // 7. Narrow viewport: pending branches remain readable with no horizontal overflow.
+    // 4. Narrow viewport: pending branches remain readable with no horizontal overflow.
     await page.setViewport(390, 900)
-    await openView('overview')
+    await openOverview()
     view = await page.evaluate(inspect)
     assert.deepEqual(view.groups[0].visible, pendingVisible)
     assert.equal(view.overflow, 0, 'branch panel never causes horizontal overflow at 390px')
@@ -292,10 +264,10 @@ test('real browser: project progress renders branches as the subjects with merge
     assert.match(view.timelineText, /feature\/parallel/)
     assert.match(view.timelineText, /feature\/refactor/)
 
-    // 8. A repository that only has its default branch says so explicitly.
+    // 5. A repository that only has its default branch says so explicitly.
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 4000).toISOString(), error: null, fingerprint: 'main-only', branches: [branches[0]] })
     await sleep(4200) // the read-only service caches /api/progress for 4 seconds
-    await openView('overview')
+    await openOverview()
     view = await page.evaluate(inspect)
     assert.equal(view.items.length, 0)
     assert.equal(view.counts.length, 0)

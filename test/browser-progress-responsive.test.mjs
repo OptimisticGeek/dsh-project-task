@@ -33,7 +33,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: long text is truncated with ellipsis and a full hover title, and all five perspectives fit portrait and landscape viewports', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: long text is truncated with ellipsis and a full hover title, and both perspectives fit portrait and landscape viewports', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -187,7 +187,7 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
 
     for (const viewport of VIEWPORTS) {
       await page.setViewport(viewport.width, viewport.height)
-      for (const key of ['overview', 'outcome', 'delivery', 'execution', 'coordination']) {
+      for (const key of ['overview', 'coordination']) {
         await clickView(key)
         const g = await geometry()
         const where = `${viewport.name} ${key}`
@@ -201,9 +201,22 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
           assert.ok(card.scrollHeight <= card.clientHeight + 1, `${where}: card ${card.cls} must not overflow vertically (${card.scrollHeight}/${card.clientHeight})`)
         }
         if (key === 'overview') {
-          // Overview no longer repeats Up next: ready tasks live inside the
-          // expanded milestone with the same ellipsis contract as other task rows.
-          assert.equal(g.nextRow, null, `${where}: overview renders no duplicate Up next rows`)
+          // Up next is its own queue in overview: single-line title with
+          // ellipsis, responsive owner placement and full hover text.
+          assert.ok(g.nextTitle.width >= 150, `${where}: next title width ${g.nextTitle.width} is not squeezed`)
+          assert.equal(g.nextTitle.whiteSpace, 'nowrap')
+          assert.equal(g.nextTitle.textOverflow, 'ellipsis')
+          assert.equal(g.nextTitle.overflow, 'hidden')
+          assert.ok(g.nextTitle.height <= g.nextTitle.lineHeight + 1, `${where}: next title stays on one line`)
+          assert.ok(g.nextTitle.scrollWidth > g.nextTitle.clientWidth, `${where}: long next title is actually truncated`)
+          assert.equal(g.nextTitle.title, ready.title, `${where}: hovering next title reveals the full title`)
+          assert.equal(g.nextOwner.title, `负责人 ${ready.holderLabel}`, `${where}: owner tooltip keeps the full projected owner label`)
+          if (viewport.width <= 620) {
+            assert.ok(g.nextOwner.top >= g.nextTitle.bottom - 1, `${where}: owner metadata moves below the title instead of squeezing it`)
+          } else {
+            assert.ok(g.nextOwner.top < g.nextTitle.bottom, `${where}: owner sits on the title row on wider screens`)
+            assert.ok(g.nextOwner.left >= g.nextTitle.right - 1, `${where}: owner is laid out after the title without overlap`)
+          }
           // Current work: bounded title (2 lines), label row separated from the
           // body, body clamped to 3 lines with full text available on hover.
           assert.equal(g.nowTitle.title, active.title)
@@ -224,58 +237,18 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
           assert.equal(g.doneEvidence.whiteSpace, 'nowrap')
           assert.equal(g.doneEvidence.textOverflow, 'ellipsis')
           assert.ok(g.doneEvidence.scrollWidth > g.doneEvidence.clientWidth, `${where}: long evidence is ellipsized`)
-          // Expanded milestone: completed/pending/active task titles stay on one line with ellipsis and full title.
-          assert.equal(g.unitTitle.title, active.title, `${where}: milestone task tooltip has the full title`)
-          assert.equal(g.unitTitle.whiteSpace, 'nowrap')
-          assert.equal(g.unitTitle.textOverflow, 'ellipsis')
-          assert.ok(g.unitTitle.scrollWidth > g.unitTitle.clientWidth, `${where}: long milestone task title is ellipsized`)
+          // Milestones are summary rows only: long names keep their full
+          // tooltip, and no task row is rendered underneath.
+          assert.ok(g.milestoneName.title.includes(longMilestone), `${where}: milestone tooltip keeps its full name`)
+          assert.equal(g.unitTitle, null, `${where}: overview never renders milestone task rows`)
           assert.equal(g.blockText.title, blocked.reason, `${where}: blocked reason tooltip has the full projected reason`)
           assert.equal(g.blockText.whiteSpace, 'nowrap')
           assert.equal(g.blockText.textOverflow, 'ellipsis')
           assert.equal(g.conclBad.title, blocked.reason, `${where}: conclusion reason tooltip keeps the complete reason`)
         }
-        if (key === 'outcome') {
-          assert.equal(g.outcomeTitle.title, done.title, `${where}: outcome title tooltip has the full title`)
-          assert.equal(g.outcomeTitle.webkitLineClamp, '2')
-          assert.ok(g.outcomeTitle.height <= g.outcomeTitle.lineHeight * 2 + 1, `${where}: outcome title capped at two lines`)
-          assert.ok(g.outcomeTitle.scrollHeight > g.outcomeTitle.clientHeight, `${where}: long outcome title is clamped`)
-          assert.equal(g.outcomeEvidence.title, done.doneEvidence, `${where}: outcome evidence tooltip holds full evidence`)
-          assert.ok(g.milestoneName.title.includes(longMilestone), `${where}: milestone tooltip keeps its full name`)
-        }
-        if (key === 'delivery') {
-          // Up-next rows are kept only where they carry distinct information;
-          // delivery's milestone cards do not list tasks, so its queue keeps the
-          // single-line ellipsis title and responsive owner placement.
-          assert.ok(g.nextTitle.width >= 150, `${where}: next title width ${g.nextTitle.width} is not squeezed`)
-          assert.equal(g.nextTitle.whiteSpace, 'nowrap')
-          assert.equal(g.nextTitle.textOverflow, 'ellipsis')
-          assert.equal(g.nextTitle.overflow, 'hidden')
-          assert.ok(g.nextTitle.height <= g.nextTitle.lineHeight + 1, `${where}: next title stays on one line`)
-          assert.ok(g.nextTitle.scrollWidth > g.nextTitle.clientWidth, `${where}: long next title is actually truncated`)
-          assert.equal(g.nextTitle.title, ready.title, `${where}: hovering next title reveals the full title`)
-          assert.equal(g.nextOwner.title, `负责人 ${ready.holderLabel}`, `${where}: owner tooltip keeps the full projected owner label`)
-          if (viewport.width <= 620) {
-            assert.ok(g.nextOwner.top >= g.nextTitle.bottom - 1, `${where}: owner metadata moves below the title instead of squeezing it`)
-          } else {
-            assert.ok(g.nextOwner.top < g.nextTitle.bottom, `${where}: owner sits on the title row on wider screens`)
-            assert.ok(g.nextOwner.left >= g.nextTitle.right - 1, `${where}: owner is laid out after the title without overlap`)
-          }
-          assert.ok(g.deliveryMilestone.title.includes(longMilestone), `${where}: delivery milestone tooltip keeps its full name`)
-          assert.equal(g.stageName.title, active.stageName)
-          assert.equal(g.stageName.whiteSpace, 'nowrap')
-          assert.equal(g.stageName.textOverflow, 'ellipsis')
-          assert.ok(g.stageName.scrollWidth > g.stageName.clientWidth, `${where}: long stage name is ellipsized`)
-          assert.equal(g.groupTitle.title, api.tasks.find((task) => task.id === ids.done).milestoneName, `${where}: group title tooltip keeps the full milestone name`)
-          assert.equal(g.doneTitle.title, done.title)
-          assert.equal(g.doneEvidence.title, done.doneEvidence)
-        }
-        if (key === 'execution') {
-          assert.equal(g.nextTitle.title, ready.title)
-          assert.equal(g.nowProgress.title, active.progressText)
-          assert.equal(g.doneTitle.title, done.title)
-          assert.equal(g.unitTitle, null, 'execution lens remains task-level without the milestone aggregate')
-        }
         if (key === 'coordination') {
+          assert.equal(g.unitTitle, null, `${where}: coordination shows no milestone task list`)
+          assert.equal(g.milestoneName, null, `${where}: coordination shows no milestones`)
           assert.equal(g.ownerName.title, active.holderLabel, `${where}: owner tooltip keeps the full owner@session label`)
           assert.equal(g.ownerName.whiteSpace, 'nowrap')
           assert.equal(g.ownerName.textOverflow, 'ellipsis')
@@ -286,7 +259,6 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
           assert.ok(g.ownerTask.scrollHeight > g.ownerTask.clientHeight, `${where}: long owner task title is clamped`)
           assert.equal(g.doneTitle.title, done.title)
           assert.equal(g.doneEvidence.title, done.doneEvidence)
-          assert.equal(g.outcomeTitle, null)
         }
         if (shots && (viewport.name === 'portrait-320' || viewport.name === 'landscape-880' || viewport.name === 'landscape-1280')) {
           await page.screenshot(path.join(shots, `${viewport.name}-${key}.png`))

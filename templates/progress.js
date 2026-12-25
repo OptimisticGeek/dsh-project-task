@@ -71,12 +71,10 @@
     '刚刚': 'just now', '刚刚更新': 'updated just now', '{n} 分钟前': '{n} min ago', '{n} 分钟前更新': 'updated {n} min ago',
     '{n} 小时前': '{n} h ago', '{n} 小时前更新': 'updated {n} h ago', '{n} 天前': '{n} d ago', '{n} 天前更新': 'updated {n} d ago',
     // Perspective panels
-    '观测视角': 'Perspective', '总览': 'Overview', '结果': 'Outcomes', '交付': 'Delivery', '执行': 'Execution', '协作': 'Coordination',
-    '总览：现在怎样、正在做什么、刚完成什么、下一步是什么': 'Overview: how it is going, what is active, what just finished and what is next',
-    '结果视角：面向老板 / 决策者，重点看交付成果、里程碑达成与待关注事项': 'Outcomes: for sponsors and decision makers, focused on delivered results, milestone outcomes and items needing attention',
-    '交付视角：面向产品 / 项目负责人，重点看里程碑与阶段、下一步和近期完成分组': 'Delivery: for product and delivery owners, focused on milestones and stages, what is next and recent completions by milestone',
-    '执行视角：面向开发 / 执行 Agent，重点看任务级最新进展、接下来和交付版本证据': 'Execution: for developers and agents, focused on task-level progress, what is next and delivery versions/evidence',
-    '协作视角：面向协调者 / 值班接手人，重点看持有者会话、写回新鲜度与待收口事项': 'Coordination: for coordinators and on-call owners, focused on owners/sessions, write-back freshness and items to reconcile',
+    '观测视角': 'Perspective', '总览': 'Overview', '协作': 'Coordination',
+    '总览：项目现在怎样、在做什么、卡在哪里、里程碑与近期完成、分支状态': 'Overview: how the project is doing, what is active, what is blocked, milestones, recent completions and branch status',
+    '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验': 'Coordination: for coordinators and on-call owners, focused on who is advancing what, what can be picked up, and what needs coordination or verification',
+    '另有 {n} 项待关注，可在总览的卡点里展开查看。': '{n} more need attention; expand Blockers in Overview to see them.',
     '当前没有进行中的任务。': 'No task is in progress right now.', '当前没有待开始的任务。': 'No tasks are ready to start right now.',
     '当前没有进行中任务，无活跃持有者。': 'No active task, so no active owner or session.',
     '近 24 小时暂无已完成任务待核验。': 'No completions in the last 24 hours need reconciliation.',
@@ -98,6 +96,7 @@
     '{n} 个负责人 / 会话正在推进，各项均有近期写回。': '{n} owner(s)/session(s) advancing; all have recent write-backs.',
     '{n} 项任务进行中，其中 {m} 项待核对或尚无写回。': '{n} in progress, {m} need review or have no write-back yet.',
     '活跃持有者': 'Active owners', '待接手': 'Ready to pick up', '{n} 位 · {m} 项进行中': '{n} owner(s) · {m} in progress',
+    '更多待接手（余 {n} 条）': 'More to pick up ({n} left)', '收起待接手': 'Show fewer to pick up',
     '未记录负责人': 'Unassigned', '尚无写回': 'No write-back yet', '近期完成 · 待核验': 'Recent completions · verify',
     '近 24 小时 · {n} 项待核验': 'Last 24 hours · {n} to verify', '需要协调': 'Needs coordination',
     '{n} 项进行中': '{n} in progress', '{n} 项待核对或尚无写回': '{n} need review or have no write-back yet',
@@ -137,7 +136,7 @@
     '当前会话暂无任务；将「仅当前会话」重新勾选即可恢复。': 'No tasks in the current session. Re-check "Current session only" to restore it.',
     '当前用户名下暂无任务；将「仅看我的」重新勾选即可恢复。': 'No tasks under the current user. Re-check "My work only" to restore it.',
     '已合并进主分支': 'Merged into main', '已合并进其他分支': 'Merged into another branch', '仅本地已合并': 'Local merge only', '未合并': 'Unmerged', '待核验': 'Needs verification',
-    '分支合并状态': 'Branch merge status', '以分支为主体，未合并分支优先显示；点击分组可折叠': 'Branches are the subjects; unmerged branches come first, click a group to collapse or expand',
+    '分支状态': 'Branch status', '分支合并状态': 'Branch merge status', '以分支为主体，未合并分支优先显示；点击分组可折叠': 'Branches are the subjects; unmerged branches come first, click a group to collapse or expand',
     '逐个分支查看合并去向：主分支、其他分支或尚未合并': 'Check each branch\'s merge destination: main, another branch, or not merged yet',
     '未合并分支优先显示，附最新提交与核验时间': 'Unmerged branches first, with latest commit and verification time',
     '分支合并风险': 'Branch merge risks', '只列未合并与待核验分支': 'Only unmerged and unverified branches are listed',
@@ -210,16 +209,13 @@
     return head.length > max ? head.slice(0, max - 1) + '…' : head
   }
   var VIEWS = [
-    { key: 'overview', label: '总览', title: '总览：现在怎样、正在做什么、刚完成什么、下一步是什么' },
-    { key: 'outcome', label: '结果', title: '结果视角：面向老板 / 决策者，重点看交付成果、里程碑达成与待关注事项' },
-    { key: 'delivery', label: '交付', title: '交付视角：面向产品 / 项目负责人，重点看里程碑与阶段、下一步和近期完成分组' },
-    { key: 'execution', label: '执行', title: '执行视角：面向开发 / 执行 Agent，重点看任务级最新进展、接下来和交付版本证据' },
-    { key: 'coordination', label: '协作', title: '协作视角：面向协调者 / 值班接手人，重点看持有者会话、写回新鲜度与待收口事项' },
+    { key: 'overview', label: '总览', title: '总览：项目现在怎样、在做什么、卡在哪里、里程碑与近期完成、分支状态' },
+    { key: 'coordination', label: '协作', title: '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验' },
   ]
 
   var state = {
-    data: null, selected: projectId, hasMsTasks: false, blockersOpen: false,
-  recentOpen: false, mOpen: new Map(), moreOpen: new Set(), timelineOpen: Object.create(null), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
+    data: null, selected: projectId, blockersOpen: false,
+  recentOpen: false, moreOpen: new Set(), timelineOpen: Object.create(null), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
     view: VIEWS.some(function (item) { return item.key === (params.get('view') || 'overview') }) ? (params.get('view') || 'overview') : 'overview',
     sessionId: String(params.get('session') || params.get('sessionId') || '').trim(),
     currentUser: null,
@@ -647,21 +643,6 @@
     return card
   }
 
-  // 精简任务行：仅 状态点 + 编号 + 标题（去掉负责人/时间等次要装饰）
-  function mTaskRow(task) {
-    var a = make('a', 'trow')
-    a.href = detailUrl(task.id)
-    a.target = '_blank'
-    a.rel = 'noopener'
-    a.title = t('打开任务详情')
-    a.setAttribute('aria-label', t('打开任务 {id} 详情', { id: task.id }))
-    a.append(make('span', 't-dot t-dot--' + task.group))
-    a.append(make('span', 't-id', task.id))
-    var rowTitle = make('span', 't-title', task.title)
-    rowTitle.title = task.title
-    a.append(rowTitle)
-    return a
-  }
   // 正在做 / 接下来：不依赖里程碑分组，默认（收件箱）里程碑下的任务同样直接可见。
   function ownerBadge(task) {
     var label = task.holderLabel || task.holder
@@ -727,13 +708,14 @@
     }
     return secNow
   }
-  function renderNext(c) {
+  function renderNext(c, variant) {
     if (!c.ready.length) return null
+    var handoff = variant === 'handoff'
     var listKey = state.view + ':next'
     var listOpen = state.moreOpen.has(listKey)
     var rows = listOpen ? c.ready : c.ready.slice(0, LIST_PAGE_SIZE)
     var secNext = make('section', 'sec sec-next')
-    secNext.append(make('h2', 'sec-title', t('接下来')))
+    secNext.append(make('h2', 'sec-title', t(handoff ? '待接手' : '接下来')))
     var xlist = make('div', 'next-list')
     xlist.id = 'nextList'
     rows.forEach(function (task) {
@@ -754,7 +736,7 @@
     })
     secNext.append(xlist)
     if (c.ready.length > LIST_PAGE_SIZE) {
-      secNext.append(moreButton(listKey, 'nextList', t('更多接下来（余 {n} 条）', { n: c.ready.length - LIST_PAGE_SIZE }), t('收起接下来')))
+      secNext.append(moreButton(listKey, 'nextList', t(handoff ? '更多待接手（余 {n} 条）' : '更多接下来（余 {n} 条）', { n: c.ready.length - LIST_PAGE_SIZE }), t(handoff ? '收起待接手' : '收起接下来')))
     }
     return secNext
   }
@@ -859,18 +841,11 @@
     }
     return sec
   }
-  var TASK_GROUP_RANK = { doing: 0, open: 1, blocked: 2, done: 3, cancelled: 4 }
-  function orderedMilestoneTasks(tasks) {
-    return tasks.slice().sort(function (left, right) {
-      var lr = TASK_GROUP_RANK[left.group] === undefined ? 9 : TASK_GROUP_RANK[left.group]
-      var rr = TASK_GROUP_RANK[right.group] === undefined ? 9 : TASK_GROUP_RANK[right.group]
-      if (lr !== rr) return lr - rr
-      // Within the same status keep the user's own work ahead of other people's.
-      return taskFocusRank(left, state.currentUser) - taskFocusRank(right, state.currentUser)
-    })
-  }
-  function renderMilestones(c, tight) {
-    var sec = make('section', 'sec' + (tight ? ' sec--tight-bottom' : ''))
+  // 里程碑区只回答“有哪些里程碑、各自推进到哪里”：一行一个里程碑摘要，
+  // 不嵌入任务清单。要做的事在“正在做/接下来”，已完成的事在“近期完成”，
+  // 里程碑内部的任务与阶段留在里程碑详情页，避免同一批任务在总览重复出现。
+  function renderMilestones(c) {
+    var sec = make('section', 'sec sec-milestones')
     sec.append(make('h2', 'sec-title', t('里程碑')))
     var list = make('div', 'mlist')
     list.id = 'msList-' + state.view
@@ -886,24 +861,12 @@
       var row = make('div', 'mrow mrow--' + st + (isFrontier ? ' mrow--frontier' : ''))
       row.append(make('span', 'mdot'))
       var card = make('div', 'mcard')
-      var open = state.mOpen.has(m.code) ? !!state.mOpen.get(m.code) : !!(st === 'doing' || st === 'blocked' || isFrontier)
-      var btn = make('button', 'mtoggle', open ? '▾' : '▸')
-      btn.type = 'button'
-      btn.setAttribute('aria-expanded', String(open))
-      btn.setAttribute('aria-controls', 'mb-' + m.code)
-      btn.setAttribute('aria-label', t(open ? '收起 {code} 详情' : '展开 {code} 详情', { code: m.code }))
-      btn.setAttribute('title', t(open ? '收起 {code} 详情' : '展开 {code} 详情', { code: m.code }))
-      btn.addEventListener('click', function () {
-        state.mOpen.set(m.code, !open)
-        render()
-      })
       var head = make('div', 'mcard-head')
       var mileName = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'mname')
       mileName.title = m.code + ' ' + (m.name || m.code)
       head.append(mileName)
       if (isFrontier) head.append(make('span', 'mnow', t('当前')))
       head.append(make('span', 'mstate', msLabel(st)))
-      head.append(btn)  // 纯图标开关，置于标题行右侧同行
       card.append(head)
       var doneCount = tasks.filter(function (x) { return x.group === 'done' }).length
       var figBits = [t('{done}/{total} 完成', { done: doneCount, total: tasks.length })]
@@ -911,32 +874,8 @@
       card.append(make('div', 'mfig', figBits.join(' · ')))
       row.append(card)
       list.append(row)
-      if (open) {
-        var body = make('div', 'mbody')
-        body.id = 'mb-' + m.code
-        // 里程碑内固定排序：进行中 → 未开始 → 阻塞中 → 已完成。默认最多
-        // 5 条；更多任务展开完整列表（已完成始终包含在内），收起任务回到 5 条。
-        var ordered = orderedMilestoneTasks(tasks)
-        var moreKey = 'tasks:' + m.code
-        var allOpen = state.moreOpen.has(moreKey)
-        var visibleTasks = allOpen ? ordered : ordered.slice(0, LIST_PAGE_SIZE)
-        var taskList = make('div', 'mtask-list')
-        taskList.id = 'mb-' + m.code + '-tasks'
-        visibleTasks.forEach(function (x) { taskList.append(mTaskRow(x)) })
-        body.append(taskList)
-        if (ordered.length > LIST_PAGE_SIZE) {
-          body.append(moreButton(moreKey, taskList.id, t('更多任务（余 {n} 条）', { n: ordered.length - LIST_PAGE_SIZE }), t('收起任务')))
-        }
-        list.append(body)
-      }
     })
-    state.hasMsTasks = shown > 0
-    if (!shown) {
-      // 无里程碑（默认收件箱）但有任务时，直接单列列出活跃任务，避免任务不可见
-      var active = leafTasks(state.data).filter(function (x) { return x.group === 'doing' || x.group === 'blocked' || x.group === 'open' })
-      if (active.length) active.forEach(function (x) { list.append(mTaskRow(x)) })
-      else sec.append(make('div', 'mnote', t('暂无含任务的里程碑')))
-    }
+    if (!shown) sec.append(make('div', 'mnote', t('暂无含任务的里程碑')))
     sec.append(list)
     var more = milestoneMoreButton(page, list.id)
     if (more) sec.append(more)
@@ -1139,20 +1078,13 @@
     if (rows.length > limit) sec.append(make('div', 'mnote', t(overflowKey || '另有 {n} 项待关注，见执行或协作视角。', { n: rows.length - limit })))
     return sec
   }
-  function milestoneLatestDone(tasks) {
-    var latest = ''
-    tasks.forEach(function (task) {
-      if (task.doneAt && String(task.doneAt) > latest) latest = task.doneAt
-    })
-    return latest
-  }
   function milestoneItems(c) {
     // c.msStates is already ordered by state priority (doing → pending/open →
     // blocked → done) and then latest update descending.
     return c.msStates.filter(function (item) { return item.tasks.length > 0 })
   }
 
-  // ===== 分支合并状态（以分支为主体） =====
+  // ===== 分支状态（以分支为主体，仅总览显示） =====
   // Every row is a repository branch, never a task. The branch scanner writes
   // each branch's merge verdict and destinations into SQLite; this page only
   // renders that projection. Unmerged / pending branches are open and coloured
@@ -1163,13 +1095,6 @@
     if (st === 'local_only') return t('仅本地已合并')
     if (st === 'unmerged') return t('未合并')
     return t('待核验')
-  }
-  function branchPanelSpec(view) {
-    if (view === 'outcome') return { title: t('分支合并风险'), hint: t('只列未合并与待核验分支'), groups: ['pending', 'unknown'], compactMerged: true, checked: false }
-    if (view === 'delivery') return { title: t('分支合并状态'), hint: t('逐个分支查看合并去向：主分支、其他分支或尚未合并'), groups: ['pending', 'unknown', 'merged'], compactMerged: false, checked: false }
-    if (view === 'execution') return { title: t('分支合并状态'), hint: t('未合并分支优先显示，附最新提交与核验时间'), groups: ['pending', 'unknown', 'merged'], compactMerged: false, checked: true }
-    if (view === 'coordination') return { title: t('分支合并协作'), hint: t('未合并分支优先，标明合并去向与已并入的分支，便于接手'), groups: ['pending', 'unknown'], compactMerged: true, checked: false }
-    return { title: t('分支合并状态'), hint: t('以分支为主体，未合并分支优先显示；点击分组可折叠'), groups: ['pending', 'unknown', 'merged'], compactMerged: false, checked: false }
   }
   function branchTargetNames(item) {
     var targets = Array.isArray(item.mergedInto) ? item.mergedInto : []
@@ -1189,7 +1114,7 @@
     fact.append(val)
     return fact
   }
-  function renderBranchItem(item, spec) {
+  function renderBranchItem(item) {
     var li = make('li', 'bt-item bt-item--' + item.state)
     li.dataset.btBranch = item.name
     li.dataset.btState = item.state
@@ -1222,12 +1147,11 @@
     facts.append(branchFact(t('合并去向'), targetValue, 'bt-fact--target' + (item.state === 'unmerged' ? ' bt-fact--target-bad' : ''), targetNames.join('、')))
     if (item.tip) facts.append(branchFact(t('最新提交'), String(item.tip).slice(0, 7), 'bt-fact--code bt-fact--commit', item.tip))
     if (Array.isArray(item.contains) && item.contains.length) facts.append(branchFact(t('已并入的分支'), item.contains.join('、'), 'bt-fact--contains', item.contains.join('、')))
-    if (spec.checked && item.checkedAt) facts.append(branchFact(t('检测于'), dayTime(item.checkedAt), 'bt-fact--checked'))
     card.append(facts)
     li.append(card)
     return li
   }
-  function renderBranchGroup(view, key, items, spec) {
+  function renderBranchGroup(key, items) {
     var details = make('details', 'bt-group bt-group--' + key)
     details.dataset.btGroup = key
     if (key === 'pending') {
@@ -1235,7 +1159,7 @@
       else if (items.some(function (item) { return item.state === 'merged_elsewhere' })) details.classList.add('bt-group--attention')
       else details.classList.add('bt-group--local')
     }
-    var openKey = state.view + ':' + key
+    var openKey = 'overview:' + key
     var open = Object.prototype.hasOwnProperty.call(state.timelineOpen, openKey) ? state.timelineOpen[openKey] === true : key === 'pending'
     details.open = open
     var summary = make('summary', 'bt-group__summary')
@@ -1253,26 +1177,25 @@
     details.append(summary)
     summary.addEventListener('click', function () { state.timelineOpen[openKey] = !details.open })
     var line = make('ol', 'bt-line')
-    items.forEach(function (item) { line.append(renderBranchItem(item, spec)) })
+    items.forEach(function (item) { line.append(renderBranchItem(item)) })
     details.append(line)
     return details
   }
-  function renderBranchPanel(c, view) {
+  function renderBranchPanel(c) {
     var graph = c && c.branchGraph
     var repo = graph && graph.repo
     if (!repo) return null
     var items = Array.isArray(graph.items) ? graph.items : []
-    var spec = branchPanelSpec(view)
     var groups = {
       pending: items.filter(function (item) { return item.state === 'unmerged' || item.state === 'merged_elsewhere' || item.state === 'local_only' }),
       unknown: items.filter(function (item) { return item.state === 'unknown' }),
       merged: items.filter(function (item) { return item.state === 'merged' }),
     }
-    var sec = make('section', 'sec bt-sec bt-sec--' + view)
-    sec.dataset.btView = view
-    sec.setAttribute('aria-label', t('分支合并状态'))
+    var sec = make('section', 'sec bt-sec bt-sec--overview')
+    sec.dataset.btView = 'overview'
+    sec.setAttribute('aria-label', t('分支状态'))
     var heading = make('div', 'sec-head bt-head')
-    heading.append(make('h2', 'sec-title', spec.title), make('span', 'sec-hint', spec.hint))
+    heading.append(make('h2', 'sec-title', t('分支状态')), make('span', 'sec-hint', t('以分支为主体，未合并分支优先显示；点击分组可折叠')))
     sec.append(heading)
     var counts = graph.counts || {}
     var summary = make('div', 'bt-counts')
@@ -1297,318 +1220,10 @@
       sec.append(make('div', 'bt-empty', graph.scanned ? t('仓库当前只有 {branch}，暂无其他分支', { branch: defaultName }) : t('尚无分支扫描结果')))
       return sec
     }
-    spec.groups.forEach(function (key) {
-      if (groups[key].length) sec.append(renderBranchGroup(view, key, groups[key], spec))
+    ;['pending', 'unknown', 'merged'].forEach(function (key) {
+      if (groups[key].length) sec.append(renderBranchGroup(key, groups[key]))
     })
-    if (spec.compactMerged && groups.merged.length) {
-      var note = make('div', 'bt-resolved')
-      note.append(make('span', 'bt-resolved__dot'), make('span', '', t('已合并进主分支 {n} 个分支', { n: groups.merged.length })))
-      sec.append(note)
-    }
     return sec
-  }
-
-  function renderOutcomeFocus(c) {
-    var attn = c.blocked.length + c.stale.length
-    var card = make('div', 'concl outcome-focus' + (attn > 0 ? ' concl--warn' : (c.total > 0 && c.g.done === c.total ? ' concl--ok' : '')))
-    card.append(make('div', 'concl-q', t('结果怎么样？')))
-    var head
-    if (c.total > 0 && c.g.done === c.total) head = t('全部任务已完成，最近交付已记录在案。')
-    else if (attn > 0) head = t('项目整体推进中，但 {n} 个事项需要关注。', { n: attn })
-    else if (c.doing.length) head = t('当前有 {n} 项工作正在推进。', { n: c.doing.length })
-    else if (c.ready.length) head = t('等待启动：有 {n} 项待开始任务。', { n: c.ready.length })
-    else head = t('当前没有正在推进的任务。')
-    card.append(make('div', 'concl-a', head))
-    var list = make('ul', 'concl-list')
-    function li(k) {
-      var row = make('li')
-      row.append(make('span', 'concl-k', k))
-      var v = make('span')
-      row.append(v)
-      list.append(row)
-      return v
-    }
-    var nextTask = c.doing[0] || c.ready[0]
-    if (nextTask) {
-      var vNext = li(t('下一步'))
-      vNext.className = c.doing[0] ? 'v-doing' : ''
-      vNext.title = nextTask.title
-      vNext.append(detailLink(nextTask.id, nextTask.id, t('打开任务 {id} 详情', { id: nextTask.id })), make('span', '', ' ' + sentence(nextTask.title, 84)))
-      if (!c.doing[0] && nextTask.priority) vNext.append(make('span', '', ' · ' + nextTask.priority))
-    }
-    if (attn > 0) {
-      var vAttn = li(t('需关注'))
-      if (c.blocked.length) {
-        var b = c.blocked[0]
-        vAttn.className = 'v-bad'
-        vAttn.title = b.reason || b.title
-        vAttn.append(detailLink(b.id, b.id, t('打开任务 {id} 详情', { id: b.id })), make('span', '', ' ' + sentence(b.reason || b.title, 76)))
-        if (attn > 1) vAttn.append(make('span', '', ' · ' + t('等 {n} 个阻塞', { n: c.blocked.length })))
-      } else {
-        vAttn.className = 'v-warn'
-        vAttn.title = c.stale[0].title
-        vAttn.append(detailLink(c.stale[0].id, c.stale[0].id, t('打开任务 {id} 详情', { id: c.stale[0].id })), make('span', '', ' ' + sentence(c.stale[0].title, 76) + ' · ' + t('待核对')))
-      }
-    }
-    if (c.recentDone.length) {
-      var last = c.recentDone[0]
-      var vLast = li(t('最近交付'))
-      vLast.className = 'v-done'
-      vLast.title = last.title
-      vLast.append(detailLink(last.id, last.id, t('打开任务 {id} 详情', { id: last.id })), make('span', '', ' ' + sentence(last.title, 84)))
-      var at = make('time', 'concl-when', ' · ' + ago(last.doneAt))
-      at.dateTime = last.doneAt
-      at.title = dayTime(last.doneAt)
-      vLast.append(at)
-    }
-    if (list.children.length) card.append(list)
-    return card
-  }
-
-  function renderOutcomeMilestones(c) {
-    var page = milestoneListState(c)
-    var items = page.items
-    if (!items.length) return null
-    var attained = items.filter(function (item) { return item.state === 'done' }).length
-    var sec = make('section', 'sec sec-outcome-milestones')
-    var heading = make('div', 'sec-head')
-    heading.append(make('h2', 'sec-title', t('里程碑达成')))
-    heading.append(make('span', 'sec-hint', t('{done}/{total} 个里程碑已达成', { done: attained, total: items.length })))
-    sec.append(heading)
-    var list = make('div', 'outcome-miles')
-    list.id = 'msList-outcome'
-    page.visible.forEach(function (item) {
-      var m = item.milestone
-      var tasks = item.tasks
-      var st = item.state
-      var doneCount = tasks.filter(function (x) { return x.group === 'done' }).length
-      var remaining = tasks.length - doneCount
-      var row = make('div', 'omile omile--' + st)
-      var top = make('div', 'omile-head')
-      var outcomeMileName = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'mname')
-      outcomeMileName.title = m.code + ' ' + (m.name || m.code)
-      top.append(outcomeMileName)
-      top.append(make('span', 'omile-state omile-state--' + st, msLabel(st)))
-      top.append(make('span', 'omile-fig', doneCount + '/' + tasks.length))
-      row.append(top)
-      var bar = make('div', 'mpbar')
-      var fill = make('span', 'mpbar-fill')
-      fill.style.width = tasks.length ? (doneCount / tasks.length) * 100 + '%' : '0%'
-      bar.append(fill)
-      row.append(bar)
-      row.append(make('div', 'omile-note', st === 'done' ? t('已达成') : t('还差 {n} 项', { n: remaining })))
-      list.append(row)
-    })
-    sec.append(list)
-    var more = milestoneMoreButton(page, list.id)
-    if (more) sec.append(more)
-    return sec
-  }
-
-  function renderOutcomeDelivered(c) {
-    var sec = make('section', 'sec sec-outcome-delivered')
-    var heading = make('div', 'sec-head')
-    heading.append(make('h2', 'sec-title', t('近期交付成果')))
-    heading.append(make('span', 'sec-hint', t('近 24 小时 · {n} 项已交付', { n: c.recentDone.length })))
-    sec.append(heading)
-    if (!c.recentDone.length) {
-      sec.append(emptyNote(t('近 24 小时暂无新交付成果。')))
-      return sec
-    }
-    var shown = c.recentDone.slice(0, 3)
-    var list = make('div', 'outcome-list')
-    shown.forEach(function (task) {
-      var a = make('a', 'outcome-row')
-      a.href = detailUrl(task.id)
-      a.target = '_blank'
-      a.rel = 'noopener'
-      a.title = t('打开任务详情')
-      a.setAttribute('aria-label', t('打开已完成任务 {id} 详情', { id: task.id }))
-      var head = make('div', 'outcome-head')
-      head.append(make('span', 't-dot t-dot--done'))
-      var outcomeTitle = make('span', 'outcome-title', task.title)
-      outcomeTitle.title = task.title
-      head.append(outcomeTitle)
-      var when = make('time', 'done-when', ago(task.doneAt))
-      when.dateTime = task.doneAt
-      when.title = dayTime(task.doneAt)
-      head.append(when)
-      a.append(head)
-      var summary = sentence(task.doneEvidence, 96)
-      var ev = make('div', 'outcome-evidence' + (summary ? '' : ' done-evidence--empty'), summary || t('未记录完成证据'))
-      if (summary) ev.title = task.doneEvidence
-      a.append(ev)
-      list.append(a)
-    })
-    sec.append(list)
-    if (c.recentDone.length > shown.length) sec.append(make('div', 'mnote', t('另有 {n} 项近期完成，可切换交付或执行视角查看。', { n: c.recentDone.length - shown.length })))
-    return sec
-  }
-  function renderOutcome(c) {
-    var frag = document.createDocumentFragment()
-    frag.append(renderOutcomeFocus(c))
-    var timeline = renderBranchPanel(c, 'outcome')
-    if (timeline) frag.append(timeline)
-    var milestones = renderOutcomeMilestones(c)
-    if (milestones) frag.append(milestones)
-    frag.append(renderOutcomeDelivered(c))
-    var attention = renderAttentionSummary(c, t('需要关注与拍板'), 3, '另有 {n} 项待关注，见执行或协作视角。')
-    if (attention) frag.append(attention)
-    return frag
-  }
-
-  function groupStages(tasks) {
-    var groups = []
-    var byKey = {}
-    tasks.slice().sort(function (a, b) {
-      return String(a.stageCode || 'default').localeCompare(String(b.stageCode || 'default'))
-    }).forEach(function (task) {
-      var key = task.stageCode || 'default'
-      if (!byKey[key]) {
-        byKey[key] = { code: key, name: task.stageName || task.stageCode || t('未分组'), tasks: [] }
-        groups.push(byKey[key])
-      }
-      byKey[key].tasks.push(task)
-    })
-    return groups
-  }
-  function renderDeliveryMilestones(c) {
-    var page = milestoneListState(c)
-    var items = page.items
-    var sec = make('section', 'sec sec-delivery-milestones')
-    var heading = make('div', 'sec-head')
-    heading.append(make('h2', 'sec-title', t('里程碑与阶段')))
-    if (items.length) {
-      var attained = items.filter(function (item) { return item.state === 'done' }).length
-      heading.append(make('span', 'sec-hint', t('{done}/{total} 个里程碑已达成', { done: attained, total: items.length })))
-    }
-    sec.append(heading)
-    if (!items.length) {
-      sec.append(emptyNote(t('还没有里程碑；以下按任务队列交付。')))
-      return sec
-    }
-    var list = make('div', 'dmiles')
-    list.id = 'msList-delivery'
-    page.visible.forEach(function (item) {
-      var m = item.milestone
-      var tasks = item.tasks
-      var st = item.state
-      var doneCount = tasks.filter(function (x) { return x.group === 'done' }).length
-      var remaining = tasks.length - doneCount
-      var card = make('div', 'dmile dmile--' + st)
-      var top = make('div', 'dmile-head')
-      var deliveryMileName = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'mname dmile-name')
-      deliveryMileName.title = m.code + ' ' + (m.name || m.code)
-      top.append(deliveryMileName)
-      top.append(make('span', 'dstate dstate--' + st, msLabel(st)))
-      top.append(make('span', 'dmile-fig', doneCount + '/' + tasks.length))
-      card.append(top)
-      var bar = make('div', 'mpbar')
-      var fill = make('span', 'mpbar-fill')
-      fill.style.width = (doneCount / tasks.length) * 100 + '%'
-      bar.append(fill)
-      card.append(bar)
-      if (st === 'done') {
-        var finishedAt = milestoneLatestDone(tasks)
-        var doneMeta = make('div', 'dmile-meta', t('已达成') + (finishedAt ? ' · ' + ago(finishedAt) : ''))
-        doneMeta.title = doneMeta.textContent
-        card.append(doneMeta)
-      } else {
-        var pendingMeta = make('div', 'dmile-meta', t('还差 {n} 项', { n: remaining }) + (remaining > 0 ? ' · ' + tasks.filter(function (x) { return x.group !== 'done' })[0].title : ''))
-        pendingMeta.title = pendingMeta.textContent
-        card.append(pendingMeta)
-        var stages = groupStages(tasks)
-        var stageBox = make('div', 'dstages')
-        stages.forEach(function (stage) {
-          var sd = stage.tasks.filter(function (x) { return x.group === 'done' }).length
-          var row = make('div', 'dstage')
-          var stageName = make('span', 'dstage-name', stage.name)
-          stageName.title = stage.name
-          row.append(stageName)
-          row.append(make('span', 'dstage-fig', sd + '/' + stage.tasks.length))
-          var sbar = make('span', 'dstage-bar')
-          var sfill = make('i', 'dstage-fill' + (sd === stage.tasks.length ? ' dstage-fill--done' : ''))
-          sfill.style.width = (sd / stage.tasks.length) * 100 + '%'
-          sbar.append(sfill)
-          row.append(sbar)
-          stageBox.append(row)
-        })
-        card.append(stageBox)
-      }
-      list.append(card)
-    })
-    sec.append(list)
-    var more = milestoneMoreButton(page, list.id)
-    if (more) sec.append(more)
-    return sec
-  }
-  function renderDeliveryRecent(c) {
-    var sec = make('section', 'sec sec-delivery-recent')
-    var heading = make('div', 'sec-head')
-    heading.append(make('h2', 'sec-title', t('近期完成 · 按里程碑')))
-    heading.append(make('span', 'sec-hint', t('近 24 小时 · {n} 项', { n: c.recentDone.length })))
-    sec.append(heading)
-    if (!c.recentDone.length) {
-      sec.append(emptyNote(t('近 24 小时暂无已完成任务。')))
-      return sec
-    }
-    var shown = c.recentDone.slice(0, RECENT_DONE_PAGE)
-    var groups = []
-    var byName = {}
-    shown.forEach(function (task) {
-      var name = task.milestoneName || t('默认')
-      if (!byName[name]) {
-        byName[name] = { name: name, tasks: [] }
-        groups.push(byName[name])
-      }
-      byName[name].tasks.push(task)
-    })
-    groups.forEach(function (group) {
-      var box = make('div', 'dgroup')
-      var groupTitle = make('div', 'dgroup-title', group.name)
-      groupTitle.title = group.name
-      box.append(groupTitle)
-      var list = make('div', 'done-list')
-      group.tasks.forEach(function (task) { list.append(recentDoneRow(task)) })
-      box.append(list)
-      sec.append(box)
-    })
-    if (c.recentDone.length > shown.length) sec.append(make('div', 'mnote', t('另有 {n} 项近期完成，执行视角可查看完整列表。', { n: c.recentDone.length - shown.length })))
-    return sec
-  }
-  function renderDelivery(c) {
-    var frag = document.createDocumentFragment()
-    var timeline = renderBranchPanel(c, 'delivery')
-    if (timeline) frag.append(timeline)
-    frag.append(renderDeliveryMilestones(c))
-    var doing = renderDoing(c)
-    if (doing) frag.append(doing)
-    var next = renderNext(c)
-    if (next) frag.append(next)
-    frag.append(renderDeliveryRecent(c))
-    var attention = renderAttentionSummary(c, t('风险与待决'), 3, '另有 {n} 项待关注，见执行视角。')
-    if (attention) frag.append(attention)
-    return frag
-  }
-
-  function renderExecution(c) {
-    var frag = document.createDocumentFragment()
-    var doing = renderDoing(c)
-    if (doing) frag.append(doing)
-    else {
-      var secNow = make('section', 'sec sec-now')
-      secNow.append(make('h2', 'sec-title', t('正在做')))
-      secNow.append(emptyNote(t('当前没有进行中的任务。')))
-      frag.append(secNow)
-    }
-    var next = renderNext(c)
-    if (next) frag.append(next)
-    var timeline = renderBranchPanel(c, 'execution')
-    if (timeline) frag.append(timeline)
-    frag.append(renderRecentDone(c))
-    var blockers = renderBlockers(c)
-    if (blockers) frag.append(blockers)
-    return frag
   }
 
   function ownerGroups(c) {
@@ -1735,12 +1350,10 @@
   function renderCoordination(c) {
     var frag = document.createDocumentFragment()
     frag.append(renderCoordinationFocus(c))
-    var timeline = renderBranchPanel(c, 'coordination')
-    if (timeline) frag.append(timeline)
     frag.append(renderOwners(c))
-    var next = renderNext(c)
+    var next = renderNext(c, 'handoff')
     if (next) frag.append(next)
-    var attention = renderAttentionSummary(c, t('需要协调'), 5, '另有 {n} 项待关注，见执行视角。')
+    var attention = renderAttentionSummary(c, t('需要协调'), 5, '另有 {n} 项待关注，可在总览的卡点里展开查看。')
     if (attention) frag.append(attention)
     frag.append(renderCoordinationRecent(c))
     return frag
@@ -1749,15 +1362,18 @@
   function renderOverview(c) {
     var frag = document.createDocumentFragment()
     frag.append(renderConcl(c))
-    var timeline = renderBranchPanel(c, 'overview')
-    if (timeline) frag.append(timeline)
-    // 总览的里程碑展开后直接列出待办任务，不再重复渲染“接下来”队列。
     var doing = renderDoing(c)
     if (doing) frag.append(doing)
     var blockers = renderBlockers(c)
-    frag.append(renderMilestones(c, !!blockers))
-    frag.append(renderRecentDone(c))
     if (blockers) frag.append(blockers)
+    var next = renderNext(c)
+    if (next) frag.append(next)
+    // 里程碑只展示摘要；“要做什么”由上面的正在做/接下来承担，“做完了什么”由近期完成承担。
+    frag.append(renderMilestones(c))
+    frag.append(renderRecentDone(c))
+    // 分支状态是仓库级交付事实，只在总览、且固定放在近期完成之后出现一次。
+    var branches = renderBranchPanel(c)
+    if (branches) frag.append(branches)
     return frag
   }
   function selectView(key, focus) {
@@ -1809,10 +1425,7 @@
     panel.id = 'viewPanel'
     panel.setAttribute('role', 'tabpanel')
     panel.setAttribute('aria-labelledby', 'viewTab-' + state.view)
-    if (state.view === 'outcome') panel.append(renderOutcome(c))
-    else if (state.view === 'delivery') panel.append(renderDelivery(c))
-    else if (state.view === 'execution') panel.append(renderExecution(c))
-    else if (state.view === 'coordination') panel.append(renderCoordination(c))
+    if (state.view === 'coordination') panel.append(renderCoordination(c))
     else panel.append(renderOverview(c))
     return panel
   }

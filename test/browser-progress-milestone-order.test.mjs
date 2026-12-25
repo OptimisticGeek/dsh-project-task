@@ -18,7 +18,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: overview, outcome and delivery each show at most five milestones ordered doing → open → blocked → done, with More revealing every milestone in that order', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: overview alone shows at most five milestone summary rows ordered doing → open → blocked → done, with More revealing every milestone and surviving polling', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -78,7 +78,7 @@ test('real browser: overview, outcome and delivery each show at most five milest
     const page = await browser.newPage()
     await page.setViewport(880, 900)
     await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
-    await page.waitFor("document.querySelectorAll('.mrow').length === 5 && document.querySelector('.view-panel .ms-more')", { label: 'five milestones rendered with a More button' })
+    await page.waitFor("document.querySelectorAll('.mrow').length === 5 && document.querySelector('.view-panel .ms-more')", { label: 'five milestone summaries rendered with a More button' })
     const expectedCodes = [
       codes['doing:new'], codes['doing:old'],
       codes['open:new'], codes['open:old'],
@@ -97,16 +97,20 @@ test('real browser: overview, outcome and delivery each show at most five milest
 
     // Overview: largest states first, newest update within a state, capped at five.
     const overview = await readList('.mrow .mname')
-    assert.deepEqual(overview.map((item) => item.code), expectedCodes.slice(0, 5), 'overview: first five follow doing → open → blocked → done, newest updated first within each status')
+    assert.deepEqual(overview.map((item) => item.code), expectedCodes.slice(0, 5), 'first five follow doing → open → blocked → done, newest updated first within each status')
     assert.deepEqual(overview.map((item) => item.state.match(/mrow--(doing|open|blocked|done)/)?.[1]), ['doing', 'doing', 'open', 'open', 'blocked'], 'first five: doing → open → blocked; completed milestones are pushed below them')
     assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-overview', type: 'button' }, 'overview shows a More control for the remaining milestones')
     const frontier = await page.evaluate("document.querySelector('.mrow--frontier .mname')?.textContent.split(' ')[0]")
     assert.equal(frontier, codes['doing:new'], 'current marker follows the sorted order (newest doing milestone)')
     assert.equal(await page.evaluate("document.querySelector('.mrow .mstate')?.textContent"), '进行中')
+    assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones a.trow, .sec-milestones .mbody, .sec-milestones .mtoggle, .view-panel .mtask-list').length"), 0, 'milestone rows are summary-only')
+    assert.equal(await page.evaluate("/T-\\d{4}/.test(document.querySelector('.sec-milestones').innerText)"), false, 'no task id appears in the milestone section')
+    assert.equal(await page.evaluate("document.querySelector('.sec-next')?.innerText.includes('里程碑-open-new 的任务')"), true, 'the ready task is carried by the Up next queue, not by the milestone card')
 
     await expand('.view-panel .ms-more', '.mrow', 8, 'msList-overview')
     assert.deepEqual((await readList('.mrow .mname')).map((item) => item.code), expectedCodes, 'More milestones reveals all eight in the required order')
     assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-overview', type: 'button' })
+    assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones a.trow, .sec-milestones .mbody, .sec-milestones .mtoggle').length"), 0, 'expanding milestones still never reveals task lists')
 
     // A silent poll refresh while expanded must not fall back to five.
     const liveProgress = '里程碑展开后经过轮询刷新仍保留全部'
@@ -116,76 +120,35 @@ test('real browser: overview, outcome and delivery each show at most five milest
     assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-overview', type: 'button' })
 
     await page.click('.view-panel .ms-more')
-    await page.waitFor("document.querySelectorAll('.mrow').length === 5 && document.querySelector('.view-panel .ms-more')?.getAttribute('aria-expanded') === 'false'", { label: 'overview milestones collapse back to five' })
+    await page.waitFor("document.querySelectorAll('.mrow').length === 5 && document.querySelector('.view-panel .ms-more')?.getAttribute('aria-expanded') === 'false'", { label: 'milestones collapse back to five' })
     assert.deepEqual((await readList('.mrow .mname')).map((item) => item.code), expectedCodes.slice(0, 5), 'collapsing returns to the top five')
     assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-overview', type: 'button' })
 
-    // Outcome: same five-item cap and state order; expanding reveals all.
-    await page.click('#viewTab-outcome')
-    await page.waitFor("document.querySelector('#viewTab-outcome')?.getAttribute('aria-selected') === 'true'", { label: 'outcome rendered' })
-    await page.waitFor("document.querySelectorAll('.omile').length === 5 && document.querySelector('.sec-outcome-milestones .ms-more')", { label: 'outcome shows five milestones with More' })
-    assert.deepEqual((await readList('.omile .mname')).map((item) => item.code), expectedCodes.slice(0, 5), 'outcome: first five follow the same milestone order')
-    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.omile-state')].map((node) => node.textContent)"), ['进行中', '进行中', '待开始', '待开始', '阻塞'])
-    assert.deepEqual(await moreButton('.sec-outcome-milestones .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-outcome', type: 'button' })
-    assert.ok((await page.evaluate("document.querySelector('#viewTab-outcome')?.textContent")).includes('结果'), 'outcome tab remains active')
-    assert.equal(await page.evaluate("document.querySelector('.sec-outcome-milestones .sec-hint')?.textContent"), '2/8 个里程碑已达成', 'attainment count still covers every milestone, not only the first five')
-    await expand('.sec-outcome-milestones .ms-more', '.omile', 8, 'msList-outcome')
-    assert.deepEqual((await readList('.omile .mname')).map((item) => item.code), expectedCodes, 'outcome: More reveals all milestones in order')
-    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.omile-state')].map((node) => node.textContent)"), ['进行中', '进行中', '待开始', '待开始', '阻塞', '阻塞', '已完成', '已完成'])
-    assert.deepEqual(await moreButton('.sec-outcome-milestones .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-outcome', type: 'button' })
+    // Coordination shows no milestone panel at all.
+    await page.click('#viewTab-coordination')
+    await page.waitFor("document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true'", { label: 'coordination rendered' })
+    assert.equal(await page.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '协作')
+    assert.equal(await page.evaluate("Boolean(document.querySelector('#viewPanel .mrow, #viewPanel .sec-milestones'))"), false, 'coordination does not repeat milestone summaries')
 
-    // Delivery starts from its own five-item page even though outcome is expanded.
-    await page.click('#viewTab-delivery')
-    await page.waitFor("document.querySelector('#viewTab-delivery')?.getAttribute('aria-selected') === 'true'", { label: 'delivery rendered' })
-    await page.waitFor("document.querySelectorAll('.dmile').length === 5 && document.querySelector('.sec-delivery-milestones .ms-more')", { label: 'delivery shows five milestones with More' })
-    const delivery = await readList('.dmile .mname')
-    assert.deepEqual(delivery.map((item) => item.code), expectedCodes.slice(0, 5), 'delivery: first five follow the same milestone order')
-    assert.deepEqual(await moreButton('.sec-delivery-milestones .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-delivery', type: 'button' }, 'each perspective keeps its own milestone expansion state')
-    assert.equal(await page.evaluate("document.querySelector('.sec-delivery-milestones .sec-hint')?.textContent"), '2/8 个里程碑已达成', 'delivery attainment count also covers every milestone')
-    await expand('.sec-delivery-milestones .ms-more', '.dmile', 8, 'msList-delivery')
-    assert.deepEqual((await readList('.dmile .mname')).map((item) => item.code), expectedCodes, 'delivery: More reveals all milestones in order')
-    assert.deepEqual(await moreButton('.sec-delivery-milestones .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-delivery', type: 'button' })
-
-    // Outcome remembered its own expanded state; collapsing it is independent of delivery.
-    await page.click('#viewTab-outcome')
-    await page.waitFor("document.querySelector('#viewTab-outcome')?.getAttribute('aria-selected') === 'true' && document.querySelectorAll('.omile').length === 8", { label: 'outcome still expanded after returning' })
-    await page.click('.sec-outcome-milestones .ms-more')
-    await page.waitFor("document.querySelectorAll('.omile').length === 5 && document.querySelector('.sec-outcome-milestones .ms-more')?.getAttribute('aria-expanded') === 'false'", { label: 'outcome collapses back to five' })
-    await page.click('#viewTab-delivery')
-    await page.waitFor("document.querySelector('#viewTab-delivery')?.getAttribute('aria-selected') === 'true' && document.querySelectorAll('.dmile').length === 8", { label: 'delivery expansion is independent from outcome' })
-    assert.deepEqual(await moreButton('.sec-delivery-milestones .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-delivery', type: 'button' })
-
-    // The five-item page and its More control stay readable at narrow sidebar
-    // widths as well as wide screens, in every perspective that lists milestones.
+    // The five-item page and its More control stay readable at narrow sidebar widths as well as wide screens.
     for (const width of [360, 760, 1200]) {
       await page.setViewport(width, 900)
-      for (const [key, rowSelector, expectedRows, expectedMore] of [
-        ['overview', '.mrow', 5, '更多里程碑（余 3 个）'],
-        ['outcome', '.omile', 5, '更多里程碑（余 3 个）'],
-        ['delivery', '.dmile', 8, '收起里程碑'],
-      ]) {
-        await page.click(`#viewTab-${key}`)
-        await page.waitFor(`document.querySelector('#viewTab-${key}')?.getAttribute('aria-selected') === 'true'`, { label: `${key} selected at ${width}px` })
-        const layout = await page.evaluate(`(() => {
-          const button = document.querySelector('.view-panel .ms-more');
-          const box = button ? button.getBoundingClientRect() : null;
-          const rows = [...document.querySelectorAll('.view-panel ${rowSelector}')];
-          const overflow = document.documentElement.scrollWidth - window.innerWidth;
-          const rowOut = rows.filter((row) => { const rect = row.getBoundingClientRect(); return rect.left < -1 || rect.right > window.innerWidth + 1; }).length;
-          return {
-            overflow,
-            rowOut,
-            rows: rows.length,
-            more: box ? { text: button.textContent, visible: box.width > 0 && box.height > 0, left: box.left, right: box.right } : null,
-          };
-        })()`)
-        const where = `${key} at ${width}px`
-        assert.ok(layout.overflow <= 0, `${where}: no horizontal page scroll`)
-        assert.equal(layout.rowOut, 0, `${where}: milestone rows stay inside the viewport`)
-        assert.equal(layout.rows, expectedRows, `${where}: milestone page size is preserved`)
-        assert.ok(layout.more && layout.more.visible && layout.more.left >= -0.5 && layout.more.right <= width + 0.5, `${where}: milestone More control is fully visible`)
-        assert.equal(layout.more.text, expectedMore, `${where}: More control keeps its label`)
-      }
+      await page.click('#viewTab-overview')
+      await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true'", { label: `overview selected at ${width}px` })
+      const layout = await page.evaluate(`(() => {
+        const button = document.querySelector('.view-panel .ms-more');
+        const box = button ? button.getBoundingClientRect() : null;
+        const rows = [...document.querySelectorAll('.view-panel .mrow')];
+        const overflow = document.documentElement.scrollWidth - window.innerWidth;
+        const rowOut = rows.filter((row) => { const rect = row.getBoundingClientRect(); return rect.left < -1 || rect.right > window.innerWidth + 1; }).length;
+        return { overflow, rowOut, rows: rows.length, more: box ? { text: button.textContent, visible: box.width > 0 && box.height > 0, left: box.left, right: box.right } : null };
+      })()`)
+      const where = `overview at ${width}px`
+      assert.ok(layout.overflow <= 0, `${where}: no horizontal page scroll`)
+      assert.equal(layout.rowOut, 0, `${where}: milestone rows stay inside the viewport`)
+      assert.equal(layout.rows, 5, `${where}: milestone page size is preserved`)
+      assert.ok(layout.more && layout.more.visible && layout.more.left >= -0.5 && layout.more.right <= width + 0.5, `${where}: milestone More control is fully visible`)
+      assert.equal(layout.more.text, '更多里程碑（余 3 个）', `${where}: More control keeps its label`)
     }
   } finally {
     if (browser) await browser.close()

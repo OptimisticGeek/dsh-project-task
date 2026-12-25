@@ -70,8 +70,10 @@ test('progress page assets are self-contained, read-only and render data as text
   assert.match(js, /textContent/); assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
   assert.match(js, /d\.branch/); assert.doesNotMatch(js, /branchMismatch|错分支写入会被 ptask 拒绝|未绑定分支/)
   assert.doesNotMatch(html + js + css, /branch-warn/)
-  // 替换版 v7：里程碑单列（无左右交错、无阶段层、空里程碑不渲染）+ 整行可点详情（新标签、无弹框）
-  assert.match(js, /mlist/); assert.match(js, /mrow/); assert.match(js, /mdot/); assert.match(js, /mbody/)
+  // 里程碑只展示摘要行（名称可点详情、新标签、无弹框），不再嵌入任务列表。
+  assert.match(js, /mlist/); assert.match(js, /mrow/); assert.match(js, /mdot/); assert.match(js, /renderMilestones/)
+  assert.doesNotMatch(js, /mbody|mtoggle|mtask-list|mTaskRow/, 'milestones never embed task accordions')
+  assert.doesNotMatch(js, /function render(?:Outcome|Delivery|Execution)\(/, 'overlapping perspective renderers stay removed')
   assert.doesNotMatch(html + js + css, /mrow--l|mrow--r|mtrack|stage-head/, 'no alternating timeline and no stage layer')
   assert.doesNotMatch(js, /renderAttn|renderMore|attn-item|more-toggle|tlrow/, 'simplified page drops the attention section and the 更多 block')
   assert.match(js, /target = '_blank'/, 'detail links open in a new tab, never a modal')
@@ -80,7 +82,7 @@ test('progress page assets are self-contained, read-only and render data as text
   assert.doesNotMatch(js, /historyExpanded|历史已完成/, 'history fold is not part of the replacement page')
   assert.doesNotMatch(js, /method:\s*['"]POST|localStorage|sessionStorage/)
   assert.match(css, /prefers-color-scheme: dark/); assert.match(css, /prefers-reduced-motion/)
-  assert.match(css, /\.mlist/); assert.match(css, /a\.trow:hover/)
+  assert.match(css, /\.mlist/); assert.match(css, /\.bt-sec/)
 })
 
 test('progress groups map dependency-blocked work to blocked and history is strictly before the latest start', () => {
