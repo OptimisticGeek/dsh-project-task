@@ -350,6 +350,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-fact--target-bad .bt-fact__value { color: var(--red); }
 .bt-fact--equivalent .bt-fact__value { color: var(--amber); font-weight: 700; }
 .bt-fact--dirty .bt-fact__value { color: var(--amber); font-weight: 700; }
+/* Long supplemental facts are two-column rows: label stays on the value's
+   first line, and continuation lines hang under the value column. */
+.bt-fact--equivalent, .bt-fact--dirty { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; width: 100%; }
 .bt-fact--code .bt-fact__value { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 650; }
 .bt-fact--contains .bt-fact__value { color: var(--text); font-weight: 650; }
 .bt-fact--checked .bt-fact__value { color: var(--muted); font-weight: 550; }

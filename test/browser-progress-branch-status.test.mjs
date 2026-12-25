@@ -96,6 +96,19 @@ test('real browser: branch status shows only lonely terminal branches, marked se
           timeTitle: item.querySelector('.bt-when')?.getAttribute('title') || '',
           hasLink: Boolean(item.querySelector('a')),
           facts: [...item.querySelectorAll('.bt-fact')].map((fact) => (fact.querySelector('.bt-fact__label')?.textContent || '') + ' ' + (fact.querySelector('.bt-fact__value')?.textContent || '')).map((text) => text.trim()),
+          factLayouts: Object.fromEntries([...item.querySelectorAll('.bt-fact')].map((fact) => {
+            const label = fact.querySelector('.bt-fact__label')
+            const value = fact.querySelector('.bt-fact__value')
+            const lr = label.getBoundingClientRect()
+            const vr = value.getBoundingClientRect()
+            return [label.textContent, {
+              display: getComputedStyle(fact).display,
+              columns: getComputedStyle(fact).gridTemplateColumns.split(' ').length,
+              valueBesideLabel: vr.left >= lr.right,
+              sameFirstLine: Math.abs(vr.top - lr.top) < 4,
+              overflowsCard: vr.right > card.getBoundingClientRect().right + 1,
+            }]
+          })),
         }
       })
       return {
@@ -172,6 +185,18 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     assert.ok(byName['feature/t-0288-delete-route'].facts.includes('最新提交 6666666'))
     assert.ok(byName['feature/t-0288-delete-route'].facts.includes('内容状态 内容已在 origin/main（补丁等价）'), 'a cherry-picked/squash-equivalent tip is disclosed on the lonely branch card')
     assert.ok(byName['feature/integration'].facts.includes('工作区 3 处未提交改动（已跟踪 2，未跟踪 1）'), 'uncommitted tracked and untracked work is disclosed')
+    assert.deepEqual(byName['feature/t-0288-delete-route'].facts, ['合并去向 无后续合并，未进入主分支', '最新提交 6666666', '内容状态 内容已在 origin/main（补丁等价）'], 'primary identity facts come first, supplemental content fact stays at the end of the card')
+    for (const name of ['feature/t-0288-delete-route', 'feature/integration']) {
+      const item = byName[name]
+      for (const label of ['内容状态', '工作区'].filter((key) => item.factLayouts[key])) {
+        const layout = item.factLayouts[label]
+        assert.equal(layout.display, 'grid', `${name} ${label} is a dedicated label/value row`)
+        assert.equal(layout.columns, 2, `${name} ${label} keeps the label column and the wrapping value column separate`)
+        assert.equal(layout.valueBesideLabel, true, `${name} ${label} value starts to the right of its label instead of orphaning it`)
+        assert.equal(layout.sameFirstLine, true, `${name} ${label} label shares the value's first line`)
+        assert.equal(layout.overflowsCard, false, `${name} ${label} stays inside the card`)
+      }
+    }
     assert.equal(byName['feature/t-0326-ssh-keys'].facts.some((fact) => fact.startsWith('工作区 ')), false, 'a clean worktree does not add warning noise')
     assert.equal(byName['feature/training-llm-mock-ui'].facts.some((fact) => fact.startsWith('内容状态 ')), false)
     assert.ok(byName['feature/integration'].facts.includes('已并入的分支 feature/closed-child'), 'a lonely terminal still lists older branches already merged into it')

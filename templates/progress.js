@@ -1138,12 +1138,15 @@
     card.append(titleRow)
     var facts = make('div', 'bt-facts')
     facts.append(branchFact(t('合并去向'), t('无后续合并，未进入主分支'), 'bt-fact--target bt-fact--target-bad'))
+    if (item.tip) facts.append(branchFact(t('最新提交'), String(item.tip).slice(0, 7), 'bt-fact--code bt-fact--commit', item.tip))
+    if (Array.isArray(item.contains) && item.contains.length) facts.append(branchFact(t('已并入的分支'), item.contains.join('、'), 'bt-fact--contains', item.contains.join('、')))
+    // Supplemental facts carry longer prose: keep them after the primary
+    // identity facts and let each occupy its own label/value row so the value
+    // wraps under itself instead of orphaning the label.
     if (item.patchEquivalent) facts.append(branchFact(t('内容状态'), t('内容已在 {target}（补丁等价）', { target: item.patchEquivalentIn || 'main' }), 'bt-fact--equivalent'))
     if (item.dirty && Number(item.dirty.total) > 0) {
       facts.append(branchFact(t('工作区'), t('{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）', { n: item.dirty.total, tracked: item.dirty.tracked, untracked: item.dirty.untracked }), 'bt-fact--dirty'))
     }
-    if (item.tip) facts.append(branchFact(t('最新提交'), String(item.tip).slice(0, 7), 'bt-fact--code bt-fact--commit', item.tip))
-    if (Array.isArray(item.contains) && item.contains.length) facts.append(branchFact(t('已并入的分支'), item.contains.join('、'), 'bt-fact--contains', item.contains.join('、')))
     card.append(facts)
     li.append(card)
     return li
