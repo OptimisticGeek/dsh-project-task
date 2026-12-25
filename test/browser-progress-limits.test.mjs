@@ -57,7 +57,7 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
         doing: ids('.view-panel .sec-now a.now-row'),
         next: ids('.view-panel .sec-next a.next-row'),
         nextTitle: document.querySelector('.view-panel .sec-next .sec-title')?.textContent || '',
-        unit: ids('.view-panel .mbody a.trow, .view-panel .sec-milestones a.trow'),
+        unit: ids('.view-panel .mbody a.trow'),
         milestoneRows: document.querySelectorAll('.view-panel .sec-milestones .mrow').length,
         milestoneTaskUi: document.querySelectorAll('.view-panel .sec-milestones .mbody, .view-panel .sec-milestones .mtoggle, .view-panel .sec-milestones .mtask-list, .view-panel .mtask-list').length,
         doingMore: button('.view-panel .sec-now .list-more'),
@@ -82,9 +82,9 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
     assert.equal(view.next.length, 5, 'Up next shows at most five rows by default')
     assert.ok(view.next.every((id) => ready.includes(id)), 'Up next only contains ready tasks')
     assert.deepEqual(view.nextMore, { text: '更多接下来（余 3 条）', expanded: 'false', controls: 'nextList', type: 'button' })
-    assert.equal(view.unit.length, 0, 'overview renders no task rows beneath milestones')
+    assert.deepEqual(view.unit, doing.slice().reverse().slice(0, 5), 'the expanded milestone body lists tasks by status then last-update desc, capped at five')
     assert.equal(view.milestoneRows, 1)
-    assert.equal(view.milestoneTaskUi, 0, 'no milestone task accordion exists')
+    assert.ok(view.milestoneTaskUi > 0, 'the expanded milestone body exists (T-0367)')
     assert.equal(view.overflow, 0)
 
     await clickMore('.view-panel .sec-now .list-more', 'true')
@@ -94,7 +94,7 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
     assert.equal(view.doingMore.text, '收起正在做')
     assert.deepEqual(new Set(view.next), new Set(ready), 'More up next reveals all eight ready tasks')
     assert.equal(view.nextMore.text, '收起接下来')
-    assert.equal(view.unit.length, 0, 'expanding queues never creates a milestone task list')
+    assert.deepEqual(view.unit, doing.slice().reverse().slice(0, 5), 'expanding queues never touches the milestone body')
 
     // Silent polling keeps both expanded lists open and refreshes their content.
     const liveProgress = '轮询刷新后仍保留正在做与接下来列表的展开状态'
@@ -105,7 +105,7 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
     assert.equal(view.next.length, 8)
     assert.equal(view.doingMore.expanded, 'true')
     assert.equal(view.nextMore.expanded, 'true')
-    assert.equal(view.milestoneTaskUi, 0)
+    assert.ok(view.milestoneTaskUi > 0, 'polling keeps the milestone body in place')
 
     // Coordination: owner cards replace Doing now; handoff queue follows its own five-item page and wording.
     await page.click('#viewTab-coordination')

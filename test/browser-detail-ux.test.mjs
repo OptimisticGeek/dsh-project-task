@@ -972,11 +972,11 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     invoke(BOB_NAME, BOB_SESSION, ['note', 'progress', bobDoing, '他人正在处理自己的任务。'], 'bob progress')
     return { aliceDoing, bobDoing, stageCode: stage.code, milestoneCode: milestone.code }
   }, async ({ origin, projectId, page, aliceDoing, bobDoing, stageCode, milestoneCode }) => {
-    const expectedProgress = `/progress?id=${encodeURIComponent(projectId)}&session=${encodeURIComponent(ALICE_MAIN)}&view=execution&onlySession=0&onlyExecutor=0`
-    const progressStart = `/progress?id=${encodeURIComponent(projectId)}&session=${encodeURIComponent(ALICE_MAIN)}&view=execution`
+    const expectedProgress = `/progress?id=${encodeURIComponent(projectId)}&session=${encodeURIComponent(ALICE_MAIN)}&view=coordination&onlySession=0&onlyExecutor=0`
+    const progressStart = `/progress?id=${encodeURIComponent(projectId)}&session=${encodeURIComponent(ALICE_MAIN)}&view=coordination`
     await page.setViewport(1280, 1100)
     await page.goto(origin + progressStart)
-    await page.waitFor("document.querySelector('.counts') && document.querySelector('#viewTab-execution')?.getAttribute('aria-selected') === 'true' && document.querySelector('#onlyExecutor')?.checked === true && document.querySelector('#onlySession')?.checked === true", { label: 'progress session execution view loaded', timeout: 9000 })
+    await page.waitFor("document.querySelector('.counts') && document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true' && document.querySelector('#onlyExecutor')?.checked === true && document.querySelector('#onlySession')?.checked === true", { label: 'progress session coordination view loaded', timeout: 9000 })
 
     const linkState = () => page.evaluate(`(() => {
       const links = [...document.querySelectorAll('a[href^="/detail?"]')].map((a) => a.getAttribute('href'))
@@ -1002,7 +1002,7 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     assert.equal(links.alice.path, '/detail')
     assert.equal(links.alice.id, projectId)
     assert.equal(links.alice.session, ALICE_MAIN, 'progress detail links carry the session identity')
-    assert.equal(links.alice.view, 'execution', 'the active perspective travels with the detail link')
+    assert.equal(links.alice.view, 'coordination', 'the active perspective travels with the detail link')
     assert.equal(links.alice.onlySession, null, 'default checked filters stay clean in the URL')
     assert.equal(links.alice.onlyExecutor, null)
     assert.equal(links.bobHref, '', 'Bob\'s task is outside Alice\'s default session/mine filters')
@@ -1019,10 +1019,10 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     assert.equal(links.executorChecked, false)
     assert.equal(links.alice.onlySession, '0')
     assert.equal(links.alice.onlyExecutor, '0')
-    assert.equal(links.alice.view, 'execution')
+    assert.equal(links.alice.view, 'coordination')
     assert.deepEqual(links.alice.keys, ['id', 'session', 'view', 'onlySession', 'onlyExecutor'])
     assert.equal(links.bob.session, ALICE_MAIN)
-    assert.equal(links.bob.view, 'execution')
+    assert.equal(links.bob.view, 'coordination')
     assert.equal(links.bob.onlySession, '0')
     assert.equal(links.bob.onlyExecutor, '0')
     assert.ok(links.bobHref.endsWith('#' + bobDoing))
@@ -1081,7 +1081,7 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     // Following the fixed return link restores the progress page in the same
     // personal context, with both non-default filters still off.
     await page.click('.context-progress-link')
-    await page.waitFor("location.pathname === '/progress' && document.querySelector('#viewTab-execution')?.getAttribute('aria-selected') === 'true' && document.querySelector('#onlyExecutor')?.disabled === false && document.querySelector('#onlySession')?.checked === false && document.body.innerText.includes('他人负责的进行中任务')", { label: 'progress restores personal view and filters', timeout: 9000 })
+    await page.waitFor("location.pathname === '/progress' && document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true' && document.querySelector('#onlyExecutor')?.disabled === false && document.querySelector('#onlySession')?.checked === false && document.body.innerText.includes('他人负责的进行中任务')", { label: 'progress restores personal view and filters', timeout: 9000 })
     const restored = await page.evaluate(`({
       url: location.pathname + location.search,
       selected: document.querySelector('.view-tab[aria-selected="true"]')?.id,
@@ -1092,7 +1092,7 @@ test('P2 personal context: progress links carry session/view/filter state, detai
       wholeProjectVisible: document.body.innerText.includes('他人负责的进行中任务') && document.body.innerText.includes('我负责的交付任务'),
     })`)
     assert.equal(restored.url, expectedProgress)
-    assert.equal(restored.selected, 'viewTab-execution')
+    assert.equal(restored.selected, 'viewTab-coordination')
     assert.equal(restored.sessionChecked, false)
     assert.equal(restored.executorChecked, false)
     assert.equal(restored.wholeProjectVisible, true, 'returned filters show both my task and the other owner\'s task')

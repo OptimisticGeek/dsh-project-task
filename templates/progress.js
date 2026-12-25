@@ -248,7 +248,7 @@
 
   var state = {
     data: null, selected: projectId, blockersOpen: false,
-  recentOpen: false, moreOpen: new Set(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
+    recentOpen: false, moreOpen: new Set(), mOpen: new Map(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
     view: VIEWS.some(function (item) { return item.key === (params.get('view') || 'overview') }) ? (params.get('view') || 'overview') : 'overview',
     sessionId: String(params.get('session') || params.get('sessionId') || '').trim(),
     currentUser: null,
@@ -459,7 +459,9 @@
     return t('待开始')
   }
   // 里程碑展示状态由其下任务推导（不再直接信任台账手工状态）：
-  // 全部完成→done；有阻塞→blocked；有进行中或部分完成→doing；全未开始→open；无任务→open（渲染前已被空节点过滤，不冲突）
+  // 全部完成→done；有阻塞→blocked；有进行中→doing；其余→open。
+  // 部分完成且无进行中任务不再算进行中：比例由行内进度数字表达，
+  // 避免「没有任何进行中任务却仍显示进行中」的误判（T-0367 确认修复）。
   function derivedState(tasks) {
     if (!tasks.length) return 'open'
     var done = 0, blocked = 0, doing = 0
@@ -470,7 +472,7 @@
     })
     if (done === tasks.length) return 'done'
     if (blocked > 0) return 'blocked'
-    if (doing > 0 || done > 0) return 'doing'
+    if (doing > 0) return 'doing'
     return 'open'
   }
 
@@ -874,9 +876,37 @@
     }
     return sec
   }
-  // 里程碑区只回答“有哪些里程碑、各自推进到哪里”：一行一个里程碑摘要，
-  // 不嵌入任务清单。要做的事在“正在做/接下来”，已完成的事在“近期完成”，
-  // 里程碑内部的任务与阶段留在里程碑详情页，避免同一批任务在总览重复出现。
+  var TASK_GROUP_RANK = { doing: 0, open: 1, blocked: 2, done: 3, cancelled: 4 }
+  // 里程碑内固定排序：状态组（进行中→未开始→阻塞→已完成），
+  // 同组内按最后更新时间倒序（T-0367 验收：任务按状态和最后更新时间显示）。
+  function orderedMilestoneTasks(tasks) {
+    return tasks.slice().sort(function (left, right) {
+      var lr = TASK_GROUP_RANK[left.group] === undefined ? 9 : TASK_GROUP_RANK[left.group]
+      var rr = TASK_GROUP_RANK[right.group] === undefined ? 9 : TASK_GROUP_RANK[right.group]
+      if (lr !== rr) return lr - rr
+      var lt = String(left.lastActivityAt || left.updatedAt || '')
+      var rt = String(right.lastActivityAt || right.updatedAt || '')
+      if (lt !== rt) return rt.localeCompare(lt)
+      return String(left.id || '').localeCompare(String(right.id || ''))
+    })
+  }
+  function mTaskRow(task) {
+    var a = make('a', 'trow')
+    a.href = detailUrl(task.id)
+    a.target = '_blank'
+    a.rel = 'noopener'
+    a.title = t('打开任务详情')
+    a.setAttribute('aria-label', t('打开任务 {id} 详情', { id: task.id }))
+    a.append(make('span', 't-dot t-dot--' + task.group))
+    a.append(make('span', 't-id', task.id))
+    var rowTitle = make('span', 't-title', task.title)
+    rowTitle.title = task.title
+    a.append(rowTitle)
+    return a
+  }
+  // 里程碑区回答“有哪些里程碑、各自推进到哪里、里面有哪些任务”：一行里程碑摘要
+  // 加可展开任务清单（默认 5 条，按状态→最后更新时间排序）；里程碑详情页仍提供
+  // 完整视图与阶段导航，两个入口共用同一份推导口径。
   function renderMilestones(c) {
     var sec = make('section', 'sec sec-milestones')
     sec.append(make('h2', 'sec-title', t('里程碑')))
@@ -900,6 +930,18 @@
       head.append(mileName)
       if (isFrontier) head.append(make('span', 'mnow', t('当前')))
       head.append(make('span', 'mstate', msLabel(st)))
+      var open = state.mOpen.has(m.code) ? !!state.mOpen.get(m.code) : !!(st === 'doing' || st === 'blocked' || isFrontier)
+      var btn = make('button', 'mtoggle', open ? '▾' : '▸')
+      btn.type = 'button'
+      btn.setAttribute('aria-expanded', String(open))
+      btn.setAttribute('aria-controls', 'mb-' + m.code)
+      btn.setAttribute('aria-label', t(open ? '收起 {code} 详情' : '展开 {code} 详情', { code: m.code }))
+      btn.setAttribute('title', t(open ? '收起 {code} 详情' : '展开 {code} 详情', { code: m.code }))
+      btn.addEventListener('click', function () {
+        state.mOpen.set(m.code, !open)
+        render()
+      })
+      head.append(btn)
       card.append(head)
       var doneCount = tasks.filter(function (x) { return x.group === 'done' }).length
       var figBits = [t('{done}/{total} 完成', { done: doneCount, total: tasks.length })]
@@ -907,6 +949,22 @@
       card.append(make('div', 'mfig', figBits.join(' · ')))
       row.append(card)
       list.append(row)
+      if (open) {
+        var body = make('div', 'mbody')
+        body.id = 'mb-' + m.code
+        var ordered = orderedMilestoneTasks(tasks)
+        var moreKey = 'tasks:' + m.code
+        var allOpen = state.moreOpen.has(moreKey)
+        var visibleTasks = allOpen ? ordered : ordered.slice(0, LIST_PAGE_SIZE)
+        var taskList = make('div', 'mtask-list')
+        taskList.id = 'mb-' + m.code + '-tasks'
+        visibleTasks.forEach(function (x) { taskList.append(mTaskRow(x)) })
+        body.append(taskList)
+        if (ordered.length > LIST_PAGE_SIZE) {
+          body.append(moreButton(moreKey, taskList.id, t('更多任务（余 {n} 条）', { n: ordered.length - LIST_PAGE_SIZE }), t('收起任务')))
+        }
+        list.append(body)
+      }
     })
     if (!shown) sec.append(make('div', 'mnote', t('暂无含任务的里程碑')))
     sec.append(list)

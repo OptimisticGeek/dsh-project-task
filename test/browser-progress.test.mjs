@@ -91,6 +91,8 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
         milestoneRows: [...document.querySelectorAll('.sec-milestones .mrow')].map((row) => ({ cls: row.className, name: row.querySelector('.mname')?.textContent || '', state: row.querySelector('.mstate')?.textContent || '', fig: row.querySelector('.mfig')?.textContent || '' })),
         milestoneText: milestones?.innerText.replace(/\\s+/g, ' ').trim() || '',
         embeddedTaskUi: document.querySelectorAll('.sec-milestones a.trow, .sec-milestones .mbody, .sec-milestones .mtask-list, .mtoggle').length,
+        milestoneBodyIds: [...document.querySelectorAll('.sec-milestones .mbody .t-id')].map((node) => node.textContent),
+        milestoneMoreLabel: document.querySelector('.sec-milestones .mbody button')?.textContent || '',
         flatTaskRows: document.querySelectorAll('#viewPanel a.trow').length,
         doingIds: [...document.querySelectorAll('#viewPanel .sec-now a.now-row .t-id')].map((node) => node.textContent),
         nextIds: [...document.querySelectorAll('#viewPanel .sec-next a.next-row .t-id')].map((node) => node.textContent),
@@ -115,10 +117,14 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
     assert.equal(view.milestoneRows[0].name, `${milestone.code} 实时看板验收`)
     assert.equal(view.milestoneRows[0].state, '阻塞')
     assert.match(view.milestoneRows[0].fig, /^3\/8 完成/)
-    assert.equal(view.embeddedTaskUi, 0, 'milestones embed no toggle, task body, More button or task row')
-    assert.equal(view.flatTaskRows, 0, 'overview has no flat task list under the milestone heading')
-    assert.equal(/\bT-\d{4}\b/.test(view.milestoneText), false, 'milestone section never lists task ids')
-    for (const title of ['正在交付实时看板', '下一步待开始的界面验证', '等待外部确认的阻塞任务']) assert.equal(view.milestoneText.includes(title), false)
+    assert.ok(view.embeddedTaskUi > 0, 'blocked milestones expand by default with their task list embedded (T-0367)')
+    assert.deepEqual(
+      view.milestoneBodyIds,
+      [ids.active, ids.depBlocker, ids.plannedOpen, ids.blockedByDep, ids.blockedActual],
+      'embedded list orders by status group then last-update desc and caps at five rows',
+    )
+    assert.match(view.milestoneMoreLabel, /更多任务（余 3 条）/, 'the remaining three tasks stay behind a More button')
+    assert.equal(view.milestoneText.includes('正在交付实时看板'), true, 'the embedded body shows task titles')
     assert.deepEqual(view.doingIds, [ids.active], 'doing work belongs to its own queue')
     assert.deepEqual(view.nextIds, [ids.plannedOpen, ids.depBlocker], 'ready work is listed by priority in Up next, independent of milestones')
     assert.deepEqual(view.recentIds, [ids.recentDone, ids.oldDoneNew, ids.oldDoneOld], 'recent completions stay in their own section')
@@ -134,8 +140,8 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
     view = await snapshot()
     assert.equal(view.progress, '轮询刷新后仍只有里程碑摘要')
     assert.equal(view.milestoneRows.length, 1)
-    assert.equal(view.embeddedTaskUi, 0)
-    assert.equal(view.flatTaskRows, 0)
+    assert.ok(view.embeddedTaskUi > 0)
+    assert.equal(view.flatTaskRows, 5, 'polling keeps the embedded list in place without duplicating rows elsewhere')
   } finally {
     if (browser) await browser.close()
     if (started) await started.close()

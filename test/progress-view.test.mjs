@@ -72,7 +72,7 @@ test('progress page assets are self-contained, read-only and render data as text
   assert.doesNotMatch(html + js + css, /branch-warn/)
   // 里程碑只展示摘要行（名称可点详情、新标签、无弹框），不再嵌入任务列表。
   assert.match(js, /mlist/); assert.match(js, /mrow/); assert.match(js, /mdot/); assert.match(js, /renderMilestones/)
-  assert.doesNotMatch(js, /mbody|mtoggle|mtask-list|mTaskRow/, 'milestones never embed task accordions')
+  assert.match(js, /mbody|mtoggle|mtask-list|mTaskRow/, 'milestone bodies carry task accordions (T-0367)')
   assert.doesNotMatch(js, /function render(?:Outcome|Delivery|Execution)\(/, 'overlapping perspective renderers stay removed')
   assert.doesNotMatch(html + js + css, /mrow--l|mrow--r|mtrack|stage-head/, 'no alternating timeline and no stage layer')
   assert.doesNotMatch(js, /renderAttn|renderMore|attn-item|more-toggle|tlrow/, 'simplified page drops the attention section and the 更多 block')

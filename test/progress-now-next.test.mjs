@@ -41,7 +41,7 @@ test('progress projection exposes holder@session, latest progress and ready task
   })
 })
 
-test('progress page keeps milestones as summary-only rows, renders the ready queue separately in overview, shows holder@session and exposes only overview + coordination perspectives', () => {
+test('progress page keeps milestone summaries expandable into task bodies, renders the ready queue separately in overview, shows holder@session and exposes only overview + coordination perspectives', () => {
   const js = readFileSync(new URL('../templates/progress.js', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../templates/progress.css', import.meta.url), 'utf8')
   const detailJs = readFileSync(new URL('../templates/detail.js', import.meta.url), 'utf8')
@@ -60,9 +60,9 @@ test('progress page keeps milestones as summary-only rows, renders the ready que
   const viewsBody = js.match(/var VIEWS = \[([\s\S]*?)\n  \]/)?.[1] || ''
   assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'coordination'])
   assert.equal(/function render(?:Outcome|Delivery|Execution)\(/.test(js), false, 'overlapping perspective renderers were removed')
-  assert.equal(/mTaskRow|mtask-list|classList[^\n]*mbody|make\('div', 'mbody'\)/.test(js), false, 'milestones never embed a task list')
+  assert.ok(/function mTaskRow\(task\)/.test(js) && /make\('div', 'mbody'\)/.test(js), 'milestone rows expand into task bodies (T-0367)')
   const milestonesBody = js.match(/function renderMilestones\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
-  assert.equal(/orderedMilestoneTasks|\.trow\.|mTaskRow|mtoggle|mbody/.test(milestonesBody), false, 'milestone rows contain only milestone summary facts')
+  assert.ok(/orderedMilestoneTasks|mTaskRow|mtoggle|mbody/.test(milestonesBody), 'milestone bodies order tasks by status then last-update time')
   assert.ok(milestonesBody.includes('detailLink(') && milestonesBody.includes('mfig'), 'each milestone still links to its detail and shows completion figures')
   assert.match(js, /'正在做': 'Doing now'/)
   assert.match(js, /'接下来': 'Up next'/)

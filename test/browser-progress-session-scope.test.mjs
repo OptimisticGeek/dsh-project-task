@@ -138,7 +138,7 @@ test('real browser: session links resolve the current executor, default to my cl
         ids: rows.map((row) => row.querySelector('.t-id')?.textContent || ''),
         text: rows.map((row) => row.innerText.replace(/\\s+/g, ' ').trim()),
         section: !!document.querySelector('.view-panel .sec-next'),
-        milestoneRows: document.querySelectorAll('.view-panel .mbody a.trow, .view-panel .sec-milestones a.trow, .view-panel .mtoggle').length,
+        milestoneRows: document.querySelectorAll('.view-panel .sec-milestones .mbody').length,
       };
     })()`)
 
@@ -162,7 +162,7 @@ test('real browser: session links resolve the current executor, default to my cl
     let queue = await readQueue()
     assert.equal(queue.section, true)
     assert.deepEqual(queue.ids, [ids.claimZero, ids.claimTwo], 'overview queue keeps remaining claimable tasks created in this session, in priority order')
-    assert.equal(queue.milestoneRows, 0, 'milestones never carry task rows')
+    assert.equal(queue.milestoneRows, 1, 'the active milestone expands with its filtered task body')
     assert.deepEqual(view.recent, [ids.aliceDoneMain], 'default recent completions contain only my work in this session')
     assert.match(view.counts, /1 进行中/)
     assert.match(view.counts, /2 待开始/)
@@ -171,8 +171,8 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.equal(view.panelText.includes('Bob'), false, 'other people\'s tasks are excluded by the default filters')
     assert.equal(view.nowText.every((row) => !row.includes('负责人')), true, 'own owner badge is hidden on Doing now cards')
     assert.equal(queue.text.every((row) => !row.includes('负责人')), true, 'unowned claimable rows have no author badge; my name does not appear')
-    assert.deepEqual(view.unit, [], 'overview never renders task rows inside milestones')
-    assert.equal(await page.evaluate("document.querySelectorAll('.view-panel .sec-milestones a.trow, .view-panel .mbody, .view-panel .mtoggle').length"), 0, 'no milestone task accordion exists under any filter')
+    assert.deepEqual(view.unit, [ids.aliceDoing, ids.claimTwo, ids.claimZero, ids.aliceDoneMain], 'the milestone body lists only the session-filtered tasks, by status then last-update desc')
+    assert.ok(await page.evaluate("document.querySelectorAll('.view-panel .sec-milestones a.trow, .view-panel .mbody, .view-panel .mtoggle').length") > 0, 'the expanded body exists under the default filters')
 
     // Coordination respects both default filters and names my group without exposing my real name.
     for (const key of ['coordination']) {
@@ -208,7 +208,7 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.match(queue.text.find((row) => row.includes(ids.claimOne)) || '', /负责人 Bob@bbbbbbbb/, 'an unstarted task assigned by default to Bob stays claimable and shows its default owner')
     assert.equal(view.nowText.every((row) => !row.includes('负责人')), true)
     assert.deepEqual(queue.ids, [ids.claimZero, ids.claimTwo, ids.claimOne], 'the handoff/ready queue contains my claimable tasks and Bob\'s default-owned claimable task, with no milestones mixed in')
-    assert.deepEqual(view.unit, [], 'personal filters still never turn milestones into task lists')
+    assert.deepEqual(view.unit, [ids.aliceOtherDoing, ids.aliceDoing, ids.claimTwo, ids.claimOne, ids.claimZero], 'the body lists my cross-session tasks, capped at five')
 
     // --- Uncheck executor-only: everyone's tasks return, my work stays first and my name stays hidden ---
     await clickCheckbox('#onlyExecutor', false)
@@ -233,7 +233,7 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.equal(view.bodyText.includes('Alice'), false)
     await clickView('overview')
     view = await snapshot()
-    assert.deepEqual(view.unit, [], 'team view keeps milestones summary-only')
+    assert.deepEqual(view.unit, [ids.bobDoing, ids.aliceOtherDoing, ids.aliceDoing, ids.claimTwo, ids.claimOne], 'the team view body leads with doing work across people, capped at five')
     assert.deepEqual(new Set(view.next), new Set([ids.claimZero, ids.claimOne, ids.claimTwo]), 'team view Up next holds every claimable task and no doing/completed work')
     assert.equal(view.recent.indexOf(ids.aliceDoneOther) < view.recent.indexOf(ids.bobDone), true, 'my completions precede Bob\'s in the recent list')
 

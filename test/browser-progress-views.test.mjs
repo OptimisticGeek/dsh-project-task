@@ -137,7 +137,8 @@ test('real browser: project progress exposes exactly two distinct perspectives �
     assert.ok(view.text.includes(progressText), 'overview shows the active task latest progress')
     assert.equal(view.nextSection, true, 'overview owns the ready-task queue now that milestones carry no tasks')
     assert.deepEqual(view.nextRows, [ids.readyP0, ids.designReady], 'ready tasks are listed by priority outside milestones')
-    assert.deepEqual(view.unitRows, [], 'overview renders no flat task rows under milestones')
+    assert.equal(view.unitRows.length, 5, 'the expanded blocked milestone lists its first five tasks (T-0367)')
+    assert.equal(view.unitRows[0], ids.active, 'doing work leads the expanded body')
     assert.deepEqual(view.doneIds, [ids.evidenceMissing, ids.implDone, ids.designDone, ids.baseDone], 'overview recent completions are newest-first')
     assert.deepEqual(view.versions, ['v-impl', 'v-design', 'v-base'], 'overview shows delivery version badges where recorded')
     const milestones = await page.evaluate(`(() => ({
@@ -148,7 +149,7 @@ test('real browser: project progress exposes exactly two distinct perspectives �
         fig: row.querySelector('.mfig')?.textContent,
         href: row.querySelector('.mname')?.getAttribute('href') || '',
         target: row.querySelector('.mname')?.getAttribute('target') || '',
-        toggle: Boolean(row.querySelector('.mtoggle')),
+        expanded: row.querySelector('.mtoggle')?.getAttribute('aria-expanded') === 'true',
       })),
       embedded: document.querySelectorAll('.view-panel .mbody, .view-panel .mtask-list, .view-panel .mtoggle, .view-panel .sec-milestones a.trow').length,
       sectionText: document.querySelector('.view-panel .sec-milestones')?.innerText.replace(/\\s+/g, ' ').trim() || '',
@@ -160,14 +161,14 @@ test('real browser: project progress exposes exactly two distinct perspectives �
     assert.match(milestones.rows[0].fig, /^3\/7 完成/)
     assert.equal(milestones.rows[0].target, '_blank')
     assert.ok(milestones.rows[0].href.includes('#' + activeMilestone.code), 'milestone title opens its own detail')
-    assert.equal(milestones.rows[0].toggle, false, 'milestone rows are not expandable task lists')
+    assert.equal(milestones.rows[0].expanded, true, 'the blocked milestone expands by default (T-0367)')
+    assert.equal(milestones.rows[1].expanded, false, 'the done milestone stays collapsed by default')
     assert.match(milestones.rows[1].cls, /mrow--done/)
     assert.equal(milestones.rows[1].state, '已完成')
     assert.match(milestones.rows[1].fig, /^1\/1 完成/)
-    assert.equal(milestones.embedded, 0, 'no toggle, task body, list More button or task anchor under milestones')
-    assert.equal(/\bT-\d{4}\b/.test(milestones.sectionText), false, 'milestone section never lists task ids')
-    for (const taskId of [ids.active, ids.blocked, ids.readyP0, ids.designReady, ids.implDone]) assert.equal(milestones.sectionText.includes(taskId), false)
-    for (const title of ['实现视角切换与差异化面板', '等待验收环境确认', '补充交互设计验收清单']) assert.equal(milestones.sectionText.includes(title), false, 'milestone area shows no task titles')
+    assert.ok(milestones.embedded > 0, 'the expanded body carries toggle, task list and task anchors')
+    assert.equal(/\bT-\d{4}\b/.test(milestones.sectionText), true, 'the expanded body lists task ids')
+    assert.ok(milestones.sectionText.includes(ids.active), 'the doing task appears in the expanded body')
     assert.equal(view.overflow, 0)
     await capture('view-overview.png')
 

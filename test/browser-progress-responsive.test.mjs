@@ -240,7 +240,12 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
           // Milestones are summary rows only: long names keep their full
           // tooltip, and no task row is rendered underneath.
           assert.ok(g.milestoneName.title.includes(longMilestone), `${where}: milestone tooltip keeps its full name`)
-          assert.equal(g.unitTitle, null, `${where}: overview never renders milestone task rows`)
+          // The milestone body is part of the overview again (T-0367): task
+          // titles keep full tooltips and stay single-line ellipsized.
+          assert.ok(g.unitTitle, `${where}: overview renders the expanded milestone body`)
+          assert.ok(g.unitTitle.title.length > 0, `${where}: body task title keeps its full tooltip`)
+          assert.equal(g.unitTitle.whiteSpace, 'nowrap')
+          assert.equal(g.unitTitle.textOverflow, 'ellipsis')
           assert.equal(g.blockText.title, blocked.reason, `${where}: blocked reason tooltip has the full projected reason`)
           assert.equal(g.blockText.whiteSpace, 'nowrap')
           assert.equal(g.blockText.textOverflow, 'ellipsis')

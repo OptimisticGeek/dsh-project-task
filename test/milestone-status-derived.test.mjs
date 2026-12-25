@@ -1,0 +1,63 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { startDetailServer } from '../lib/detail-server.js'
+import { findBrowser, launchBrowser } from '../test-support/browser.mjs'
+import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } from '../test-support/detail-helpers.mjs'
+
+// 里程碑展示状态由其下任务推导（T-0367 口径）：全部完成→已完成；有阻塞→阻塞；
+// 有进行中→进行中；其余（含部分完成且无进行中）→待开始；无任务→渲染前过滤。
+test('real browser: milestone status is derived from its tasks (partial without doing is not in-progress)', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+  const world = await makeWorld()
+  let started = null
+  let browser = null
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'milestone-status')
+    const run = (args, label) => {
+      const result = runCli(world, root, [...args, '--by', 'tester', '--json'])
+      assert.equal(result.status, 0, `${label || args.join(' ')}: ${result.stderr || result.stdout}`)
+      return JSON.parse(result.stdout)
+    }
+    const ms = run(['milestone', 'create', '--name', '推导验收'], 'milestone').milestone
+    const listed = run(['milestone', 'list'], 'list')
+    const stage = listed.stages.find((item) => item.milestoneCode === ms.code)
+    const t1 = run(['create', '--title', '任务一', '--stage', stage.code], 't1').task.id
+    const t2 = run(['create', '--title', '任务二', '--stage', stage.code], 't2').task.id
+
+    process.env.PTASK_DB_PATH = `${world.home}/.config/ptask/ptask.sqlite`
+    const registry = await readRegistry(world)
+    const [projectId] = Object.keys(registry.projects)
+    const port = await freePort()
+    started = await startDetailServer({ home: world.home, port })
+    browser = await launchBrowser({ width: 760, height: 900 })
+    const page = await browser.newPage()
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.waitFor(`document.querySelector('.mlist .mrow')`, { label: 'milestone rendered' })
+
+    const stateOf = () => page.evaluate(`document.querySelector('.mlist .mrow .mstate')?.textContent || ''`)
+
+    // 全未开始 → 待开始
+    await page.waitFor(`document.querySelector('.mlist .mrow .mstate')?.textContent === '待开始'`, { label: 'all-open is not started', timeout: 9000 })
+
+    // 部分完成（t1 完成、t2 未开始）且无进行中 → 仍为待开始，不再误判进行中
+    run(['start', t1], 'start t1')
+    run(['done', t1, '--version', 'v-test', '--evidence', 'ok'], 'done t1')
+    await page.waitFor(`document.querySelector('.mlist .mrow .mstate')?.textContent === '待开始'`, { label: 'partial without doing stays not started', timeout: 9000 })
+    assert.equal(await stateOf(), '待开始')
+
+    // 有进行中 → 进行中
+    run(['start', t2], 'start t2')
+    await page.waitFor(`document.querySelector('.mlist .mrow .mstate')?.textContent === '进行中'`, { label: 'doing is in-progress', timeout: 9000 })
+
+    // 全部完成 → 已完成
+    run(['done', t2, '--version', 'v-test', '--evidence', 'ok'], 'done t2')
+    await page.waitFor(`document.querySelector('.mlist .mrow .mstate')?.textContent === '已完成'`, { label: 'all-done is done', timeout: 9000 })
+    assert.equal(await stateOf(), '已完成')
+  } finally {
+    if (browser) await browser.close()
+    if (started) await started.close()
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})

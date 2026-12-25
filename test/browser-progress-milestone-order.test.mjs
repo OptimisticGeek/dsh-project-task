@@ -103,14 +103,15 @@ test('real browser: overview alone shows at most five milestone summary rows ord
     const frontier = await page.evaluate("document.querySelector('.mrow--frontier .mname')?.textContent.split(' ')[0]")
     assert.equal(frontier, codes['doing:new'], 'current marker follows the sorted order (newest doing milestone)')
     assert.equal(await page.evaluate("document.querySelector('.mrow .mstate')?.textContent"), '进行中')
-    assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones a.trow, .sec-milestones .mbody, .sec-milestones .mtoggle, .view-panel .mtask-list').length"), 0, 'milestone rows are summary-only')
-    assert.equal(await page.evaluate("/T-\\d{4}/.test(document.querySelector('.sec-milestones').innerText)"), false, 'no task id appears in the milestone section')
+    assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones .mbody').length"), 3, 'within the five visible rows the doing pair and the blocked one expand by default; open and done stay collapsed (T-0367)')
+    assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones .mtoggle').length"), 5, 'every visible milestone row carries a collapse toggle')
+    assert.equal(await page.evaluate("/T-\\d{4}/.test(document.querySelector('.sec-milestones').innerText)"), true, 'expanded bodies list their task ids')
     assert.equal(await page.evaluate("document.querySelector('.sec-next')?.innerText.includes('里程碑-open-new 的任务')"), true, 'the ready task is carried by the Up next queue, not by the milestone card')
 
     await expand('.view-panel .ms-more', '.mrow', 8, 'msList-overview')
     assert.deepEqual((await readList('.mrow .mname')).map((item) => item.code), expectedCodes, 'More milestones reveals all eight in the required order')
     assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-overview', type: 'button' })
-    assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones a.trow, .sec-milestones .mbody, .sec-milestones .mtoggle').length"), 0, 'expanding milestones still never reveals task lists')
+    assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones .mbody').length"), 4, 'revealing the remaining milestones expands the other doing/blocked bodies too')
 
     // A silent poll refresh while expanded must not fall back to five.
     const liveProgress = '里程碑展开后经过轮询刷新仍保留全部'
