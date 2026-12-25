@@ -100,6 +100,12 @@ test('git sync stores a branch-subject merge graph: merged into default, merged 
     assert.deepEqual(byName['feature/topic'].contains, [])
 
     assert.equal(byName['feature/unmerged'].state, 'unmerged')
+    assert.equal(byName['feature/unmerged'].lonely, true, 'a terminal branch not merged into main or any other branch is lonely')
+    assert.equal(byName['feature/integration'].lonely, true, 'an integration tip with older branches merged into it is still a lonely terminal when nothing contains it')
+    assert.equal(byName['feature/topic'].lonely, false, 'a branch already merged into another branch is not a lonely endpoint')
+    assert.equal(byName['feature/merged'].lonely, false)
+    assert.equal(byName['feature/local-only'].lonely, false)
+    assert.equal(byName.main.lonely, false)
     assert.deepEqual(targetNames('feature/unmerged'), [])
 
     assert.equal(byName['feature/remote-only'].state, 'unmerged')

@@ -48,6 +48,12 @@ test('progress projection exposes repository branches as subjects with merge des
 
     const byName = Object.fromEntries(graph.items.map((item) => [item.name, item]))
     assert.deepEqual(byName['feature/unmerged'].mergedInto, [])
+    assert.equal(byName['feature/unmerged'].lonely, true, 'terminal unmerged branches are marked lonely')
+    assert.equal(byName['feature/integration'].lonely, true, 'a terminal that contains older merged branches is still lonely')
+    assert.equal(byName['feature/topic'].lonely, false, 'branches merged into another branch are excluded')
+    assert.equal(byName['feature/local-only'].lonely, false)
+    assert.equal(byName['feature/merged'].lonely, false)
+    assert.equal(byName['feature/unverified'].lonely, false)
     assert.equal(byName['feature/unmerged'].scope, 'remote')
     assert.equal(byName['feature/unmerged'].tip, sha('f'))
     assert.deepEqual(byName['feature/integration'].contains, ['feature/topic'])
@@ -71,6 +77,7 @@ test('progress projection exposes repository branches as subjects with merge des
     assert.deepEqual(legacy.counts, { total: 1, merged: 0, merged_elsewhere: 0, local_only: 0, unmerged: 0, unknown: 1 })
     assert.equal(legacy.items[0].name, 'legacy/old')
     assert.equal(legacy.items[0].state, 'unknown')
+    assert.equal(legacy.items[0].lonely, false)
     assert.deepEqual(legacy.items[0].mergedInto, [])
     assert.equal(legacy.items[0].tip, sha('9'))
   } finally {

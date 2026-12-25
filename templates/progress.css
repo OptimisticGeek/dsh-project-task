@@ -249,6 +249,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-count b { font-weight: 750; font-variant-numeric: tabular-nums; }
 .bt-count__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .bt-count--unmerged { color: var(--red); background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 32%, transparent); }
+.bt-count--lonely { color: var(--red); background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 32%, transparent); }
 .bt-count--merged_elsewhere { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 .bt-count--local_only { color: var(--amber); background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 32%, transparent); }
 .bt-count--unknown { color: var(--muted); background: var(--surface); border-color: var(--line); }
@@ -264,6 +265,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 
 .bt-group { margin-top: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; }
 .bt-group--critical { border-color: color-mix(in srgb, var(--red) 54%, var(--line)); background: color-mix(in srgb, var(--red-soft) 45%, var(--surface)); box-shadow: inset 3px 0 0 var(--red); }
+.bt-group--lonely { border-color: color-mix(in srgb, var(--red) 54%, var(--line)); background: color-mix(in srgb, var(--red-soft) 45%, var(--surface)); box-shadow: inset 3px 0 0 var(--red); }
 .bt-group--attention { border-color: color-mix(in srgb, var(--accent) 48%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
 .bt-group--local { border-color: color-mix(in srgb, var(--amber) 46%, var(--line)); background: color-mix(in srgb, var(--amber-soft) 45%, var(--surface)); box-shadow: inset 3px 0 0 var(--amber); }
 .bt-group__summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; padding: 8px 11px; list-style: none; cursor: pointer; color: var(--text); font-size: var(--type-sm); line-height: 1.5; font-weight: 650; user-select: none; }
@@ -275,13 +277,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-group__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .bt-group--pending .bt-group__dot { background: var(--amber); }
 .bt-group--critical .bt-group__dot { background: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 20%, transparent); }
+.bt-group--lonely .bt-group__dot { background: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 20%, transparent); }
 .bt-group--attention .bt-group__dot { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
 .bt-group__title { min-width: 0; }
 .bt-group--critical .bt-group__title { color: var(--red); }
+.bt-group--lonely .bt-group__title { color: var(--red); }
 .bt-group--attention .bt-group__title { color: var(--accent); }
 .bt-group--local .bt-group__title { color: var(--amber); }
 .bt-group__count { display: inline-flex; min-width: 20px; justify-content: center; padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-soft); color: var(--muted); font-size: var(--type-xs); font-weight: 750; font-variant-numeric: tabular-nums; }
 .bt-group--critical .bt-group__count { background: var(--red-soft); color: var(--red); }
+.bt-group--lonely .bt-group__count { background: var(--red-soft); color: var(--red); }
 .bt-group--attention .bt-group__count { background: var(--accent-soft); color: var(--accent); }
 .bt-group--local .bt-group__count { background: var(--amber-soft); color: var(--amber); }
 .bt-group__hint { margin-left: auto; color: var(--red); font-size: var(--type-xs); font-weight: 650; }
@@ -300,6 +305,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-item:nth-child(odd) { grid-column: 1; }
 .bt-item:nth-child(even) { grid-column: 2; margin-top: 16px; }
 .bt-item--unmerged { --bt: var(--red); }
+.bt-item--lonely { --bt: var(--red); }
 .bt-item--merged_elsewhere { --bt: var(--accent); }
 .bt-item--local_only { --bt: var(--amber); }
 .bt-item--unknown { --bt: var(--muted); }
@@ -308,6 +314,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-item:nth-child(odd) .bt-marker { right: -22px; }
 .bt-item:nth-child(even) .bt-marker { left: -22px; }
 .bt-item--unmerged .bt-marker { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+.bt-item--lonely .bt-marker { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
 .bt-item--merged_elsewhere .bt-marker { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .bt-item--local_only .bt-marker { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
 .bt-item--unknown .bt-marker { background: var(--muted); opacity: .72; }
@@ -317,6 +324,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-item:nth-child(odd) .bt-card::after { right: -10px; }
 .bt-item:nth-child(even) .bt-card::after { left: -10px; }
 .bt-item--unmerged .bt-card { border-color: color-mix(in srgb, var(--red) 42%, var(--line)); border-left-color: var(--red); background: var(--red-soft); }
+.bt-item--lonely .bt-card { border-color: color-mix(in srgb, var(--red) 42%, var(--line)); border-left-color: var(--red); background: var(--red-soft); }
 .bt-item--merged_elsewhere .bt-card { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); border-left-color: var(--accent); background: var(--accent-soft); }
 .bt-item--local_only .bt-card { border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); border-left-color: var(--amber); background: var(--amber-soft); }
 .bt-item--unknown .bt-card { background: var(--surface-soft); }
@@ -325,6 +333,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-badge { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border: 1px solid transparent; border-radius: var(--radius-pill); font-size: var(--type-xs); line-height: 1.5; font-weight: 700; white-space: nowrap; }
 .bt-badge__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .bt-badge--unmerged { color: var(--red); background: color-mix(in srgb, var(--red-soft) 72%, var(--surface)); border-color: color-mix(in srgb, var(--red) 36%, transparent); }
+.bt-badge--lonely { color: var(--red); background: color-mix(in srgb, var(--red-soft) 72%, var(--surface)); border-color: color-mix(in srgb, var(--red) 36%, transparent); }
 .bt-badge--merged_elsewhere { color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
 .bt-badge--local_only { color: var(--amber); background: color-mix(in srgb, var(--amber-soft) 72%, var(--surface)); border-color: color-mix(in srgb, var(--amber) 36%, transparent); }
 .bt-badge--unknown { color: var(--muted); background: var(--surface-soft); border-color: var(--line); }

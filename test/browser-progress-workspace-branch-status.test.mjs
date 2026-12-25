@@ -101,6 +101,7 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
             open: group.open,
             summary: group.querySelector(':scope > summary')?.innerText.replace(/\\s+/g, ' ').trim() || '',
             cls: group.className,
+            lineClass: group.querySelector('.bt-line')?.className || '',
             visible: [...group.querySelectorAll('.bt-item')].filter(visible).map((item) => item.dataset.btBranch),
             all: [...group.querySelectorAll('.bt-item')].map((item) => item.dataset.btBranch),
           })),
@@ -124,7 +125,7 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
     assert.equal(view.sections[view.sections.length - 2], '近期完成', 'branch status sits directly below recent completions')
     assert.equal(view.sections[view.sections.length - 1], '分支状态')
     assert.equal(view.branchIndex, view.childClasses.length - 1, 'branch status is the last overview section')
-    assert.deepEqual(view.counts, ['未合并 2', '已合并进其他分支 1', '已合并进主分支 1'], 'top chips aggregate every nested repository')
+    assert.deepEqual(view.counts, ['孤独分支 2'], 'top chips aggregate only lonely branches across every nested repository')
     assert.deepEqual(view.panels.map((panel) => panel.repo), ['api', 'web'], 'one panel per directly nested primary repository, sorted by folder name')
     assert.deepEqual(view.panels.map((panel) => panel.heading), ['api', 'web'])
     assert.match(view.panels[0].meta, /^main 共 2 个分支 检测于 \d{4}-\d{2}-\d{2}/)
@@ -133,35 +134,34 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
 
     const api = view.panels[0]
     assert.equal(api.text.includes('feature/web-'), false, 'api panel never mixes in web branches')
-    assert.deepEqual(api.groups.map((group) => group.key), ['pending', 'merged'])
-    assert.deepEqual(api.groups.map((group) => group.open), [true, false], 'each repository starts with its pending group open and merged folded')
+    assert.equal(api.text.includes('feature/api-merged'), false, 'a branch already merged into main is not shown')
+    assert.deepEqual(api.groups.map((group) => group.key), ['lonely'], 'only the lonely group is rendered')
+    assert.deepEqual(api.groups.map((group) => group.open), [true])
     assert.equal(api.groups[0].repo, 'api')
     assert.deepEqual(api.groups[0].visible, ['feature/api-open'])
-    assert.match(api.groups[0].cls, /bt-group--critical/)
+    assert.match(api.groups[0].cls, /bt-group--lonely/)
+    assert.match(api.groups[0].lineClass, /bt-line--single/, 'a repository with one lonely branch keeps the full-width single card')
     assert.deepEqual(api.items.map((item) => [item.name, item.state, item.badge]), [
-      ['feature/api-open', 'unmerged', '未合并'],
-      ['feature/api-merged', 'merged', '已合并进主分支'],
+      ['feature/api-open', 'lonely', '孤独分支'],
     ])
-    assert.ok(api.items[0].facts.includes('合并去向 未合并进任何分支'))
-    assert.ok(api.items[1].facts.includes('合并去向 main'))
+    assert.ok(api.items[0].facts.includes('合并去向 无后续合并，未进入主分支'))
 
     const web = view.panels[1]
     assert.equal(web.text.includes('feature/api-'), false, 'web panel never mixes in api branches')
-    assert.deepEqual(web.groups.map((group) => group.key), ['pending'], 'web has no branch merged into main, so no merged group is rendered')
-    assert.equal(web.items.some((item) => item.badge === '已合并进主分支'), false)
-    assert.deepEqual(web.groups[0].visible, ['feature/web-integration', 'feature/web-topic'], 'unmerged web branches first, then the branch merged only into another branch')
+    assert.deepEqual(web.groups.map((group) => group.key), ['lonely'], 'web also renders only its lonely terminal')
+    assert.deepEqual(web.groups[0].visible, ['feature/web-integration'], 'topic is already merged into integration, so only the terminal integration is lonely')
     const webByName = Object.fromEntries(web.items.map((item) => [item.name, item]))
-    assert.equal(webByName['feature/web-integration'].badge, '未合并')
+    assert.equal(web.items.length, 1)
+    assert.equal(webByName['feature/web-integration'].badge, '孤独分支')
     assert.ok(webByName['feature/web-integration'].facts.includes('已并入的分支 feature/web-topic'))
-    assert.equal(webByName['feature/web-topic'].badge, '已合并进其他分支')
-    assert.ok(webByName['feature/web-topic'].facts.includes('合并去向 feature/web-integration'))
+    assert.equal(webByName['feature/web-topic'], undefined, 'a branch merged into another branch never gets its own card')
     assert.equal(view.overflow, 0)
 
     // Collapse api's pending group, then add an unmerged branch to api and
     // rescan. Polling must redraw with the new branch while preserving the
     // user's collapsed choice for that repository only.
-    await page.click('#viewPanel .bt-repo-panel[data-bt-repo="api"] .bt-group--pending > summary')
-    await page.waitFor("document.querySelector('#viewPanel .bt-repo-panel[data-bt-repo=\"api\"] .bt-group--pending')?.open === false", { label: 'api pending group folds' })
+    await page.click('#viewPanel .bt-repo-panel[data-bt-repo="api"] .bt-group--lonely > summary')
+    await page.waitFor("document.querySelector('#viewPanel .bt-repo-panel[data-bt-repo=\"api\"] .bt-group--lonely')?.open === false", { label: 'api lonely group folds' })
     await page.evaluate("window.__oldWorkspaceBranchSec = document.querySelector('#viewPanel .bt-sec')")
     git(apiDir, ['checkout', '--quiet', '-b', 'feature/api-hotfix'])
     commit(apiDir, 'api hotfix work')
@@ -171,14 +171,15 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
     await page.waitFor("window.__oldWorkspaceBranchSec && window.__oldWorkspaceBranchSec !== document.querySelector('#viewPanel .bt-sec')", { label: 'polling redraws after nested repo rescan', timeout: 20000 })
     view = await inspect()
     const apiAfter = view.panels.find((panel) => panel.repo === 'api')
-    assert.deepEqual(apiAfter.groups[0].all, ['feature/api-hotfix', 'feature/api-open'], 'new unmerged branch appears first in api pending group')
+    assert.deepEqual(apiAfter.groups[0].all, ['feature/api-hotfix', 'feature/api-open'], 'new lonely branch appears first in api lonely group')
     assert.equal(apiAfter.groups[0].open, false, 'user-collapsed api group stays folded across polling redraw')
     assert.equal(apiAfter.groups[0].visible.length, 0)
     assert.match(apiAfter.meta, /^main 共 3 个分支/)
-    assert.deepEqual(view.counts, ['未合并 3', '已合并进其他分支 1', '已合并进主分支 1'], 'aggregate counts update with the new nested branch')
+    assert.equal(apiAfter.groups[0].lineClass.includes('bt-line--single'), false, 'a second lonely branch switches api to the alternating two-column timeline')
+    assert.deepEqual(view.counts, ['孤独分支 3'], 'aggregate lonely count updates with the new nested branch')
     const webAfter = view.panels.find((panel) => panel.repo === 'web')
     assert.equal(webAfter.groups[0].open, true, 'other repository groups keep their own open state')
-    assert.deepEqual(webAfter.groups[0].visible, ['feature/web-integration', 'feature/web-topic'])
+    assert.deepEqual(webAfter.groups[0].visible, ['feature/web-integration'])
 
     // Coordination never repeats the workspace branch panels.
     await page.click('#viewTab-coordination')

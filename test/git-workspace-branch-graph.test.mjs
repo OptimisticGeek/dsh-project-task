@@ -110,6 +110,9 @@ test('non-git workspace root scans nested repositories independently, projects p
     assert.equal(apiByName['feature/api-merged'].state, 'merged')
     assert.deepEqual(apiByName['feature/api-merged'].mergedInto, [{ name: 'main', kind: 'default' }])
     assert.equal(apiByName['feature/api-open'].state, 'unmerged')
+    assert.equal(apiByName['feature/api-open'].lonely, true)
+    assert.equal(apiByName['feature/api-merged'].lonely, false)
+    assert.equal(apiByName.main.lonely, false)
     assert.equal(apiByName['feature/worker-merged'], undefined, 'one nested repository never leaks branches into another')
     assert.equal(apiByName['feature/worker-side'], undefined)
     assert.equal(workerByName['feature/worker-merged'].state, 'merged')
@@ -119,6 +122,10 @@ test('non-git workspace root scans nested repositories independently, projects p
     assert.equal(workerByName['feature/integration'].state, 'unmerged')
     assert.deepEqual(workerByName['feature/integration'].contains, ['feature/topic'])
     assert.equal(workerByName['feature/worker-side'].state, 'unmerged', 'linked worktree branch is parsed from refs/heads')
+    assert.equal(workerByName['feature/worker-side'].lonely, true)
+    assert.equal(workerByName['feature/integration'].lonely, true, 'integration contains topic but is still an unmerged terminal endpoint')
+    assert.equal(workerByName['feature/topic'].lonely, false)
+    assert.equal(workerByName['feature/worker-merged'].lonely, false)
 
     // Read-only progress projection groups branches by nested repository.
     const view = await buildProgressView(root, CONFIG, { projectId: 'prj_workspace_graph', reclaim: { enabled: false } })
