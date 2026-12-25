@@ -30,7 +30,7 @@ ptask doctor
 - 安装与重新同步由 `ptask skill` CLI 执行，只创建指向插件对应技能源码目录的软链接：`project-task-board` 指向 `skill/project-task-board/`，`boss-communication` 指向 `skill/boss-communication/`。Windows 使用目录 junction（无需管理员权限的软重解析点），其他系统使用目录符号链接。不提供硬链接、复制副本或 `--copy`；每个目标入口、每个技能逐个处理，单个失败不阻断其余项。
 - `linked` 是正确状态，直接跟随对应技能的源稿；`copy`／`drift` 只可能来自该技能旧版遗留副本，下次 `ptask skill install` 会按技能自动替换成软链接；`missing` 未安装；`foreign` 是同名但非该技能所管内容（包括另一技能的旧副本），需明确确认后 `--force` 重建。任务页只读，不提供技能安装入口；安装和移除都通过 `ptask skill` CLI。
 - `skill remove` 只移除解析到本插件对应技能源目录的 `linked` 链接，不删除 `copy`／`drift`／`foreign`、陌生同名目录、其他技能或项目任务数据。可用 `--skills boss-communication` 只移除一个技能而不影响同入口的 `project-task-board`。
-- 仓库通用技能版本为 `project-task-board` `4.1.0-rc.9`、`boss-communication` `0.1.0`；后者独立于 ptask，可单独加载。软链接共享同一份源稿，但已运行工具可能缓存旧技能内容，仍需开启新会话或刷新技能列表。
+- 仓库通用技能版本为 `project-task-board` `4.2.0`、`boss-communication` `0.1.0`；后者独立于 ptask，可单独加载。软链接共享同一份源稿，但已运行工具可能缓存旧技能内容，仍需开启新会话或刷新技能列表。
 
 ## 外部工具启动自检
 
