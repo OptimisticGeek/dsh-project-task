@@ -73,12 +73,30 @@ function parse(result, label) {
 }
 
 async function cleanup(sb) {
+  // Stop the resident worker first: on Windows its process CWD can keep a
+  // project directory locked for a moment after the stop request, and a
+  // one-shot 60ms+1.7s window raced EBUSY under full-suite load. Poll until
+  // the worker reports stopped, then retry the removal with periodic re-stop.
   try { run(sb, ['daemon', 'stop', '--json'], { timeout: 6000 }) } catch { /* best effort */ }
-  await sleep(60)
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    try { await rm(sb.base, { recursive: true, force: true }); return } catch (error) {
-      if (attempt === 19) throw error
-      await sleep(80)
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      const status = parse(run(sb, ['daemon', 'status', '--json'], { timeout: 6000 }), 'cleanup status')
+      if (!status.running) break
+    } catch {
+      break
+    }
+    await sleep(250)
+  }
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      await rm(sb.base, { recursive: true, force: true })
+      return
+    } catch (error) {
+      if (attempt === 39) throw error
+      if (attempt % 8 === 7) {
+        try { run(sb, ['daemon', 'stop', '--json'], { timeout: 6000 }) } catch { /* best effort */ }
+      }
+      await sleep(250)
     }
   }
 }
