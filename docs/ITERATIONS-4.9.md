@@ -263,3 +263,16 @@
 - **是否新建分支**：**否** —— 小型一致性/可观测性改进，按「提升不明显不新建分支」原则留在 `20261226-R3-inbox-task-linkage`。
 - **验证**：`node --test` 287/287 exit 0；doc-contract/cli-command-contract 6/6；生产 daemon restart（PID 92580）后 `next`/`inbox` 冒烟通过（本项目无 open 任务，next 为安全 no-op 且执行了新代码路径，无 inbox 时正确不显示 advisory）。
 - **下一步计划（R7 候选）**：①task.mjs 死代码清理（无引用的重复 nextCommand/continueCommand，低风险）；②指令→任务解析口径（需先定边界，避免误建）；③SuperAgent 条件化（待用户 DSH 方向，规则 7）。
+
+### R7 · next/continue 代码路径清理与一致性 · 2026-12-26
+
+- **本轮要改进的问题**：R6 扫描发现 task.mjs 里有一份无人引用的重复 `nextCommand`/`continueCommand`（main.mjs 只从 commands.mjs 导入），且两份**已经分歧**（commands.mjs 版带 `reason` 字段、task.mjs 版给 getTask 传 `{cwd}`）——分歧的死代码是「改错一份」的隐患。另查出一处真实一致性缺陷：commands.mjs 活跃 `nextCommand` 是**唯一**给 `getTask` 不传 `{cwd}` 的调用方，而 getTask 用 `options.cwd` 解析 git 作者（service.js:219）与关联提交目录（service.js:243）——agent 在子目录/worktree 运行 `next` 时，领取任务的关联提交/作者会从错误目录（回退 root）解析。其余 getTask 调用方（show/dep 等）都传 `{cwd}`，连那份死副本都传了。
+- **方案对比**：①删除死副本 + 活跃 nextCommand 的 getTask 补 `{cwd: ctx.cwd}`——采用，同属 next/continue 路径的低风险清理；②只删死代码不修 cwd——否决，漏掉真实一致性缺陷；③只修 cwd 不删死代码——否决，留下分歧隐患。
+- **改动内容**：lib/cli/task.mjs 删除无引用重复 `nextCommand`/`continueCommand`（原 763–802 行；全仓搜索确认无引用，switch default 对 `task next` 本就抛 INVALID，行为不变；其导入在活代码中均仍使用，无孤儿）；lib/cli/commands.mjs `nextCommand` 的 getTask 调用补 `{cwd: ctx.cwd}`（对齐其余全部调用方）。
+- **改动前后对比**：
+  - 死代码：task.mjs 带一份已分歧的重复 nextCommand → 删除，next 路径单一事实源（commands.mjs），消除「改错一份」风险。
+  - cwd 一致性：next 是唯一不给 getTask 传 cwd 的调用方（子目录/worktree 下关联提交/作者回退 root）→ 补 `{cwd}`，与 show/dep 一致。
+  - 行为：`ptask task next` 仍抛 INVALID（default 分支）、`ptask next` 语义不变；测试维持 **287**（本轮为清理与一致性修复，无新增用例——既有用例覆盖 next 输出与 task 路由）。
+- **是否新建分支**：**否** —— 内部清理与一致性修复（无新用户可见行为），按「提升不明显不新建分支」原则留在 `20261226-R3-inbox-task-linkage`。
+- **验证**：`node --test` 287/287 exit 0（首次全量有 1 个 daemon 冷启动竞态用例 flaky 失败，单独复跑 7/7、全量复跑通过——并行负载下的时序敏感竞态，与本轮无关，本轮改动不涉及 daemon）；`node --check` 两文件通过；`task next` 仍报 INVALID；daemon restart（PID 43332）后生产同步。
+- **下一步计划（R8 候选）**：①daemon 冷启动竞态测试 flaky 若复现则加同步/重试；②指令→任务解析口径（需先定边界，避免误建）；③SuperAgent 条件化（待用户 DSH 方向，规则 7）。
