@@ -129,6 +129,9 @@ ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
 
 - 仅当前持有者可完成；同一人的另一会话持有 → `SESSION_HELD`(11)：先 `takeover` 接管再完成（`--force` 兜底）；`--evidence` 缺省时用 `git log --grep=<id>` 的前 3 条提交摘要（无 git 则为空）。
 - 版本解析顺序：显式 `--version` → `version.gitDir` → 会话 cwd → 项目根；优先直接读 `.git`（不依赖子进程），取不到才尝试 `git`。
+- 证据门禁：`--evidence` 与自动证据（git 提交摘要）均为空 → `INVALID` 拒绝完成；确无证据可写时用 `--allow-empty-evidence` 显式放行（done JSON 的 `doneEvidence` 不再静默为 null）。
+- 发布/部署门禁：标题含「发布/部署/release/deploy」的任务（标题启发式）必须显式 `--version <release tag>`（如 `v1.2.3`）；git hash 形态的值会被拒绝，拒绝消息附规则说明。
+- `versionSource`（manual/git/none）随 done JSON 输出；版本来自自动 git hash 时附警告，提示发布节点改用显式版本。
 - `version.require=true`（默认）且两处都取不到版本 → 拒绝完成（`INVALID`，提示显式传版本）。
 - 若 `context.progress` 为空，自动写入 `完成于 <ISO>：<证据>`。
 - 完成后计算 `unlocked`：所有以本任务为 `hard` 依赖、且自身其余硬依赖都已完成的 `open` 任务；同时追加一条 `dependency_resolved` 历史。

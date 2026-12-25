@@ -48,7 +48,8 @@ test('completing a done task stamps the git short hash', { skip: !HAS_GIT }, asy
     const hash = initRepo(root)
     await act(root, CONFIG, { action: 'create', title: '带版本完成' }, 'Tester')
     await act(root, CONFIG, { action: 'claim', id: 'T-0001' }, 'Tester')
-    const done = await act(root, CONFIG, { action: 'done', id: 'T-0001' }, 'Tester')
+    // done 现在要求交付证据（T-0315）：版本断言不变，显式给证据。
+    const done = await act(root, CONFIG, { action: 'done', id: 'T-0001', evidence: '版本戳验证通过' }, 'Tester')
     assert.equal(done.version, hash)
     assert.match(done.message, new RegExp(`版本 ${hash}`))
     const task = done.board.tasks.find((candidate) => candidate.id === 'T-0001')
@@ -84,7 +85,7 @@ test('require=true refuses completion without a resolvable version', async () =>
     await act(root, CONFIG, { action: 'create', title: '无仓库' }, 'Tester')
     await act(root, CONFIG, { action: 'claim', id: 'T-0001' }, 'Tester')
     await assert.rejects(act(root, CONFIG, { action: 'done', id: 'T-0001' }, 'Tester'), /git 短 hash/)
-    const manual = await act(root, CONFIG, { action: 'done', id: 'T-0001', version: 'manual-1' }, 'Tester')
+    const manual = await act(root, CONFIG, { action: 'done', id: 'T-0001', version: 'manual-1', evidence: '手工版本验证通过' }, 'Tester')
     assert.equal(manual.version, 'manual-1')
   })
 })

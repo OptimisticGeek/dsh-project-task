@@ -29,7 +29,7 @@ ptask <命令> [子命令] [参数] [--root DIR] [--by ACTOR] [--config FILE] [-
 | `ptask create --title "..." [--parent id] [--priority P0..P5] [--notes "..."] [--stage S] [--holder X\|--claim] [--blocked-by id]` | 默认归属当前用户/当前会话为负责人，仍是未开始并进入就绪队列。默认归属不是锁：未开始时其他人或其他会话可直接认领并转移归属，无需释放、接管或 `--force`；进行中/阻塞后才有占用保护。ID 自动分配、不复用 |
 | `ptask start <id> [--full]` | 就绪检查 → 认领 → 返回开工简报；本人已持有且 `doing` 且同会话时幂等；被同一人的另一会话占用 → `SESSION_HELD`(11) 提醒（含占用方与活动证据，不静默抢占）；不就绪返回 `NOT_READY`(10) |
 | `ptask takeover <id> [--full] [--force]` | 接管同一人另一会话占用的任务：先 `session <短码>` 确认对方已结束；无需 --force；占用方活动新鲜（默认 5 分钟）时拒绝，--force 兜底并记入历史；不跨负责人、不绕依赖/前置 |
-| `ptask done <id> --evidence "..." [--version v] [--force] [--backfill]` | 默认仅当前持有者可完成（另一会话持有 → `SESSION_HELD`，先 takeover）；证据缺省时尝试 git 提交摘要，版本缺省时尝试 git 短 hash。`--backfill` 只用于轻量补记且必须显式给版本 |
+| `ptask done <id> --evidence "..." [--version v] [--allow-empty-evidence] [--force] [--backfill]` | 默认仅当前持有者可完成（另一会话持有 → `SESSION_HELD`，先 takeover）；证据缺省时尝试 git 提交摘要，版本缺省时尝试 git 短 hash（JSON 带 `versionSource`，自动 hash 附 ⚠ 提示）。显式与自动证据均为空 → `INVALID` 拒绝，仅 `--allow-empty-evidence` 显式放行；标题含「发布/部署/release/deploy」的任务须显式 release tag（如 `v1.2.3`）作 `--version`，不接受 git hash。`--backfill` 只用于轻量补记且必须显式给版本 |
 | `ptask block <id> --reason "..."` | `open\|doing → blocked`，原因必填并进入未关闭事项 |
 | `ptask unblock <id>` | 有持有者回 `doing`，否则回 `open` |
 | `ptask release <id> [--note "..."] [--force]` | `doing\|blocked → open`，保留「中断于…」的进度，说明写入未关闭事项，下一位 `start` 可见；另一会话持有 → `SESSION_HELD`：对方已结束就 takeover，仅放回池才 release --force |
