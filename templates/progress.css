@@ -153,6 +153,14 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
 .block-waiting { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--accent); }
 .block-review { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
 .block-review--overdue { color: var(--red); font-weight: 650; }
+/* R1: boss instruction channel status (compact, read-only). */
+.sec-inbox { border-left: 3px solid var(--accent); }
+.inbox-line { font-size: var(--type-sm); color: var(--text); padding: 2px 0; }
+.inbox-warn { font-size: var(--type-xs); color: var(--amber); padding: 2px 0; }
+.inbox-items { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.inbox-item { font-size: var(--type-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-item--unread { color: var(--text); font-weight: 600; }
+.inbox-item--done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
 .block-more { margin-top: 6px; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: none; color: var(--muted); font: inherit; font-size: var(--type-xs); font-weight: 600; padding: 4px 10px; cursor: pointer; }
 .block-more:hover, .block-more:focus-visible { color: var(--text); border-color: var(--accent); }
 .tlrow { display: flex; gap: var(--space-2); align-items: baseline; padding: 4px 0; }

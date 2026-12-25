@@ -188,6 +188,10 @@
     '客户': 'Client', '老板/决策': 'Boss / decision', '技术/依赖': 'Tech / dependency', '其他': 'Other',
     '等待：{who}': 'Waiting: {who}', '复核 {date}': 'Review {date}', '复核 {date} · 已逾期': 'Review {date} · overdue',
     '负责人 {who}': 'Owner {who}',
+    // R1 (continuous loop): boss instruction channel status on the progress page.
+    '老板指令': 'Boss instructions',
+    '共 {n} 条 · 未读 {unread} · 已读 {acked} · 完成 {done}': '{n} total · {unread} unread · {acked} read · {done} done',
+    '⚠ 未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。': '⚠ Unread instructions get top priority at the agent checkpoints; state updates via ptask inbox.',
   }
   function t(zh, subs) {
     var out = LANG === 'en' && STR[zh] ? STR[zh] : zh
@@ -444,7 +448,7 @@
       if (byTime !== 0) return byTime
       return String(a.id).localeCompare(String(b.id))
     })
-    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph }
+    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph, bossInbox: d.bossInbox || null }
   }
   function msState(m) {
     var s = m.effectiveStatus || m.status
@@ -1650,6 +1654,10 @@
   function renderOverview(c) {
     var frag = document.createDocumentFragment()
     frag.append(renderConcl(c))
+    // R1: the boss's own instruction channel status goes right below the
+    // conclusion line — it is the boss's input channel, not task work.
+    var inbox = renderBossInbox(c)
+    if (inbox) frag.append(inbox)
     var doing = renderDoing(c)
     if (doing) frag.append(doing)
     var blockers = renderBlockers(c)
@@ -1663,6 +1671,31 @@
     var branches = renderBranchPanel(c)
     if (branches) frag.append(branches)
     return frag
+  }
+
+  // R1 (continuous loop): compact read-only status of BOSS-INBOX.md — counts
+  // plus the newest few instructions with their response state. Renders only
+  // when the project actually has instructions, so the page stays clean.
+  function renderBossInbox(c) {
+    var inbox = c.bossInbox
+    if (!inbox || !inbox.exists || !inbox.total) return null
+    var sec = make('section', 'sec sec-inbox')
+    sec.append(make('h2', 'sec-title', t('老板指令')))
+    sec.append(make('div', 'inbox-line', t('共 {n} 条 · 未读 {unread} · 已读 {acked} · 完成 {done}', { n: inbox.total, unread: inbox.unread, acked: inbox.acked, done: inbox.done })))
+    if (inbox.unread) {
+      sec.append(make('div', 'inbox-warn', t('⚠ 未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。')))
+    }
+    if (inbox.items && inbox.items.length) {
+      var list = make('ul', 'inbox-items')
+      inbox.items.forEach(function (item) {
+        var li = make('li', 'inbox-item' + (item.status === 'done' ? ' inbox-item--done' : '') + (item.status === 'unread' ? ' inbox-item--unread' : ''))
+        var mark = item.status === 'unread' ? '⚠' : item.status === 'acked' ? '·' : '✓'
+        li.textContent = mark + ' ' + item.text
+        list.append(li)
+      })
+      sec.append(list)
+    }
+    return sec
   }
   function selectView(key, focus) {
     if (!VIEWS.some(function (item) { return item.key === key })) return
