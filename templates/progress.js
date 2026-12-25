@@ -140,10 +140,10 @@
     '当前用户名下暂无任务；将「仅看我的」重新勾选即可恢复。': 'No tasks under the current user. Re-check "My work only" to restore it.',
     '已合并进主分支': 'Merged into main', '已合并进其他分支': 'Merged into another branch', '仅本地已合并': 'Local merge only', '未合并': 'Unmerged', '待核验': 'Needs verification',
     '分支': 'Branches', '分支状态': 'Branch status', '分支合并状态': 'Branch merge status', '以分支为主体，未合并分支优先显示；点击分组可折叠': 'Branches are the subjects; unmerged branches come first, click a group to collapse or expand',
-    '孤立分支': 'Orphan branch', '默认分支': 'Default branch', '合并去向的目标主干': 'Target trunk for merges',
+    '独立分支': 'Independent branch', '默认分支': 'Default branch', '合并去向的目标主干': 'Target trunk for merges',
     '正常分支': 'Normal branches',
     '更多正常分支（余 {n} 条）': 'More normal branches ({n} left)', '收起正常分支': 'Show fewer normal branches',
-    '未进入主分支，且无后续合并': 'Not in main and no follow-up merge',
+    '尚未合并进主分支，独立于主干': 'Not yet merged into main; independent from the trunk',
     '仅默认分支，无其他分支': 'Default branch only; no other branches',
     '当前只有默认分支 {branch}，暂无其他分支。': 'Only the default branch {branch} exists; there are no other branches yet.',
     '推送状态': 'Push status',
@@ -159,7 +159,7 @@
     '未推送任务': 'Unpushed tasks', '未推送提交记录': 'Unpushed commits',
     '未推送提交均无关联任务': 'No task is linked to the unpushed commits',
     '无（{n} 个未推送提交均已关联任务）': 'None ({n} unpushed commit(s) all linked to tasks)',
-    '无后续合并，未进入主分支': 'No further merge; not in main', '暂无孤立分支': 'No orphan branches',
+    '无后续合并，未进入主分支': 'No further merge; not in main', '暂无独立分支': 'No independent branches',
     '内容状态': 'Content', '内容已在 {target}（补丁等价）': 'Content already in {target} (patch-equivalent)',
     '工作区': 'Working tree', '{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）': '{n} uncommitted change(s) (tracked {tracked}, untracked {untracked})',
     '分支内任务': 'Tasks on branch', '暂无已确认任务': 'No confirmed task yet', '归属待核对': 'Ownership to verify',
@@ -1327,8 +1327,8 @@
     var summary = make('summary', 'bt-group__summary')
     summary.append(make('span', 'bt-group__chevron'), make('span', 'bt-group__dot'))
     summary.append(
-      make('span', 'bt-group__title', t(normal ? '正常分支' : '孤立分支')),
-      make('span', 'bt-group__sub', t(normal ? '已合并进主分支' : '未进入主分支，且无后续合并')),
+      make('span', 'bt-group__title', t(normal ? '正常分支' : '独立分支')),
+      make('span', 'bt-group__sub', t(normal ? '已合并进主分支' : '尚未合并进主分支，独立于主干')),
       make('span', 'bt-group__count', String(total))
     )
     details.append(summary)
@@ -1365,7 +1365,7 @@
     var count = Number(lonelyCount) || 0
     if (count > 0) {
       var chip = make('span', 'bt-count bt-count--lonely')
-      chip.append(make('span', 'bt-count__dot'), make('span', '', t('孤立分支')), make('b', '', String(count)))
+      chip.append(make('span', 'bt-count__dot'), make('span', '', t('独立分支')), make('b', '', String(count)))
       summary.append(chip)
     }
     return summary
@@ -1414,7 +1414,7 @@
       } else if (totalBranches > 0) {
         // Only the default branch exists (totalBranches === 0): the default
         // card above and the meta line already say so, so no extra empty box.
-        fragment.append(make('div', 'bt-empty', t('暂无孤立分支')))
+        fragment.append(make('div', 'bt-empty', t('暂无独立分支')))
       }
     }
     if (lonely.length) fragment.append(renderBranchGroup(lonely, repoKey, 'lonely'))
