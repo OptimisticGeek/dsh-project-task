@@ -107,7 +107,7 @@ ptask start T-0007
 | `openLoops` | 未关闭事项 |
 | `preconditions` | 全部前置及满足情况 |
 | `blocking` | 被依赖任务 |
-| `nextStep` | 下一步建议（未满足前置 → 未关闭事项 → 目标 → 上游证据 → 补 goal） |
+| `nextStep` | 下一步建议（未满足前置 → 未关闭事项 → 目标 → 已有进度 → 上游证据 → 任务描述/标题；goal 缺失不再死路，提示可用 note goal 补充） |
 
 - 已在本人名下且 `doing` 且**同会话**：**幂等**，只回简报，不重复认领、不报错。被同一人的另一会话占用 → `SESSION_HELD`(11)（不走幂等）：消息含占用方短码 + 活动证据 + `ptask session`/`ptask takeover` 指引；确认对方已结束后用 `takeover` 接管。
 - 不就绪：`NOT_READY`（10），消息列出「依赖 X 未完成 / 前置 pc-xxxx 未满足」；若任务被他人持有、非 `open` 或阶段/里程碑已归档，也返回 `NOT_READY`（可能没有具体原因，先 `task get` 看 holder）。
@@ -148,6 +148,7 @@ ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
 - `context.decisions` 上限 `context.maxDecisions`（默认 50）；`openLoops` 上限 `context.maxOpenLoops`（默认 20）。
 - 超限时最旧条目被替换为一条 `{by:"system", folded:true, text:"[已折叠 N 条更早决策/未关闭事项，见时间轴]"}`，只保留 1 条摘要 + 最新 `max-1` 条。
 - 被折叠的原文仍保留在 SQLite `history` 表对应事件的 `before/after` 快照里（备份包以 JSON 数组导出），可用 `timeline --scope task` 追溯；旧 `history.jsonl` 只在首次导入时读取。
+- `goal` 写回：`note goal <id> "目标"`（覆盖）/ `note goal <id> --clear`（清除）；`create --goal` 与 `update --goal`（空字符串清除）写同一字段。goal 是**可选**字段：未设置不阻塞 start/done 任何流程，也不进 doctor 告警（doctor 只在项目已使用 goal 且 open/doing/blocked 任务缺失时提醒）。
 
 ## 9. 父子、排序与并发
 
