@@ -1,0 +1,178 @@
+# 4.9.0 迭代：backlog 清零、实测优化与老板指令通道
+
+> 分支 `feat/4.9-backlog-optimization` · 起点 `5ed3507`（main，4.8.0）· 2026-12-26
+>
+> 起点基线：全量 **233 tests / 232 pass / 1 fail**（git-refresh-monitor 时序 flake）。终点：**281 tests / 281 pass / 0 fail**（连续两次全量复跑通过）。
+>
+> 委托来源：老板长任务委托——①逐项完成台账未完成项；②围绕 UX/token/速度/质量/界面/功能完善度设计多方案并实测对比择优；③每轮实际运行验证；④老板指令通道头脑风暴与落地判断。期间老板不可达，分歧按默认原则（最小改动、可回滚、不破坏现有功能）自行决定并记录。
+
+## 0. 结论摘要
+
+- **14 项 blocked backlog（T-0314~T-0327）全部实现并自测通过**，另有 3 项验证中发现的测试 flake（T-0370/0371/0372）一并修复；里程碑 M-0018「ptask CLI 与 skill 使用体验迭代」全部完成（归档待老板同意）。
+- **优化轮有实测数据**：批量建单 9.6×/输出 -88%；交接 4.2×（3 命令→1）；分支审计缓存 3151ms→300ms；提示词去重移入 ~1.1KB 重复规则；进度页阻塞行结构化投影经真实无头浏览器验证。
+- **老板指令通道已落地最小版**（`BOSS-INBOX.md` + `ptask inbox`，检查点最高优先级响应）；UI 快捷操作经评估不实现（理由见 §4）。
+- 全程未引入第三方依赖；ptask 仍不执行任何 git 写操作；UI 仍只读。
+
+## 1. Backlog 任务（T-0314~T-0327）
+
+每项：问题 → 方案 → 验证。完整实现细节见各提交。
+
+| 任务 | 问题（实测/台账证据） | 方案与关键决策 | 验证 |
+|---|---|---|---|
+| T-0314 顶层 unblock/reopen 路由 | skill 教 `ptask unblock/reopen`，4.8.0 顶层报「未知命令」（实测复现） | TASK_SHORT 收敛到 schema.mjs 单一事实源，补 unblock/reopen/dep 路由；help/schema 同步；新增**从 skill 文档解析动词逐一探测**的契约测试 | cli-command-contract 4/4；全量回归 |
+| T-0315 done 交付门禁 | `done --version` 可无证据成功（doneEvidence=null）；version.auto 曾误记旧 worktree hash（T-0421 事故） | 显式+自动证据均空→INVALID（`--allow-empty-evidence` 显式放行）；versionSource 输出+自动 hash ⚠；发布/部署标题启发式须显式 release tag（**决策：启发式保持过阻塞方向**——误伤 release 命令类任务标题时消息已解释规则，本迭代 T-0320 收口时实际命中一次，按指引用 dev 版本完成并记录） | done-evidence-gate 5/5；version.test 契约更新 |
+| T-0316 分支登记+done 合并检查 | 166 任务 worktree 字段全空而仓库实际 14 工作树；39 个 doneBranch 任务 mergedInto 全空 | done 对已登记未合并分支拒绝：mark-merged 登记真实合并，或 `--awaiting-merge-owner`+`--merge-due` 显式登记等待；**SuperAgent 活动派工豁免**（合并义务归派工生命周期）；awaitingMerge 结构化落库+状态可见 | worktree-awaiting-merge 5/5；superagent 两套件对齐 |
+| T-0317 外部会话身份 | 真实台账一周写操作 session 全空，锁定保护失效 | start/takeover/done/release 无会话时 stderr 显著警告（不门禁）；whoami sessionSource；**决策：外部工具自动注入不做未验证猜测**（本环境无 codex/claude 可实测），采用「明确手工设置」路径——tools.md 接入章节（bash/PowerShell 片段+每命令新 shell 注意事项） | session-identity-warning 2/2 |
+| T-0318 context.goal 死胡同 | create --goal 被忽略、note goal INVALID，但简报总提示「补充 goal」、doctor 缺失率 100%（371/371） | 补写入入口（note goal/--clear、create --goal、update --goal）；nextStep 回退链（目标→进度→上游→描述→标题）；**doctor 去噪：未使用 goal=中性，仅已使用且活跃任务缺失才 warn** | context-goal 4/4 |
+| T-0319 校验与原子性 | create --priority P9 静默成 P2（update 却报错）；update --status 可绕过后门；create --blocked-by 留孤儿 | priority 统一校验；update --status 仅留 open/cancelled（doing/done/blocked 指路专用动作）；blocked-by 入建单事务（整单原子）；**契约测试抓到 5 处 schema 漂移**（res/cause/timeline/list/backup）一并修复 | validation-atomicity 4/4 |
+| T-0320 release 幂等 | 重复 release 嵌套「中断于…：中断于…」+重复 openLoops/历史 | 未占用→no-op 不写库；create 消息明确「已归属你（open）——开工 start」；milestone create 返回阶段编码；update --stage 输出旧→新 | release-idempotency 3/3 |
+| T-0321 分支逾期审计 | 14 工作树/19 本地分支、3 个陈旧未合并分支、11 个残留工作树，status/doctor/closeout 无提醒 | lib/branch-audit.js 只读扫描（分类 已合并/补丁等价/未合并，落后+年龄分级，仅本地/脏升级红）；**决策：缓存优先集成**——worktree audit/doctor 运行并缓存，status/closeout 只读新鲜缓存（热路径不跑 git）；仓库指纹前后一致证明只读 | branch-audit 4/4；冷 3151ms/缓存 300ms |
+| T-0322 提示词/skill 修订 | 提示词只精细规范 SuperAgent 合并，普通任务分支无检查点 | 新增 references/branch-hygiene.md（开工同步/登记/done 合并判据/停车挽救/收口审计）；提示词补分支检查点+发布显式版本+证据阶段；SKILL.md 收口分类（本轮/待外部/遗留） | 示例命令由 T-0316/0321 契约测试沙箱覆盖 |
+| T-0323 单一事实源 | 提示词/skill/CLI 三处口径漂移，维护成本高 | 职责边界：schema 管语法、skill 管范式、提示词只留 DSH 专属+指针；**去重移入 ~1.1KB 重复规则（逐条核对/四类阻塞分类/daemon 细则/note 细则），移出项全部在新家钉住**；文档契约测试（6 个 skill 文档全部 ptask 示例须可路由+旗标在 schema） | doc-contract 2/2；project-leader-mode 3/3 |
+| T-0324 批量建单 | 批量规划需逐条 create，无法引用未建任务 | create-batch：JSON/{tasks}/md 围栏块清单；key 临时引用+前向引用；整表校验后单事务；dry-run | create-batch 3/3；**实测 9.6×/输出 -88%** |
+| T-0325 handoff 交接 | 换手需 release→start→note 手工串联，备注易漏 | handoff 一次落盘结构化交接（已做/下一步/等待谁），下一位简报逐字包含；**switch 组合命令评估后不实现**（跨人员所有权边界+与 release+start 重复+无实测场景，决策记入任务） | handoff 3/3；**实测 4.2×（3 命令→1）** |
+| T-0326 证据文件 | doneEvidence 中位 ~414 字/最长 ~1060 字，内联受 shell 引号/编码影响 | --evidence-file（UTF-8 去 BOM、原样含换行、>50k 拒绝、与 --evidence 互斥、写前校验）；标准证据模板入 skill；**顺带修复 update --evidence 对已完成任务静默无效的既有缺口** | evidence-file 3/3 |
+| T-0327 阻塞结构化 | blocked 原因一段长文本需人工分类（曾 21+ 项） | block 可选 --waiting-on client/boss/tech/other + --owner + --review-on；closeout/status 按等待对象分组+逾期标记；unblock 清除；旧任务兼容不回填；**进度页卡点行结构化投影（浏览器验证）** | block-structured 2/2 + browser 1/1 |
+
+## 2. 验证中发现并修复的测试 flake（非产品回归）
+
+| 任务 | 现象 | 根因（实测） | 修复 |
+|---|---|---|---|
+| T-0370 | git-branch-graph 测试 3 随机失败 | 同秒 cherry-pick 提交对象字节级相同（本机复现 2/5） | 固定 GIT_COMMITTER_DATE，哈希必然分叉 |
+| T-0370 | git-refresh-monitor 满载失败 | 单次刷新实测 17.9s，25s 截止容不下两次 pass | 截止 120s/60s（行为断言不变） |
+| T-0371 | daemon 并发测试清理 EBUSY | 常驻 worker 进程 CWD 在 stop 后短暂锁定目录 | cleanup 轮询 status+周期补发 stop |
+| T-0372 | git-monitor 满载 status=null 假失败 | Windows 高负载 spawn 完全未启动（EAGAIN 类） | runCli 仅对「可证明未运行」重试 1 次（超时/信号杀不重试，防重复写） |
+
+## 3. 优化轮实测数据（改动前后对比）
+
+环境：Windows、Node v22.19.0（PATH；engines 声明 ≥24，SQLite 实验警告已由入口过滤）、本机真实仓库与临时夹具。方法：每项独立复跑脚本/测试，数据存 `.tmp-bench-results.json`（临时产物不提交）。
+
+### 3.1 Token/上下文占用
+
+| 项 | 改动前 | 改动后 | 说明 |
+|---|---|---|---|
+| 任务模式提示词前缀（每会话必注入） | 8368 字符（main） | 8658 字符（+290，+3.5%） | **诚实拆解**：T-0323 去重移出 ~1.1KB 重复规则（移入 skill 按需加载），T-0322 新增分支检查点/发布版本/收口分类 ~0.8KB 常注规则。净增来自新功能可见性，重复消除带来的是维护性与漂移防护（契约测试钉住） |
+| skill 参考文档（仅调用时加载） | 26216 字符 | 33889 字符（+7673） | 新增 branch-hygiene/模板/交接/阻塞/inbox 文档；按需加载，不构成每请求成本 |
+| 批量建单输出（10 任务） | 12002 字符（10 次 create 逐个回显） | 1407 字符（1 次 create-batch） | **-88%**；daemon run 批处理同量级（4.5 实测 -80ms/条） |
+| show --json 的冗余 text 字段（~700 字符/次，-22%） | 含 text | **保留（评估后否决）** | text 非纯冗余：openLoops 条目仅 text 有（JSON 只给计数），删除造成信息损失；-22% 换不回完整性。需要循环文本的消费方本就用 text/full 模式 |
+| 常用命令输出 | status 34 字符/ready 26/whoami 516/show 文本 712 | 不变（已紧凑） | 无进一步压缩空间，维持现状 |
+
+### 3.2 响应速度
+
+| 场景 | 改动前 | 改动后 | 加速 |
+|---|---|---|---|
+| 建 10 个任务（直跑模式） | 3700ms（10 次 spawn） | 387ms（1 次 spawn+单事务） | **9.6×** |
+| 交接一个任务 | 1446ms（release+note loop+note progress 3 命令） | 345ms（handoff 1 命令） | **4.2×** |
+| 分支审计（真实仓库） | 无此能力 | 冷 3151ms / 缓存命中 300ms | 缓存 **10.5×**；status/closeout 只读缓存（+~400ms 内） |
+| 单条 CLI（守护进程复用） | 直跑 ~377-439ms | 常驻 ~258-331ms | 1.33-1.42×（4.5 实测，本轮复证） |
+
+### 3.3 用户体验/输出质量（操作路径与反馈）
+
+- **操作路径**：交接 3 命令→1；批量规划 N 命令→1（dry-run 可预览）；证据内联长文本→文件（`--evidence-file`+模板）；阻塞分类人工读长文本→结构化字段+分组视图。
+- **反馈清晰度**：create 明示「已归属你（open）——开工 start」（不再被读成已开始）；release 重复操作 no-op 明示（不再嵌套进度）；done 自动 hash ⚠、awaiting-merge ⚠、无会话 ⚠、老板指令未读 ⚠ 均进输出；nextStep 不再死路（goal 缺失回退到描述/标题+note goal 建议）。
+- **专业度/可审计**：结构化字段（blockMeta/handoff/awaitingMerge/versionSource/evidence 模板）让台账可机器消费；closeout 按等待对象分组+逾期标记；历史/状态全部带会话归属。
+
+### 3.4 界面设计（进度页）
+
+- **已落地（浏览器验证）**：卡点阻塞行从纯自由文本→「等待：客户/老板·决策/技术·依赖/其他」chip + 「复核 <日期>·已逾期」（逾期红色强调）+ 负责人入行 tooltip；旧数据无 chip 原样渲染（兼容）。新无头浏览器测试覆盖（zh-CN 渲染、展开、逾期样式）。
+- **评估后未做（记录理由）**：①holder@会话短码上进度页（缺陷 D5）——老板已明确延后，维持；②awaiting-merge 在任务卡的呈现——done 任务分支状态已由分支审计/worktree status 覆盖，重复呈现增加噪音，列为后续候选；③UI 快捷操作写路径——见 §4。
+- **布局/层级/可达性评估结论**：进度页现有「正在做→卡点→接下来→里程碑→近期完成」的动作优先层级与本轮结构化数据契合；阻塞行信息密度显著提升（等待对象一眼可见）。未做整体重设计——无实测支撑的大幅重构违反默认原则。
+
+### 3.5 功能完善度（缺陷分析 D1-D10 对账）
+
+| 项 | 状态 |
+|---|---|
+| D1 stderr 实验警告污染 | 4.8 已修（入口过滤），本轮复证 |
+| D2 daemon 缓存旧代码 | 4.8 已修（codeStamp 警告），本轮多次实际命中并 restart 生效 |
+| D3 读命令带写回收 | 4.8 已修（只读命令免清扫）；本轮 inbox 纳入只读集 |
+| D4 在场证据无权威源 | 4.8 宿主存活登记已修；启发式回退保留 |
+| D5 UI 无会话可见性 | **老板已明确延后**，维持（候选：与 user-actions 一并设计） |
+| D6 文档版本漂移 | 本轮修复（技能版本 4.2.0 随行为同步、文档契约测试钉住） |
+| D7 personOf 回退 | 未做（低危：CLI 全传 person 无实际影响）；列为后续 |
+| D8 历史无界增长 | 4.8 history-prune+doctor 报告已覆盖 |
+| D9 陈旧注释 | 本轮修复（setStatusTask 注释更正） |
+| D10 junction 活边 | 运维属性，文档提示（开发期 daemon restart 纪律） |
+
+## 4. 老板指令通道：方案、落地与取舍
+
+**老板原始设想**：维护老板指令文本文件，下发新任务追加到文件，agent 在约定检查点读取并最高优先级响应；进度页对任务提供快捷操作（催促完成、暂停、解除阻塞、标记里程碑优先）。
+
+### 4.1 方案对比
+
+| 方案 | 描述 | 优点 | 缺点 | 结论 |
+|---|---|---|---|---|
+| A 纯文本文件（老板原案） | 老板编辑文件，agent 检查点自读 | 零新基建、老板 anywhere 可编辑 | 无结构/无已读状态/无确认闭环；指令游离台账外 | 作为入口保留 |
+| B 台账原生（指令=特殊任务/阶段） | 指令建为任务 | 全闭环 | 老板需跑 CLI/依赖 UI 写路径；指令与任务语义混杂 | 否决 |
+| C 文件入口+CLI 结构（本轮落地） | BOSS-INBOX.md 为入口，`ptask inbox` 提供 list/ack/done 状态，status/closeout 提示未读 | 老板体验同 A；agent 侧有状态闭环；不破坏只读架构；完全可回滚 | 状态在侧车（非台账事务）——可接受（状态为辅助信息） | **采用** |
+| D UI 快捷操作（催促/暂停/解除阻塞/优先） | 进度页按钮→写 API | 老板直达 | **破坏只读 UI 架构（SPEC §12：mutations belong to the CLI）**；「暂停 agent」非台账原语；需 DSH user-actions 级集成 | **本轮不实现**（见 4.4） |
+
+### 4.2 触发节点（约定检查点）
+
+1. **每轮开始/恢复**：提示词已写入「接手或恢复时先读真实状态：ptask status、**ptask inbox**、…」——未读指令最高优先级。
+2. **重要节点**：里程碑验收前、收口（closeout）前——closeout 输出未读数提醒。
+3. **持续在场**：status 每次输出未读数（老板下发后 agent 下一次 status 即见）。
+
+### 4.3 指令格式、优先级与冲突处理、记录与回滚
+
+- **格式**：`<项目>/docs/ptask/BOSS-INBOX.md`，每行一条（支持 `-`/`*`/`1.` 前缀；`#` 标题、空行、单行 HTML 注释忽略）；老板的文本永不被 ptask 改写。
+- **优先级**：未读指令=最高优先级响应——能立即执行的执行并**建任务跟踪**（指令本身不直接改台账，保持「台账是唯一任务事实源」）；需决策的按「完成后有阻塞必须主动请示」规则处理。
+- **冲突处理**：指令与台账冲突时以台账+老板最新明示为准（指令是输入不是事实）；指令衍生的任务纳入既有收口判据（open/doing 清零），指令不会绕过门禁。
+- **记录**：ack/done 状态存侧车 `.boss-inbox-state.json`（内容哈希键，重排不丢状态；重复行共享状态——文档已注明）；指令执行留痕走正常任务写回（note/done 证据）。
+- **回滚**：整个特性=1 个新模块+1 个 CLI+3 处提示钩子+文档；删除即回滚，BOSS-INBOX.md 是老板自己的文件不受影响；侧车损坏自动降级为全未读（不报错）。
+
+### 4.4 UI 快捷操作为何不实现（默认原则判断）
+
+最小改动/可回滚/不破坏现有功能三原则下：进度页按钮需要**写路径**，与 SPEC §12「UI 只读、mutations belong to the ptask CLI」直接冲突；「暂停/催促」映射到台账原语（状态变更）应由持有会话或老板通过 CLI/对话完成，UI 代写会绕过会话守卫与审计。DSH 的 user-actions 机制（UI 动作与 agent 工具共享宿主操作）是未来正途，但属宿主级集成，超出本插件边界。**替代路径已可用**：老板在 BOSS-INBOX.md 写「加急 T-xxxx」「暂停 T-xxxx」→ agent 检查点读取→以台账动作响应并 ack。此决策记入任务 T-0373 与本文档。
+
+## 5. 验证矩阵
+
+| 验证 | 结果 |
+|---|---|
+| 全量 `node --test` | **281/281 pass，exit 0**（连续两次）；起点 233/232/1 → 净增 48 个测试 |
+| 新增测试文件 | cli-command-contract(4)、done-evidence-gate(5)、worktree-awaiting-merge(5)、session-identity-warning(2)、context-goal(4)、validation-atomicity(4)、release-idempotency(3)、branch-audit(4)、create-batch(3)、handoff(3)、evidence-file(3)、block-structured(2)、browser-progress-blocked-waiting(1)、boss-inbox(3)、doc-contract(2) |
+| 真实浏览器 | browser-progress-blocked-waiting（无头 Chromium，zh-CN 渲染+展开+逾期样式）；既有全部 browser-* 测试无回归 |
+| 只读性证明 | branch-audit 测试仓库指纹（refs/worktrees/statuses/stashes）前后一致 |
+| 实测基准 | .tmp-bench.mjs（临时）：批量 9.6×/-88%、交接 4.2×、审计 3151→300ms、提示词/skill/输出尺寸 |
+| 文档契约 | 6 个 skill 参考文档全部 ptask 示例可路由+旗标在 schema；提示词/skill 规则钉住（移出项在新家钉住） |
+| 代码卫生 | 全部改动模块 node --check 通过；git diff 无空白错误 |
+
+## 6. 提交清单（feat/4.9-backlog-optimization）
+
+| 提交 | 内容 |
+|---|---|
+| 7d019ae | docs：承接上一会话的 CONTEXT-COMPRESSION 设计稿与 progress-overview 资产 |
+| b5f1ce4 | T-0314 顶层路由+契约测试 |
+| 1342e09 | T-0370 两处测试 flake |
+| d2365d6 | T-0315 done 门禁 |
+| dae1858 | T-0316 合并门禁+awaiting-merge |
+| 6f6f676 | T-0317 会话警告 |
+| df82661 | T-0318 goal 写入口 |
+| 195e53f | T-0319 校验/原子性 |
+| 4f521aa | T-0320 release 幂等 |
+| 021d56b | T-0321 分支审计 |
+| ce1d651 | T-0322 分支卫生文档/提示词 |
+| d573de9 | T-0371 daemon 清理加固 |
+| 83e15ab | T-0323 单一事实源+文档契约 |
+| 689805d | T-0326 证据文件 |
+| 311816c | T-0324 create-batch |
+| 13a0d6b | T-0325 handoff |
+| 87ed122 | T-0327 阻塞结构化 |
+| 4792561 | T-0372 runCli 重试 |
+| 783a243 | T-0327 UI 投影+D9 注释 |
+| fb13033 | T-0373 老板指令通道 |
+
+## 7. 剩余待办与后续建议
+
+**需老板拍板（保持阻塞/待决，不擅自执行）**：
+1. **M-0018 归档**：里程碑已全部完成；归档需老板同意（`ptask admin archive-batch --milestone M-0018`）。
+2. **版本发布**：包版本仍 4.8.0；本轮行为变化大，建议合并后 bump 4.9.0 并发布（发布/部署须老板授权）。
+3. **分支合并**：本分支合并回 main 的时机与方式由老板定（SuperAgent autoMerge 仅适用于派工任务，不适用整分支）。
+
+**后续建议（不阻塞本轮验收）**：
+1. D5 进度页会话可见性：与 DSH user-actions 集成一并设计（含 §4.4 的快捷操作写路径）。
+2. D7 personOf 回退收紧（低危）。
+3. show --json text 字段：若未来 openLoops 条目进 JSON，可重估移除 text（-22%/次）。
+4. 提示词条件化：SuperAgent 段落（~2.5KB）仅在 superAgent.enabled 时注入可省 ~30% 前缀——需 DSH preset 模板能力支持，先调研再动。
+5. worktree/policy/progress/superagent 四个自定义 help 命令纳入 schema（文档契约测试的旗标级校验即可覆盖它们）。
+6. 发布标题启发式（T-0315）：若误报频繁，可加「release 命令类标题」白名单或任务显式 kind 字段。
+7. 老板指令通道增强候选：指令→任务的自动建议（inbox 列出时可一键 create-batch 引用）、未读提醒进进度页。

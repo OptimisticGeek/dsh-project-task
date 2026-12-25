@@ -109,6 +109,7 @@ ptask doctor
 | [4.3.0 迭代说明](docs/ITERATIONS-4.3.md) | 自动回收机制与配置、3000/10000无状态刷新、结构化交付、git身份修复、ptask独立与解耦验证 |
 | [4.4.0 迭代说明](docs/ITERATIONS-4.4.md) | 移除强制分支绑定、任务开始时右侧看板自动呈现与收起/关闭规则、状态分组排序、历史已完成折叠基线与真实浏览器证据 |
 | [4.5.0 迭代说明](docs/ITERATIONS-4.5.md) | 守护进程可行性、协议/安全/回退、批量会话、可靠性测试与真实性能对比 |
+| [4.9.0 迭代说明](docs/ITERATIONS-4.9.md) | backlog 清零（14 项 CLI/skill 任务+3 项测试加固）、实测优化对比（批量 9.6×/交接 4.2×/审计缓存 10.5×/输出 -88%）、老板指令通道与进度页结构化投影的落地与取舍 |
 | [常驻守护进程](docs/DAEMON.md) | ptask daemon 架构、启停与状态、`daemon run` JSONL/NDJSON、禁用/隔离、性能与限制 |
 | [ptask 独立使用](docs/STANDALONE.md) | 其他 AI 工具接入、核心层/DSH可选适配边界、身份规则与独立环境实测 |
 | [插件简介（中文）](docs/INTRO.zh.md) · [English](docs/INTRO.en.md) | DSH 插件页展示的极简说明；完整使用方式仍看本 README |
