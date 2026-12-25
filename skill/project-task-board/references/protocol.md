@@ -125,6 +125,12 @@ ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
 - 返回 `handoff`：`{id, title, progress, openLoops, note, nextStep}`；下一位 `ptask start` 会在简报里看到。
 - 非持有者释放 → `CONFLICT`；同一人的另一会话持有 → `SESSION_HELD`(11)：对方已结束就 `takeover` 接管，仅想放回待办池才用 `release --force`。
 
+### 5.1 一站式交接（ptask handoff）
+
+- `handoff <id> --note "已做什么/关键事实" [--next "下一步建议"] [--waiting-on "等待对象"]`：一次完成「释放 + 结构化交接落盘」。交接写入 `context.handoff`（note/next/waitingOn/by/at），进度写「中断于 …：<note>；原进度：…」；未关闭事项仍走 openLoops。
+- 下一位 `start` 的简报**逐字包含**交接（已做/下一步/等待/署名时间），且 `nextStep` 优先采用交接的下一步——换手不再依赖 release→start→note 手工串联。
+- 守卫与 release 相同：非持有者 `CONFLICT`、另一会话 `SESSION_HELD`（takeover 或 --force）；本就未占用时仅记录交接、不产生占用变化。`reopen` 会清除旧交接（新一轮周期）。
+
 ## 6. 完成与解锁（ptask done）
 
 - 仅当前持有者可完成；同一人的另一会话持有 → `SESSION_HELD`(11)：先 `takeover` 接管再完成（`--force` 兜底）；`--evidence` 缺省时用 `git log --grep=<id>` 的前 3 条提交摘要（无 git 则为空）。

@@ -33,6 +33,7 @@ ptask <命令> [子命令] [参数] [--root DIR] [--by ACTOR] [--config FILE] [-
 | `ptask block <id> --reason "..."` | `open\|doing → blocked`，原因必填并进入未关闭事项 |
 | `ptask unblock <id>` | 有持有者回 `doing`，否则回 `open` |
 | `ptask release <id> [--note "..."] [--force]` | `doing\|blocked → open`，保留「中断于…」的进度，说明写入未关闭事项，下一位 `start` 可见；**本就未被占用（open 且无持有者）时 no-op、不写库**（不再重复嵌套进度/未关闭事项）；另一会话持有 → `SESSION_HELD`：对方已结束就 takeover，仅放回池才 release --force |
+| `ptask handoff <id> --note "..." [--next "..."] [--waiting-on "..."] [--force]` | 一站式交接：释放占用**并**持久化结构化交接（已做/下一步/等待谁/未关闭），下一位 `start` 简报逐字包含；持有者/会话守卫与 release 相同；本就未占用时仅记录交接 |
 | `ptask session <id\|短码> [--json]` / `ptask sessions [--json]` | 查某会话（或全部最近会话）的活动证据与本项目占用；信号非结论；有宿主存活登记时优先采信权威结果 |
 | `ptask ping [--json]` | 只续租当前会话心跳（不写任务内容、不触发回收清扫）；长任务静默期用于主动保持在场 |
 | `ptask admin history-prune --older-than-days N [--confirm] [--dry-run]` | 清理项目历史旧条目（默认只预览，--confirm 才删除；`--before ISO` 或配置 `history.retentionDays` 亦可）；`doctor` 的 history 项显示条数/体积/保留策略 |
