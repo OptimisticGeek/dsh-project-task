@@ -517,6 +517,24 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     assert.equal(view.panelText.includes('feature/local-wip'), false)
     assert.equal(view.panelText.includes('feature/unverified'), false)
     assert.equal(view.overflow, 0)
+
+    // 6. A repository that only has its default branch really does have one
+    //    branch: never call that "0 branches" or imply a missing repository.
+    saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 6000).toISOString(), error: null, fingerprint: 'default-only', branches: branches.filter((item) => item.isDefault) })
+    await openOverview()
+    await page.waitFor("document.querySelector('#viewPanel .bt-meta')?.textContent.includes('仅默认分支') && document.querySelectorAll('#viewPanel .bt-item').length === 0", { label: 'default-branch-only snapshot rendered', timeout: 9000 })
+    view = await page.evaluate(inspect)
+    assert.equal(view.exists, true)
+    assert.equal(view.items.length, 0)
+    assert.equal(view.normalItems.length, 0)
+    assert.deepEqual(view.counts, [], 'there are no lonely or normal non-default branches to count')
+    assert.deepEqual(view.groups, [], 'no empty group boxes are rendered for a default-branch-only repository')
+    assert.equal(view.normalMore, null)
+    assert.match(view.meta, /^main · origin\/main 仅默认分支，无其他分支 检测于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/, 'meta names the existing default branch and states there are no other branches')
+    assert.equal(view.meta.includes('共 0 个分支'), false, 'zero other branches must never read as zero branches overall')
+    assert.equal(view.empty, '当前只有默认分支 main，暂无其他分支。', 'empty state explains that the default branch exists and nothing is missing or unscanned')
+    assert.equal(view.panelText.includes('暂无孤独分支'), false, 'default-only state is not phrased as only a missing lonely group')
+    assert.equal(view.overflow, 0)
   } finally {
     if (browser) await browser.close()
     if (server) await server.close()

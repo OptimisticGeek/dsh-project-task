@@ -144,6 +144,8 @@
     '正常分支': 'Normal branches', '孤独分支全部显示；正常分支每个仓库按最近提交显示 5 条，可展开更多': 'All lonely branches are shown; each repository shows its 5 most recent normal branches, with more available to expand',
     '更多正常分支（余 {n} 条）': 'More normal branches ({n} left)', '收起正常分支': 'Show fewer normal branches',
     '未进入主分支，且无后续合并': 'Not in main and no follow-up merge',
+    '仅默认分支，无其他分支': 'Default branch only; no other branches',
+    '当前只有默认分支 {branch}，暂无其他分支。': 'Only the default branch {branch} exists; there are no other branches yet.',
     '无后续合并，未进入主分支': 'No further merge; not in main', '暂无孤独分支': 'No lonely branches',
     '内容状态': 'Content', '内容已在 {target}（补丁等价）': 'Content already in {target} (patch-equivalent)',
     '工作区': 'Working tree', '{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）': '{n} uncommitted change(s) (tracked {tracked}, untracked {untracked})',
@@ -1310,15 +1312,23 @@
     var lonely = lonelyItemsOf(panel)
     var normal = normalItemsOf(panel)
     var defaultName = repo.defaultBranch || (panel.trunk && panel.trunk.name) || 'main'
+    var totalBranches = Number(panel.counts && panel.counts.total) || 0
     var meta = make('div', 'bt-meta')
     meta.append(make('span', 'bt-meta__branch', defaultName + (repo.remoteName ? ' · ' + repo.remoteName + '/' + defaultName : '')))
-    if (panel.scanned) meta.append(make('span', 'bt-meta__total', t('共 {n} 个分支', { n: Number(panel.counts && panel.counts.total) || 0 })))
+    if (panel.scanned) {
+      meta.append(make('span', 'bt-meta__total', totalBranches > 0 ? t('共 {n} 个分支', { n: totalBranches }) : t('仅默认分支，无其他分支')))
+    }
     if (repo.scannedAt) meta.append(make('span', '', t('检测于 {at}', { at: dayTime(repo.scannedAt) })))
     if (repo.stale) meta.append(make('span', 'bt-meta__warn', t('数据可能已过期')))
     if (repo.scanOk === false) meta.append(make('span', 'bt-meta__warn', t('后台核验失败')))
     if (!panel.scanned) meta.append(make('span', 'bt-meta__warn', t('待后台核验')))
     fragment.append(meta)
-    if (!lonely.length) fragment.append(make('div', 'bt-empty', panel.scanned ? t('暂无孤独分支') : t('尚无分支扫描结果')))
+    if (!lonely.length) {
+      var emptyText = !panel.scanned ? t('尚无分支扫描结果')
+        : totalBranches === 0 ? t('当前只有默认分支 {branch}，暂无其他分支。', { branch: defaultName })
+        : t('暂无孤独分支')
+      fragment.append(make('div', 'bt-empty', emptyText))
+    }
     if (lonely.length) fragment.append(renderBranchGroup(lonely, repoKey, 'lonely'))
     if (normal.length) {
       var expanded = state.moreOpen.has('branches:normal:' + (repoKey || 'single'))
