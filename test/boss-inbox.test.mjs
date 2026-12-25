@@ -164,3 +164,29 @@ test('status and closeout surface unread instructions as an advisory (never gati
     assert.doesNotMatch(run(root, ['status']).stdout, /老板指令/)
   })
 })
+
+test('R3: --task records the handling task (loop closure) and validates the id', async () => {
+  await withRoot(async (root) => {
+    assert.equal(run(root, ['init']).status, 0)
+    await writeInbox(root, ['- 加急：检查导出功能', '- 普通：补充文档'].join('\n'))
+
+    // Invalid task id refused, nothing written.
+    const bad = run(root, ['inbox', 'done', '1', '--task', 'not-a-task'])
+    assert.equal(bad.status, 5)
+    assert.match(bad.stderr, /--task 需要任务编号/)
+    assert.equal(json(root, ['inbox']).data.items[0].task, null)
+
+    // Valid linkage on done.
+    const done = json(root, ['inbox', 'done', '1', '--task', 'T-0042'])
+    assert.equal(done.status, 0, done.stderr)
+    assert.equal(done.data.task, 'T-0042')
+    const listed = json(root, ['inbox'])
+    assert.equal(listed.data.items[0].task, 'T-0042')
+    assert.equal(listed.data.items[1].task, null)
+    assert.match(run(root, ['inbox']).stdout, /T-0042/, 'list text shows the handling task')
+
+    // ack can record a task too (agent links when it starts working).
+    assert.equal(json(root, ['inbox', 'ack', '2', '--task', 'T-0043']).status, 0)
+    assert.equal(json(root, ['inbox']).data.items[1].task, 'T-0043')
+  })
+})

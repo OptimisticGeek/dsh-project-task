@@ -1691,6 +1691,15 @@
         var li = make('li', 'inbox-item' + (item.status === 'done' ? ' inbox-item--done' : '') + (item.status === 'unread' ? ' inbox-item--unread' : ''))
         var mark = item.status === 'unread' ? '⚠' : item.status === 'acked' ? '·' : '✓'
         li.textContent = mark + ' ' + item.text
+        // R3: the task that handled this instruction links to its detail page,
+        // closing the boss loop (instruction → task) on the page itself.
+        if (item.task) {
+          var taskLink = make('a', 'inbox-task', ' → ' + item.task)
+          taskLink.href = detailUrl(item.task)
+          taskLink.target = '_blank'
+          taskLink.rel = 'noopener'
+          li.append(taskLink)
+        }
         list.append(li)
       })
       sec.append(list)

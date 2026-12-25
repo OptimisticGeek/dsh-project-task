@@ -56,7 +56,9 @@ test('real browser: progress page surfaces boss instruction channel state; absen
     await writeFile(inboxFile, ['- 加急：检查导出功能', '- 下周汇报进展', '- 补充安装文档'].join('\n'), 'utf8')
     // Mark states through the public CLI surface (the same path the agent uses).
     assert.equal(runCli(world, root, ['inbox', 'ack', '2']).status, 0)
-    assert.equal(runCli(world, root, ['inbox', 'done', '3']).status, 0)
+    // R3: the done instruction is handled by a real task — link it.
+    const handled = JSON.parse(runCli(world, root, ['create', '--title', '检查导出功能', '--json']).stdout)
+    assert.equal(runCli(world, root, ['inbox', 'done', '3', '--task', handled.task.id]).status, 0)
 
     // The progress API caches for 4s; wait it out, then reload.
     await sleep(4300)
@@ -70,7 +72,12 @@ test('real browser: progress page surfaces boss instruction channel state; absen
         title: section.querySelector('.sec-title')?.textContent,
         line: section.querySelector('.inbox-line')?.textContent,
         warn: Boolean(section.querySelector('.inbox-warn')),
-        items: [...section.querySelectorAll('.inbox-item')].map((node) => ({ text: node.textContent, cls: node.className })),
+        items: [...section.querySelectorAll('.inbox-item')].map((node) => ({
+          text: node.textContent,
+          cls: node.className,
+          taskLink: node.querySelector('.inbox-task')?.textContent || null,
+          taskHref: node.querySelector('.inbox-task')?.getAttribute('href') || null,
+        })),
       };
     })()`)
     assert.equal(phase2.section, true, 'inbox section rendered')
@@ -80,6 +87,9 @@ test('real browser: progress page surfaces boss instruction channel state; absen
     // Newest first; statuses marked.
     assert.match(phase2.items[0].text, /补充安装文档/)
     assert.match(phase2.items[0].cls, /inbox-item--done/)
+    // R3: the done instruction links to the task that handled it.
+    assert.match(phase2.items[0].taskLink, new RegExp(`→ ${handled.task.id}`))
+    assert.ok(phase2.items[0].taskHref, 'task link has an href')
     assert.match(phase2.items[2].text, /加急：检查导出功能/)
     assert.match(phase2.items[2].cls, /inbox-item--unread/)
 

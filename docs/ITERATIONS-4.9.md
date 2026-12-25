@@ -209,3 +209,16 @@
 - **是否新建分支**：**否** —— 效果属内部完整性/质量收敛（无新用户可见行为），按「提升不明显不新建分支」原则留在 `20261226-R1-progress-inbox-visibility` 继续；git 历史完整保留本轮成果。
 - **验证**：`node --test` 282/282 exit 0；doc-contract/cli-command-contract 6/6；`ptask worktree --help`/`policy --help` 新渲染人工核验（schema 驱动+notes）；daemon restart 后生产 CLI 同步。
 - **下一步计划（R3 候选）**：①inbox→create-batch 一键建任务（老板指令直接转任务跟踪，闭环增强）；②D7 personOf 回退收紧（低危）；③提示词 SuperAgent 段落条件化调研（需 DSH preset 模板能力，先调研）。
+
+### R3 · 老板指令→任务联动（闭环） · 2026-12-26
+
+- **本轮要改进的问题**：R1 让老板在进度页看到指令通道状态（计数+最新几条），但「指令由哪个任务承接」没有记录——老板看到「✓ 完成」却看不到成果落点，闭环差最后一环。调研发现 D7 personOf 回退已在既往迭代修复（service.js 明确 no holder fallback），从候选移除。
+- **方案对比**：①`inbox ack/done --task T-xxxx` 记录承接任务，侧车存 `task`，进度页指令项渲染「→ T-xxxx」链接到任务详情——采用，最小且闭合环；②指令自动建任务（inbox→create-batch）——否决为 R3 范围：指令是自由文本，自动建单需解析标题/阶段，误建风险高，且 agent 本就能 `create`；保留为后续候选（需先定「指令→任务」的解析口径）；③仅在 CLI 记录不上页——否决，老板看不到等于没闭环。
+- **改动内容**：boss-inbox.js `updateInbox` 收 `options.task`（校验 T-xxxx 格式，不读台账保持自包含）写入侧车、`listInbox` 暴露；inbox.mjs ack/done 透传 `--task` 并入列文本/完成消息；progress-data.js 投影带 `task`；progress.js 指令项渲染任务链接（detailUrl，新窗口）；progress.css `.inbox-task`；schema inbox ack/done 补 `--task` 旗标；cli.md/protocol.md §11 同步。
+- **改动前后对比**：
+  - 老板通道：指令→任务承接 不可见 → `--task` 记录 + 进度页「→ T-xxxx」可点链接（闭合「老板写指令→agent 建任务办→老板看到落点」）。
+  - 测试：282 → **283**（+1 CLI 联动用例：格式校验/ack 与 done 记录/列表暴露；浏览器用例扩展任务链接断言）。
+  - 自包含性：inbox 仍不读台账（task 只校验格式不校验存在），文件式通道特性保持。
+- **是否新建分支**：**是** —— `20261226-R3-inbox-task-linkage`（用户可见功能+浏览器验证+闭环完整，效果显著；基于当前 HEAD 创建，后续轮次在其上继续）。
+- **验证**：`node --test` 283/283 exit 0；浏览器测试（真实无头 Chromium）验证任务链接渲染与 href；doc-contract 旗标级校验通过（--task 入 schema）。
+- **下一步计划（R4 候选）**：①指令→任务解析口径调研后做 inbox→create-batch 辅助（需先定边界，避免误建）；②提示词 SuperAgent 段落条件化调研（DSH preset 模板能力）；③继续扫描小缺口（如 closeout/status 对 awaiting-merge 的可见性）。
