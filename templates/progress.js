@@ -1247,7 +1247,7 @@
     summary.append(make('span', 'bt-group__title', t('孤独分支')), make('span', 'bt-group__count', String(items.length)))
     details.append(summary)
     summary.addEventListener('click', function () { state.timelineOpen[openKey] = !details.open })
-    var line = make('ol', 'bt-line' + (items.length === 1 ? ' bt-line--single' : ''))
+    var line = make('ol', 'bt-line')
     items.forEach(function (item) { line.append(renderBranchItem(item)) })
     details.append(line)
     return details

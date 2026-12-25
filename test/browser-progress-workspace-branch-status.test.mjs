@@ -156,7 +156,7 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
     assert.equal(api.groups[0].repo, 'api')
     assert.deepEqual(api.groups[0].visible, ['feature/api-open'])
     assert.match(api.groups[0].cls, /bt-group--lonely/)
-    assert.match(api.groups[0].lineClass, /bt-line--single/, 'a repository with one lonely branch keeps the full-width single card')
+    assert.equal(api.groups[0].lineClass.trim(), 'bt-line', 'the single-direction timeline has no special alternating mode; one branch uses the same full-width rail layout')
     assert.deepEqual(api.items.map((item) => [item.name, item.state, item.badge]), [
       ['feature/api-open', 'lonely', '孤独分支'],
     ])
@@ -208,7 +208,7 @@ test('real browser: a non-git project with nested Git repositories shows per-rep
     assert.deepEqual(apiAfterOpen.attribution.links.map((link) => link.text), [apiTask], 'existing attribution survives a rescan after another branch is added')
     assert.deepEqual(apiAfter.items.find((item) => item.name === 'feature/api-hotfix').attribution.links, [])
     assert.deepEqual(apiAfter.items.find((item) => item.name === 'feature/api-hotfix').attribution.commits.map((line) => line.subject), ['api hotfix work'], 'a new lonely branch with no task delivery lists its unexplained commit')
-    assert.equal(apiAfter.groups[0].lineClass.includes('bt-line--single'), false, 'a second lonely branch switches api to the alternating two-column timeline')
+    assert.equal(apiAfter.groups[0].lineClass.trim(), 'bt-line', 'adding a second lonely branch keeps the same single-direction stacked layout')
     assert.deepEqual(view.counts, ['孤独分支 3'], 'aggregate lonely count updates with the new nested branch')
     const webAfter = view.panels.find((panel) => panel.repo === 'web')
     assert.equal(webAfter.groups[0].open, true, 'other repository groups keep their own open state')

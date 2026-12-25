@@ -15,7 +15,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: branch status shows only lonely terminal branches, marked separately per repository below recent completions, on a compact alternating timeline', { skip: (!HAS_GIT || !findBrowser()) && 'git and a Chromium-family browser are required' }, async () => {
+test('real browser: branch status shows only lonely terminal branches, marked separately per repository below recent completions, on a single-direction left-rail timeline', { skip: (!HAS_GIT || !findBrowser()) && 'git and a Chromium-family browser are required' }, async () => {
   const world = await makeWorld()
   let server = null
   let browser = null
@@ -157,11 +157,16 @@ test('real browser: branch status shows only lonely terminal branches, marked se
       const line = document.querySelector('#viewPanel .bt-group--lonely .bt-line')
       const rect = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } }
       const lr = rect(line)
+      const rail = getComputedStyle(line, '::before')
       const items = [...line.querySelectorAll(':scope > .bt-item')].map((item) => {
+        const cardEl = item.querySelector('.bt-card')
         const marker = rect(item.querySelector('.bt-marker'))
-        return { name: item.dataset.btBranch, card: rect(item.querySelector('.bt-card')), marker: { x: marker.left + marker.width / 2, y: marker.top + marker.height / 2 } }
+        const card = rect(cardEl)
+        const offenders = [...cardEl.querySelectorAll('*')].map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && r.right > card.right + 0.5).map(({ el, r }) => el.tagName + '.' + el.className + '@' + Math.round(r.left) + '-' + Math.round(r.right))
+        return { name: item.dataset.btBranch, card: { ...card, overflow: cardEl.scrollWidth - cardEl.clientWidth, offenders }, marker: { x: marker.left + marker.width / 2, y: marker.top + marker.height / 2 } }
       })
-      return { display: getComputedStyle(line).display, line: lr, items, totalCardHeight: items.reduce((sum, item) => sum + item.card.height, 0), overflow: document.documentElement.scrollWidth - window.innerWidth }
+      const styles = getComputedStyle(line)
+      return { display: styles.display, direction: styles.flexDirection, railX: lr.left + parseFloat(rail.left) + parseFloat(rail.width) / 2, line: lr, items, totalCardHeight: items.reduce((sum, item) => sum + item.card.height, 0), overflow: document.documentElement.scrollWidth - window.innerWidth }
     })()`)
     const openOverview = async () => {
       await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
@@ -264,23 +269,31 @@ test('real browser: branch status shows only lonely terminal branches, marked se
     }
     assert.equal(view.overflow, 0)
 
-    // 1b. Compact alternating timeline geometry (five lonely endpoints -> three rows).
+    // 1b. One-direction timeline geometry: every branch runs top-to-bottom on
+    // the same left rail and receives a full-width card, even for five branches.
     let geometry = await pendingGeometry()
-    assert.equal(geometry.display, 'grid')
+    assert.equal(geometry.display, 'flex')
+    assert.equal(geometry.direction, 'column', 'all branches flow in one vertical direction')
     assert.equal(geometry.items.length, 5)
     assert.deepEqual(geometry.items.map((item) => item.name), lonelyVisible)
-    const axisX = geometry.line.left + geometry.line.width / 2
     const [first, second, third, fourth, fifth] = geometry.items
-    assert.ok(first.card.right < second.card.left, 'odd and even lonely branches sit on opposite sides of the timeline')
-    assert.ok(second.card.left > axisX && first.card.right < axisX, 'the central rail runs between the two columns')
-    assert.ok(Math.abs(first.marker.x - axisX) <= 1 && Math.abs(second.marker.x - axisX) <= 1)
-    assert.ok(second.marker.y > first.marker.y + 10, 'the right-hand marker is nudged down for the zigzag rhythm')
-    assert.ok(Math.abs((second.card.top - first.card.top) - (second.marker.y - first.marker.y)) <= 1)
-    assert.ok(Math.min(first.card.bottom, second.card.bottom) > Math.max(first.card.top, second.card.top) + 20, 'first two branches share one visual row')
-    assert.ok(Math.abs(third.card.left - first.card.left) <= 1 && third.card.top >= Math.max(first.card.bottom, second.card.bottom) - 1)
-    assert.ok(Math.abs(fourth.card.left - second.card.left) <= 1 && fourth.card.top > third.card.top)
-    assert.ok(Math.abs(fifth.card.left - first.card.left) <= 1 && fifth.card.top >= Math.max(third.card.bottom, fourth.card.bottom) - 1)
-    assert.ok(geometry.line.height < geometry.totalCardHeight - 30, `paired rows are denser than stacked cards (${geometry.line.height} vs ${geometry.totalCardHeight})`)
+    for (const card of [first, second, third, fourth, fifth]) {
+      assert.ok(Math.abs(card.card.left - first.card.left) <= 1, 'every card starts at the same left edge')
+      assert.ok(Math.abs(card.card.right - first.card.right) <= 1, 'every card spans the same full width')
+      assert.ok(card.card.width > geometry.line.width * 0.8, `cards use nearly all available width (${card.card.width} of ${geometry.line.width})`)
+      assert.ok(card.card.right <= geometry.line.right + 1, 'no card extends beyond the timeline')
+      assert.equal(card.card.overflow, 0, 'card content is never horizontally clipped')
+      assert.ok(Math.abs(card.marker.x - geometry.railX) <= 1, 'every node sits on the same left rail')
+      assert.ok(card.marker.x < card.card.left, 'the rail stays left of every card')
+      assert.ok(card.marker.y >= card.card.top && card.marker.y <= card.card.top + 26, 'each node aligns with the top of its own card')
+    }
+    for (let index = 1; index < geometry.items.length; index += 1) {
+      const previous = geometry.items[index - 1]
+      const current = geometry.items[index]
+      assert.ok(current.card.top >= previous.card.bottom + 5, 'each branch starts below the previous card; none shares a row or is offset to the right')
+      assert.ok(current.marker.y > previous.marker.y + 20, 'nodes descend in one direction only')
+    }
+    assert.ok(geometry.line.height >= geometry.totalCardHeight, `cards are stacked at full density, never squeezed side by side (${geometry.line.height} vs ${geometry.totalCardHeight})`)
     assert.equal(geometry.overflow, 0)
 
     // 2. Collapsing survives a live refresh; a lonely branch that gains a
@@ -325,26 +338,32 @@ test('real browser: branch status shows only lonely terminal branches, marked se
       assert.equal(await page.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '总览')
     }
 
-    // 4. 548px still alternates; 390px falls back to a readable single column.
+    // 4. 548px and 390px keep the exact same one-direction layout: never two
+    // columns, never right-hand offsets, and never clipped card content.
     await page.setViewport(548, 900)
     await openOverview()
     geometry = await pendingGeometry()
-    assert.equal(geometry.display, 'grid', '548px keeps the two-sided timeline')
-    assert.ok(geometry.items.every((item) => item.card.width >= 200), 'each side keeps a readable card width')
-    assert.ok(geometry.items[0].card.right < geometry.items[1].card.left, 'both columns are used at 548px')
-    assert.ok(Math.abs(geometry.items[1].card.top - geometry.items[0].card.top) >= 12, 'zigzag offset survives at 548px')
-    assert.ok(geometry.line.height < geometry.totalCardHeight - 30, 'alternating layout still saves vertical space at 548px')
+    assert.equal(geometry.display, 'flex', '548px uses the same vertical stack, not a second column')
+    assert.equal(geometry.direction, 'column')
+    assert.ok(geometry.items.every((item) => Math.abs(item.card.left - geometry.items[0].card.left) <= 1), '548px keeps every card on the left')
+    assert.ok(geometry.items.every((item) => item.card.width > geometry.line.width * 0.8), '548px gives every card the full available width')
+    assert.ok(geometry.items.every((item, index) => index === 0 || item.card.top >= geometry.items[index - 1].card.bottom + 5), '548px never places two cards side by side')
+    assert.ok(geometry.items.every((item) => Math.abs(item.marker.x - geometry.railX) <= 1), '548px keeps every node on the same left rail')
+    assert.ok(geometry.items.every((item) => item.card.overflow === 0), 'long task IDs, reasons and commit subjects are never clipped at 548px')
+    assert.ok(geometry.line.height >= geometry.totalCardHeight)
     assert.equal(geometry.overflow, 0)
     await page.setViewport(390, 900)
     await openOverview()
     view = await page.evaluate(inspect)
     geometry = await pendingGeometry()
-    assert.equal(geometry.display, 'block', '390px falls back to a single-column timeline')
+    assert.equal(geometry.display, 'flex', '390px keeps the same single-direction structure')
+    assert.equal(geometry.direction, 'column')
     assert.equal(geometry.items.length, 5)
     assert.ok(geometry.items.every((item) => Math.abs(item.card.left - geometry.items[0].card.left) <= 1))
-    assert.ok(geometry.items.every((item, index) => index === 0 || item.card.top >= geometry.items[index - 1].card.bottom - 1))
-    assert.ok(geometry.items.every((item) => item.marker.x < item.card.left))
+    assert.ok(geometry.items.every((item, index) => index === 0 || item.card.top >= geometry.items[index - 1].card.bottom + 5))
+    assert.ok(geometry.items.every((item) => Math.abs(item.marker.x - geometry.railX) <= 1 && item.marker.x < item.card.left))
     assert.ok(geometry.items.every((item) => item.card.width >= 280))
+    for (const item of geometry.items) assert.equal(item.card.overflow, 0, `390px wraps all card content inside its own card (${item.name}: ${item.card.overflow}px, ${item.card.offenders.join(' | ')})`)
     assert.equal(view.overflow, 0, '390px never overflows horizontally')
     assert.deepEqual(view.items.filter((item) => item.hasLink).map((item) => item.name).sort(), ['feature/integration', 'feature/t-0288-delete-route'], 'task links remain available on narrow screens only on cards that have them')
     const mobileDelivered = view.items.find((item) => item.name === 'feature/t-0288-delete-route').attribution
