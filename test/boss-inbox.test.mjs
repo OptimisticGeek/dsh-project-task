@@ -212,3 +212,44 @@ test('R5: parser handles CRLF/BOM/unicode/long lines/mixed markers; --task canon
     assert.equal(json(root, ['inbox', 'done', '2', '--task', 'T-0043']).data.task, 'T-0043')
   })
 })
+
+test('R6: next/continue surface unread boss instructions as an advisory (never gating the claim)', async () => {
+  await withRoot(async (root) => {
+    assert.equal(run(root, ['init']).status, 0)
+    assert.equal(json(root, ['create', '--title', '待领取任务甲']).status, 0)
+    assert.equal(json(root, ['create', '--title', '待领取任务乙']).status, 0)
+    await writeInbox(root, '- 加急：检查导出功能')
+
+    // Has-claim text branch: claims a task AND reminds about the unread instruction.
+    const nextText = run(root, ['next'])
+    assert.equal(nextText.status, 0, nextText.stderr)
+    assert.match(nextText.stdout, /已领取/)
+    assert.match(nextText.stdout, /老板指令 1 条未读/)
+    assert.match(nextText.stdout, /最高优先级响应/)
+
+    // Has-claim JSON branch: carries the unread count alongside the claim.
+    const nextJson = json(root, ['next'])
+    assert.equal(nextJson.status, 0, nextJson.stderr)
+    assert.equal(nextJson.data.claimed.length, 1)
+    assert.equal(nextJson.data.bossInboxUnread, 1)
+
+    // No-claim text branch: nothing left to claim, but the advisory still shows.
+    const nextEmpty = run(root, ['next'])
+    assert.equal(nextEmpty.status, 0, nextEmpty.stderr)
+    assert.match(nextEmpty.stdout, /当前没有可领取的任务/)
+    assert.match(nextEmpty.stdout, /老板指令 1 条未读/)
+
+    // No-claim JSON branch: empty claim + unread count (advisory never gates).
+    const nextEmptyJson = json(root, ['next'])
+    assert.equal(nextEmptyJson.status, 0, nextEmptyJson.stderr)
+    assert.deepEqual(nextEmptyJson.data.claimed, [])
+    assert.equal(nextEmptyJson.data.bossInboxUnread, 1)
+
+    // Acking the instruction clears the advisory everywhere.
+    assert.equal(run(root, ['inbox', 'ack', '--all']).status, 0)
+    const nextClean = run(root, ['next'])
+    assert.equal(nextClean.status, 0, nextClean.stderr)
+    assert.doesNotMatch(nextClean.stdout, /老板指令/)
+    assert.equal(json(root, ['next']).data.bossInboxUnread, 0)
+  })
+})

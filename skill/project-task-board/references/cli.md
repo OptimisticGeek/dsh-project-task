@@ -39,7 +39,7 @@ ptask <命令> [子命令] [参数] [--root DIR] [--by ACTOR] [--config FILE] [-
 | `ptask admin history-prune --older-than-days N [--confirm] [--dry-run]` | 清理项目历史旧条目（默认只预览，--confirm 才删除；`--before ISO` 或配置 `history.retentionDays` 亦可）；`doctor` 的 history 项显示条数/体积/保留策略 |
 | `ptask reopen <id>` | `done\|cancelled → open` |
 | `ptask note decision\|progress\|goal\|loop <id> "..."` | 决策追加；进度默认覆盖、`--append` 追加，写清状态、结果、下一步或卡点，不重复标题或空填「进行中」；goal 记录/清除目标（`--clear`，可选字段，`create --goal`/`update --goal` 同字段）；`loop --close N` 关闭第 N 项。折叠阈值默认 50／20 |
-| `ptask inbox [ack\|done <编号\|--all\|子串>] [--task T-xxxx] [--json]` | 老板指令通道：老板直接编辑 `<项目>/docs/ptask/BOSS-INBOX.md` 追加指令（每行一条，支持 `-`/`*`/`1.` 列表，`#` 标题与空行忽略）；agent 每轮开始/恢复与重要检查点 `ptask inbox` 读取，**未读最高优先级响应**——能立即执行的执行并建任务跟踪，需决策的按请示规则处理；处理后 `ack`/`done` 写回，**`--task T-xxxx` 记录由哪个任务承接**（闭合「指令→任务」环，进度页可见链接）。状态存侧车 `.boss-inbox-state.json`，按内容哈希记，重排不丢状态，重复行共享状态。`status`/`closeout` 会提示未读数（仅提醒，不门禁） |
+| `ptask inbox [ack\|done <编号\|--all\|子串>] [--task T-xxxx] [--json]` | 老板指令通道：老板直接编辑 `<项目>/docs/ptask/BOSS-INBOX.md` 追加指令（每行一条，支持 `-`/`*`/`1.` 列表，`#` 标题与空行忽略）；agent 每轮开始/恢复与重要检查点 `ptask inbox` 读取，**未读最高优先级响应**——能立即执行的执行并建任务跟踪，需决策的按请示规则处理；处理后 `ack`/`done` 写回，**`--task T-xxxx` 记录由哪个任务承接**（闭合「指令→任务」环，进度页可见链接）。状态存侧车 `.boss-inbox-state.json`，按内容哈希记，重排不丢状态，重复行共享状态。`status`/`closeout`/`next`/`continue` 都会提示未读数（仅提醒，不门禁；`next`/`continue` 领取任务的同时提醒，JSON 带 `bossInboxUnread`） |
 
 完成时若关闭的是非默认里程碑，CLI 会提示归档命令；**归档前先问用户**。`--force` 仅用于用户明确授权的越权操作或确信的跨会话兜底接管。
 

@@ -249,3 +249,17 @@
 - **是否新建分支**：**否** —— 健壮性加固（小型），按「提升不明显不新建分支」原则留在 `20261226-R3-inbox-task-linkage`。
 - **验证**：`node --test` 286/286 exit 0；boss-inbox 5/5（含新边界用例）；daemon restart 后生产 CLI 同步规范化逻辑。
 - **下一步计划（R6 候选）**：①继续扫描小缺口/真实边界缺陷；②若用户就 SuperAgent 条件化给出 DSH 核心方向，再评估实现；③指令→任务解析口径（需先定边界，避免误建）。
+
+### R6 · next/continue 补齐老板指令 advisory（最高优先级通道不再被绕过） · 2026-12-26
+
+- **本轮要改进的问题**：先做边界扫描——用 12 例 CLI 探针实测老板指令通道（越界编号 999/0、空 `--task`、格式非法 `T-42`、带空格 `  T-0009  `、子串多匹配、重复行共享状态、`--file` 覆盖、未知子命令），全部行为正确，**通道本身无缺陷**。但扫出一处真实盲区：老板指令是「未读最高优先级」，`status`/`closeout`/进度页都提示未读数，**而技能指向「继续开发」的零上下文取活命令 `next`/`continue` 完全不提示**——依赖它的 agent 会静默绕过最高优先级通道，尤其「无可领取任务」时未读指令恰是该做的事。
+- **方案对比**：①给活跃 `nextCommand`（commands.mjs，main.mjs 实际路由）加 advisory——JSON 加 `bossInboxUnread`、文本加提醒行，覆盖全部四个输出分支（已领取文本/JSON、无可领取文本/JSON），advisory 不门禁领取（与 status/closeout 同款）——采用；②有未读指令时门禁 next/continue——否决，违背「advisory only, never gate」且会阻断正常领取；③顺手修 task.mjs 里的重复 nextCommand——否决，该副本无人引用（main.mjs 只从 commands.mjs 导入），改死代码无意义，列为后续清理候选。
+- **改动内容**：lib/cli/commands.mjs `nextCommand` 增老板指令 advisory（listInbox try/catch 容错、两个 JSON 分支带 `bossInboxUnread`、两个文本分支按需追加提醒行）；test/boss-inbox.test.mjs +1 用例（覆盖四分支 + ack 后 advisory 清除）；skill cli.md 的 `ptask inbox` 行补「next/continue 也提示未读数」语义。
+- **改动前后对比**：
+  - next/continue：未读老板指令 不可见 → 领取任务的同时文本提醒、JSON 带 `bossInboxUnread`；无可领取任务时未读指令提醒即为下一步。
+  - 一致性：未读提示面 由 status/closeout/进度页 扩为 status/closeout/next/continue/进度页（全部 advisory、不门禁）。
+  - 测试：286 → **287**（+1 用例，覆盖四个输出分支）。
+  - 探针：12 例 inbox 边界行为实测无误（未改代码，仅验证）。
+- **是否新建分支**：**否** —— 小型一致性/可观测性改进，按「提升不明显不新建分支」原则留在 `20261226-R3-inbox-task-linkage`。
+- **验证**：`node --test` 287/287 exit 0；doc-contract/cli-command-contract 6/6；生产 daemon restart（PID 92580）后 `next`/`inbox` 冒烟通过（本项目无 open 任务，next 为安全 no-op 且执行了新代码路径，无 inbox 时正确不显示 advisory）。
+- **下一步计划（R7 候选）**：①task.mjs 死代码清理（无引用的重复 nextCommand/continueCommand，低风险）；②指令→任务解析口径（需先定边界，避免误建）；③SuperAgent 条件化（待用户 DSH 方向，规则 7）。
