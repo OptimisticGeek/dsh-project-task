@@ -45,7 +45,7 @@ ptask <命令> [子命令] [参数] [--root DIR] [--by ACTOR] [--config FILE] [-
 
 ```text
 ptask list [--status S] [--stage S] [--milestone M] [--blocked] [--ready] [--archived] [--query Q] [--limit N] [--all]
-ptask update <id> [--title] [--priority] [--notes] [--parent] [--stage] [--role] [--version] [--evidence]
+ptask update <id> [--title] [--priority] [--notes] [--goal] [--parent] [--stage] [--role] [--version] [--evidence]
 ptask dep list <id>
 ptask dep add <id> --blocked-by <depId> [--type hard|soft] [--note "..."]
 ptask dep remove <id> --blocked-by <depId>
@@ -55,8 +55,9 @@ ptask timeline [--type T] [--task id] [--limit N] [--all]
 ```
 
 - `list` 默认只列摘要，按里程碑／阶段分组；`--archived` 查归档；`--full` 才返回完整任务。不要把列表当交接材料。
-- `update` 可修描述字段；状态变化也走同一状态机。备注是覆盖式，改前先 `show --full` 或 `note progress --append`。
+- `update` 可修描述字段（title/priority/notes/goal/parent/stage/role/branch）；**状态变化走专用动作**——`update --status` 只允许 `open`/`cancelled`，`doing`/`done`/`blocked` 会被拒绝并指路 `start`/`done`/`block`（避免绕过就绪检查、阻塞原因与交付门禁）。备注是覆盖式，改前先 `show --full` 或 `note progress --append`。
 - 依赖方向是「前者依赖后者」；加边会做全图成环检查，成环不落盘。仅叶子可加任务依赖；归档的 `done` 任务仍可满足依赖。
+- `create --blocked-by` 与建单**同事务**：依赖不存在时整单拒绝（`NOT_FOUND`），不会留下没有依赖边的孤儿任务。
 - `sync-parents` 只处理旧数据或子任务已归档导致父任务未收口的情况，日常父状态会派生。
 
 ## 可选能力：按需查帮助
