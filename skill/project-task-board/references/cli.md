@@ -32,7 +32,7 @@ ptask <命令> [子命令] [参数] [--root DIR] [--by ACTOR] [--config FILE] [-
 | `ptask done <id> --evidence "..." [--version v] [--allow-empty-evidence] [--force] [--backfill]` | 默认仅当前持有者可完成（另一会话持有 → `SESSION_HELD`，先 takeover）；证据缺省时尝试 git 提交摘要，版本缺省时尝试 git 短 hash（JSON 带 `versionSource`，自动 hash 附 ⚠ 提示）。显式与自动证据均为空 → `INVALID` 拒绝，仅 `--allow-empty-evidence` 显式放行；标题含「发布/部署/release/deploy」的任务须显式 release tag（如 `v1.2.3`）作 `--version`，不接受 git hash。登记了工作树分支且未合并 → `INVALID`，先 `worktree mark-merged` 或加 `--awaiting-merge-owner <负责人> --merge-due <YYYY-MM-DD>` 显式登记等待。`--backfill` 只用于轻量补记且必须显式给版本 |
 | `ptask block <id> --reason "..."` | `open\|doing → blocked`，原因必填并进入未关闭事项 |
 | `ptask unblock <id>` | 有持有者回 `doing`，否则回 `open` |
-| `ptask release <id> [--note "..."] [--force]` | `doing\|blocked → open`，保留「中断于…」的进度，说明写入未关闭事项，下一位 `start` 可见；另一会话持有 → `SESSION_HELD`：对方已结束就 takeover，仅放回池才 release --force |
+| `ptask release <id> [--note "..."] [--force]` | `doing\|blocked → open`，保留「中断于…」的进度，说明写入未关闭事项，下一位 `start` 可见；**本就未被占用（open 且无持有者）时 no-op、不写库**（不再重复嵌套进度/未关闭事项）；另一会话持有 → `SESSION_HELD`：对方已结束就 takeover，仅放回池才 release --force |
 | `ptask session <id\|短码> [--json]` / `ptask sessions [--json]` | 查某会话（或全部最近会话）的活动证据与本项目占用；信号非结论；有宿主存活登记时优先采信权威结果 |
 | `ptask ping [--json]` | 只续租当前会话心跳（不写任务内容、不触发回收清扫）；长任务静默期用于主动保持在场 |
 | `ptask admin history-prune --older-than-days N [--confirm] [--dry-run]` | 清理项目历史旧条目（默认只预览，--confirm 才删除；`--before ISO` 或配置 `history.retentionDays` 亦可）；`doctor` 的 history 项显示条数/体积/保留策略 |
