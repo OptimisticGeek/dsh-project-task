@@ -84,14 +84,15 @@ test('real browser: progress page surfaces boss instruction channel state; absen
     assert.equal(phase2.title, '老板指令')
     assert.match(phase2.line, /共 3 条 · 未读 1 · 已读 1 · 完成 1/)
     assert.equal(phase2.warn, true, 'unread warning shown')
-    // Newest first; statuses marked.
-    assert.match(phase2.items[0].text, /补充安装文档/)
-    assert.match(phase2.items[0].cls, /inbox-item--done/)
+    // R8: unread first (top priority), then newest read/completed; statuses marked.
+    assert.match(phase2.items[0].text, /加急：检查导出功能/)
+    assert.match(phase2.items[0].cls, /inbox-item--unread/)
     // R3: the done instruction links to the task that handled it.
-    assert.match(phase2.items[0].taskLink, new RegExp(`→ ${handled.task.id}`))
-    assert.ok(phase2.items[0].taskHref, 'task link has an href')
-    assert.match(phase2.items[2].text, /加急：检查导出功能/)
-    assert.match(phase2.items[2].cls, /inbox-item--unread/)
+    assert.match(phase2.items[1].text, /补充安装文档/)
+    assert.match(phase2.items[1].cls, /inbox-item--done/)
+    assert.match(phase2.items[1].taskLink, new RegExp(`→ ${handled.task.id}`))
+    assert.ok(phase2.items[1].taskHref, 'task link has an href')
+    assert.match(phase2.items[2].text, /下周汇报进展/)
 
     const api2 = await page.evaluate(`fetch('/api/progress?id=${encodeURIComponent(projectId)}', { headers: { Accept: 'application/json' } }).then((r) => r.json())`)
     assert.equal(api2.bossInbox.exists, true)
@@ -100,6 +101,23 @@ test('real browser: progress page surfaces boss instruction channel state; absen
     assert.equal(api2.bossInbox.acked, 1)
     assert.equal(api2.bossInbox.done, 1)
     assert.ok(Array.isArray(api2.bossInbox.items) && api2.bossInbox.items.length >= 1)
+
+    // Phase 3 (R8): the motivating bug — an OLD unread instruction must stay
+    // visible even when newer read ones would push it past the 5-item cap.
+    // 7 instructions: #1 (old) unread, #2-#7 (newer) acked. A plain "newest 5"
+    // cap would show #3-#7 and hide #1; unread-first keeps #1 on top.
+    await writeFile(inboxFile, ['- 旧未读指令', '- 二', '- 三', '- 四', '- 五', '- 六', '- 七'].join('\n'), 'utf8')
+    for (const n of [2, 3, 4, 5, 6, 7]) {
+      assert.equal(runCli(world, root, ['inbox', 'ack', String(n)]).status, 0, `ack ${n}`)
+    }
+    await sleep(4300) // wait out the 4s progress API cache
+    const api3 = await page.evaluate(`fetch('/api/progress?id=${encodeURIComponent(projectId)}', { headers: { Accept: 'application/json' } }).then((r) => r.json())`)
+    assert.equal(api3.bossInbox.total, 7)
+    assert.equal(api3.bossInbox.unread, 1)
+    assert.ok(api3.bossInbox.items.length <= 5, 'projection stays capped at 5')
+    assert.equal(api3.bossInbox.items[0].n, 1, 'old unread instruction prioritized to the top')
+    assert.equal(api3.bossInbox.items[0].status, 'unread')
+    assert.ok(api3.bossInbox.items.some((item) => item.n === 1), 'old unread instruction is included, not hidden by newer read items')
   } finally {
     if (browser) await browser.close().catch(() => {})
     if (started) await started.close().catch(() => {})
