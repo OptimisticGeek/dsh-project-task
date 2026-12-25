@@ -56,19 +56,21 @@ test('non-git workspace root scans nested repositories independently, projects p
     commit(api, 'api open work')
     git(api, ['checkout', '--quiet', 'main'])
 
-    // worker: configured remote. worker-merged reaches origin/main; topic is only in integration.
+    // worker: configured non-"origin" remote. worker-merged reaches
+    // upstream/main; topic is only in integration. The scanner must discover
+    // this remote per repository instead of assuming origin.
     initRepo(worker)
-    const bare = path.join(world.base, 'workspace-worker-origin.git')
+    const bare = path.join(world.base, 'workspace-worker-upstream.git')
     await mkdir(bare)
     execFileSync('git', ['init', '--bare', '--quiet', bare], { windowsHide: true })
-    git(worker, ['remote', 'add', 'origin', bare])
-    git(worker, ['push', '--quiet', '-u', 'origin', 'main'])
+    git(worker, ['remote', 'add', 'upstream', bare])
+    git(worker, ['push', '--quiet', '-u', 'upstream', 'main'])
     git(worker, ['checkout', '--quiet', '-b', 'feature/worker-merged'])
     commit(worker, 'worker merged work')
     git(worker, ['checkout', '--quiet', 'main'])
     mergeNoFf(worker, 'feature/worker-merged', 'merge worker feature')
-    git(worker, ['push', '--quiet', 'origin', 'main'])
-    git(worker, ['checkout', '--quiet', '-b', 'feature/integration', 'origin/main'])
+    git(worker, ['push', '--quiet', 'upstream', 'main'])
+    git(worker, ['checkout', '--quiet', '-b', 'feature/integration', 'upstream/main'])
     commit(worker, 'integration work')
     git(worker, ['checkout', '--quiet', '-b', 'feature/topic'])
     commit(worker, 'topic work')
@@ -116,7 +118,8 @@ test('non-git workspace root scans nested repositories independently, projects p
     assert.equal(apiByName['feature/worker-merged'], undefined, 'one nested repository never leaks branches into another')
     assert.equal(apiByName['feature/worker-side'], undefined)
     assert.equal(workerByName['feature/worker-merged'].state, 'merged')
-    assert.deepEqual(workerByName['feature/worker-merged'].mergedInto, [{ name: 'main', kind: 'default' }, { name: 'origin/main', kind: 'remote' }])
+    assert.equal(storedWorker.remoteName, 'upstream', 'the actual non-origin remote name is stored')
+    assert.deepEqual(workerByName['feature/worker-merged'].mergedInto, [{ name: 'main', kind: 'default' }, { name: 'upstream/main', kind: 'remote' }])
     assert.equal(workerByName['feature/topic'].state, 'merged_elsewhere')
     assert.deepEqual(workerByName['feature/topic'].mergedInto, [{ name: 'feature/integration', kind: 'branch' }])
     assert.equal(workerByName['feature/integration'].state, 'unmerged')
@@ -152,7 +155,7 @@ test('non-git workspace root scans nested repositories independently, projects p
     // A fetch failure in one nested repo keeps that repo's previous branches,
     // while the other repository remains freshly scanned.
     const beforeFailure = JSON.parse(JSON.stringify(readGitRepoState(root).branches))
-    git(worker, ['remote', 'set-url', 'origin', path.join(world.base, 'missing-workspace-origin.git')])
+    git(worker, ['remote', 'set-url', 'upstream', path.join(world.base, 'missing-workspace-upstream.git')])
     const failed = await syncGitDelivery(root, CONFIG, { fetch: true, nowMs: Date.now() + 1000 })
     assert.equal(failed.ok, false)
     assert.equal(failed.workspace, true)

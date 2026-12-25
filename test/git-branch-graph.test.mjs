@@ -149,3 +149,47 @@ test('git sync stores a branch-subject merge graph: merged into default, merged 
     await cleanupWorld(world)
   }
 })
+
+test('git sync discovers a non-origin remote instead of assuming origin, so delivery into the real remote default branch is not misreported as lonely', { skip: !HAS_GIT }, async () => {
+  const world = await makeWorld()
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'git-non-origin-remote')
+    const bare = path.join(world.base, 'upstream.git')
+    await mkdir(bare)
+    execFileSync('git', ['init', '--bare', '--quiet', bare], { windowsHide: true })
+    git(root, ['init', '-b', 'main', '--quiet'])
+    git(root, ['config', 'user.email', 'remote@example.com'])
+    git(root, ['config', 'user.name', 'Remote Test'])
+    commit(root, 'base')
+    git(root, ['remote', 'add', 'upstream', bare])
+    git(root, ['push', '--quiet', '-u', 'upstream', 'main'])
+    const base = git(root, ['rev-parse', 'HEAD'])
+
+    git(root, ['checkout', '--quiet', '-b', 'feature/delivered'])
+    commit(root, 'delevered feature work')
+    git(root, ['checkout', '--quiet', 'main'])
+    mergeNoFf(root, 'feature/delivered', 'merge delivered feature')
+    git(root, ['push', '--quiet', 'upstream', 'main'])
+    // Local main is intentionally behind the real remote default branch.
+    git(root, ['reset', '--hard', '--quiet', base])
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+
+    const result = await syncGitDelivery(root, { git: {} }, { fetch: false, nowMs: Date.now() })
+    assert.equal(result.ok, true, JSON.stringify(result))
+    assert.equal(result.remote, 'upstream')
+    const repo = readGitRepoState(root)
+    assert.equal(repo.remoteName, 'upstream')
+    assert.equal(repo.defaultBranch, 'main')
+    const delivered = repo.branches.find((entry) => entry.name === 'feature/delivered')
+    assert.equal(delivered.localMainContains, false)
+    assert.equal(delivered.remoteMainContains, true, 'containment is checked against upstream/main even when origin does not exist')
+    assert.equal(delivered.state, 'merged')
+    assert.equal(delivered.lonely, false)
+    assert.deepEqual(delivered.mergedInto, [{ name: 'upstream/main', kind: 'remote' }])
+  } finally {
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})
