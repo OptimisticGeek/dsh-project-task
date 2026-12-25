@@ -137,7 +137,7 @@ ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
 
 - `open|doing → blocked`；`doing` 必须是本人持有。
 - `--reason` 必填，写入 `context.openLoops`，并出现在下一次开工简报与 release handoff 里。
-- 解除：`task unblock`；有 holder 回 `doing`，无 holder 回 `open`。
+- 解除：`unblock`（顶层，等价 `task unblock`）；有 holder 回 `doing`，无 holder 回 `open`。
 
 ## 8. 上下文折叠
 
