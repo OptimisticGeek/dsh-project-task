@@ -1177,7 +1177,7 @@
     }
     details.append(summary)
     summary.addEventListener('click', function () { state.timelineOpen[openKey] = !details.open })
-    var line = make('ol', 'bt-line')
+    var line = make('ol', 'bt-line' + (items.length === 1 ? ' bt-line--single' : ''))
     items.forEach(function (item) { line.append(renderBranchItem(item)) })
     details.append(line)
     return details

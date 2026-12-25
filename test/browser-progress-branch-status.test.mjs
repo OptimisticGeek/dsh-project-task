@@ -132,6 +132,23 @@ test('real browser: project progress renders branches as subjects with merged/un
     }
     const pendingVisible = ['feature/parallel', 'feature/integration', 'feature/release-hotfix', 'feature/refactor', 'feature/local-wip']
     const mergedVisible = ['feature/merged', 'feature/shipped']
+    const pendingGeometry = () => page.evaluate(`(() => {
+      const line = document.querySelector('#viewPanel .bt-group--pending .bt-line')
+      const rect = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } }
+      const lr = rect(line)
+      const items = [...line.querySelectorAll(':scope > .bt-item')].map((item) => {
+        const marker = rect(item.querySelector('.bt-marker'))
+        return { name: item.dataset.btBranch, card: rect(item.querySelector('.bt-card')), marker: { x: marker.left + marker.width / 2, y: marker.top + marker.height / 2 } }
+      })
+      return {
+        display: getComputedStyle(line).display,
+        line: lr,
+        items,
+        totalCardHeight: items.reduce((sum, item) => sum + item.card.height, 0),
+        singleLineClass: document.querySelector('#viewPanel .bt-group--unknown .bt-line')?.className || '',
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      }
+    })()`)
 
     // 1. Overview: branches are the subjects, risk-first, merged folded.
     await page.setViewport(1000, 1000)
@@ -198,6 +215,27 @@ test('real browser: project progress renders branches as subjects with merged/un
     assert.notEqual(byName['feature/refactor'].cardColor, byName['feature/local-wip'].cardColor)
     assert.equal(view.overflow, 0)
 
+    // 1b. Alternating timeline: branches pair left/right around the central
+    //     rail, so five pending branches occupy three rows instead of five.
+    let geometry = await pendingGeometry()
+    assert.equal(geometry.display, 'grid')
+    assert.equal(geometry.items.length, 5)
+    assert.match(geometry.singleLineClass, /bt-line--single/, 'a one-branch group keeps a full-width single-column card')
+    const axisX = geometry.line.left + geometry.line.width / 2
+    const [first, second, third, fourth, fifth] = geometry.items
+    assert.ok(first.card.right < second.card.left, 'odd and even branches sit on opposite sides of the timeline')
+    assert.ok(second.card.left > axisX && first.card.right < axisX, 'the central rail runs between the two columns')
+    assert.ok(Math.abs(first.marker.x - axisX) <= 1 && Math.abs(second.marker.x - axisX) <= 1, 'both markers sit on the central rail')
+    assert.ok(second.marker.y > first.marker.y + 10, 'the right-hand marker is nudged down to form a zigzag timeline')
+    assert.ok(Math.abs((second.card.top - first.card.top) - (second.marker.y - first.marker.y)) <= 1, 'the marker offset follows its card')
+    assert.ok(Math.min(first.card.bottom, second.card.bottom) > Math.max(first.card.top, second.card.top) + 20, 'the first two branches share one visual row')
+    assert.ok(Math.abs(third.card.left - first.card.left) <= 1, 'the third branch returns to the left column')
+    assert.ok(third.card.top >= Math.max(first.card.bottom, second.card.bottom) - 1, 'the third branch starts on the next row')
+    assert.ok(Math.abs(fourth.card.left - second.card.left) <= 1 && fourth.card.top > third.card.top, 'the fourth branch is on the right in the second row')
+    assert.ok(Math.abs(fifth.card.left - first.card.left) <= 1 && fifth.card.top >= Math.max(third.card.bottom, fourth.card.bottom) - 1, 'the fifth branch starts a third row on the left')
+    assert.ok(geometry.line.height < geometry.totalCardHeight - 30, `paired rows are denser than stacking all cards (${geometry.line.height} vs ${geometry.totalCardHeight})`)
+    assert.equal(geometry.overflow, 0)
+
     // 2. Groups fold/unfold; choices survive a polling re-render; state change redraws.
     await page.click('#viewPanel .bt-group--merged > summary')
     await page.waitFor("document.querySelector('#viewPanel .bt-group--merged')?.open === true", { label: 'merged group expands' })
@@ -254,17 +292,36 @@ test('real browser: project progress renders branches as subjects with merged/un
       assert.equal(await page.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '总览', `removed perspective "${legacy}" falls back to overview`)
     }
 
-    // 4. Narrow viewport: pending branches remain readable with no horizontal overflow.
+    // 4. At the common 548px sidebar width the alternating timeline still fits.
+    await page.setViewport(548, 900)
+    await openOverview()
+    geometry = await pendingGeometry()
+    assert.equal(geometry.display, 'grid', '548px keeps the two-sided timeline')
+    assert.ok(geometry.items.every((item) => item.card.width >= 200), 'each side keeps a readable card width')
+    assert.ok(geometry.items[0].card.right < geometry.items[1].card.left, 'both columns are used at 548px')
+    assert.ok(Math.abs(geometry.items[1].card.top - geometry.items[0].card.top) >= 12, 'zigzag offset survives at 548px')
+    assert.ok(geometry.line.height < geometry.totalCardHeight - 30, 'alternating layout still saves vertical space at 548px')
+    assert.equal(geometry.overflow, 0, '548px timeline has no horizontal overflow')
+
+    // 5. Narrow phone viewports fall back to one column on the left rail.
     await page.setViewport(390, 900)
     await openOverview()
     view = await page.evaluate(inspect)
+    geometry = await pendingGeometry()
+    assert.equal(geometry.display, 'block', '390px falls back to a single-column timeline')
+    assert.equal(geometry.items.length, 5)
+    assert.ok(geometry.items.every((item) => Math.abs(item.card.left - geometry.items[0].card.left) <= 1), 'all cards share the same left edge on phones')
+    assert.ok(geometry.items.every((item, index) => index === 0 || item.card.top >= geometry.items[index - 1].card.bottom - 1), 'cards stack vertically without overlap')
+    assert.ok(geometry.items.every((item) => item.marker.x < item.card.left), 'markers sit on the left rail beside each card')
+    assert.ok(geometry.items.every((item) => item.card.width >= 280), 'phone cards keep the full available width')
+    assert.ok(geometry.line.height >= geometry.totalCardHeight, 'phone fallback stacks every card vertically')
     assert.deepEqual(view.groups[0].visible, pendingVisible)
     assert.equal(view.overflow, 0, 'branch panel never causes horizontal overflow at 390px')
     assert.equal(view.items.some((item) => item.hasLink), false)
     assert.match(view.timelineText, /feature\/parallel/)
     assert.match(view.timelineText, /feature\/refactor/)
 
-    // 5. A repository that only has its default branch says so explicitly.
+    // 6. A repository that only has its default branch says so explicitly.
     saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 4000).toISOString(), error: null, fingerprint: 'main-only', branches: [branches[0]] })
     await sleep(4200) // the read-only service caches /api/progress for 4 seconds
     await openOverview()
