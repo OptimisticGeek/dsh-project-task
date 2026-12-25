@@ -72,7 +72,7 @@ ptask timeline [--type T] [--task id] [--limit N] [--all]
 | 前置条件 | `ptask pre …` | 多个条件 AND；除 `manual_confirm` 外实时判定；必填未满足会阻塞就绪 |
 | 因果 | `ptask cause …` | 纯叙事，不影响就绪／排期；任务因果可镜像反向边 |
 | Git | `ptask git link\|hook …` | 关联仓库或提交；非 git 环境降级，不阻断日常 |
-| 分支/工作树登记 | `ptask worktree status\|record\|mark-merged\|cleanup-record` | 只登记 Agent 已用 git 完成的事实，ptask 不执行 git；`done` 对已登记未合并分支要求先 `mark-merged` 或显式 `--awaiting-merge-owner`+`--merge-due` 登记等待 |
+| 分支/工作树登记 | `ptask worktree status\|audit\|record\|mark-merged\|cleanup-record` | 只登记 Agent 已用 git 完成的事实，ptask 不执行 git；`done` 对已登记未合并分支要求先 `mark-merged` 或显式 `--awaiting-merge-owner`+`--merge-due` 登记等待；`worktree audit` 只读扫描真实分支/工作树/脏文件/stash 并按落后+年龄分级逾期（`status`/`closeout` 读缓存、`doctor` 自动刷新） |
 | 只读详情 | `ptask detail …` | 全局命令，不需要项目；链接只用返回的真实地址，见 [detail.md](detail.md) |
 | 技能 | `ptask skill install\|status\|remove` | `--targets`、`--skills` 按入口和技能分别处理，见 [tools.md](tools.md) |
 
