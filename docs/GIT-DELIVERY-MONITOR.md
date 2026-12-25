@@ -90,29 +90,42 @@ ptask git sync --limit 30 --active-window-days 14 --risk-hours 24
 - 每个仓库显示一个紧凑芯片：**主检出文件夹名 · 当前分支**；链接工作树不逐一铺开，只显示“另有 N 个工作树”，悬停说明统计口径。例如一个包含 `api`、`web`、`worker` 的多仓工作区会显示 `api · feature/api-permissions`、`web · feature/web-checkpoints`、`worker · feature/worker-cleanup`，以及 `另有 3 个工作树`；以上名称仅作格式示例。
 - 实时进度页与详情应用的“项目总览”共用同一份 `repositories` 上下文，都显示主检出仓库的分支芯片与工作树数量；单仓库仍保持原“分支 main”。该展示仅用于只读上下文：不改变任务分支提示、不做写入检查、不把链接工作树分支当成主检出分支；API 只输出仓库文件夹名、分支名与工作树数量，不输出宿主机绝对路径。长分支名在芯片内省略并保留完整 `title`，窄屏可换行且无横向溢出。
 
-### 项目进度页的分支合并时间轴
+### 项目进度页的分支合并状态（以分支为主体）
 
-`/api/progress` 的 `branchTimeline` 是只读投影：从 `git_task_state`、`git_repo_sync` 与已完成叶子任务的交付记录汇合，请求只读 SQLite，**不在页面请求里运行 Git**。仅已交付任务进入时间轴（带快照，或带历史完成分支的旧任务；进行中、取消、容器节点不进入）；没有快照也没有分支记录的任务不会伪造条目。`repo` 只含默认分支、远端名、检测时间、过期/失败标记，不含宿主路径。
+`/api/progress` 的 `branchGraph` 只读投影仓库分支本身，**以分支为主体，而不是以任务为主体**：数据来自后台扫描写入 `git_repo_sync.branches_json` 的分支级快照，请求只读 SQLite，**不在页面请求里运行 Git**。每条记录对应一个真实存在的分支引用（本地分支与配置远端的同名跟踪分支合并为一个分支主体，取较新 tip，同时间优先远端；仅远端存在的分支也计入并标“仅远端”）。已完成任务、任务标题、里程碑、负责人不再进入这个面板；`git_task_state` 仍只服务任务详情的“交付去向”。`repo` 只含默认分支、远端名、检测时间、过期/失败标记，不含宿主路径。
 
-- **排序**：按行动严重度 `orphaned → tracked → local_main_only → unknown → mainline`，同状态按完成时间新到旧。未合并/待跟进永远排在例行已合并之前。
-- **分组与折叠**：`待跟进与未合并`（`orphaned` 红色“疑似遗漏”、`tracked` 蓝色“活跃分支”、`local_main_only` 琥珀色“仅本地主分支”）**默认展开**并用对应最高严重度着色整组；`待核验`（`unknown`，灰色）与`已合并主分支`（`mainline`，绿色）默认折叠。每个分组是原生可折叠控件，可手动展开或收起；展开/收起选择保存在当前页面内存中，轮询遇到快照变化重绘时仍保持，刷新页面后恢复默认。
-- **每个节点**：彩色时间节点、状态短徽标、完成时间、可打开详情的任务标题与编号、交付分支、短提交/发布版本标签；确认遗漏的风险项额外显示自何时待处理与提醒任务。分支取值与详情一致：提交被本地或远端主分支包含时优先主分支名，否则显示最后所在源分支，再回退仍包含它的活跃分支。未合并项的分支名/节点/卡片用红、蓝或琥珀强调，已合并为绿色，未知为灰色；五种徽标与节点颜色互不相同并适配明暗主题。
-- **顶部摘要**：只列非零状态的彩色计数芯片，再给仓库默认分支 · 远端、检测时间及真正的过期/同步失败标记。它随后台扫描心跳更新，不要求手工刷新。
-- **筛选与实时性**：页面现有的“仅当前会话/仅看我的”筛选同时约束时间轴条目，计数按可见任务重新汇总，不泄露筛选范围外的任务标题。进度轮询指纹包含每条的分支/状态/提交/检测时间及仓库扫描心跳，所以后台把某条从 `pending` 改为 `merged` 或更新风险时，页面无需重载就会重绘。时间轴只呈现事实与风险，不代替任务完成或合并登记。
+**归并关系如何判定**：后台 `syncGitDelivery` 对每个目标分支 tip 执行只读 `git for-each-ref --merged=<tip>`，等价于祖先可达性，不修改任何引用。每个非默认分支独立判定：
 
-五个视角共用同一套数据与折叠规则，但按读者目的调整位置、范围与附带信息：
-
-| 视角 | 放在哪里 | 展示哪些条目 | 重点与额外信息 |
+| 状态 | 判定 | 徽标与颜色 | `mergedInto` 合并去向 |
 |---|---|---|---|
-| 总览 `overview` | 结论卡之后 | 待跟进、待核验、已合并全部分组；前两组默认规则同上，已合并折叠 | 常规看板：先看到未合并风险，分支/提交足以定位，不增加字段 |
-| 结果 `outcome` | 结果结论卡之后 | 仅待跟进与待核验；已合并**不列条目**，只用绿色一行“已合并主分支 N 项”作结论性汇总 | 面向老板/决策者只看交付结果与分支合并风险，不重复任务明细 |
-| 交付 `delivery` | 视角最前 | 全部三组，默认待跟进展开、其余折叠 | 每个节点附**里程碑**，把分支合并放回交付成果语境 |
-| 执行 `execution` | 正在进行/下一步之后、近期完成之前 | 全部三组，默认同上 | 每个节点附**检测于**时间与完整提交短值/版本，可点任务直接处理；已合并折叠避免拖慢当前执行 |
-| 协作 `coordination` | 协作关注之后、负责人面板之前 | 待跟进、待核验；已合并不列条目，只给绿色汇总 | 每个列出节点附**负责人**（当前用户显示为“我”或匿名短码），便于接手未合并分支 |
+| `merged` | tip 已被默认分支包含：有远端时以 `origin/<默认>` 为准；无远端时以本地默认分支为准 | 绿色 `已合并进主分支` | 包含它的默认分支目标：`main`（`kind=default`）和/或 `origin/main`（`kind=remote`） |
+| `merged_elsewhere` | 未进默认分支，但 tip 已被另一个非默认分支的 tip 严格包含（同 tip 不算互相合并） | 蓝色 `已合并进其他分支` | 包含它的其他分支名（`kind=branch`），例如 `mergedInto: [{name:"feature/integration",kind:"branch"}]` |
+| `local_only` | 仅被本地默认分支包含，远端默认分支尚未包含 | 琥珀色 `仅本地已合并` | 本地默认分支 `main` |
+| `unmerged` | tip 既未被默认分支包含，也未被任何其他分支包含 | 红色 `未合并` | `[]`；面板写明“未合并进任何分支” |
+| `unknown` | 缺少可用 tip/主分支引用而无法判定，或旧快照只有 `{name,tip,...}` 没有分支级结论 | 灰色 `待核验` | `[]`；不伪造合并结论 |
+
+默认分支自身以 `state=default`、`isDefault=true` 保存，作为 `branchGraph.trunk`（合并目标）展示，不计入非默认分支数量。`contains` 表示“已并入此分支的其他分支”：普通分支只列尚未进入默认分支、仅合并到它的待跟进子分支（例如 `feature/integration.contains = ["feature/refactor"]`），避免把沿主分支继承的例行已合并分支重复铺开；主分支的 `contains` 汇总所有已包含的已合并分支。`mergedInto` 与 `contains` 是同一批祖先关系的两个方向：`refactor` 行写“已合并进 `feature/integration`”，`integration` 行写“已并入的分支 `feature/refactor`”且自身仍为“未合并”。合并进其他分支不等于已进入默认分支。
+
+- **排序**：`unmerged → merged_elsewhere → local_only → unknown → merged`，同状态按分支 tip 的最近提交时间新到旧，再按分支名。未合并/待跟进永远排在例行已合并之前。
+- **分组与折叠**：`未合并与待跟进`（`unmerged` 红、`merged_elsewhere` 蓝、`local_only` 琥珀）**默认展开**并用组内最高严重度着色整组（有未合并即红，其次蓝、琥珀）；`待核验`（`unknown`，灰色）与`已合并进主分支`（`merged`，绿色）默认折叠。每个分组是原生可折叠控件，可手动展开或收起；展开/收起选择保存在当前页面内存中，轮询遇到快照变化重绘时仍保持，刷新页面后恢复默认。
+- **每个分支卡片**：顶部为彩色状态徽标与分支 tip 的最新提交时间（悬停提示“最新提交于 …”）；主体是等宽加粗的**分支名**（颜色随状态，可换行），仅远端存在的分支附“仅远端”小标签；事实行固定包含**合并去向**（已合并进 `main · origin/main`、已合并进 `feature/integration`、未合并进任何分支等），以及**最新提交**短哈希（悬停完整 SHA）；当该分支已并入其他待跟进分支时追加**已并入的分支**名称列表。卡片不出现任务标题、任务编号、任务详情链接、里程碑或负责人。五种状态的分支名、徽标、节点、卡片左描边使用同一语义色且两两不同，并适配明暗主题。
+- **顶部摘要**：只列非零状态的彩色计数芯片（未合并／已合并进其他分支／仅本地已合并／待核验／已合并进主分支），再给默认分支 · 远端、非默认分支总数“共 N 个分支”、检测时间及真正的过期/同步失败/待后台核验标记。仓库只有默认分支时仍显示面板和摘要，并明确空态“仓库当前只有 `main`，暂无其他分支”；没有仓库快照时不显示该面板。
+- **筛选与实时性**：分支是仓库级事实，不受“仅当前会话/仅看我的”任务筛选影响（筛选只缩减任务列表，不会把分支改写为任务或隐藏成任务子集）。进度轮询指纹包含每个分支的名字/状态/tip/tipAt/mergedInto/contains、仓库扫描心跳与 `trunk` tip；后台把某条从 `unmerged` 改为 `merged` 或更新目标时，页面无需重载就会重绘。面板只呈现分支事实，不代替合并操作或任务完成登记。
+- **失败与兼容**：一次 fetch/扫描失败会把 `scan_ok` 置为失败并保留上次 `branches_json`，面板用“后台核验失败”提示而不清空分支；扫描过期只标“数据可能已过期”。旧版快照的非默认分支摘要降级为灰色待核验行。任务级 `orphaned` 24 小时建提醒任务的机制不变，但它是任务详情/提醒范畴，不进入分支面板。
+
+五个视角共用同一份分支数据与折叠规则，但按读者目的调整位置、范围与附带信息：
+
+| 视角 | 放在哪里 | 展示哪些分支 | 重点与额外信息 |
+|---|---|---|---|
+| 总览 `overview` | 结论卡之后 | 待跟进、待核验、已合并全部分组；待跟进默认展开，其余折叠 | 标题“分支合并状态”：先看哪些分支未合并，再看合并去向、tip |
+| 结果 `outcome` | 结果结论卡之后 | 仅待跟进与待核验分行；已合并**不列分支卡片**，只用绿色一行“已合并进主分支 N 个分支”汇总 | 标题“分支合并风险”：面向决策者只看分支合并风险，不铺开例行明细 |
+| 交付 `delivery` | 视角最前 | 全部三组，默认待跟进展开、其余折叠 | 标题“分支合并状态”，强调每个分支的合并去向（主分支/其他分支/尚未合并） |
+| 执行 `execution` | 正在进行/下一步之后、近期完成之前 | 全部三组，默认同上 | 标题“分支合并状态”，每张卡片额外附**检测于**时间与最新提交短哈希；已合并仍折叠避免拖慢当前执行 |
+| 协作 `coordination` | 协作关注之后、负责人面板之前 | 待跟进、待核验；已合并不列分支卡片，只给绿色汇总 | 标题“分支合并协作”：列出合并去向与已并入的待跟进分支，便于接手未合并分支；不把任务负责人当作分支属性 |
 
 ## 7. SQLite 表
 
-- `git_repo_sync(project_id PK, repo_root, default_branch, remote_name, scan_ok, scanned_at, error, fingerprint, branches_json)`：最近一次仓库扫描结果与分支摘要。
+- `git_repo_sync(project_id PK, repo_root, default_branch, remote_name, scan_ok, scanned_at, error, fingerprint, branches_json)`：最近一次仓库扫描结果与完整分支级快照。`branches_json` 每个元素含 `name, isDefault, ref, remote, local, remoteTracked, localTip, remoteTip, tip, tipAt, tipMs, active, state, localMainContains, remoteMainContains, mergedInto, contains, checkedAt`；不再截断为 top-N 活跃候选摘要。扫描失败时保留旧 `branches_json` 仅把 `scan_ok` 标为失败。
 - `git_task_state(project_id, task_id PK, delivered_commit, state, local_main_contains, remote_main_contains, main_ref, remote_ref, source_branch, source_tip_sha, source_tip_at, active_branches_json, evidence_json, reason, fingerprint, checked_at, risk_since, alert_task_id)`。
 - 两表以 `CREATE TABLE IF NOT EXISTS` 增量创建；旧库打开即补齐，不改写旧任务 JSON。读取接口：`readGitRepoState`、`readGitTaskState`、`readGitTaskStates`。
 
@@ -120,9 +133,11 @@ ptask git sync --limit 30 --active-window-days 14 --risk-hours 24
 
 - `test/git-monitor.test.mjs`：真实临时 git + bare 远端，覆盖 mainline/local_main_only/tracked/orphaned/unknown、活跃窗口、二次同步 0 更新且 `checked_at` 不变、push 后自动转 mainline、25 小时宽限后仅建 1 条通知、原任务不变、恢复后清除风险、超出候选预算仍命中、fetch 失败不降级。
 - 同一测试新增显式短哈希交付：`--version <7位提交>` 首次识别为 `local_main_only`、解析到完整提交，push 后自动转 `mainline`；`v1.2.3` 人工标签仍为 `unknown/manual_version`，两者不混淆。
+- `test/git-branch-graph.test.mjs`：真实临时 git + bare 远端构造分支级关系——已合并进 main 并推送、仅合并进本地 main、仅合并进 `feature/integration` 的 `feature/topic`、integration 自身未合并但 `contains` 列出 topic、普通未合并、仅远端未合并、main 作为 trunk 汇总 `contains`；校验 `branchStates`、`mergedInto` 目标与 kind、push 后 `local_only → merged`、删除分支后消失、fetch 失败保留上次分支快照。
 - `test/git-refresh-monitor.test.mjs`：默认 300000ms 与环境覆盖；真实临时注册仓库证明服务启动立即刷新并至少再按短周期重复、任务在无人工 watch/CLI sync 下得到结论；多仓/非 git 工作区跳过且不写失败行；停止后不再调度；`startDetailServer({gitRefresh:true})` 生命周期持有并停止 monitor，默认关闭的测试服务器不触发后台刷新。
 - `test/browser-detail-git-delivery.test.mjs`：真实 Chromium 在 1180px 桌面视口读取**计算样式**，验证五种短徽标都是带边框/内边距的胶囊且文字颜色两两不同（本地-only 琥珀、活跃分支蓝、遗漏红、待核验灰、已合并绿），而非只检查类名；同时覆盖遗漏风险与提醒任务、人工标签不冒充合并结论、过期提示、分支在主分支包含时优先 main、精简事实与无横向溢出。
-- `test/progress-branch-timeline.test.mjs`：真实临时 SQLite/git 构造五态交付与未完成任务，校验 `branchTimeline` 计数、严重度排序、主分支优先、风险/提醒、旧记录待核验、排除未完成、不泄露宿主路径，以及扫描过期只标心跳。
-- `test/browser-progress-branch-timeline.test.mjs`：真实 Chromium 覆盖五个视角的标题、位置/分组范围、里程碑/负责人/检测时间差异；校验待跟进默认展开且风险优先、未知与已合并默认折叠、可手动折叠/展开、跨一次真实轮询重绘保持选择、五种徽标与节点颜色互不相同、绿色已合并汇总、390px 窄屏无横向溢出。
+- `test/progress-branch-graph.test.mjs`：纯 SQLite 快照投影，校验 `/api/progress` 输出 `branchGraph` 且不再输出旧 `branchTimeline`；分支行不含任务 id/标题/完成时间；`trunk`、五类计数、行动优先排序、`mergedInto`/`contains`/scope/tip/检测时间、旧快照降级 `unknown`、扫描过期只标心跳、不泄露宿主路径。
+- `test/browser-progress-branch-status.test.mjs`：真实 Chromium 覆盖五个视角的标题、位置、分组范围与检测时间差异；校验每行以真实分支名为主体且没有任务链接/标题，未合并、仅合并到其他分支、仅本地已合并、待核验、已合并进主分支五种徽标计算色互不相同，合并去向/最新提交/已并入分支事实，待跟进默认展开、未知与已合并默认折叠、手动折叠展开、跨一次真实轮询重绘保持选择、绿色已合并汇总、390px 窄屏无横向溢出、仅默认分支时的明确空态。
 - `test/git-delivery-store.test.mjs`、`test/version.test.mjs`：SQLite 存储/投影、完成时完整提交与人工标签区分。
 - 真实仓库只读核验（2026-12-25，`--no-fetch`）：检查 100 项已完成交付，61 mainline、21 local_main_only、2 orphaned、16 unknown；git 工作区未因同步发生变更；重启只读服务后 T-0305 实际详情页显示“仅在本地主分支，远端 origin/main 未包含”，与 `git merge-base` 事实一致。
+- 真实仓库分支面板核验（2026-12-25 20:55 本机，`ptask git sync --no-fetch` 后重启只读服务）：`/api/progress` 已输出 `branchGraph`、不再输出 `branchTimeline`；该仓库实际只有 `main`/`origin/main`（无本地或远端其他分支），`trunk=main@41a01d3`、`counts.total=0`、`items=[]`；活体 `/progress` 显示“分支合并状态 · main · origin/main · 共 0 个分支 · 检测于 2026-12-25 20:55”及明确空态“仓库当前只有 main，暂无其他分支”，面板内无任务行/任务链接、无横向溢出；任务详情用的 `git_task_state` 仍为 97 mainline + 16 unknown，未被本次进度投影改动。

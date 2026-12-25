@@ -136,17 +136,21 @@
     '会话与当前用户范围内均暂无任务；已显示全项目。': 'No tasks in either the current session or the current user range; showing the whole project.',
     '当前会话暂无任务；将「仅当前会话」重新勾选即可恢复。': 'No tasks in the current session. Re-check "Current session only" to restore it.',
     '当前用户名下暂无任务；将「仅看我的」重新勾选即可恢复。': 'No tasks under the current user. Re-check "My work only" to restore it.',
-    '已合并主分支': 'Merged to main', '仅本地主分支': 'Local main only', '活跃分支': 'Active branch', '疑似遗漏': 'Likely missed', '待核验': 'Needs verification',
-    '分支合并时间轴': 'Branch merge timeline', '未合并分支优先显示，点击分组可折叠': 'Unmerged branches first; click a group to collapse or expand',
-    '分支合并风险': 'Branch merge risks', '只列未合并与待核验事项': 'Only unmerged and unverified deliveries are listed',
-    '按完成时间查看交付分支与合并去向': 'Delivery branches and merge status by completion time',
-    '交付分支时间轴': 'Delivery branch timeline', '未合并提交优先，可直接打开任务处理': 'Unmerged commits first; open a task directly to handle it',
-    '分支合并协作时间轴': 'Branch merge coordination timeline', '待跟进分支标明负责人，便于接手': 'Pending branches show their owner for handoff',
-    '待跟进与未合并': 'Pending / unmerged', '已合并主分支 {n} 项': '{n} merged to main',
-    '含 {n} 项疑似遗漏': 'Includes {n} likely missed', '含 {n} 项活跃分支未合并': 'Includes {n} not yet in main',
-    '分支': 'Branch', '提交': 'Commit', '版本': 'Version', '检测于 {at}': 'Checked {at}', '检测于': 'Checked',
-    '完成于 {at}': 'Completed {at}', '自 {at} 起待处理': 'Pending since {at}', '提醒任务 {id}': 'Alert task {id}',
-    '数据可能已过期': 'Data may be stale', '待后台核验': 'Waiting for background verification', '所属里程碑': 'Milestone', '后台核验失败': 'Background verification failed',
+    '已合并进主分支': 'Merged into main', '已合并进其他分支': 'Merged into another branch', '仅本地已合并': 'Local merge only', '未合并': 'Unmerged', '待核验': 'Needs verification',
+    '分支合并状态': 'Branch merge status', '以分支为主体，未合并分支优先显示；点击分组可折叠': 'Branches are the subjects; unmerged branches come first, click a group to collapse or expand',
+    '逐个分支查看合并去向：主分支、其他分支或尚未合并': 'Check each branch\'s merge destination: main, another branch, or not merged yet',
+    '未合并分支优先显示，附最新提交与核验时间': 'Unmerged branches first, with latest commit and verification time',
+    '分支合并风险': 'Branch merge risks', '只列未合并与待核验分支': 'Only unmerged and unverified branches are listed',
+    '分支合并协作': 'Branch merge coordination', '未合并分支优先，标明合并去向与已并入的分支，便于接手': 'Unmerged branches first, with merge destinations and branches already merged in for handoff',
+    '未合并与待跟进': 'Unmerged / pending', '已合并进主分支 {n} 个分支': '{n} branch(es) merged into main',
+    '含 {n} 个未合并分支': 'Includes {n} unmerged branch(es)', '含 {n} 个仅合并到其他分支': 'Includes {n} branch(es) merged only into another branch',
+    '含 {n} 个仅本地已合并分支': 'Includes {n} branch(es) merged locally only',
+    '合并去向': 'Merged into', '最新提交': 'Latest commit', '最新提交于 {at}': 'Latest commit at {at}', '已并入的分支': 'Branches merged in',
+    '未合并进任何分支': 'Not merged into any branch', '主分支': 'the default branch', '其他分支': 'another branch', '仅远端': 'Remote only',
+    '共 {n} 个分支': '{n} branch(es)', '仓库当前只有 {branch}，暂无其他分支': 'Only {branch} exists in this repository; no other branches yet',
+    '尚无分支扫描结果': 'No branch scan result yet',
+    '检测于 {at}': 'Checked {at}', '检测于': 'Checked',
+    '数据可能已过期': 'Data may be stale', '待后台核验': 'Waiting for background verification', '后台核验失败': 'Background verification failed',
     '未记录': 'Not recorded',
   }
   function t(zh, subs) {
@@ -348,17 +352,10 @@
   function compute(d) {
     var leaves = leafTasks(d)
     var user = state.currentUser
-    var timelineRaw = d.branchTimeline || null
-    var timelineIds = {}
-    leaves.forEach(function (item) { timelineIds[item.id] = true })
-    var timelineCounts = { mainline: 0, local_main_only: 0, tracked: 0, orphaned: 0, unknown: 0 }
-    var timelineItems = ((timelineRaw && timelineRaw.items) || []).filter(function (item) {
-      if (!timelineIds[item.id]) return false
-      if (!Object.prototype.hasOwnProperty.call(timelineCounts, item.state)) return false
-      timelineCounts[item.state] += 1
-      return true
-    })
-    var branchTimeline = timelineRaw ? { repo: timelineRaw.repo || null, items: timelineItems, counts: timelineCounts } : { repo: null, items: [], counts: timelineCounts }
+    // Branches are repository subjects, independent of task lists and of the
+    // "only my work / only this session" task filters (visibleData removes
+    // tasks, never branch facts).
+    var branchGraph = d.branchGraph || null
     var g = { doing: 0, open: 0, blocked: 0, done: 0, cancelled: 0 }
     leaves.forEach(function (x) { if (Object.prototype.hasOwnProperty.call(g, x.group)) g[x.group] += 1 })
     var total = g.doing + g.open + g.blocked + g.done
@@ -414,7 +411,7 @@
       if (byTime !== 0) return byTime
       return String(a.id).localeCompare(String(b.id))
     })
-    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchTimeline: branchTimeline }
+    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph }
   }
   function msState(m) {
     var s = m.effectiveStatus || m.status
@@ -1155,29 +1152,34 @@
     return c.msStates.filter(function (item) { return item.tasks.length > 0 })
   }
 
-  // ===== 分支合并时间轴 =====
-  // One shared, read-only timeline across lenses. The model already carries
-  // only rows the viewer is allowed to see (session/mine filters applied in
-  // compute). Routine merged deliveries stay folded; actionable unmerged
-  // branches are open, colour-coded and visibly separated on the rail.
+  // ===== 分支合并状态（以分支为主体） =====
+  // Every row is a repository branch, never a task. The branch scanner writes
+  // each branch's merge verdict and destinations into SQLite; this page only
+  // renders that projection. Unmerged / pending branches are open and coloured
+  // first; routine merged-into-main branches and unverified rows start folded.
   function branchStateText(st) {
-    if (st === 'mainline') return t('已合并主分支')
-    if (st === 'local_main_only') return t('仅本地主分支')
-    if (st === 'tracked') return t('活跃分支')
-    if (st === 'orphaned') return t('疑似遗漏')
+    if (st === 'merged') return t('已合并进主分支')
+    if (st === 'merged_elsewhere') return t('已合并进其他分支')
+    if (st === 'local_only') return t('仅本地已合并')
+    if (st === 'unmerged') return t('未合并')
     return t('待核验')
   }
-  function branchTimelineSpec(view) {
-    if (view === 'outcome') return { title: t('分支合并风险'), hint: t('只列未合并与待核验事项'), groups: ['pending', 'unknown'], compactMerged: true, milestone: false, checked: false, owner: false }
-    if (view === 'delivery') return { title: t('分支合并时间轴'), hint: t('按完成时间查看交付分支与合并去向'), groups: ['pending', 'unknown', 'merged'], compactMerged: false, milestone: true, checked: false, owner: false }
-    if (view === 'execution') return { title: t('交付分支时间轴'), hint: t('未合并提交优先，可直接打开任务处理'), groups: ['pending', 'unknown', 'merged'], compactMerged: false, milestone: false, checked: true, owner: false }
-    if (view === 'coordination') return { title: t('分支合并协作时间轴'), hint: t('待跟进分支标明负责人，便于接手'), groups: ['pending', 'unknown'], compactMerged: true, milestone: false, checked: false, owner: true }
-    return { title: t('分支合并时间轴'), hint: t('未合并分支优先显示，点击分组可折叠'), groups: ['pending', 'unknown', 'merged'], compactMerged: false, milestone: false, checked: false, owner: false }
+  function branchPanelSpec(view) {
+    if (view === 'outcome') return { title: t('分支合并风险'), hint: t('只列未合并与待核验分支'), groups: ['pending', 'unknown'], compactMerged: true, checked: false }
+    if (view === 'delivery') return { title: t('分支合并状态'), hint: t('逐个分支查看合并去向：主分支、其他分支或尚未合并'), groups: ['pending', 'unknown', 'merged'], compactMerged: false, checked: false }
+    if (view === 'execution') return { title: t('分支合并状态'), hint: t('未合并分支优先显示，附最新提交与核验时间'), groups: ['pending', 'unknown', 'merged'], compactMerged: false, checked: true }
+    if (view === 'coordination') return { title: t('分支合并协作'), hint: t('未合并分支优先，标明合并去向与已并入的分支，便于接手'), groups: ['pending', 'unknown'], compactMerged: true, checked: false }
+    return { title: t('分支合并状态'), hint: t('以分支为主体，未合并分支优先显示；点击分组可折叠'), groups: ['pending', 'unknown', 'merged'], compactMerged: false, checked: false }
   }
-  function timelineOwner(item) {
-    var self = !!state.currentUser && ((!!item.holder && sameActor(item.holder, state.currentUser)) || (!item.holder && !!item.doneBy && sameActor(item.doneBy, state.currentUser)))
-    if (self) return selfOwnerLabel(item.holderLabel || item.holder || item.doneBy)
-    return item.holderLabel || item.holder || item.doneBy || item.claimedBy || t('未记录负责人')
+  function branchTargetNames(item) {
+    var targets = Array.isArray(item.mergedInto) ? item.mergedInto : []
+    if (item.state === 'merged' || item.state === 'local_only') {
+      return targets.filter(function (target) { return target && (target.kind === 'default' || target.kind === 'remote') }).map(function (target) { return target.name })
+    }
+    if (item.state === 'merged_elsewhere') {
+      return targets.filter(function (target) { return target && target.kind === 'branch' }).map(function (target) { return target.name })
+    }
+    return []
   }
   function branchFact(label, value, cls, title) {
     var fact = make('span', 'bt-fact' + (cls ? ' ' + cls : ''))
@@ -1189,7 +1191,7 @@
   }
   function renderBranchItem(item, spec) {
     var li = make('li', 'bt-item bt-item--' + item.state)
-    li.dataset.btTask = item.id
+    li.dataset.btBranch = item.name
     li.dataset.btState = item.state
     li.append(make('span', 'bt-marker'))
     var card = make('article', 'bt-card')
@@ -1197,38 +1199,31 @@
     var badge = make('span', 'bt-badge bt-badge--' + item.state)
     badge.append(make('span', 'bt-badge__dot'), make('span', '', branchStateText(item.state)))
     top.append(badge)
-    var when = item.doneAt || item.checkedAt
-    if (when) {
-      var time = make('time', 'bt-when', dayTime(when))
-      time.dateTime = when
-      time.title = t('完成于 {at}', { at: dayTime(when) })
+    if (item.tipAt) {
+      var time = make('time', 'bt-when', dayTime(item.tipAt))
+      time.dateTime = item.tipAt
+      time.title = t('最新提交于 {at}', { at: dayTime(item.tipAt) })
       top.append(time)
     }
     card.append(top)
     var titleRow = make('div', 'bt-title-row')
-    var link = detailLink(item.title || item.id, item.id, t('打开任务 {id} 详情', { id: item.id }), 'bt-title')
-    link.title = item.title || item.id
-    titleRow.append(link, make('span', 'bt-id', item.id))
+    var branchName = make('code', 'bt-branch', item.name)
+    branchName.title = item.name
+    titleRow.append(branchName)
+    if (item.scope === 'remote') titleRow.append(make('span', 'bt-scope', t('仅远端')))
     card.append(titleRow)
     var facts = make('div', 'bt-facts')
-    facts.append(branchFact(t('分支'), item.branch || t('未记录'), 'bt-fact--branch', item.branch || ''))
-    var commit = item.commit ? String(item.commit) : ''
-    var version = item.version ? String(item.version) : ''
-    var versionIsCommitPrefix = !!commit && !!version && commit.toLowerCase().indexOf(version.toLowerCase()) === 0 && version.length >= 4
-    if (commit) facts.append(branchFact(t('提交'), commit.slice(0, 7), 'bt-fact--code bt-fact--commit', commit))
-    if (version && !versionIsCommitPrefix) facts.append(branchFact(t('版本'), version, 'bt-fact--code bt-fact--version', version))
-    if (spec.milestone && item.milestoneCode !== 'default' && (item.milestoneName || item.milestoneCode)) {
-      facts.append(branchFact(t('所属里程碑'), item.milestoneName || item.milestoneCode, 'bt-fact--milestone'))
-    }
+    var targetNames = branchTargetNames(item)
+    var targetValue
+    if (item.state === 'merged' || item.state === 'local_only') targetValue = targetNames.length ? targetNames.join(' · ') : t('主分支')
+    else if (item.state === 'merged_elsewhere') targetValue = targetNames.length ? targetNames.join('、') : t('其他分支')
+    else if (item.state === 'unmerged') targetValue = t('未合并进任何分支')
+    else targetValue = t('待核验')
+    facts.append(branchFact(t('合并去向'), targetValue, 'bt-fact--target' + (item.state === 'unmerged' ? ' bt-fact--target-bad' : ''), targetNames.join('、')))
+    if (item.tip) facts.append(branchFact(t('最新提交'), String(item.tip).slice(0, 7), 'bt-fact--code bt-fact--commit', item.tip))
+    if (Array.isArray(item.contains) && item.contains.length) facts.append(branchFact(t('已并入的分支'), item.contains.join('、'), 'bt-fact--contains', item.contains.join('、')))
     if (spec.checked && item.checkedAt) facts.append(branchFact(t('检测于'), dayTime(item.checkedAt), 'bt-fact--checked'))
-    if (spec.owner) facts.append(branchFact(t('负责人'), timelineOwner(item), 'bt-fact--owner'))
-    if (facts.children.length) card.append(facts)
-    if (item.state === 'orphaned' && (item.riskSince || item.alertTaskId)) {
-      var risk = make('div', 'bt-risk')
-      if (item.riskSince) risk.append(make('span', '', t('自 {at} 起待处理', { at: dayTime(item.riskSince) })))
-      if (item.alertTaskId) risk.append(make('span', '', t('提醒任务 {id}', { id: item.alertTaskId })))
-      card.append(risk)
-    }
+    card.append(facts)
     li.append(card)
     return li
   }
@@ -1236,8 +1231,8 @@
     var details = make('details', 'bt-group bt-group--' + key)
     details.dataset.btGroup = key
     if (key === 'pending') {
-      if (items.some(function (item) { return item.state === 'orphaned' })) details.classList.add('bt-group--critical')
-      else if (items.some(function (item) { return item.state === 'tracked' })) details.classList.add('bt-group--attention')
+      if (items.some(function (item) { return item.state === 'unmerged' })) details.classList.add('bt-group--critical')
+      else if (items.some(function (item) { return item.state === 'merged_elsewhere' })) details.classList.add('bt-group--attention')
       else details.classList.add('bt-group--local')
     }
     var openKey = state.view + ':' + key
@@ -1245,13 +1240,15 @@
     details.open = open
     var summary = make('summary', 'bt-group__summary')
     summary.append(make('span', 'bt-group__chevron'), make('span', 'bt-group__dot'))
-    var title = key === 'pending' ? t('待跟进与未合并') : key === 'unknown' ? t('待核验') : t('已合并主分支')
+    var title = key === 'pending' ? t('未合并与待跟进') : key === 'unknown' ? t('待核验') : t('已合并进主分支')
     summary.append(make('span', 'bt-group__title', title), make('span', 'bt-group__count', String(items.length)))
     if (key === 'pending') {
-      var orphans = items.filter(function (item) { return item.state === 'orphaned' }).length
-      var tracked = items.filter(function (item) { return item.state === 'tracked' }).length
-      if (orphans) summary.append(make('span', 'bt-group__hint', t('含 {n} 项疑似遗漏', { n: orphans })))
-      else if (tracked) summary.append(make('span', 'bt-group__hint', t('含 {n} 项活跃分支未合并', { n: tracked })))
+      var unmerged = items.filter(function (item) { return item.state === 'unmerged' }).length
+      var elsewhere = items.filter(function (item) { return item.state === 'merged_elsewhere' }).length
+      var localOnly = items.filter(function (item) { return item.state === 'local_only' }).length
+      if (unmerged) summary.append(make('span', 'bt-group__hint', t('含 {n} 个未合并分支', { n: unmerged })))
+      else if (elsewhere) summary.append(make('span', 'bt-group__hint', t('含 {n} 个仅合并到其他分支', { n: elsewhere })))
+      else if (localOnly) summary.append(make('span', 'bt-group__hint', t('含 {n} 个仅本地已合并分支', { n: localOnly })))
     }
     details.append(summary)
     summary.addEventListener('click', function () { state.timelineOpen[openKey] = !details.open })
@@ -1260,25 +1257,26 @@
     details.append(line)
     return details
   }
-  function renderBranchTimeline(c, view) {
-    var timeline = c && c.branchTimeline
-    var items = timeline && timeline.items ? timeline.items : []
-    if (!items.length) return null
-    var spec = branchTimelineSpec(view)
+  function renderBranchPanel(c, view) {
+    var graph = c && c.branchGraph
+    var repo = graph && graph.repo
+    if (!repo) return null
+    var items = Array.isArray(graph.items) ? graph.items : []
+    var spec = branchPanelSpec(view)
     var groups = {
-      pending: items.filter(function (item) { return item.state === 'orphaned' || item.state === 'tracked' || item.state === 'local_main_only' }),
+      pending: items.filter(function (item) { return item.state === 'unmerged' || item.state === 'merged_elsewhere' || item.state === 'local_only' }),
       unknown: items.filter(function (item) { return item.state === 'unknown' }),
-      merged: items.filter(function (item) { return item.state === 'mainline' }),
+      merged: items.filter(function (item) { return item.state === 'merged' }),
     }
     var sec = make('section', 'sec bt-sec bt-sec--' + view)
     sec.dataset.btView = view
-    sec.setAttribute('aria-label', t('分支合并时间轴'))
+    sec.setAttribute('aria-label', t('分支合并状态'))
     var heading = make('div', 'sec-head bt-head')
     heading.append(make('h2', 'sec-title', spec.title), make('span', 'sec-hint', spec.hint))
     sec.append(heading)
-    var counts = timeline.counts || {}
+    var counts = graph.counts || {}
     var summary = make('div', 'bt-counts')
-    ;['orphaned', 'tracked', 'local_main_only', 'unknown', 'mainline'].forEach(function (stateKey) {
+    ;['unmerged', 'merged_elsewhere', 'local_only', 'unknown', 'merged'].forEach(function (stateKey) {
       var count = Number(counts[stateKey]) || 0
       if (!count) return
       var chip = make('span', 'bt-count bt-count--' + stateKey)
@@ -1286,23 +1284,25 @@
       summary.append(chip)
     })
     sec.append(summary)
-    var repo = timeline.repo
+    var defaultName = repo.defaultBranch || (graph.trunk && graph.trunk.name) || 'main'
     var meta = make('div', 'bt-meta')
-    if (repo) {
-      meta.append(make('span', 'bt-meta__branch', (repo.defaultBranch || 'main') + (repo.remoteName ? ' · ' + repo.remoteName + '/' + (repo.defaultBranch || 'main') : '')))
-      if (repo.scannedAt) meta.append(make('span', '', t('检测于 {at}', { at: dayTime(repo.scannedAt) })))
-      if (repo.stale) meta.append(make('span', 'bt-meta__warn', t('数据可能已过期')))
-      if (repo.scanOk === false) meta.append(make('span', 'bt-meta__warn', t('后台核验失败')))
-    } else {
-      meta.append(make('span', '', t('待后台核验')))
-    }
+    meta.append(make('span', 'bt-meta__branch', defaultName + (repo.remoteName ? ' · ' + repo.remoteName + '/' + defaultName : '')))
+    if (graph.scanned) meta.append(make('span', 'bt-meta__total', t('共 {n} 个分支', { n: Number(counts.total) || 0 })))
+    if (repo.scannedAt) meta.append(make('span', '', t('检测于 {at}', { at: dayTime(repo.scannedAt) })))
+    if (repo.stale) meta.append(make('span', 'bt-meta__warn', t('数据可能已过期')))
+    if (repo.scanOk === false) meta.append(make('span', 'bt-meta__warn', t('后台核验失败')))
+    if (!graph.scanned) meta.append(make('span', 'bt-meta__warn', t('待后台核验')))
     sec.append(meta)
+    if (!items.length) {
+      sec.append(make('div', 'bt-empty', graph.scanned ? t('仓库当前只有 {branch}，暂无其他分支', { branch: defaultName }) : t('尚无分支扫描结果')))
+      return sec
+    }
     spec.groups.forEach(function (key) {
       if (groups[key].length) sec.append(renderBranchGroup(view, key, groups[key], spec))
     })
     if (spec.compactMerged && groups.merged.length) {
       var note = make('div', 'bt-resolved')
-      note.append(make('span', 'bt-resolved__dot'), make('span', '', t('已合并主分支 {n} 项', { n: groups.merged.length })))
+      note.append(make('span', 'bt-resolved__dot'), make('span', '', t('已合并进主分支 {n} 个分支', { n: groups.merged.length })))
       sec.append(note)
     }
     return sec
@@ -1447,7 +1447,7 @@
   function renderOutcome(c) {
     var frag = document.createDocumentFragment()
     frag.append(renderOutcomeFocus(c))
-    var timeline = renderBranchTimeline(c, 'outcome')
+    var timeline = renderBranchPanel(c, 'outcome')
     if (timeline) frag.append(timeline)
     var milestones = renderOutcomeMilestones(c)
     if (milestones) frag.append(milestones)
@@ -1578,7 +1578,7 @@
   }
   function renderDelivery(c) {
     var frag = document.createDocumentFragment()
-    var timeline = renderBranchTimeline(c, 'delivery')
+    var timeline = renderBranchPanel(c, 'delivery')
     if (timeline) frag.append(timeline)
     frag.append(renderDeliveryMilestones(c))
     var doing = renderDoing(c)
@@ -1603,7 +1603,7 @@
     }
     var next = renderNext(c)
     if (next) frag.append(next)
-    var timeline = renderBranchTimeline(c, 'execution')
+    var timeline = renderBranchPanel(c, 'execution')
     if (timeline) frag.append(timeline)
     frag.append(renderRecentDone(c))
     var blockers = renderBlockers(c)
@@ -1735,7 +1735,7 @@
   function renderCoordination(c) {
     var frag = document.createDocumentFragment()
     frag.append(renderCoordinationFocus(c))
-    var timeline = renderBranchTimeline(c, 'coordination')
+    var timeline = renderBranchPanel(c, 'coordination')
     if (timeline) frag.append(timeline)
     frag.append(renderOwners(c))
     var next = renderNext(c)
@@ -1749,7 +1749,7 @@
   function renderOverview(c) {
     var frag = document.createDocumentFragment()
     frag.append(renderConcl(c))
-    var timeline = renderBranchTimeline(c, 'overview')
+    var timeline = renderBranchPanel(c, 'overview')
     if (timeline) frag.append(timeline)
     // 总览的里程碑展开后直接列出待办任务，不再重复渲染“接下来”队列。
     var doing = renderDoing(c)
@@ -1835,10 +1835,10 @@
       document.title = (LANG === 'en' ? 'Project progress · ' : '项目进度 · ') + (data.project && data.project.name ? data.project.name : '')
       // Include the minute bucket so relative freshness labels and the recent
       // completion window move even when no new write arrives.
-      var timeline = data.branchTimeline || null
-      var timelineSignal = timeline ? (timeline.items || []).map(function (item) { return [item.id, item.state, item.branch, item.commit, item.checkedAt] }) : []
-      var repoSignal = timeline && timeline.repo ? [timeline.repo.scannedAt, timeline.repo.stale, timeline.repo.scanOk] : null
-      var fp = JSON.stringify([data.revision, data.branch, (data.tasks || []).length, timelineSignal, repoSignal, Math.floor(Date.now() / 60000)])
+      var graph = data.branchGraph || null
+      var graphSignal = graph ? (graph.items || []).map(function (item) { return [item.name, item.state, item.tip, item.tipAt, item.mergedInto, item.contains] }) : []
+      var repoSignal = graph && graph.repo ? [graph.repo.scannedAt, graph.repo.stale, graph.repo.scanOk, graph.scanned, graph.trunk && graph.trunk.tip] : null
+      var fp = JSON.stringify([data.revision, data.branch, (data.tasks || []).length, graphSignal, repoSignal, Math.floor(Date.now() / 60000)])
       if (fp !== state.lastFingerprint) { state.lastFingerprint = fp; render() }
       hideError()
     } catch (error) {

@@ -1,0 +1,145 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
+import { readGitRepoState } from '../lib/database.js'
+import { syncGitDelivery } from '../lib/git-monitor.js'
+import { cleanupWorld, initProject, makeWorld } from '../test-support/detail-helpers.mjs'
+
+const HAS_GIT = spawnSync('git', ['--version'], { windowsHide: true }).status === 0
+
+function git(root, args) {
+  return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+}
+
+function commit(root, message) {
+  git(root, ['commit', '--allow-empty', '--quiet', '-m', message])
+}
+
+function mergeNoFf(root, branch, message) {
+  git(root, ['merge', '--quiet', '--no-ff', '--no-edit', '-m', message, branch])
+}
+
+test('git sync stores a branch-subject merge graph: merged into default, merged only into another branch, local-only, unmerged, remote-only, and survives a failed fetch', { skip: !HAS_GIT }, async () => {
+  const world = await makeWorld()
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'git-branch-graph-fixture')
+    const bare = path.join(world.base, 'origin.git')
+    await mkdir(bare)
+    execFileSync('git', ['init', '--bare', '--quiet', bare], { windowsHide: true })
+    git(root, ['init', '-b', 'main', '--quiet'])
+    git(root, ['config', 'user.email', 'graph@example.com'])
+    git(root, ['config', 'user.name', 'Graph Test'])
+    commit(root, 'base')
+    git(root, ['remote', 'add', 'origin', bare])
+    git(root, ['push', '--quiet', '-u', 'origin', 'main'])
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+
+    // 1. A feature branch merged into main and pushed with main.
+    git(root, ['checkout', '--quiet', '-b', 'feature/merged'])
+    commit(root, 'merged work')
+    git(root, ['checkout', '--quiet', 'main'])
+    mergeNoFf(root, 'feature/merged', 'merge feature/merged')
+    git(root, ['push', '--quiet', 'origin', 'main'])
+
+    // 2. Merged into the local default branch only; origin/main does not have it.
+    git(root, ['checkout', '--quiet', '-b', 'feature/local-only'])
+    commit(root, 'local-only work')
+    git(root, ['checkout', '--quiet', 'main'])
+    mergeNoFf(root, 'feature/local-only', 'merge feature/local-only')
+
+    // 3. An integration branch contains a topic branch, but neither is in main.
+    git(root, ['checkout', '--quiet', '-b', 'feature/integration', 'origin/main'])
+    commit(root, 'integration work')
+    git(root, ['checkout', '--quiet', '-b', 'feature/topic'])
+    commit(root, 'topic work')
+    git(root, ['checkout', '--quiet', 'feature/integration'])
+    mergeNoFf(root, 'feature/topic', 'merge topic into integration')
+
+    // 4. Plain unmerged local branch.
+    git(root, ['checkout', '--quiet', '-b', 'feature/unmerged', 'origin/main'])
+    commit(root, 'unmerged work')
+    git(root, ['push', '--quiet', 'origin', 'feature/unmerged'])
+
+    // 5. Remote-only branch (no local twin) unmerged into anything.
+    git(root, ['checkout', '--quiet', '-b', 'feature/remote-only', 'origin/main'])
+    commit(root, 'remote-only work')
+    git(root, ['push', '--quiet', 'origin', 'feature/remote-only'])
+    git(root, ['checkout', '--quiet', 'main'])
+    git(root, ['branch', '--quiet', '-D', 'feature/remote-only'])
+
+    const first = await syncGitDelivery(root, { git: {} }, { fetch: false, nowMs: Date.now() })
+    assert.equal(first.ok, true, JSON.stringify(first))
+    assert.deepEqual(first.branchStates, { merged: 1, merged_elsewhere: 1, local_only: 1, unmerged: 3, unknown: 0 })
+
+    let repo = readGitRepoState(root)
+    let byName = Object.fromEntries(repo.branches.map((entry) => [entry.name, entry]))
+    const targetNames = (name) => byName[name].mergedInto.map((target) => `${target.kind}:${target.name}`)
+
+    assert.equal(byName.main.isDefault, true)
+    assert.equal(byName.main.state, 'default', 'the default branch is exposed as the merge target, not counted as a subject')
+    assert.deepEqual(byName.main.contains, ['feature/local-only', 'feature/merged'], 'main lists the branches merged into it')
+
+    assert.equal(byName['feature/merged'].state, 'merged')
+    assert.deepEqual(targetNames('feature/merged'), ['default:main', 'remote:origin/main'])
+    assert.deepEqual(byName['feature/merged'].contains, [])
+
+    assert.equal(byName['feature/local-only'].state, 'local_only', 'merged locally is not reported as merged on origin/main')
+    assert.deepEqual(targetNames('feature/local-only'), ['default:main'])
+    assert.equal(byName['feature/local-only'].localMainContains, true)
+    assert.equal(byName['feature/local-only'].remoteMainContains, false)
+
+    assert.equal(byName['feature/integration'].state, 'unmerged', 'being the integration target does not mean it is merged itself')
+    assert.deepEqual(targetNames('feature/integration'), [])
+    assert.deepEqual(byName['feature/integration'].contains, ['feature/topic'])
+
+    assert.equal(byName['feature/topic'].state, 'merged_elsewhere')
+    assert.deepEqual(targetNames('feature/topic'), ['branch:feature/integration'], 'topic is merged into integration, not main')
+    assert.deepEqual(byName['feature/topic'].contains, [])
+
+    assert.equal(byName['feature/unmerged'].state, 'unmerged')
+    assert.deepEqual(targetNames('feature/unmerged'), [])
+
+    assert.equal(byName['feature/remote-only'].state, 'unmerged')
+    assert.equal(byName['feature/remote-only'].local, false)
+    assert.equal(byName['feature/remote-only'].remoteTracked, true)
+    assert.equal(byName['feature/remote-only'].remote, true, 'a remote-only branch is still a subject')
+    assert.equal(byName['feature/remote-only'].localTip, null)
+
+    // Pushing main makes the local-only merge visible on origin/main too.
+    git(root, ['push', '--quiet', 'origin', 'main'])
+    const second = await syncGitDelivery(root, { git: {} }, { fetch: false, nowMs: Date.now() })
+    assert.equal(second.ok, true)
+    assert.deepEqual(second.branchStates, { merged: 2, merged_elsewhere: 1, local_only: 0, unmerged: 3, unknown: 0 })
+    repo = readGitRepoState(root)
+    byName = Object.fromEntries(repo.branches.map((entry) => [entry.name, entry]))
+    assert.equal(byName['feature/local-only'].state, 'merged')
+    assert.deepEqual(targetNames('feature/local-only'), ['default:main', 'remote:origin/main'])
+
+    // A deleted branch disappears from the inventory; the still-existing
+    // default branch keeps the fact that it contains it via the remaining rows.
+    git(root, ['branch', '--quiet', '-d', 'feature/merged'])
+    const third = await syncGitDelivery(root, { git: {} }, { fetch: false, nowMs: Date.now() })
+    assert.equal(third.ok, true)
+    repo = readGitRepoState(root)
+    byName = Object.fromEntries(repo.branches.map((entry) => [entry.name, entry]))
+    assert.equal(byName['feature/merged'], undefined)
+    assert.deepEqual(byName.main.contains, ['feature/local-only'])
+
+    // A failing fetch marks the scan failed but preserves the last branch graph.
+    const beforeFailure = JSON.parse(JSON.stringify(readGitRepoState(root).branches))
+    git(root, ['remote', 'set-url', 'origin', path.join(world.base, 'missing-remote.git')])
+    const failed = await syncGitDelivery(root, { git: {} }, { fetch: true, nowMs: Date.now() })
+    assert.equal(failed.ok, false)
+    repo = readGitRepoState(root)
+    assert.equal(repo.scanOk, false)
+    assert.match(repo.error, /fetch failed/)
+    assert.deepEqual(repo.branches, beforeFailure, 'failed scans keep the previous branch graph untouched')
+  } finally {
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})
