@@ -146,6 +146,16 @@
     '未进入主分支，且无后续合并': 'Not in main and no follow-up merge',
     '仅默认分支，无其他分支': 'Default branch only; no other branches',
     '当前只有默认分支 {branch}，暂无其他分支。': 'Only the default branch {branch} exists; there are no other branches yet.',
+    '推送状态': 'Push status',
+    '本地 {branch} 尚未推送到远端': 'Local {branch} has not been pushed to the remote yet',
+    '仅本地，尚未推送到远端': 'Local only; not pushed to the remote yet',
+    '本地 {branch} 领先 {ahead}、落后 {behind} 个提交': 'Local {branch} is ahead by {ahead}, behind by {behind} commits',
+    '本地 {branch} 领先 {ahead} 个提交，尚未推送': 'Local {branch} is ahead by {ahead} commits, not yet pushed',
+    '本地 {branch} 落后 {behind} 个提交': 'Local {branch} is behind by {behind} commits',
+    '本地领先 {ahead}、落后 {behind} 个提交': 'Local ahead by {ahead}, behind by {behind} commits',
+    '本地领先 {ahead} 个提交，尚未推送': 'Local ahead by {ahead} commits, not yet pushed',
+    '本地落后 {behind} 个提交': 'Local behind by {behind} commits',
+    '已与远端同步': 'In sync with the remote',
     '无后续合并，未进入主分支': 'No further merge; not in main', '暂无孤独分支': 'No lonely branches',
     '内容状态': 'Content', '内容已在 {target}（补丁等价）': 'Content already in {target} (patch-equivalent)',
     '工作区': 'Working tree', '{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）': '{n} uncommitted change(s) (tracked {tracked}, untracked {untracked})',
@@ -1120,6 +1130,22 @@
     fact.append(val)
     return fact
   }
+  // Local-vs-remote push fact. Returns null when there is nothing worth
+  // showing (no remote, remote-only branch, or fully in sync unless
+  // includeSync). ahead = unpushed local commits; behind = remote-only commits.
+  function pushStatusText(push, isDefault, defaultName, includeSync) {
+    if (!push) return null
+    if (push.hasRemoteTwin !== true) {
+      return isDefault ? t('本地 {branch} 尚未推送到远端', { branch: defaultName }) : t('仅本地，尚未推送到远端')
+    }
+    var ahead = Number(push.ahead) || 0
+    var behind = Number(push.behind) || 0
+    var b = isDefault ? defaultName : null
+    if (ahead > 0 && behind > 0) return b ? t('本地 {branch} 领先 {ahead}、落后 {behind} 个提交', { branch: b, ahead: ahead, behind: behind }) : t('本地领先 {ahead}、落后 {behind} 个提交', { ahead: ahead, behind: behind })
+    if (ahead > 0) return b ? t('本地 {branch} 领先 {ahead} 个提交，尚未推送', { branch: b, ahead: ahead }) : t('本地领先 {ahead} 个提交，尚未推送', { ahead: ahead })
+    if (behind > 0) return b ? t('本地 {branch} 落后 {behind} 个提交', { branch: b, behind: behind }) : t('本地落后 {behind} 个提交', { behind: behind })
+    return includeSync ? t('已与远端同步') : null
+  }
   function pendingReasonText(task) {
     var version = task.version || '—'
     switch (task.reason) {
@@ -1219,6 +1245,10 @@
     // Group headers already state the merge verdict, and repository meta names
     // the default branch. Cards therefore carry only branch-specific facts.
     if (item.tip) facts.append(branchFact(t('最新提交'), String(item.tip).slice(0, 7), 'bt-fact--code bt-fact--commit', item.tip))
+    // Push status is shown only when it carries information (unpushed local
+    // commits, remote-only commits, or a branch with no remote twin yet).
+    var pushText = pushStatusText(item.push, false, '', false)
+    if (pushText) facts.append(branchFact(t('推送状态'), pushText, 'bt-fact--push', pushText))
     if (Array.isArray(item.contains) && item.contains.length) facts.append(branchFact(t('已并入的分支'), item.contains.join('、'), 'bt-fact--contains', item.contains.join('、')))
     // Supplemental facts carry longer prose: keep them after the primary
     // identity facts and let each occupy its own label/value row so the value
@@ -1317,6 +1347,13 @@
     meta.append(make('span', 'bt-meta__branch', defaultName + (repo.remoteName ? ' · ' + repo.remoteName + '/' + defaultName : '')))
     if (panel.scanned) {
       meta.append(make('span', 'bt-meta__total', totalBranches > 0 ? t('共 {n} 个分支', { n: totalBranches }) : t('仅默认分支，无其他分支')))
+      // When other branches exist, the default branch's own push status is
+      // repo-level context and belongs in the meta line. When there are no
+      // other branches, the empty state below carries it (including "in sync").
+      if (totalBranches > 0) {
+        var metaPush = pushStatusText(panel.trunk && panel.trunk.push, true, defaultName, false)
+        if (metaPush) meta.append(make('span', 'bt-meta__push', metaPush))
+      }
     }
     if (repo.scannedAt) meta.append(make('span', '', t('检测于 {at}', { at: dayTime(repo.scannedAt) })))
     if (repo.stale) meta.append(make('span', 'bt-meta__warn', t('数据可能已过期')))
@@ -1324,10 +1361,16 @@
     if (!panel.scanned) meta.append(make('span', 'bt-meta__warn', t('待后台核验')))
     fragment.append(meta)
     if (!lonely.length) {
-      var emptyText = !panel.scanned ? t('尚无分支扫描结果')
-        : totalBranches === 0 ? t('当前只有默认分支 {branch}，暂无其他分支。', { branch: defaultName })
-        : t('暂无孤独分支')
-      fragment.append(make('div', 'bt-empty', emptyText))
+      if (!panel.scanned) {
+        fragment.append(make('div', 'bt-empty', t('尚无分支扫描结果')))
+      } else if (totalBranches === 0) {
+        var onlyBox = make('div', 'bt-empty', t('当前只有默认分支 {branch}，暂无其他分支。', { branch: defaultName }))
+        var onlyPush = pushStatusText(panel.trunk && panel.trunk.push, true, defaultName, true)
+        if (onlyPush) onlyBox.append(make('div', 'bt-empty__sync', t('推送状态：{s}', { s: onlyPush })))
+        fragment.append(onlyBox)
+      } else {
+        fragment.append(make('div', 'bt-empty', t('暂无孤独分支')))
+      }
     }
     if (lonely.length) fragment.append(renderBranchGroup(lonely, repoKey, 'lonely'))
     if (normal.length) {

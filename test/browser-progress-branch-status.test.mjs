@@ -535,6 +535,44 @@ test('real browser: branch status shows every lonely terminal and recent normal 
     assert.equal(view.empty, '当前只有默认分支 main，暂无其他分支。', 'empty state explains that the default branch exists and nothing is missing or unscanned')
     assert.equal(view.panelText.includes('暂无孤独分支'), false, 'default-only state is not phrased as only a missing lonely group')
     assert.equal(view.overflow, 0)
+
+    // 7. A default-branch-only repository whose default branch has unpushed
+    //    commits says so in the empty state (ahead, behind, and in-sync cases).
+    const defaultWithPush = (push) => [{ name: 'main', isDefault: true, state: 'default', tip: sha('a'), tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: [], push }]
+    saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 7000).toISOString(), error: null, fingerprint: 'default-ahead', branches: defaultWithPush({ hasRemoteTwin: true, ahead: 13, behind: 0 }) })
+    await page.waitFor("document.querySelector('#viewPanel .bt-empty__sync')?.textContent.includes('尚未推送')", { label: 'default-ahead push status rendered', timeout: 9000 })
+    view = await page.evaluate(inspect)
+    assert.match(view.empty, /^当前只有默认分支 main，暂无其他分支。推送状态：本地 main 领先 13 个提交，尚未推送$/, 'the default-only empty state reports the unpushed local default branch')
+    assert.equal(view.meta.includes('本地 main 领先'), false, 'when there are no other branches the push status lives in the empty state, not duplicated in meta')
+    assert.equal(view.overflow, 0)
+    saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 8000).toISOString(), error: null, fingerprint: 'default-diverged', branches: defaultWithPush({ hasRemoteTwin: true, ahead: 2, behind: 5 }) })
+    await page.waitFor("document.querySelector('#viewPanel .bt-empty__sync')?.textContent.includes('落后')", { label: 'default-diverged push status rendered', timeout: 9000 })
+    view = await page.evaluate(inspect)
+    assert.match(view.empty, /推送状态：本地 main 领先 2、落后 5 个提交$/, 'ahead-and-behind is reported together')
+    saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 9000).toISOString(), error: null, fingerprint: 'default-synced', branches: defaultWithPush({ hasRemoteTwin: true, ahead: 0, behind: 0 }) })
+    await page.waitFor("document.querySelector('#viewPanel .bt-empty__sync')?.textContent.includes('已与远端同步')", { label: 'default-synced push status rendered', timeout: 9000 })
+    view = await page.evaluate(inspect)
+    assert.match(view.empty, /推送状态：已与远端同步$/, 'a fully synced default branch is explicitly confirmed')
+
+    // 8. With other branches present, the default branch push status moves to
+    //    the meta line and each card shows its own push fact only when it has one.
+    const pushBranches = [
+      { name: 'main', isDefault: true, state: 'default', tip: sha('a'), tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: [], push: { hasRemoteTwin: true, ahead: 2, behind: 0 } },
+      branch('feature/push-ahead', 'merged', sha('b'), at(10000), { lonely: false, mergedInto: [{ name: 'main', kind: 'default' }], push: { hasRemoteTwin: true, ahead: 1, behind: 0 } }),
+      branch('feature/push-local', 'merged', sha('c'), at(20000), { lonely: false, mergedInto: [{ name: 'main', kind: 'default' }], push: { hasRemoteTwin: false, ahead: null, behind: null } }),
+      branch('feature/push-synced', 'merged', sha('d'), at(30000), { lonely: false, mergedInto: [{ name: 'main', kind: 'default' }], push: { hasRemoteTwin: true, ahead: 0, behind: 0 } }),
+      branch('feature/push-none', 'merged', sha('e'), at(40000), { lonely: false, mergedInto: [{ name: 'main', kind: 'default' }] }),
+    ]
+    saveGitRepoState(root, { repoRoot: root, defaultBranch: 'main', remoteName: 'origin', scanOk: true, scannedAt: new Date(now + 10000).toISOString(), error: null, fingerprint: 'push-facts', branches: pushBranches })
+    await page.waitFor("document.querySelector('#viewPanel .bt-meta__push')?.textContent.includes('本地 main 领先 2')", { label: 'meta default push status rendered', timeout: 9000 })
+    view = await page.evaluate(inspect)
+    assert.match(view.meta, /main · origin\/main 共 4 个分支 本地 main 领先 2 个提交，尚未推送 检测于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/, 'the default branch push status appears once in the meta line')
+    const pushByName = Object.fromEntries(view.normalItems.map((item) => [item.name, item]))
+    assert.ok(pushByName['feature/push-ahead'].facts.some((fact) => fact === '推送状态 本地领先 1 个提交，尚未推送'), 'an ahead branch shows its unpushed count')
+    assert.ok(pushByName['feature/push-local'].facts.some((fact) => fact === '推送状态 仅本地，尚未推送到远端'), 'a branch without a remote twin is reported as not pushed')
+    assert.equal(pushByName['feature/push-synced'].facts.some((fact) => fact.startsWith('推送状态 ')), false, 'a fully synced branch adds no push fact')
+    assert.equal(pushByName['feature/push-none'].facts.some((fact) => fact.startsWith('推送状态 ')), false, 'a branch with no push fact adds no push fact')
+    assert.equal(view.overflow, 0)
   } finally {
     if (browser) await browser.close()
     if (server) await server.close()

@@ -316,3 +316,55 @@ test('lonely branch snapshots attribute explicit task delivery commits, list sha
     await cleanupWorld(world)
   }
 })
+
+test('branch snapshots record local-vs-remote push status: unpushed default branch, synced branch, local-only branch, and no fact without a remote', { skip: !HAS_GIT }, async () => {
+  const world = await makeWorld()
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'git-push-status-fixture')
+    const bare = path.join(world.base, 'push-origin.git')
+    await mkdir(bare)
+    execFileSync('git', ['init', '--bare', '--quiet', bare], { windowsHide: true })
+    git(root, ['init', '-b', 'main', '--quiet'])
+    git(root, ['config', 'user.email', 'push@example.com'])
+    git(root, ['config', 'user.name', 'Push Test'])
+    commit(root, 'base')
+    git(root, ['remote', 'add', 'origin', bare])
+    git(root, ['push', '--quiet', '-u', 'origin', 'main'])
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+
+    // One unpushed commit on the default branch: main is ahead of origin/main.
+    commit(root, 'unpushed main work')
+    // A feature branch pushed to its own remote twin: in sync with it.
+    git(root, ['checkout', '--quiet', '-b', 'feature/synced'])
+    commit(root, 'synced feature work')
+    git(root, ['push', '--quiet', '-u', 'origin', 'feature/synced'])
+    git(root, ['checkout', '--quiet', 'main'])
+    // A feature branch never pushed: local only, no remote twin.
+    git(root, ['checkout', '--quiet', '-b', 'feature/local-only'])
+    commit(root, 'local-only work')
+    git(root, ['checkout', '--quiet', 'main'])
+
+    const synced = await syncGitDelivery(root, { git: {} }, { fetch: false, nowMs: Date.now() })
+    assert.equal(synced.ok, true, JSON.stringify(synced))
+    const byName = Object.fromEntries(readGitRepoState(root).branches.map((entry) => [entry.name, entry]))
+    assert.deepEqual(byName.main.push, { hasRemoteTwin: true, ahead: 1, behind: 0 }, 'the default branch reports one unpushed commit ahead of origin/main')
+    assert.deepEqual(byName['feature/synced'].push, { hasRemoteTwin: true, ahead: 0, behind: 0 }, 'a branch pushed to its remote twin is in sync')
+    assert.deepEqual(byName['feature/local-only'].push, { hasRemoteTwin: false, ahead: null, behind: null }, 'a branch with no remote twin is reported as not pushed')
+
+    // A repository without any remote has nothing to push to: no push fact at all.
+    const loneRoot = await initProject(world, 'git-push-status-no-remote')
+    git(loneRoot, ['init', '-b', 'main', '--quiet'])
+    git(loneRoot, ['config', 'user.email', 'lone@example.com'])
+    git(loneRoot, ['config', 'user.name', 'Lone Test'])
+    commit(loneRoot, 'lone base')
+    const loneSync = await syncGitDelivery(loneRoot, { git: {} }, { fetch: false, nowMs: Date.now() })
+    assert.equal(loneSync.ok, true, JSON.stringify(loneSync))
+    const loneByName = Object.fromEntries(readGitRepoState(loneRoot).branches.map((entry) => [entry.name, entry]))
+    assert.equal(loneByName.main.push, undefined, 'without a remote the default branch carries no push fact')
+  } finally {
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})

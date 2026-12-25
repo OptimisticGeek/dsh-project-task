@@ -258,6 +258,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-meta { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-bottom: var(--space-3); color: var(--muted); font-size: var(--type-xs); line-height: 1.5; overflow-wrap: anywhere; }
 .bt-meta__branch { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 600; }
 .bt-meta__warn { color: var(--amber); font-weight: 650; }
+.bt-meta__push { color: var(--amber); font-weight: 600; }
 .bt-repo-panel { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); min-width: 0; }
 .bt-repo-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 4px; min-width: 0; }
 .bt-repo-name { margin: 0; min-width: 0; color: var(--text); font-size: var(--type-md); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
@@ -299,6 +300,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-group--attention .bt-group__hint { color: var(--accent); }
 .bt-group--local .bt-group__hint { color: var(--amber); }
 .bt-empty { padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); font-size: var(--type-sm); line-height: 1.6; overflow-wrap: anywhere; }
+.bt-empty__sync { margin-top: 4px; color: var(--amber); font-size: var(--type-xs); font-weight: 600; overflow-wrap: anywhere; }
 
 /* One-direction timeline: every branch runs top-to-bottom along the same left
    rail and gets a full-width card. No branch is ever placed in a second
@@ -341,6 +343,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bt-fact__value { min-width: 0; color: var(--text); font-weight: 650; overflow-wrap: anywhere; }
 .bt-fact--equivalent .bt-fact__value { color: var(--amber); font-weight: 700; }
 .bt-fact--dirty .bt-fact__value { color: var(--amber); font-weight: 700; }
+.bt-fact--push .bt-fact__value { color: var(--amber); font-weight: 650; }
 /* Long supplemental facts are two-column rows: label stays on the value's
    first line, and continuation lines hang under the value column. */
 .bt-fact--equivalent, .bt-fact--dirty { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; width: 100%; }
