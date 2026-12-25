@@ -32,7 +32,7 @@ test('automatic git refresh defaults to every five minutes and allows an explici
   configured.stop()
 })
 
-test('detail service runs an immediate automatic refresh, repeats on schedule, skips non-git workspaces, and stops cleanly', { skip: !HAS_GIT && 'git is not installed' }, async () => {
+test('detail service runs an immediate automatic refresh, repeats on schedule, scans nested repositories of a non-git workspace, skips plain folders, and stops cleanly', { skip: !HAS_GIT && 'git is not installed' }, async () => {
   const world = await makeWorld()
   const previousDb = process.env.PTASK_DB_PATH
   let server = null
@@ -49,8 +49,9 @@ test('detail service runs an immediate automatic refresh, repeats on schedule, s
     runJson(world, repo, ['start', created], 'start')
     runJson(world, repo, ['done', created, '--version', shortHash, '--evidence', '短哈希交付已记录。'], 'done short hash')
 
-    // A multi-repository workspace root and a plain folder have no single
-    // repository at the registered root; the monitor must skip both.
+    // A non-git workspace root with a directly nested repository is scanned
+    // for branch status. A genuinely plain folder is skipped without writing
+    // a failed sync row.
     const workspace = await initProject(world, 'plain-workspace-root')
     const nested = path.join(workspace, 'child-repo')
     await mkdir(nested, { recursive: true })
@@ -58,6 +59,11 @@ test('detail service runs an immediate automatic refresh, repeats on schedule, s
     gitAt(nested, 'config', 'user.email', 'refresh@example.com')
     gitAt(nested, 'config', 'user.name', 'Refresh Test')
     gitAt(nested, 'commit', '--allow-empty', '--quiet', '-m', 'nested repo')
+    gitAt(nested, 'checkout', '--quiet', '-b', 'feature/nested-open')
+    gitAt(nested, 'commit', '--allow-empty', '--quiet', '-m', 'nested open work')
+    const plain = await initProject(world, 'plain-folder')
+    const { writeFile } = await import('node:fs/promises')
+    await writeFile(path.join(plain, 'notes.txt'), 'no repository here\n')
 
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
     monitor = createGitRefreshMonitor({ home: world.home, intervalMs: 120, fetch: false })
@@ -85,8 +91,20 @@ test('detail service runs an immediate automatic refresh, repeats on schedule, s
     assert.equal(repoResult.error, null)
     assert.ok(repoResult.durationMs >= 0)
     const workspaceResult = status.last.projects.find((item) => item.name === 'plain-workspace-root')
-    assert.deepEqual(workspaceResult, { projectId: workspaceResult.projectId, name: 'plain-workspace-root', skipped: 'not-git' })
-    assert.equal(readGitRepoState(workspace), null, 'a non-git workspace never receives a failed sync row')
+    assert.equal(workspaceResult.ok, true, JSON.stringify(workspaceResult))
+    assert.equal(workspaceResult.inspected, 0, 'workspace branch scan inspects no project-level delivery tasks')
+    assert.equal(workspaceResult.updated, 1, 'one nested repository branch snapshot was written')
+    assert.equal(workspaceResult.error, null)
+    const workspaceState = readGitRepoState(workspace)
+    assert.equal(workspaceState.scanOk, true)
+    assert.equal(workspaceState.branches.kind, 'workspace')
+    assert.deepEqual(workspaceState.branches.repositories.map((item) => item.name), ['child-repo'])
+    const nestedBranches = workspaceState.branches.repositories[0].branches
+    assert.equal(nestedBranches.find((entry) => entry.name === 'feature/nested-open').state, 'unmerged')
+    assert.equal(nestedBranches.find((entry) => entry.isDefault).state, 'default')
+    const plainResult = status.last.projects.find((item) => item.name === 'plain-folder')
+    assert.deepEqual(plainResult, { projectId: plainResult.projectId, name: 'plain-folder', skipped: 'not-git' })
+    assert.equal(readGitRepoState(plain), null, 'a plain folder never receives a failed sync row')
 
     const verdict = readGitTaskState(repo, created)
     assert.equal(verdict.state, 'mainline', 'the monitor resolves a recorded short hash without manual watch or CLI sync; a local-only repo has no remote main to lag')

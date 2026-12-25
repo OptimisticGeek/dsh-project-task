@@ -47,6 +47,7 @@
 - 视角名统一为 **分支状态**（不再叫“分支合并状态/分支合并风险/分支合并协作”），避免多个同义名称。
 - 卡片口径见 [GIT-DELIVERY-MONITOR.md](GIT-DELIVERY-MONITOR.md)：每行是真实分支，显示未合并/已合并进其他分支/仅本地已合并/待核验/已合并进主分支、合并去向、最新提交短哈希、已并入的待跟进分支；不出现任务标题、编号或链接。
 - 分支不受「仅当前会话/仅看我的」任务筛选影响；没有仓库快照时不显示；仓库只有默认分支时显示明确空态。
+- **项目根目录自身没有 Git、但子目录里有 Git 仓库时**：后台按主检出分组发现这些嵌套仓库并分别扫描分支，总览仍只有一个“分支状态”区域，内部按仓库名分块展示，每块都有自己的默认分支、分支计数、分组折叠和待跟进/已合并/未合并结论；顶部计数是全部嵌套仓库的合计。链接工作树归入其所属主检出，普通子目录会被忽略；完全没有 Git 仓库的项目不显示该面板。两仓之间的分支互不混淆，一个仓库拉取失败不会清空其他仓库，也不会丢弃该仓库上次已知的分支。详见 [GIT-DELIVERY-MONITOR.md](GIT-DELIVERY-MONITOR.md)。
 
 ## 二、协作（`coordination`）
 
@@ -73,4 +74,4 @@
 
 - `templates/progress.js`：`VIEWS`（仅 `overview`、`coordination`）、`renderOverview`、`renderCoordination`、`renderMilestones`（仅摘要）、`renderBranchPanel`（仅总览调用）、`renderNext(c, 'handoff')`、`renderActiveView`。
 - `templates/progress.css`：移除 `.mtoggle` / `.mbody` 里程碑任务折叠样式；分支状态样式见 `.bt-*`。
-- 测试：`test/browser-progress-views.test.mjs`（两视角职责、仅摘要里程碑、旧视角回退、键盘与轮询）、`test/browser-progress-branch-status.test.mjs`（分支标题/位置/仅总览）、`test/browser-progress.test.mjs`、`test/browser-progress-milestone-order.test.mjs`、`test/browser-progress-limits.test.mjs`、`test/browser-progress-session-scope.test.mjs`、`test/browser-progress-observability.test.mjs`、`test/browser-progress-responsive.test.mjs`、`test/progress-now-next.test.mjs`、`test/progress-paging.test.mjs`、`test/progress-view.test.mjs`。
+- 测试：`test/browser-progress-views.test.mjs`（两视角职责、仅摘要里程碑、旧视角回退、键盘与轮询）、`test/browser-progress-branch-status.test.mjs`（单仓库分支标题/位置/仅总览）、`test/browser-progress-workspace-branch-status.test.mjs`（非 Git 根目录下多个嵌套 Git 仓库的分支面板、合计、独立折叠与轮询）、`test/git-workspace-branch-graph.test.mjs`、`test/git-refresh-monitor.test.mjs`（工作区自动刷新）、`test/browser-progress.test.mjs`、`test/browser-progress-milestone-order.test.mjs`、`test/browser-progress-limits.test.mjs`、`test/browser-progress-session-scope.test.mjs`、`test/browser-progress-observability.test.mjs`、`test/browser-progress-responsive.test.mjs`、`test/progress-now-next.test.mjs`、`test/progress-paging.test.mjs`、`test/progress-view.test.mjs`。

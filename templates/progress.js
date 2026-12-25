@@ -1151,15 +1151,16 @@
     li.append(card)
     return li
   }
-  function renderBranchGroup(key, items) {
+  function renderBranchGroup(key, items, repoKey) {
     var details = make('details', 'bt-group bt-group--' + key)
     details.dataset.btGroup = key
+    if (repoKey) details.dataset.btRepo = repoKey
     if (key === 'pending') {
       if (items.some(function (item) { return item.state === 'unmerged' })) details.classList.add('bt-group--critical')
       else if (items.some(function (item) { return item.state === 'merged_elsewhere' })) details.classList.add('bt-group--attention')
       else details.classList.add('bt-group--local')
     }
-    var openKey = 'overview:' + key
+    var openKey = 'overview:' + (repoKey ? repoKey + ':' : '') + key
     var open = Object.prototype.hasOwnProperty.call(state.timelineOpen, openKey) ? state.timelineOpen[openKey] === true : key === 'pending'
     details.open = open
     var summary = make('summary', 'bt-group__summary')
@@ -1181,47 +1182,76 @@
     details.append(line)
     return details
   }
-  function renderBranchPanel(c) {
-    var graph = c && c.branchGraph
-    var repo = graph && graph.repo
-    if (!repo) return null
-    var items = Array.isArray(graph.items) ? graph.items : []
+  function branchCountsNode(counts) {
+    var summary = make('div', 'bt-counts')
+    ;['unmerged', 'merged_elsewhere', 'local_only', 'unknown', 'merged'].forEach(function (stateKey) {
+      var count = Number(counts && counts[stateKey]) || 0
+      if (!count) return
+      var chip = make('span', 'bt-count bt-count--' + stateKey)
+      chip.append(make('span', 'bt-count__dot'), make('span', '', branchStateText(stateKey)), make('b', '', String(count)))
+      summary.append(chip)
+    })
+    return summary
+  }
+  // One repository's counts/meta/groups. Single-repository projects append the
+  // returned fragment straight into the section (preserving the original DOM);
+  // workspace projects call it once per nested repository inside its own box.
+  function branchRepoBody(panel, repoKey) {
+    var fragment = document.createDocumentFragment()
+    var repo = panel.repo || {}
+    var items = Array.isArray(panel.items) ? panel.items : []
+    var defaultName = repo.defaultBranch || (panel.trunk && panel.trunk.name) || 'main'
+    var meta = make('div', 'bt-meta')
+    meta.append(make('span', 'bt-meta__branch', defaultName + (repo.remoteName ? ' · ' + repo.remoteName + '/' + defaultName : '')))
+    if (panel.scanned) meta.append(make('span', 'bt-meta__total', t('共 {n} 个分支', { n: Number(panel.counts && panel.counts.total) || 0 })))
+    if (repo.scannedAt) meta.append(make('span', '', t('检测于 {at}', { at: dayTime(repo.scannedAt) })))
+    if (repo.stale) meta.append(make('span', 'bt-meta__warn', t('数据可能已过期')))
+    if (repo.scanOk === false) meta.append(make('span', 'bt-meta__warn', t('后台核验失败')))
+    if (!panel.scanned) meta.append(make('span', 'bt-meta__warn', t('待后台核验')))
+    fragment.append(meta)
+    if (!items.length) {
+      fragment.append(make('div', 'bt-empty', panel.scanned ? t('仓库当前只有 {branch}，暂无其他分支', { branch: defaultName }) : t('尚无分支扫描结果')))
+      return fragment
+    }
     var groups = {
       pending: items.filter(function (item) { return item.state === 'unmerged' || item.state === 'merged_elsewhere' || item.state === 'local_only' }),
       unknown: items.filter(function (item) { return item.state === 'unknown' }),
       merged: items.filter(function (item) { return item.state === 'merged' }),
     }
+    ;['pending', 'unknown', 'merged'].forEach(function (key) {
+      if (groups[key].length) fragment.append(renderBranchGroup(key, groups[key], repoKey))
+    })
+    return fragment
+  }
+  function renderBranchPanel(c) {
+    var graph = c && c.branchGraph
+    if (!graph) return null
+    // Workspace roots are not repositories themselves; each nested primary
+    // checkout has its own panel. A single repository keeps the flat layout.
+    var panels = Array.isArray(graph.repositories) && graph.repositories.length
+      ? graph.repositories.filter(function (panel) { return panel && panel.repo })
+      : (graph.repo ? [graph] : [])
+    if (!panels.length) return null
+    var workspace = graph.workspace === true
     var sec = make('section', 'sec bt-sec bt-sec--overview')
     sec.dataset.btView = 'overview'
     sec.setAttribute('aria-label', t('分支状态'))
     var heading = make('div', 'sec-head bt-head')
     heading.append(make('h2', 'sec-title', t('分支状态')), make('span', 'sec-hint', t('以分支为主体，未合并分支优先显示；点击分组可折叠')))
     sec.append(heading)
-    var counts = graph.counts || {}
-    var summary = make('div', 'bt-counts')
-    ;['unmerged', 'merged_elsewhere', 'local_only', 'unknown', 'merged'].forEach(function (stateKey) {
-      var count = Number(counts[stateKey]) || 0
-      if (!count) return
-      var chip = make('span', 'bt-count bt-count--' + stateKey)
-      chip.append(make('span', 'bt-count__dot'), make('span', '', branchStateText(stateKey)), make('b', '', String(count)))
-      summary.append(chip)
-    })
-    sec.append(summary)
-    var defaultName = repo.defaultBranch || (graph.trunk && graph.trunk.name) || 'main'
-    var meta = make('div', 'bt-meta')
-    meta.append(make('span', 'bt-meta__branch', defaultName + (repo.remoteName ? ' · ' + repo.remoteName + '/' + defaultName : '')))
-    if (graph.scanned) meta.append(make('span', 'bt-meta__total', t('共 {n} 个分支', { n: Number(counts.total) || 0 })))
-    if (repo.scannedAt) meta.append(make('span', '', t('检测于 {at}', { at: dayTime(repo.scannedAt) })))
-    if (repo.stale) meta.append(make('span', 'bt-meta__warn', t('数据可能已过期')))
-    if (repo.scanOk === false) meta.append(make('span', 'bt-meta__warn', t('后台核验失败')))
-    if (!graph.scanned) meta.append(make('span', 'bt-meta__warn', t('待后台核验')))
-    sec.append(meta)
-    if (!items.length) {
-      sec.append(make('div', 'bt-empty', graph.scanned ? t('仓库当前只有 {branch}，暂无其他分支', { branch: defaultName }) : t('尚无分支扫描结果')))
+    sec.append(branchCountsNode(graph.counts || panels[0].counts))
+    if (!workspace) {
+      sec.append(branchRepoBody(panels[0], null))
       return sec
     }
-    ;['pending', 'unknown', 'merged'].forEach(function (key) {
-      if (groups[key].length) sec.append(renderBranchGroup(key, groups[key]))
+    panels.forEach(function (panel) {
+      var box = make('div', 'bt-repo-panel')
+      box.dataset.btRepo = panel.name || ''
+      var head = make('div', 'bt-repo-head')
+      head.append(make('h3', 'bt-repo-name', panel.name || ''))
+      box.append(head)
+      box.append(branchRepoBody(panel, panel.name || ''))
+      sec.append(box)
     })
     return sec
   }
@@ -1449,8 +1479,14 @@
       // Include the minute bucket so relative freshness labels and the recent
       // completion window move even when no new write arrives.
       var graph = data.branchGraph || null
-      var graphSignal = graph ? (graph.items || []).map(function (item) { return [item.name, item.state, item.tip, item.tipAt, item.mergedInto, item.contains] }) : []
-      var repoSignal = graph && graph.repo ? [graph.repo.scannedAt, graph.repo.stale, graph.repo.scanOk, graph.scanned, graph.trunk && graph.trunk.tip] : null
+      var graphPanels = graph ? (Array.isArray(graph.repositories) && graph.repositories.length ? graph.repositories : (graph.repo ? [graph] : [])) : []
+      var graphSignal = []
+      var repoSignal = []
+      graphPanels.forEach(function (panel) {
+        var panelRepo = panel.repo || {}
+        ;(panel.items || []).forEach(function (item) { graphSignal.push([panel.name || null, item.name, item.state, item.tip, item.tipAt, item.mergedInto, item.contains]) })
+        repoSignal.push([panel.name || null, panelRepo.scannedAt, panelRepo.stale, panelRepo.scanOk, panel.scanned, panel.trunk && panel.trunk.tip])
+      })
       var fp = JSON.stringify([data.revision, data.branch, (data.tasks || []).length, graphSignal, repoSignal, Math.floor(Date.now() / 60000)])
       if (fp !== state.lastFingerprint) { state.lastFingerprint = fp; render() }
       hideError()
