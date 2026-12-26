@@ -93,9 +93,9 @@ test('real browser: blocker rows show structured waiting info; legacy rows uncha
       return { go: Boolean(wrap && wrap.querySelector('.block-go-decision')), approve: Boolean(wrap && wrap.querySelector('.block-approve')) };
     })()`)
     const bossActions = await actionsOf(bossTask)
-    assert.ok(bossActions.go && bossActions.approve, 'boss-waiting row offers 去拍板 plus a quiet 授权解除 (T-0404)')
+    assert.ok(bossActions.go && !bossActions.approve, 'boss-waiting row offers 去拍板 only (T-0405)')
     const clientActions = await actionsOf(clientTask)
-    assert.ok(clientActions.approve && !clientActions.go, 'external-wait row carries only the 授权解除 override (T-0404)')
+    assert.ok(clientActions.go && !clientActions.approve, 'external-wait row also carries 去拍板 (T-0405)')
     const byId = Object.fromEntries(rows.map((row) => [row.id, row]))
 
     // Structured rows: waiting chip + review date; the past review is overdue.

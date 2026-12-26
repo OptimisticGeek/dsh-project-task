@@ -66,9 +66,9 @@ test('real browser: quick-write controls send task-dedicated instructions and ap
     await page.goto(url)
     await page.waitFor("document.querySelector('.boss-write-fab')", { label: 'write fab rendered' })
 
-    // The blocked row carries a quick-authorize button.
-    const approveCount = await page.evaluate(`document.querySelectorAll('.block-approve').length`)
-    assert.ok(approveCount >= 1, 'blocked row shows an approve button')
+    // The blocked row carries the 去拍板 jump (授权解除 removed at T-0405).
+    const goCount = await page.evaluate(`document.querySelectorAll('.block-go-decision').length`)
+    assert.ok(goCount >= 1, 'blocked row shows the 去拍板 jump')
 
     // Open the composer; a blocked task WITHOUT markers keeps the static
     // fallback: clicking a preset fills the EDITABLE textarea with the
@@ -162,19 +162,19 @@ test('real browser: quick-write controls send task-dedicated instructions and ap
     const warnChips = await page.evaluate(`document.querySelectorAll('.boss-write-preset--warn').length`)
     assert.equal(warnChips, 1, 'nudge chip is visually distinct')
 
-    // Approve the original blocker via the page button (guarded unblock). The
-    // blockers list collapses to the first row; expand it, then click the
-    // approve button inside THIS task's row.
-    const hasMore = await page.evaluate(`!!document.querySelector('.block-more')`)
-    if (hasMore) await page.click('.block-more')
+    // Approve the original blocker via the ⚡ panel's guarded unblock
+    // (T-0405: the row-level 授权解除 was removed).
+    const panelHidden = await page.evaluate("document.querySelector('.boss-write-panel')?.hidden !== false")
+    if (panelHidden) await page.click('.boss-write-fab')
+    await page.waitFor("document.querySelector('.boss-write-panel:not([hidden])')", { label: 'composer open for approve' })
     await page.evaluate(`(() => {
-      const wraps = Array.from(document.querySelectorAll('.block-approve-wrap'));
-      const target = wraps.find((wrap) => {
-        const idEl = wrap.querySelector('.block-id');
-        return idEl && idEl.textContent === ${JSON.stringify(blocked)};
-      });
-      if (target) target.querySelector('.block-approve').click();
+      const sels = document.querySelectorAll('.boss-write-panel select');
+      sels[0].value = 'blocked';
+      sels[0].dispatchEvent(new Event('change'));
+      sels[1].value = ${JSON.stringify(blocked)};
+      sels[1].dispatchEvent(new Event('change'));
     })()`)
+    await page.click('.boss-write-authorize')
     await sleep(900)
     const shown = JSON.parse(runCli(world, root, ['show', blocked, '--json']).stdout)
     assert.notEqual(shown.task.status, 'blocked', 'page approve unblocked the task')

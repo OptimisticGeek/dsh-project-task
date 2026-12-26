@@ -196,6 +196,7 @@
     '等您拍板 {n} · 等外部 {e} · 待核对 {s}；等您的在「拍板」tab 一键回复': 'Awaiting you {n} · waiting on others {e} · to verify {s}; answer the first group in one click on the 拍板 tab',
     '去拍板 →': 'Go to decisions →',
     '到「拍板」tab 用选项一键回复': 'Answer with an option on the 拍板 tab',
+    '默认': 'default',
     '待拍板': 'Decisions', '分支': 'Branches', '{n} 项待处理': '{n} items need attention',
     '暂无待拍板事项——全部健康。': 'Nothing awaiting a decision — all healthy.',
     '暂无分支状态——仓库未扫描或无分支。': 'No branch status yet — repo not scanned or no branches.',
@@ -1239,38 +1240,16 @@
   function makeBlockedApproveRow(item) {
     var wrap = make('div', 'block-approve-wrap')
     wrap.append(makeBlockRow(item, 'blocked'))
+    // T-0405: exactly one action per row — 去拍板. 授权解除 was removed at the
+    // boss's word (the decision flow is the safe path); the manual override
+    // stays in the ⚡ composer panel.
     var actions = make('div', 'block-actions')
-    if (isBossWaiting(item)) {
-      var go = make('button', 'block-go-decision')
-      go.type = 'button'
-      go.textContent = t('去拍板 →')
-      go.title = t('到「拍板」tab 用选项一键回复')
-      go.addEventListener('click', function () { selectView('decision', false) })
-      actions.append(go)
-    }
-    var approve = make('button', 'block-approve')
-    approve.type = 'button'
-    approve.textContent = t('授权解除')
-    approve.addEventListener('click', function (event) {
-      event.preventDefault()
-      event.stopPropagation()
-      approve.disabled = true
-      fetch('/api/task-action', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId: projectId, id: item.id, action: 'unblock' }),
-      }).then(function (response) {
-        return response.json().catch(function () { return null }).then(function (data) {
-          if (!response.ok || !data || !data.ok) throw new Error((data && data.message) || 'HTTP ' + response.status)
-          poll()
-        })
-      }).catch(function () {
-        approve.disabled = false
-        approve.textContent = t('授权失败')
-        setTimeout(function () { approve.textContent = t('授权解除') }, 2000)
-      })
-    })
-    actions.append(approve)
+    var go = make('button', 'block-go-decision')
+    go.type = 'button'
+    go.textContent = t('去拍板 →')
+    go.title = t('到「拍板」tab 用选项一键回复')
+    go.addEventListener('click', function () { selectView('decision', false) })
+    actions.append(go)
     wrap.append(actions)
     return wrap
   }
@@ -1332,6 +1311,9 @@
         : item.derivedOptions && item.derivedOptions.length
           ? item.derivedOptions
           : genericAwaitingChips()
+      // T-0405: no recommended option anywhere → the first option becomes the
+      // default (marked 默认), so the panel always shows which one to pick.
+      var hasRec = chips.some(function (option) { return option.recommended === true })
       if (chips.length) {
         // T-0394: options collapsed by default (boss); per-row open state,
         // re-rendered on toggle like the milestone/task lists.
@@ -1353,9 +1335,11 @@
           if (!body) return
           var letter = String.fromCharCode(65 + index)
           var label = option.label || (LANG === 'en' ? 'Option ' : '方案 ') + letter
-          var opt = make('button', 'adec-opt' + (option.recommended === true ? ' adec-opt--rec' : ''))
+          var isDef = !hasRec && index === 0
+          var opt = make('button', 'adec-opt' + (option.recommended === true ? ' adec-opt--rec' : isDef ? ' adec-opt--def' : ''))
           opt.type = 'button'
           if (option.recommended === true) opt.append(make('span', 'adec-opt-rec', t('推荐')))
+          else if (isDef) opt.append(make('span', 'adec-opt-def', t('默认')))
           opt.append(make('span', 'adec-opt-label', label))
           if (option.why) opt.append(make('span', 'adec-opt-why', option.why))
           opt.title = body || label

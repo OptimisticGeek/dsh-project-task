@@ -84,7 +84,7 @@ test('progress page assets are self-contained, read-mostly (two restricted write
   // the two restricted localhost write endpoints (boss instruction / guarded
   // unblock); browser storage stays forbidden and there are no other writes.
   assert.doesNotMatch(js, /localStorage|sessionStorage/)
-  assert.equal((js.match(/method:\s*['"]POST/g) || []).length, 3, 'only the restricted write endpoints POST (instruction once; guarded unblock twice: in-panel + row)')
+  assert.equal((js.match(/method:\s*['"]POST/g) || []).length, 2, 'only the restricted write endpoints POST (boss instruction + in-panel guarded unblock; row-level unblock removed at T-0405)')
   assert.match(js, /fetch\('\/api\/boss-instruction'/)
   assert.match(js, /fetch\('\/api\/task-action'/)
   assert.match(css, /prefers-color-scheme: dark/); assert.match(css, /prefers-reduced-motion/)

@@ -118,7 +118,8 @@ test('real browser: project progress exposes exactly three distinct perspectives
     // --- Overview: project state and delivery; milestones are summaries only ---
     let view = await snapshot()
     assert.equal(view.title, 'browser-progress-views')
-    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '进度', '协作', '拍板', '分支'], 'five non-overlapping perspectives are offered')
+    // T-0405: the 拍板 tab widens to ALL blocked items, so its badge counts them.
+    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '进度', '协作', '拍板1', '分支'], 'five non-overlapping perspectives are offered')
     assert.deepEqual(view.tabs.map((tab) => tab.key), ['overview', 'progress', 'coordination', 'decision', 'branches'])
     assert.equal(view.tablistRole, 'tablist')
     assert.equal(view.tablistLabel, '观测视角')
@@ -260,7 +261,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
       await deep.goto(`${url}&view=${retired}`)
       await deep.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.counts')", { label: `${retired} falls back to overview` })
       assert.equal(await deep.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '总览')
-      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '进度', '协作', '拍板', '分支'])
+      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '进度', '协作', '拍板1', '分支'])
     }
 
     // Both perspectives stay within a narrow right-sidebar width without horizontal scrolling.

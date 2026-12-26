@@ -158,30 +158,19 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
     assert.deepEqual(selected, { type: 'blocked', object: withCard }, 'section chip selects type+object')
 
     // Approving the card task's blocker removes it from the aggregation.
+    // T-0405: the row-level 授权解除 is gone; the guarded unblock lives in the
+    // ⚡ composer panel, so approve through that surface.
     await page.evaluate(`(() => { document.querySelector('.boss-write-cancel').click(); })()`)
-    await page.click('#viewTab-overview')
-    await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true'", { label: 'overview for approve' })
-    // The list may already be expanded (early expansion above); only toggle
-    // when the target row is not in the DOM.
-    const wrapPresent = await page.evaluate(`(() => {
-      const wraps = Array.from(document.querySelectorAll('.block-approve-wrap'));
-      return wraps.some((wrap) => {
-        const idEl = wrap.querySelector('.block-id');
-        return idEl && idEl.textContent === ${JSON.stringify(withCard)};
-      });
-    })()`)
-    if (!wrapPresent) {
-      const hasMore = await page.evaluate(`!!document.querySelector('.block-more')`)
-      if (hasMore) await page.click('.block-more')
-    }
+    await page.click('.boss-write-fab')
+    await page.waitFor("document.querySelector('.boss-write-panel:not([hidden])')", { label: 'composer open for approve' })
     await page.evaluate(`(() => {
-      const wraps = Array.from(document.querySelectorAll('.block-approve-wrap'));
-      const target = wraps.find((wrap) => {
-        const idEl = wrap.querySelector('.block-id');
-        return idEl && idEl.textContent === ${JSON.stringify(withCard)};
-      });
-      if (target) target.querySelector('.block-approve').click();
+      const sels = document.querySelectorAll('.boss-write-panel select');
+      sels[0].value = 'blocked';
+      sels[0].dispatchEvent(new Event('change'));
+      sels[1].value = ${JSON.stringify(withCard)};
+      sels[1].dispatchEvent(new Event('change'));
     })()`)
+    await page.click('.boss-write-authorize')
     await sleep(900)
     // The page refreshes on its poll cycle (≤3s); the write endpoint drops the
     // projection cache, so the next poll sees the unblock right away. Wait
