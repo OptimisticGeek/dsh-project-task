@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>「最新进展」模块原型 · dsh-project-todo 总览页</title>
+<style>
+/* ===== 令牌：与 templates/progress.css / tokens.shared.css 同值 ===== */
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6fa; --surface: #ffffff; --surface-soft: #f7f9fc;
+  --text: #172033; --muted: #667085; --line: #e2e8f0;
+  --accent: #2563eb; --accent-soft: #eaf1ff;
+  --green: #0a7a55; --green-soft: #e6f7f1;
+  --amber: #b45309; --amber-soft: #fff3df;
+  --red: #c0392b; --red-soft: #fdecea;
+  --violet: #6d5ad8; --violet-soft: #efecfb;
+  --type-xs: 11px; --type-sm: 12px; --type-md: 13px; --type-lg: 14px;
+  --radius-xs: 6px; --radius-ctrl: 8px; --radius-sm: 10px; --radius: 12px; --radius-pill: 999px;
+  --space-1: 4px; --space-2: 8px; --space-3: 10px; --space-4: 12px; --space-5: 14px;
+  --space-6: 16px; --space-7: 20px; --space-8: 24px; --space-9: 26px; --space-10: 40px;
+  font-family: Inter, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111827; --surface: #192233; --surface-soft: #202c40;
+    --text: #ecf2ff; --muted: #9aa9c1; --line: #2d3b54;
+    --accent: #79a8ff; --accent-soft: #1d3155;
+    --green: #42d3a5; --green-soft: #153b32;
+    --amber: #ffc36b; --amber-soft: #3d2d15;
+    --red: #ff9285; --red-soft: #402224;
+    --violet: #ab9df2; --violet-soft: #2a2447;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111827; --surface: #192233; --surface-soft: #202c40;
+  --text: #ecf2ff; --muted: #9aa9c1; --line: #2d3b54;
+  --accent: #79a8ff; --accent-soft: #1d3155;
+  --green: #42d3a5; --green-soft: #153b32;
+  --amber: #ffc36b; --amber-soft: #3d2d15;
+  --red: #ff9285; --red-soft: #402224;
+  --violet: #ab9df2; --violet-soft: #2a2447;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--type-md); line-height: 1.5; }
+.shell { width: 100%; max-width: 820px; margin: 0 auto; padding: var(--space-6) var(--space-7) var(--space-10); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ===== 原型控制条（非模块本体；截图时 ?chrome=0 隐藏） ===== */
+.proto-chrome { max-width: 820px; margin: 0 auto; padding: var(--space-6) var(--space-7) 0; }
+.proto-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); }
+.proto-badge { font-size: var(--type-xs); font-weight: 700; color: var(--violet); background: var(--violet-soft); padding: 2px 8px; border-radius: var(--radius-pill); white-space: nowrap; }
+.proto-group { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.proto-group-label { font-size: var(--type-xs); color: var(--muted); margin-right: 2px; white-space: nowrap; }
+.proto-btn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: var(--type-xs); font-weight: 600; padding: 3px 10px; border-radius: var(--radius-pill); cursor: pointer; }
+.proto-btn:hover { border-color: var(--accent); color: var(--accent); }
+.proto-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.proto-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.proto-check { display: inline-flex; align-items: center; gap: 5px; font-size: var(--type-xs); color: var(--muted); cursor: pointer; user-select: none; }
+.proto-check input { accent-color: var(--accent); cursor: pointer; }
+.proto-place { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: var(--type-xs); color: var(--muted); }
+.proto-place-chip { padding: 2px 9px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); white-space: nowrap; }
+.proto-place-chip--new { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.proto-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; max-width: 90vw; background: var(--text); color: var(--bg); font-size: var(--type-sm); padding: 8px 16px; border-radius: var(--radius-pill); box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
+.proto-toast[hidden] { display: none; }
+
+/* ===== 模块本体：最新进展 ===== */
+.pf-sec { margin-bottom: var(--space-6); }
+.pf-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.pf-title { margin: 0; font-size: var(--type-md); font-weight: 700; letter-spacing: .01em; }
+.pf-count { color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+
+.pf-list { position: relative; margin: 0; padding: 0; list-style: none; }
+/* 中轴线：垂直时间基准，上端 = 最新 */
+.pf-list::before { content: ""; position: absolute; left: 50%; top: 8px; bottom: 8px; width: 2px; transform: translateX(-50%); background: var(--line); border-radius: 1px; }
+
+.pf-item { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr); align-items: start; margin-bottom: var(--space-4); }
+.pf-item:last-child { margin-bottom: 0; }
+/* 时间节点：轴上的圆点 = 一次进展写回；最新一枚实心 + 光晕 */
+.pf-node { grid-column: 2; grid-row: 1; justify-self: center; margin-top: 15px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid color-mix(in srgb, var(--muted) 55%, var(--line)); z-index: 1; }
+.pf-item--latest .pf-node { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+
+.pf-item--left .pf-card { grid-column: 1; grid-row: 1; }
+.pf-item--right .pf-card { grid-column: 3; grid-row: 1; }
+/* 连接线：节点 → 卡片边缘的水平短线，与节点同高 */
+.pf-item--left .pf-card::after { content: ""; position: absolute; top: 19px; left: 100%; width: 18px; height: 2px; background: var(--line); }
+.pf-item--right .pf-card::after { content: ""; position: absolute; top: 19px; right: 100%; width: 18px; height: 2px; background: var(--line); }
+
+.pf-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px 11px; transition: border-color .15s ease, background .15s ease; }
+.pf-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 32%, var(--surface)); }
+/* 整卡热区：卡片即任务详情链接（ stretched link，与「正在做」整行链接同一约定） */
+.pf-hit { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.pf-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+.pf-card-head { position: relative; z-index: 2; display: flex; align-items: baseline; gap: 8px; min-width: 0; pointer-events: none; }
+.pf-task-link { pointer-events: auto; position: relative; display: flex; gap: 6px; min-width: 0; flex: 1; color: var(--text); text-decoration: none; border-radius: 4px; }
+.pf-task-link:hover { color: var(--accent); }
+.pf-task-link:hover .pf-ttitle { text-decoration: underline; text-underline-offset: 3px; }
+.pf-task-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pf-tid { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pf-ttitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.pf-head-side { flex: none; display: inline-flex; gap: 6px; align-items: baseline; pointer-events: auto; }
+.pf-when { color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-author { color: var(--muted); font-size: var(--type-xs); white-space: nowrap; }
+
+.pf-text { margin: 6px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--text); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pf-card.is-expanded .pf-text { display: block; overflow: visible; }
+.pf-moretext { margin: 6px 0 0; font-size: var(--type-xs); color: var(--muted); }
+.pf-expand { pointer-events: auto; position: relative; z-index: 2; appearance: none; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: var(--type-xs); font-weight: 650; padding: 4px 6px; margin: 4px 0 0 -6px; border-radius: 5px; cursor: pointer; }
+.pf-expand:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pf-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* 日期分隔：跨日历日时压在中轴线上的芯片 */
+.pf-day { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr); align-items: center; margin: var(--space-2) 0 var(--space-3); }
+.pf-day-chip { grid-column: 2; grid-row: 1; justify-self: center; position: relative; z-index: 1; background: var(--bg); border: 1px solid var(--line); color: var(--muted); font-size: var(--type-xs); font-weight: 650; font-variant-numeric: tabular-nums; padding: 1px 9px; border-radius: var(--radius-pill); white-space: nowrap; }
+
+.pf-more { display: block; margin: var(--space-4) auto 0; appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--type-xs); font-weight: 650; padding: 5px 16px; border-radius: var(--radius-pill); cursor: pointer; transition: color .15s ease, border-color .15s ease; }
+.pf-more:hover { color: var(--accent); border-color: var(--accent); }
+.pf-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pf-end { margin-top: var(--space-4); text-align: center; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+
+/* 空状态 / 异常 */
+.pf-empty { border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); padding: var(--space-5) var(--space-4); color: var(--muted); font-size: var(--type-sm); text-align: center; }
+.pf-error { border: 1px solid var(--line); border-left: 3px solid var(--red); border-radius: var(--radius-sm); background: var(--surface); padding: var(--space-4) var(--space-5); }
+.pf-error-title { font-size: var(--type-lg); font-weight: 650; color: var(--red); }
+.pf-error-desc { margin: 6px 0 0; font-size: var(--type-sm); color: var(--muted); }
+.pf-retry { appearance: none; margin-top: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--accent); font: inherit; font-size: var(--type-xs); font-weight: 650; padding: 5px 14px; border-radius: var(--radius-pill); cursor: pointer; }
+.pf-retry:hover { border-color: var(--accent); }
+.pf-retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 加载骨架 */
+.pf-skel-card { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.sk { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--surface-soft) 25%, color-mix(in srgb, var(--line) 70%, var(--surface-soft)) 45%, var(--surface-soft) 65%); background-size: 200% 100%; animation: pf-shimmer 1.4s ease-in-out infinite; }
+.sk--head { width: 42%; height: 11px; }
+.sk--w90 { width: 92%; } .sk--w70 { width: 70%; } .sk--w40 { width: 40%; }
+@keyframes pf-shimmer { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sk { animation: none; }
+  .pf-card, .pf-more { transition: none; }
+}
+
+/* ===== 视觉方向 B · 品牌脉冲 ===== */
+.pf-style-b .pf-list::before { background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 12%, transparent)); }
+.pf-style-b .pf-node { background: var(--accent); border-color: var(--accent); }
+.pf-style-b .pf-item--left .pf-card::after, .pf-style-b .pf-item--right .pf-card::after { background: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.pf-style-b .pf-item--latest .pf-card { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent-soft) 42%, var(--surface)); }
+.pf-style-b .pf-day-chip { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+
+/* ===== 视觉方向 C · 纸面编辑 ===== */
+.pf-style-c .pf-list::before { width: 1px; background: var(--line); }
+.pf-style-c .pf-node { width: 7px; height: 7px; margin-top: 16px; background: color-mix(in srgb, var(--muted) 55%, transparent); border: 0; }
+.pf-style-c .pf-item--latest .pf-node { width: 9px; height: 9px; margin-top: 15px; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
+.pf-style-c .pf-item--left .pf-card::after, .pf-style-c .pf-item--right .pf-card::after { height: 1px; top: 20px; background: var(--line); }
+.pf-style-c .pf-card { border: 0; background: var(--surface-soft); padding: 12px 14px; }
+.pf-style-c .pf-card:hover { background: color-mix(in srgb, var(--accent-soft) 30%, var(--surface-soft)); }
+.pf-style-c .pf-item { margin-bottom: var(--space-5); }
+.pf-style-c .pf-day-chip { background: transparent; border: 0; color: var(--text); font-size: var(--type-sm); font-weight: 700; padding: 0; }
+
+/* ===== 窄屏降级：单列左轴（≤620px 真机 或 原型「窄屏预览」） ===== */
+@media (max-width: 620px) {
+  .pf-list::before { left: 9px; transform: none; }
+  .pf-item { grid-template-columns: 26px minmax(0, 1fr); }
+  .pf-node { grid-column: 1; margin-top: 16px; width: 8px; height: 8px; }
+  .pf-item--latest .pf-node { width: 9px; height: 9px; margin-top: 15px; }
+  .pf-item--left .pf-card, .pf-item--right .pf-card { grid-column: 2; grid-row: 1; }
+  .pf-item--left .pf-card::after, .pf-item--right .pf-card::after { left: auto; right: 100%; width: 10px; }
+  .pf-day { grid-template-columns: 26px minmax(0, 1fr); }
+  .pf-day-chip { grid-column: 1; justify-self: start; margin-left: -4px; }
+}
+.pf-narrow .pf-list::before { left: 9px; transform: none; }
+.pf-narrow .pf-item { grid-template-columns: 26px minmax(0, 1fr); }
+.pf-narrow .pf-node { grid-column: 1; margin-top: 16px; width: 8px; height: 8px; }
+.pf-narrow .pf-item--latest .pf-node { width: 9px; height: 9px; margin-top: 15px; }
+.pf-narrow .pf-item--left .pf-card, .pf-narrow .pf-item--right .pf-card { grid-column: 2; grid-row: 1; }
+.pf-narrow .pf-item--left .pf-card::after, .pf-narrow .pf-item--right .pf-card::after { left: auto; right: 100%; width: 10px; }
+.pf-narrow .pf-day { grid-template-columns: 26px minmax(0, 1fr); }
+.pf-narrow .pf-day-chip { grid-column: 1; justify-self: start; margin-left: -4px; }
+.pf-narrow.shell { max-width: 390px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); min-height: 60vh; }
+</style>
+</head>
+<body>
+
+<div class="proto-chrome" id="protoChrome">
+  <div class="proto-bar" role="toolbar" aria-label="原型控制条">
+    <span class="proto-badge">原型 · 示例数据（非真实任务）</span>
+    <span class="proto-group" data-ctrl="state">
+      <span class="proto-group-label">状态</span>
+      <button class="proto-btn" data-val="default">默认</button>
+      <button class="proto-btn" data-val="loading">加载中</button>
+      <button class="proto-btn" data-val="empty">空</button>
+      <button class="proto-btn" data-val="more">无更多</button>
+      <button class="proto-btn" data-val="error">异常</button>
+    </span>
+    <span class="proto-group" data-ctrl="style">
+      <span class="proto-group-label">风格</span>
+      <button class="proto-btn" data-val="A">A 极简</button>
+      <button class="proto-btn" data-val="B">B 脉冲</button>
+      <button class="proto-btn" data-val="C">C 纸面</button>
+    </span>
+    <span class="proto-group" data-ctrl="theme">
+      <span class="proto-group-label">主题</span>
+      <button class="proto-btn" data-val="auto">自动</button>
+      <button class="proto-btn" data-val="light">浅色</button>
+      <button class="proto-btn" data-val="dark">深色</button>
+    </span>
+    <label class="proto-check"><input type="checkbox" id="narrowChk"> 窄屏预览（390px 单列）</label>
+  </div>
+  <div class="proto-place">
+    <span>位置示意 · 总览 tab：</span>
+    <span class="proto-place-chip">结论卡</span>
+    <span class="proto-place-chip">我的拍板</span>
+    <span class="proto-place-chip">正在做</span>
+    <span class="proto-place-chip">接下来</span>
+    <span class="proto-place-chip proto-place-chip--new">最新进展（新增）</span>
+  </div>
+</div>
+
+<main class="shell" id="shell">
+  <section class="pf-sec" id="pfSection" aria-labelledby="pfTitle"></section>
+</main>
+
+<div class="proto-toast" id="protoToast" hidden role="status"></div>
+
+<script>
+(function () {
+  'use strict'
+  // ===== 示例数据：格式与 progressFeed.items 契约一致（见设计文档 §3） =====
+  var ENTRIES = [
+    { id: 'T-0404', title: '卡点重构：读优先单行＋右侧单一动作簇＋分诊排序', group: 'doing', at: '2026-12-26T21:40:00+08:00', when: '12 分钟前', abs: '2026-12-26 21:40', by: '我',
+      text: '读优先单行已落地：卡点行收敛为「状态＋原因＋等待对象」一行，右侧动作簇收口为单一主按钮（待拍板→打开 composer）。分诊排序按 等您拍板→逾期→其余 生效；剩余工作：跨 tab 一致性核对与 390px 窄屏回归。' },
+    { id: 'T-0406', title: '拍板 tab 成为唯一卡点板：总览撤卡点列表', group: 'done', at: '2026-12-26T21:12:00+08:00', when: '40 分钟前', abs: '2026-12-26 21:12', by: '我',
+      text: '总览移除 renderBlockers 与全部 .block-* 样式，协作「需要协调」同步退役；阻塞信息只在拍板 tab 出现一次，不再重复铺陈。' },
+    { id: 'T-0401', title: '撤销总览脉冲条：页头计数行可点击化', group: 'done', at: '2026-12-26T20:31:00+08:00', when: '1 小时前', abs: '2026-12-26 20:31',
+      text: '移除 renderPulse 与全貌 i18n 键；总览回归 结论卡＋我的拍板＋正在做＋接下来；同一数字只在页头计数行出现一次。' },
+    { id: 'T-0405', title: '拍板扩大为全部受阻项', group: 'done', at: '2026-12-26T19:47:00+08:00', when: '2 小时前', abs: '2026-12-26 19:47', by: '我',
+      text: '拍板 tab 聚合全部阻塞项而不只是决策卡；等老板优先，按逾期与等待时长排序。' },
+    { id: 'T-0399', title: '拍板改名＋总览「全貌」脉冲条', group: 'done', at: '2026-12-26T18:26:00+08:00', when: '3 小时前', abs: '2026-12-26 18:26',
+      text: 'tab「待拍板」改「拍板」，「我的指令」改「我的拍板」；总览新增六枚计数 chip 的全貌脉冲条（后因信息重复，于 R31 撤销）。' },
+    { id: 'T-0397', title: '项目总览页拆分：总览(行动)/进度(交付)/协作(协同)', group: 'done', at: '2026-12-26T17:05:00+08:00', when: '4 小时前', abs: '2026-12-26 17:05', by: '我',
+      text: '里程碑、近期完成、分支状态移入「进度」tab；总览只留行动面；新增「拍板」「分支」两个二级 tab，模块归属做到无遗漏无重复。' },
+    { id: 'T-0396', title: '指令行 meta：任务编号＋下发/处理时间', group: 'done', at: '2026-12-26T15:52:00+08:00', when: '15:52', abs: '2026-12-26 15:52',
+      text: '「我的拍板」每条指令增加 meta 行：→ T编号 任务标题链接、下发时间、处理时间；指令→任务回路在页内闭合。' },
+    { id: 'T-0395', title: '指令计数芯片', group: 'done', at: '2026-12-26T15:10:00+08:00', when: '15:10', abs: '2026-12-26 15:10',
+      text: '头部逗号串改为 共/未读/已读/完成 四枚计数芯片，未读加粗。' },
+    { id: 'T-0394', title: '分支面板扁平化：单列表＋最近 5 条＋展开/收起', group: 'done', at: '2026-12-25T22:40:00+08:00', when: '昨天 22:40', abs: '2026-12-25 22:40', by: 'OptimisticGeek',
+      text: '分支列表合并为一条扁平列表（默认分支＋独立分支，按 tipAt 倒序）；无分组、无时间轴竖轨、无节点标记。' },
+    { id: 'T-0388', title: '里程碑 planned 口径：验收点与工作群组', group: 'done', at: '2026-12-25T20:18:00+08:00', when: '昨天 20:18', abs: '2026-12-25 20:18',
+      text: '有验收标准、交付物或上游依赖的里程碑视为真实验收点；其余按更安静的工作群组呈现，页面读起来像项目叙事而不是任务清单。' },
+    { id: 'T-0380', title: '决策卡结构化选项', group: 'done', at: '2026-12-25T16:44:00+08:00', when: '昨天 16:44', abs: '2026-12-25 16:44', by: '我',
+      text: '阻塞理由可携带【决策点】【候选】【推荐】标记，页面 composer 据此渲染任务专属回复选项；理由截断放宽到 400 字保护标记完整性；理由中已含处置结论时支持一键确认，确认前 composer 预填可编辑。' },
+    { id: 'T-0383', title: '窄屏详情真机验收', group: 'blocked', at: '2026-12-25T14:20:00+08:00', when: '昨天 14:20', abs: '2026-12-25 14:20', by: '我',
+      text: '等待对象：第二仓库的推送权限。验收仓库没有远端，是否搭建本地裸仓待拍板；其余验收项均已通过。' },
+    { id: 'T-0379', title: '阻塞理由 400 字保护', group: 'done', at: '2026-12-25T09:14:00+08:00', when: '2026-12-25 09:14', abs: '2026-12-25 09:14',
+      text: '理由文本从 200 放宽到 400 字，避免 Agent 在阻塞理由末尾写的决策标记被截断。' },
+    { id: 'T-0375', title: '老板指令通道只读投影', group: 'done', at: '2026-12-24T18:02:00+08:00', when: '2026-12-24 18:02', abs: '2026-12-24 18:02',
+      text: 'BOSS-INBOX.md 与 ack/done 侧车只读投影到进度页；缺失或损坏时降级为不存在，页面不渲染该节。' }
+  ]
+  var PAGE_SIZE = 8
+  var CAP = 50
+
+  var params = new URLSearchParams(location.search)
+  var view = {
+    state: ['default', 'loading', 'empty', 'more', 'error'].indexOf(params.get('state')) >= 0 ? params.get('state') : 'default',
+    style: ['A', 'B', 'C'].indexOf(params.get('style')) >= 0 ? params.get('style') : 'A',
+    theme: ['auto', 'light', 'dark'].indexOf(params.get('theme')) >= 0 ? params.get('theme') : 'auto',
+    narrow: params.get('narrow') === '1',
+    all: false
+  }
+  if (params.get('chrome') === '0') { var chrome = document.getElementById('protoChrome'); if (chrome) chrome.style.display = 'none' }
+
+  var shell = document.getElementById('shell')
+  var section = document.getElementById('pfSection')
+  var toastEl = document.getElementById('protoToast')
+  var toastTimer = null
+
+  function toast(msg) {
+    toastEl.textContent = msg
+    toastEl.hidden = false
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(function () { toastEl.hidden = true }, 2600)
+  }
+  function make(tag, cls, text) {
+    var n = document.createElement(tag)
+    if (cls) n.className = cls
+    if (text != null) n.textContent = text
+    return n
+  }
+  function dayKey(iso) { return String(iso || '').slice(0, 10) }
+  function dayLabel(iso) {
+    var today = '2026-12-26', yesterday = '2026-12-25'
+    var key = dayKey(iso)
+    if (key === today) return '今天 · 12-26'
+    if (key === yesterday) return '昨天 · 12-25'
+    return key.slice(5).replace('-', '-')
+  }
+
+  function applyTheme() {
+    if (view.theme === 'auto') document.documentElement.removeAttribute('data-theme')
+    else document.documentElement.setAttribute('data-theme', view.theme)
+  }
+  function applyNarrow() {
+    shell.classList.toggle('pf-narrow', view.narrow)
+    var chk = document.getElementById('narrowChk')
+    if (chk) chk.checked = view.narrow
+  }
+
+  function head(count) {
+    var head = make('div', 'pf-head')
+    head.append(make('h2', 'pf-title', '最新进展'))
+    head.id = 'pfTitle'
+    var capNote = count > CAP ? ' · 仅显示最近 ' + CAP + ' 条' : ''
+    head.append(make('span', 'pf-count', '共 ' + count + ' 条' + capNote))
+    return head
+  }
+
+  function cardFor(entry, side, latest) {
+    var li = make('li', 'pf-item pf-item--' + side + (latest ? ' pf-item--latest' : ''))
+    li.append(make('span', 'pf-node'))
+    var card = make('div', 'pf-card')
+    card.dataset.id = entry.id
+
+    var hit = make('a', 'pf-hit')
+    hit.href = '#task-' + entry.id
+    hit.setAttribute('aria-label', '打开任务 ' + entry.id + ' 详情')
+    hit.addEventListener('click', function (ev) {
+      ev.preventDefault()
+      toast('原型演示：在右侧浏览器打开 ' + entry.id + ' 任务详情（target=_blank，遵循页面既有链接约定）')
+    })
+    card.append(hit)
+
+    var headRow = make('div', 'pf-card-head')
+    var taskLink = make('a', 'pf-task-link')
+    taskLink.href = '#task-' + entry.id
+    taskLink.title = entry.id + ' ' + entry.title
+    taskLink.addEventListener('click', function (ev) {
+      ev.preventDefault()
+      toast('原型演示：在右侧浏览器打开 ' + entry.id + ' 任务详情')
+    })
+    taskLink.append(make('span', 'pf-tid', entry.id))
+    taskLink.append(make('span', 'pf-ttitle', entry.title))
+    headRow.append(taskLink)
+    var sideBox = make('span', 'pf-head-side')
+    var time = make('time', 'pf-when', entry.when)
+    time.dateTime = entry.at
+    time.title = entry.abs
+    sideBox.append(time)
+    if (entry.by) sideBox.append(make('span', 'pf-author', '· ' + entry.by))
+    headRow.append(sideBox)
+    card.append(headRow)
+
+    var body = make('p', 'pf-text', entry.text)
+    card.append(body)
+
+    var expand = make('button', 'pf-expand', '展开')
+    expand.type = 'button'
+    expand.hidden = true
+    expand.setAttribute('aria-expanded', 'false')
+    expand.addEventListener('click', function (ev) {
+      ev.stopPropagation()
+      var isOpen = card.classList.toggle('is-expanded')
+      expand.textContent = isOpen ? '收起' : '展开'
+      expand.setAttribute('aria-expanded', isOpen ? 'true' : 'false')
+      if (isOpen) {
+        var more = card.querySelector('.pf-moretext')
+        if (more) more.remove()
+      } else if (entry.text.length > 300) {
+        card.append(make('p', 'pf-moretext', '完整进度见任务详情。'))
+      }
+    })
+    card.append(expand)
+    li.append(card)
+    return li
+  }
+
+  function mountExpandChecks() {
+    section.querySelectorAll('.pf-card').forEach(function (card) {
+      var body = card.querySelector('.pf-text')
+      var expand = card.querySelector('.pf-expand')
+      if (!body || !expand) return
+      requestAnimationFrame(function () {
+        var clamped = body.scrollHeight > body.clientHeight + 2
+        expand.hidden = !clamped && !card.classList.contains('is-expanded')
+      })
+    })
+  }
+
+  function renderDefault() {
+    var items = view.all ? ENTRIES : ENTRIES.slice(0, PAGE_SIZE)
+    var ol = make('ol', 'pf-list')
+    ol.id = 'pfList'
+    var lastDay = null
+    items.forEach(function (entry, index) {
+      var key = dayKey(entry.at)
+      if (key !== lastDay) {
+        var day = make('li', 'pf-day')
+        day.append(make('span', 'pf-day-chip', dayLabel(entry.at)))
+        ol.append(day)
+        lastDay = key
+      }
+      ol.append(cardFor(entry, index % 2 === 0 ? 'left' : 'right', index === 0))
+    })
+    section.append(head(ENTRIES.length))
+    section.append(ol)
+    if (view.state === 'more') {
+      section.append(make('div', 'pf-end', '— 已显示全部 ' + ENTRIES.length + ' 条进展 —'))
+    } else {
+      var more = make('button', 'pf-more', view.all ? '收起进展' : '更多进展（余 ' + (ENTRIES.length - PAGE_SIZE) + ' 条）')
+      more.type = 'button'
+      more.setAttribute('aria-expanded', view.all ? 'true' : 'false')
+      more.setAttribute('aria-controls', 'pfList')
+      more.addEventListener('click', function () { view.all = !view.all; render() })
+      section.append(more)
+    }
+    mountExpandChecks()
+  }
+
+  function renderLoading() {
+    section.append(head(ENTRIES.length))
+    var note = make('p', 'sr-only', '进展加载中…')
+    section.append(note)
+    var ol = make('ol', 'pf-list')
+    ol.setAttribute('aria-hidden', 'true')
+    for (var i = 0; i < 4; i++) {
+      var li = make('li', 'pf-item pf-item--' + (i % 2 === 0 ? 'left' : 'right'))
+      li.append(make('span', 'pf-node'))
+      var skel = make('div', 'pf-card pf-skel-card')
+      skel.append(make('span', 'sk sk--head'))
+      skel.append(make('span', 'sk sk--w90'))
+      skel.append(make('span', 'sk sk--w70'))
+      li.append(skel)
+      ol.append(li)
+    }
+    section.append(ol)
+  }
+
+  function renderEmpty() {
+    section.append(head(0))
+    section.append(make('div', 'pf-empty', '暂无进展写回——任务开工或写回进度（ptask note progress）后，将按时间倒序出现在这里。'))
+  }
+
+  function renderError() {
+    section.append(head(ENTRIES.length))
+    var box = make('div', 'pf-error')
+    box.setAttribute('role', 'alert')
+    box.append(make('div', 'pf-error-title', '进展读取失败'))
+    box.append(make('p', 'pf-error-desc', '进度数据读取未成功（只读服务未启动或接口异常）。其余模块不受影响，可重试。'))
+    var retry = make('button', 'pf-retry', '重试')
+    retry.type = 'button'
+    retry.addEventListener('click', function () { toast('原型演示：重新请求 /api/progress') })
+    box.append(retry)
+    section.append(box)
+  }
+
+  function render() {
+    applyTheme()
+    applyNarrow()
+    section.className = 'pf-sec pf-style-' + view.style.toLowerCase()
+    section.innerHTML = ''
+    if (view.state === 'loading') renderLoading()
+    else if (view.state === 'empty') renderEmpty()
+    else if (view.state === 'error') renderError()
+    else renderDefault()
+    syncControls()
+  }
+
+  function syncControls() {
+    document.querySelectorAll('.proto-group').forEach(function (group) {
+      var ctrl = group.getAttribute('data-ctrl')
+      group.querySelectorAll('.proto-btn').forEach(function (btn) {
+        var on = btn.getAttribute('data-val') ===
+          (ctrl === 'state' ? view.state : ctrl === 'style' ? view.style : view.theme)
+        btn.classList.toggle('on', on)
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false')
+      })
+    })
+  }
+
+  document.querySelectorAll('.proto-group').forEach(function (group) {
+    var ctrl = group.getAttribute('data-ctrl')
+    group.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('.proto-btn')
+      if (!btn) return
+      var val = btn.getAttribute('data-val')
+      if (ctrl === 'state') { view.state = val; view.all = val === 'more' }
+      else if (ctrl === 'style') view.style = val
+      else if (ctrl === 'theme') view.theme = val
+      render()
+    })
+  })
+  document.getElementById('narrowChk').addEventListener('change', function (ev) {
+    view.narrow = ev.target.checked
+    render()
+  })
+
+  if (view.state === 'more') view.all = true
+  render()
+})()
+</script>
+</body>
+</html>
