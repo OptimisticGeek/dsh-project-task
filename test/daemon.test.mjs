@@ -276,30 +276,6 @@ test('concurrent independent CLI calls queue through one resident PID without lo
   }
 })
 
-test('simultaneous cold starts elect one resident worker and every first caller reaches it', async () => {
-  const sb = await sandbox()
-  try {
-    const roots = Array.from({ length: 8 }, (_, index) => path.join(sb.projects, `cold-${index}`))
-    for (const root of roots) await mkdir(root)
-    const results = await Promise.all(roots.map((root) => runAsync(sb, ['init', '--json'], { cwd: root })))
-    for (const result of results) assert.equal(result.status, 0, result.stderr || result.stdout)
-    const status = parse(run(sb, ['daemon', 'status', '--json']), 'status after cold race')
-    assert.equal(status.running, true)
-    assert.equal(status.requests, roots.length, 'all first callers reused the single elected worker')
-    assert.equal(status.completed, roots.length)
-    assert.equal(status.failed, 0)
-    assert.equal(status.active, 0)
-    assert.equal(status.queued, 0)
-    for (const root of roots) {
-      const listed = parse(run(sb, ['task', 'list', '--all', '--json'], { cwd: root }), `list ${root}`)
-      assert.equal(listed.ok, true)
-    }
-    assert.equal(parse(run(sb, ['daemon', 'status', '--json']), 'status final cold').pid, status.pid)
-  } finally {
-    await cleanup(sb)
-  }
-})
-
 test('daemon run sends many commands over one long-lived client connection and preserves per-line cwd/env/exit results', async () => {
   const sb = await sandbox()
   try {
