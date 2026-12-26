@@ -196,6 +196,9 @@
     '⚠ 未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。': '⚠ Unread instructions get top priority at the agent checkpoints; state updates via ptask inbox.',
     '下发指令': 'Send instruction', '自定义要求…': 'Your request…', '发送': 'Send', '取消': 'Cancel', '选择上下文': 'Pick a context', '授权解除': 'Approve & unblock', '授权失败': 'Approve failed', '已下发，agent 将在检查点响应': 'Sent; the agent responds at its next checkpoint', '下发失败': 'Send failed',
     '类型': 'Type', '对象': 'Object', '选择对象': 'Pick an object', '该类型暂无可选对象': 'No selectable objects of this type yet', '请先选择对象': 'Pick an object first', '预设或自定义要求…（点击预设填入后可编辑）': 'Preset or custom request… (click a preset to fill, then edit)', '请填写或点击预设要求': 'Type a request or click a preset', '已授权解除': 'Approved & unblocked',
+    // T-0379 (R18): task-level reply options — decision markers + status chips.
+    '决策点：{point}': 'Decision point: {point}', '先看更多信息': 'Need more info',
+    '催办写回进度': 'Nudge write-back', '确认进度并汇报': 'Confirm progress & report', '继续推进': 'Keep advancing',
   }
   function t(zh, subs) {
     var out = LANG === 'en' && STR[zh] ? STR[zh] : zh
@@ -1275,6 +1278,90 @@
     ],
   }
 
+  // T-0379 (R18): task-level reply options. The agent that blocks a task can
+  // carry decision markers in the block reason — 【决策点：一句话问题】【候选：
+  // 选项甲｜选项乙】【推荐：甲】(convention: skill project-task-board §3 +
+  // task-mode persona). When the selected blocked task's reason has them, the
+  // composer renders task-dedicated reply chips instead of the type-level
+  // static presets; without markers everything falls back to the R17 behavior.
+  // Pure functions — no DOM, no writes.
+
+  function parseDecisionMarkers(reason) {
+    var text = String(reason || '')
+    if (!text) return null
+    var candHit = text.match(/【候选：([^】]{1,400})】/)
+    if (!candHit) return null
+    // Candidates separate with ｜ or ; — never /, because candidate text may
+    // contain path slashes (lib/x.js would break a slash split).
+    var list = candHit[1].split(/[｜|;；]/).map(function (item) { return item.trim() }).filter(Boolean).slice(0, 4)
+    if (list.length < 2) return null
+    var pointHit = text.match(/【决策点：([^】]{1,120})】/)
+    var recHit = text.match(/【推荐：([^】]{1,120})】/)
+    var recommendedIndex = -1
+    if (recHit) {
+      // 推荐 may be the candidate letter (方案 A → A), the candidate text, or a
+      // superset of either; match all three so the chip lands on the right one.
+      var rec = recHit[1].trim().replace(/^(方案|选项)\s*/, '')
+      if (rec) {
+        var letterIndex = /^[A-Da-d]$/.test(rec) ? rec.toUpperCase().charCodeAt(0) - 65 : -1
+        for (var i = 0; i < list.length; i += 1) {
+          if (list[i] === rec || list[i].indexOf(rec) !== -1 || rec.indexOf(list[i]) !== -1 || i === letterIndex) { recommendedIndex = i; break }
+        }
+      }
+    }
+    return { point: pointHit ? pointHit[1].trim() : null, candidates: list, recommendedIndex: recommendedIndex }
+  }
+
+  function bossWriteClip(value, max) {
+    var clean = String(value || '').replace(/\s+/g, ' ').trim()
+    return clean.length > max ? clean.slice(0, max - 1) + '…' : clean
+  }
+
+  function bossWriteFindTask(id) {
+    if (!id || !state.data) return null
+    var tasks = state.data.tasks || []
+    for (var i = 0; i < tasks.length; i += 1) if (tasks[i].id === id) return tasks[i]
+    return null
+  }
+
+  // Blocked type: decision chips derived from the reason markers.
+  function blockedDecisionChips(task) {
+    var parsed = parseDecisionMarkers(task && task.reason)
+    if (!parsed) return null
+    var isEn = LANG === 'en'
+    var chips = []
+    parsed.candidates.forEach(function (cand, index) {
+      var letter = String.fromCharCode(65 + index)
+      var recommended = index === parsed.recommendedIndex
+      var label = (recommended ? (isEn ? 'Recommended · ' : '按推荐 · ') : '') + (isEn ? 'Option ' : '方案 ') + letter
+      if (cand) label += (isEn ? ': ' : '：') + bossWriteClip(cand, 16)
+      chips.push({
+        label: label,
+        body: recommended
+          ? '同意按推荐方案 ' + letter + (cand ? '（' + cand + '）' : '') + '推进'
+          : '选方案 ' + letter + (cand ? '（' + cand + '）' : '') + '，按此推进',
+        recommended: recommended,
+      })
+    })
+    chips.push({ label: t('先看更多信息'), body: '这个决策点我需要先看更多对比信息再定', recommended: false })
+    return { point: parsed.point, chips: chips }
+  }
+
+  // Task type: chips derived from a doing task's current state — stale rows get
+  // a nudge (H3), a written progressText gets a confirm-and-report chip (H1),
+  // every doing task gets a keep-advancing chip. Open tasks keep the static set.
+  function taskStatusChips(task) {
+    if (!task || task.status !== 'doing') return null
+    var chips = []
+    if (task.stale) {
+      chips.push({ label: t('催办写回进度'), body: '请跟进——写回当前进度与卡点；若受阻请显式阻塞，并给出待老板拍板的选项', warn: true })
+    }
+    var progress = bossWriteClip(task.progressText, 48)
+    if (progress) chips.push({ label: t('确认进度并汇报'), body: '最新进度「' + progress + '」是否仍准确？请汇报下一步与卡点' })
+    chips.push({ label: t('继续推进'), body: '继续推进该任务，按检查点写回进度，受阻立即汇报' })
+    return { point: null, chips: chips }
+  }
+
   function bossWriteTypeLabel(key) {
     var hit = BOSS_WRITE_TYPES.filter(function (type) { return type.key === key })[0]
     return hit ? hit.label : key
@@ -1330,14 +1417,39 @@
     var row = bossWrite.presetRow
     row.replaceChildren()
     var type = bossWrite.typeSelect.value
+    var selectedId = bossWrite.objectSelect.value
+    // T-0379 (R18): task-dedicated options replace the static set whenever the
+    // selected object's context yields them (blocked decision markers / doing
+    // status); anything else falls back to the type-level static presets.
+    var selected = bossWriteFindTask(selectedId)
+    var custom = null
+    if (type === 'blocked' && selected) custom = blockedDecisionChips(selected)
+    else if (type === 'task' && selected) custom = taskStatusChips(selected)
+    if (custom) {
+      if (custom.point) row.append(make('div', 'boss-write-decision', t('决策点：{point}', { point: custom.point })))
+      custom.chips.forEach(function (chip) {
+        var chipEl = make('button', 'boss-write-preset' + (chip.recommended ? ' boss-write-preset--rec' : '') + (chip.warn ? ' boss-write-preset--warn' : ''), chip.label)
+        chipEl.type = 'button'
+        chipEl.title = chip.body
+        chipEl.addEventListener('click', function () {
+          var currentId = bossWrite.objectSelect.value
+          if (!currentId) { bossWrite.status.textContent = t('请先选择对象'); return }
+          // Fill for editing with the key variable auto-concatenated; never submit.
+          bossWrite.textarea.value = bossWriteTypeLabel(type) + ' ' + currentId + '：' + chip.body
+          bossWrite.textarea.focus()
+        })
+        row.append(chipEl)
+      })
+      return
+    }
     ;(BOSS_WRITE_PRESETS[type] || []).forEach(function (body) {
       var chip = make('button', 'boss-write-preset', body)
       chip.type = 'button'
       chip.addEventListener('click', function () {
-        var id = bossWrite.objectSelect.value
-        if (!id) { bossWrite.status.textContent = t('请先选择对象'); return }
+        var currentId = bossWrite.objectSelect.value
+        if (!currentId) { bossWrite.status.textContent = t('请先选择对象'); return }
         // Fill for editing with the key variable auto-concatenated; never submit.
-        bossWrite.textarea.value = bossWriteTypeLabel(type) + ' ' + id + '：' + body
+        bossWrite.textarea.value = bossWriteTypeLabel(type) + ' ' + currentId + '：' + body
         bossWrite.textarea.focus()
       })
       row.append(chip)
@@ -1402,7 +1514,7 @@
     }
 
     bossWrite.typeSelect.addEventListener('change', function () { bossWriteRepopulateObjects() })
-    objectSelect.addEventListener('change', function () { bossWriteSyncAuthorize() })
+    objectSelect.addEventListener('change', function () { bossWriteRepopulatePresets(); bossWriteSyncAuthorize() })
     fab.addEventListener('click', function () {
       panel.hidden = !panel.hidden
       if (!panel.hidden) { bossWriteRepopulateObjects(); textarea.focus() }
