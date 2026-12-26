@@ -154,3 +154,37 @@ test('legacy org documents normalize with acceptance-field defaults', () => {
   assert.equal(old.acceptedAt, null)
   assert.equal(old.acceptedBy, '')
 })
+
+test('awaitingAcceptance derives when every leaf task is done but the milestone stays active', async () => {
+  await withRoot(async (root) => {
+    await initOrg(root, CONFIG)
+    const store = orgStoreFor(root, CONFIG)
+    const created = await store.createMilestone({ name: '待验收', acceptanceCriteria: ['标准一'] }, 'tester')
+    const milestoneCode = created.result.milestone.code
+    const stageCreated = await store.createStage({ milestoneCode, name: '实现' }, 'tester')
+    const stageCode = stageCreated.result.stage.code
+    await act(root, CONFIG, { action: 'create', title: '任务一', stageCode, by: 'tester' }, 'tester')
+
+    let state = await getState(root, CONFIG, {})
+    const taskId = state.board.tasks.find((entry) => entry.title === '任务一').id
+    assert.equal(state.milestones.find((entry) => entry.code === milestoneCode).awaitingAcceptance, false)
+
+    await act(root, CONFIG, { action: 'start', id: taskId, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'done', id: taskId, evidence: '交付了', version: 'v-test', by: 'tester' }, 'tester')
+
+    // All tasks done, milestone still active → the acceptance event is missing.
+    state = await getState(root, CONFIG, {})
+    assert.equal(state.milestones.find((entry) => entry.code === milestoneCode).awaitingAcceptance, true)
+
+    // A new open task clears the gap; closing the milestone clears the flag.
+    await act(root, CONFIG, { action: 'create', title: '任务二', stageCode, by: 'tester' }, 'tester')
+    state = await getState(root, CONFIG, {})
+    assert.equal(state.milestones.find((entry) => entry.code === milestoneCode).awaitingAcceptance, false)
+
+    await store.updateMilestone(milestoneCode, { status: 'done', evidence: '验收通过' }, 'tester')
+    state = await getState(root, CONFIG, {})
+    const closed = state.milestones.find((entry) => entry.code === milestoneCode)
+    assert.equal(closed.status, 'done')
+    assert.equal(closed.awaitingAcceptance, false)
+  })
+})

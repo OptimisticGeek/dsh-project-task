@@ -119,3 +119,23 @@ test('milestone update accepts the new acceptance fields', async () => {
     assert.match(messageOf(badMode), /验收方式非法/)
   })
 })
+
+test('task done surfaces the awaiting-acceptance hint instead of just an archive prompt', async () => {
+  await withRoot(async (root) => {
+    assert.equal(run(root, ['init']).status, 0)
+    const ms = json(root, ['milestone', 'create', '--name', '待验收里程碑', '--criteria', '标准一'])
+    const milestoneCode = ms.data.milestone.code
+    const stage = json(root, ['stage', 'create', '--name', '实现', '--milestone', milestoneCode])
+    const stageCode = stage.data.stage.code
+    const task = json(root, ['create', '--title', '唯一任务', '--stage', stageCode])
+    const taskId = task.data.task.id
+
+    assert.equal(run(root, ['start', taskId]).status, 0)
+    const done = run(root, ['done', taskId, '--evidence', '交付物+验证', '--version', 'v1'])
+    assert.equal(done.status, 0, done.stderr)
+    assert.match(done.stdout, /进入待验收/)
+    assert.match(done.stdout, /对照其 1 条验收标准/)
+    assert.match(done.stdout, new RegExp(`milestone update ${milestoneCode} --status done --evidence`))
+    assert.match(done.stdout, /admin archive-batch --milestone/)
+  })
+})
