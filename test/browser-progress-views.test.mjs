@@ -130,7 +130,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
     assert.equal(view.panelLabelledBy, 'viewTab-overview')
     assert.equal(view.view, 'overview')
     assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}`, 'default overview keeps a clean shareable URL')
-    assert.deepEqual(view.sections, ['正在做', '卡点', '接下来'], 'overview is the action surface; the pulse strip was removed as duplication (T-0401)')
+    assert.deepEqual(view.sections, ['正在做', '接下来'], 'overview is the action surface; 卡点 lives on the 拍板 tab only (T-0406)')
     const jumpCount = await page.evaluate("document.querySelectorAll('.counts .count-jump').length")
     assert.ok(jumpCount >= 4, 'header count chips are clickable jump entries (T-0401)')
     assert.equal(view.hasBranchPanel, false, 'no repository snapshot means no fabricated branch panel')
@@ -185,7 +185,8 @@ test('real browser: project progress exposes exactly three distinct perspectives
     assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}&view=coordination`)
     assert.equal(view.marker, 'same-document', 'switching perspectives never reloads the page')
     assert.equal(view.view, 'coordination')
-    assert.deepEqual(view.sections, ['活跃持有者', '待接手', '需要协调', '近期完成 · 待核验'])
+    // T-0406: 需要协调 retired — blocked on 拍板 tab, stale in 近期完成 · 待核验.
+    assert.deepEqual(view.sections, ['活跃持有者', '待接手', '近期完成 · 待核验'])
     assert.equal(view.nextSection, true, 'coordination frames the ready queue as work to pick up')
     assert.deepEqual(view.nextRows, [ids.readyP0, ids.designReady])
     assert.deepEqual(view.unitRows, [])
@@ -216,7 +217,13 @@ test('real browser: project progress exposes exactly three distinct perspectives
     assert.deepEqual(coordination.recentIds, [ids.evidenceMissing, ids.implDone, ids.designDone, ids.baseDone])
     assert.deepEqual(view.versions, ['未记录版本', 'v-impl', 'v-design', 'v-base'], 'coordination marks the missing delivery version instead of hiding it')
     assert.deepEqual(view.missingVersion, ['未记录版本'])
-    assert.equal(view.text.includes('等待验收环境确认'), true, 'blocked work needing coordination remains visible')
+    // T-0406: blocked work needing coordination now lives on the 拍板 tab —
+    // verify visibility there, then return to coordination for the roving test.
+    await page.click('#viewTab-decision')
+    await page.waitFor("document.querySelector('#viewTab-decision')?.getAttribute('aria-selected') === 'true'", { label: 'decision for visibility check' })
+    assert.equal(await page.evaluate("document.body.innerText.includes('等待验收环境确认')"), true, 'blocked work needing a decision remains visible on the 拍板 tab')
+    await page.click('#viewTab-coordination')
+    await page.waitFor("document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true'", { label: 'back to coordination' })
     assert.equal(view.overflow, 0)
     await capture('view-coordination.png')
 
@@ -256,7 +263,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
       sections: [...document.querySelectorAll('.view-panel .sec-title')].map((node) => node.textContent),
       labelledBy: document.querySelector('#viewPanel')?.getAttribute('aria-labelledby'),
     })`)
-    assert.deepEqual(restored, { selected: 'viewTab-coordination', sections: ['活跃持有者', '待接手', '需要协调', '近期完成 · 待核验'], labelledBy: 'viewTab-coordination' })
+    assert.deepEqual(restored, { selected: 'viewTab-coordination', sections: ['活跃持有者', '待接手', '近期完成 · 待核验'], labelledBy: 'viewTab-coordination' })
     for (const retired of ['not-a-real-view', 'outcome', 'delivery', 'execution']) {
       await deep.goto(`${url}&view=${retired}`)
       await deep.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.counts')", { label: `${retired} falls back to overview` })

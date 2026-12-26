@@ -635,7 +635,7 @@
     hero.append(fig)
     hero.append(bar(c))
     var counts = make('div', 'counts')
-    var items = [['c-doing', t('进行中'), c.g.doing, '.sec-now'], ['', t('待开始'), c.g.open, '.sec-next'], ['c-blocked', t('阻塞'), c.g.blocked, '.block-list'], ['c-done', t('已完成'), c.g.done, 'view:progress']]
+    var items = [['c-doing', t('进行中'), c.g.doing, '.sec-now'], ['', t('待开始'), c.g.open, '.sec-next'], ['c-blocked', t('阻塞'), c.g.blocked, 'view:decision'], ['c-done', t('已完成'), c.g.done, 'view:progress']]
     if (c.stale.length) items.push(['c-stale', t('待核对'), c.stale.length])
     items.push(['', t('已取消'), c.g.cancelled])
     items.forEach(function (it) {
@@ -1194,66 +1194,6 @@
     box.append(renderActiveView(c))
   }
 
-  function makeBlockRow(item, kind) {
-    var row = make('a', 'block-row block-row--' + kind)
-    row.href = detailUrl(item.id)
-    row.target = '_blank'
-    row.rel = 'noopener'
-    row.title = t('打开任务详情')
-    row.setAttribute('aria-label', t(kind === 'blocked' ? '打开阻塞任务 {id} 详情' : '打开待核对任务 {id} 详情', { id: item.id }))
-    row.append(make('span', 'block-glyph', '⚠'))
-    row.append(make('span', 'block-id', item.id))
-    var blockText = make('span', 'block-text', kind === 'blocked' ? (item.reason || item.title) : (item.text || item.title))
-    blockText.title = blockText.textContent
-    row.append(blockText)
-    // T-0327: structured waiting info — who/what is waited on and review due,
-    // so the boss view shows the blocker's shape, not just free text.
-    if (kind === 'blocked' && item.waitingOn) {
-      var waitingLabel = { client: t('客户'), boss: t('老板/决策'), tech: t('技术/依赖'), other: t('其他') }[item.waitingOn] || item.waitingOn
-      row.append(make('span', 'block-waiting', t('等待：{who}', { who: waitingLabel })))
-    }
-    // T-0380 (R19): a structured decision card means the boss can answer now.
-    if (kind === 'blocked' && item.decisionRequest) {
-      row.append(make('span', 'block-decision', t('待拍板')))
-    }
-    if (kind === 'blocked' && item.reviewOn) {
-      var reviewText = item.reviewOverdue ? t('复核 {date} · 已逾期', { date: item.reviewOn }) : t('复核 {date}', { date: item.reviewOn })
-      row.append(make('span', item.reviewOverdue ? 'block-review block-review--overdue' : 'block-review', reviewText))
-    }
-    if (item.age) row.append(make('span', 'block-age', item.age))
-    if (kind === 'blocked' && item.blockOwner) row.title += ' · ' + t('负责人 {who}', { who: item.blockOwner })
-    row.append(make('span', 'block-tag', kind === 'blocked' ? t('阻塞') : t('待核对')))
-    return row
-  }
-
-  // R16 route A: a blocked task row wrapped with a quick-authorize button.
-  // The button posts the guarded `unblock` to the restricted localhost write
-  // endpoint; on success we re-poll so the page reflects the new state.
-  // T-0404: 卡点 triage model. Rows are read-first (one line, ellipsis, status
-  // tags, row = link to detail); the right slot carries one quiet action
-  // cluster — never a full-width bar. Boss-waiting rows get 去拍板 (the reply
-  // lives in the 拍板 tab) plus a quiet 授权解除 override; external waits get
-  // 授权解除 only; stale rows get nothing.
-  function isBossWaiting(item) {
-    return !!(item.decisionRequest || item.waitingOn === 'boss' || /^待老板拍板/.test(item.reason || ''))
-  }
-  function makeBlockedApproveRow(item) {
-    var wrap = make('div', 'block-approve-wrap')
-    wrap.append(makeBlockRow(item, 'blocked'))
-    // T-0405: exactly one action per row — 去拍板. 授权解除 was removed at the
-    // boss's word (the decision flow is the safe path); the manual override
-    // stays in the ⚡ composer panel.
-    var actions = make('div', 'block-actions')
-    var go = make('button', 'block-go-decision')
-    go.type = 'button'
-    go.textContent = t('去拍板 →')
-    go.title = t('到「拍板」tab 用选项一键回复')
-    go.addEventListener('click', function () { selectView('decision', false) })
-    actions.append(go)
-    wrap.append(actions)
-    return wrap
-  }
-
   // T-0380 (R19): "待你拍板" — blocked tasks waiting on the boss, aggregated
   // from structured decision cards, waiting-on=boss, and the 待老板拍板 bridge
   // open loop (ask_user_question convention). Longest waiting first. Read-only:
@@ -1288,6 +1228,11 @@
       if (item.title) head.append(make('span', 'adec-title', item.title))
       var age = awaitingAgeLabel(item.askedAt)
       if (age) head.append(make('span', 'adec-age', age))
+      // T-0406: review date + overdue mark survive the move to the card.
+      if (item.reviewOn) {
+        head.append(make('span', item.reviewOverdue ? 'adec-review adec-review--overdue' : 'adec-review',
+          item.reviewOverdue ? t('复核 {date} · 已逾期', { date: item.reviewOn }) : t('复核 {date}', { date: item.reviewOn })))
+      }
       if (item.waitingOn && !(item.options && item.options.length)) {
         var waitingLabel = { client: t('客户'), boss: t('老板/决策'), tech: t('技术/依赖'), other: t('其他') }[item.waitingOn] || item.waitingOn
         head.append(make('span', 'adec-waiting', t('等待：{who}', { who: waitingLabel })))
@@ -1379,81 +1324,6 @@
   }
 
   // 卡点：紧凑单行清单，置于里程碑之后；默认只露首条，其余可展开
-  function renderBlockers(c) {
-    if (!c.blocked.length && !c.stale.length) return null
-    var rows = []
-    // T-0404: triage order — what the boss can act on first (等您拍板), then
-    // overdue review dates, then the rest in board order. The row itself is
-    // the detail link; the right slot carries the action.
-    var blocked = c.blocked.slice().sort(function (a, b) {
-      var boss = (isBossWaiting(b) ? 1 : 0) - (isBossWaiting(a) ? 1 : 0)
-      if (boss) return boss
-      return (b.reviewOverdue ? 1 : 0) - (a.reviewOverdue ? 1 : 0)
-    })
-    blocked.forEach(function (b) { rows.push(makeBlockedApproveRow(b)) })
-    c.stale.forEach(function (s) { rows.push(makeBlockRow(s, 'stale')) })
-    var sec = make('section', 'sec')
-    sec.append(make('h2', 'sec-title', t('卡点')))
-    // T-0404: one-line triage summary so the list is scannable before reading.
-    var bossWaiting = blocked.filter(isBossWaiting).length
-    var external = blocked.length - bossWaiting
-    var staleN = c.stale.length
-    sec.append(make('div', 'sec-hint', t('等您拍板 {n} · 等外部 {e} · 待核对 {s}；等您的在「拍板」tab 一键回复', { n: bossWaiting, e: external, s: staleN })))
-    var list = make('div', 'block-list')
-    list.id = 'blockList'
-    var open = state.blockersOpen
-    ;(open ? rows : rows.slice(0, 1)).forEach(function (r) { list.append(r) })
-    sec.append(list)
-    if (rows.length > 1) {
-      var btn = make('button', 'block-more')
-      btn.type = 'button'
-      btn.setAttribute('aria-expanded', String(open))
-      btn.setAttribute('aria-controls', 'blockList')
-      btn.textContent = open ? t('收起') : t('其余 {n} 条', { n: rows.length - 1 })
-      btn.addEventListener('click', function () { state.blockersOpen = !open; render() })
-      sec.append(btn)
-    }
-    return sec
-  }
-
-  // ===== R16 route A: boss quick-write controls (restricted localhost writes) =====
-  // A persistent overlay on documentElement (survives render()'s body
-  // replaceChildren). R17: a TYPE selector (milestone / task / blocker) filters
-  // the object list; per-type preset templates fill the EDITABLE textarea
-  // (clicking a preset never submits); key variables (the object id) are
-  // auto-filled from the selection. Blocker type also reuses the
-  // quick-authorize (guarded unblock) inside the panel.
-  var bossWrite = null
-
-  var BOSS_WRITE_TYPES = [
-    { key: 'milestone', label: '里程碑', en: 'Milestone' },
-    { key: 'task', label: '任务', en: 'Task' },
-    { key: 'blocked', label: '阻塞项', en: 'Blocker' },
-  ]
-
-  // Per-type preset instruction templates. Milestone and task sets are
-  // deliberately separate (boss requirement): clicking one fills the editable
-  // textarea, it never submits.
-  var BOSS_WRITE_PRESETS = {
-    blocked: [
-      '请说明该阻塞项的具体原因与等待对象',
-      '请先挂起，等待外部输入到位',
-      '请升级该阻塞项，我来协调资源',
-    ],
-    task: [
-      '请推进该任务并汇报当前进展与卡点',
-      '请汇报该任务的最新进展与下一步',
-      '请自查该任务的验收标准并回报结论',
-      '请先挂起该任务，稍后我确认细节',
-    ],
-    milestone: [
-      '请汇报该里程碑的达成情况与剩余事项',
-      '请评估该里程碑是否可以验收',
-      '请列出该里程碑的风险与依赖',
-      '请准备该里程碑的归档材料',
-    ],
-  }
-
   // T-0379 (R18): task-level reply options. The agent that blocks a task can
   // carry decision markers in the block reason — 【决策点：一句话问题】【候选：
   // 选项甲｜选项乙】【推荐：甲】(convention: skill project-task-board §3 +
@@ -1670,6 +1540,41 @@
   // T-0381 (R20, H6): the boss's pinned instructions from BOSS-TEMPLATES.md
   // (read-only file channel — no browser storage). Filled verbatim: the boss's
   // own complete wording, no type/id prefix.
+  // ===== R16 route A: boss quick-write controls (restricted localhost writes) =====
+  // A persistent overlay on documentElement (survives render()'s body
+  // replaceChildren). T-0406: definitions restored here after the 卡点-removal
+  // splice accidentally took them with renderBlockers.
+  var bossWrite = null
+
+  var BOSS_WRITE_TYPES = [
+    { key: 'milestone', label: '里程碑', en: 'Milestone' },
+    { key: 'task', label: '任务', en: 'Task' },
+    { key: 'blocked', label: '阻塞项', en: 'Blocker' },
+  ]
+
+  // Per-type preset instruction templates. Milestone and task sets are
+  // deliberately separate (boss requirement): clicking one fills the editable
+  // textarea, it never submits.
+  var BOSS_WRITE_PRESETS = {
+    blocked: [
+      '请说明该阻塞项的具体原因与等待对象',
+      '请先挂起，等待外部输入到位',
+      '请升级该阻塞项，我来协调资源',
+    ],
+    task: [
+      '请推进该任务并汇报当前进展与卡点',
+      '请汇报该任务的最新进展与下一步',
+      '请自查该任务的验收标准并回报结论',
+      '请先挂起该任务，稍后我确认细节',
+    ],
+    milestone: [
+      '请汇报该里程碑的达成情况与剩余事项',
+      '请评估该里程碑是否可以验收',
+      '请列出该里程碑的风险与依赖',
+      '请准备该里程碑的归档材料',
+    ],
+  }
+
   function bossWriteRepopulateTemplates() {
     if (!bossWrite) return
     var row = bossWrite.templatesRow
@@ -1964,21 +1869,6 @@
     return bossWrite
   }
 
-  // ===== Perspective panels（同一份投影，按要回答的问题重新组织） =====
-  function renderAttentionSummary(c, titleText, max, overflowKey) {
-    var rows = []
-    c.blocked.forEach(function (b) { rows.push(makeBlockRow(b, 'blocked')) })
-    c.stale.forEach(function (s) { rows.push(makeBlockRow(s, 'stale')) })
-    if (!rows.length) return null
-    var limit = max || 3
-    var sec = make('section', 'sec')
-    sec.append(make('h2', 'sec-title', titleText))
-    var list = make('div', 'block-list')
-    rows.slice(0, limit).forEach(function (row) { list.append(row) })
-    sec.append(list)
-    if (rows.length > limit) sec.append(make('div', 'mnote', t(overflowKey || '另有 {n} 项待关注，见执行或协作视角。', { n: rows.length - limit })))
-    return sec
-  }
   function milestoneItems(c) {
     // c.msStates is already ordered by state priority (doing → pending/open →
     // blocked → done) and then latest update descending.
@@ -2411,8 +2301,8 @@
     frag.append(renderOwners(c))
     var next = renderNext(c, 'handoff')
     if (next) frag.append(next)
-    var attention = renderAttentionSummary(c, t('需要协调'), 5, '另有 {n} 项待关注，可在总览的卡点里展开查看。')
-    if (attention) frag.append(attention)
+    // T-0406: 需要协调 (blocked+stale attention rows) retired — blocked items
+    // live on the 拍板 tab and stale completions in 近期完成 · 待核验.
     frag.append(renderCoordinationRecent(c))
     return frag
   }
@@ -2426,9 +2316,8 @@
     if (inbox) frag.append(inbox)
     var doing = renderDoing(c)
     if (doing) frag.append(doing)
-    // T-0398: awaiting-decision moved to its own 待拍板 tab.
-    var blockers = renderBlockers(c)
-    if (blockers) frag.append(blockers)
+    // T-0398: awaiting-decision moved to its own 拍板 tab; T-0406: the 卡点
+    // list left the overview too — the 拍板 tab is the single stuck-item board.
     var next = renderNext(c)
     if (next) frag.append(next)
     // T-0397: 里程碑/近期完成/分支状态拆去「进度」tab——总览只留行动面。

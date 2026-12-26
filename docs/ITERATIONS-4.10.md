@@ -215,3 +215,16 @@
 - **验证**：`node --test` 全量（首跑 1 例 detail 页负载 flake，单跑 2/2 绿）；659／900 双宽度截图 `docs/assets/iteration/blockers-triage-659.png`／`-900.png`。
 - **是否新建分支**：是 —— `feat/blockers-triage`（合入 main；不推送，推送留老板）。
 - **下一步**：无新增诉求。
+
+### R34 · 拍板 tab 成为唯一卡点板：总览撤卡点列表（T-0406） · 2026-12-26
+
+- **老板反馈**：「既然已经改为去拍板了，那么是不是应该放在拍板 tab 中，并按照拍板样式显示？」——接 T-0405（行动作统一去拍板＋tab 扩全阻塞），本轮把最后一处重复撤掉：卡点条目只住拍板 tab，按拍板卡片样式呈现。
+- **改动内容**：
+  - 总览撤 renderBlockers/makeBlockRow/makeBlockedApproveRow/renderAttentionSummary 及全部 .block-* CSS；协作 tab「需要协调」同步退役（阻塞在拍板、待核对在近期完成·待核验）。
+  - 拍板 tab（T-0405 已扩全阻塞）成为唯一卡点板：卡片＝id＋标题＋等待标签＋复核/逾期＋问题/理由＋选项（卡选项→派生选项→通用 chips，无推荐时首选项标「默认」）；等您拍板组排最前。
+  - projection 补 reviewOn/reviewOverdue 字段，卡片头部渲染复核标记；页头「阻塞」计数 chip 改跳拍板 tab。
+  - 修复 splice 误删：bossWrite/BOSS_WRITE_TYPES/BOSS_WRITE_PRESETS 定义补回（用 git c337753 原文核对，顶层定义差异仅余刻意删除的五个渲染函数）。
+  - 测试重写：blocked-waiting 改拍板 tab 断言（排序/等待标签/复核逾期/默认标记）；responsive 增 decision 视图溢出检查；views/decision-card/write-controls/browser-progress 同步新结构。
+- **验证**：`node --test` **331/331** exit 0；截图 `docs/assets/iteration/single-board-overview-659.png`／`single-board-decision-659.png`。
+- **是否新建分支**：是 —— `feat/single-board`（合入 main；不推送，推送留老板）。
+- **下一步**：无新增诉求；DSH 重启后生效。

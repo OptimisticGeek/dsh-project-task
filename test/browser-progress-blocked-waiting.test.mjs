@@ -59,55 +59,38 @@ test('real browser: blocker rows show structured waiting info; legacy rows uncha
     await page.setViewport(880, 886)
     await page.goto(url)
     await page.waitFor("document.querySelector('.view-panel') && document.querySelector('.counts')", { label: 'progress page rendered' })
-    // Expand the blocker list (default shows only the first row).
-    const hasMore = await page.evaluate("Boolean(document.querySelector('.block-more'))")
-    if (hasMore) {
-      await page.click('.block-more')
-      await page.waitFor("document.querySelector('#blockList')?.querySelectorAll('.block-row').length >= 3", { label: 'blocker list expanded' })
-    }
+    // T-0406: the overview no longer carries the blockers list — every stuck
+    // item lives on the 拍板 tab as a decision card (信息只出现一次).
+    const overviewHasBlockers = await page.evaluate("[...document.querySelectorAll('.sec-title')].some((n) => n.textContent === '卡点')")
+    assert.equal(overviewHasBlockers, false, 'overview drops the 卡点 section (T-0406)')
+    await page.click('#viewTab-decision')
+    await page.waitFor("document.querySelector('#viewTab-decision')?.getAttribute('aria-selected') === 'true' && document.querySelectorAll('.sec-awaiting .adec-row').length >= 3", { label: 'decision cards rendered' })
 
     const rows = await page.evaluate(`(() => {
-      const section = [...document.querySelectorAll('.sec')].find((node) => node.querySelector('.sec-title')?.textContent === '卡点');
-      if (!section) return null;
-      return [...section.querySelectorAll('.block-row')].map((row) => ({
-        id: row.querySelector('.block-id')?.textContent,
-        text: row.querySelector('.block-text')?.textContent,
-        waiting: row.querySelector('.block-waiting')?.textContent || null,
-        review: row.querySelector('.block-review')?.textContent || null,
-        overdue: Boolean(row.querySelector('.block-review--overdue')),
-        title: row.getAttribute('title') || '',
+      const cards = [...document.querySelectorAll('.sec-awaiting .adec-row')];
+      return cards.map((row) => ({
+        id: row.querySelector('.adec-id')?.textContent,
+        text: row.textContent,
+        waiting: row.querySelector('.adec-waiting')?.textContent || null,
+        review: row.querySelector('.adec-review')?.textContent || null,
+        reviewOverdue: Boolean(row.querySelector('.adec-review--overdue')),
+        hasOptions: Boolean(row.querySelector('.adec-opt')),
+        defaultFirst: Boolean(row.querySelector('.adec-opt--def')),
       }));
     })()`)
-    assert.ok(Array.isArray(rows), 'blocker section rendered')
-    const hint = await page.evaluate("(() => { const s = document.querySelector('#blockList')?.closest('section'); return s?.querySelector('.sec-hint')?.textContent || '' })()")
-    assert.match(hint, /等您拍板/, 'blockers section explains the 拍板 subset (T-0402)')
-    const goLinks = await page.evaluate("document.querySelectorAll('.block-go-decision').length")
-    assert.ok(goLinks >= 1, 'boss-waiting blocker rows carry a jump to the 拍板 tab')
-    // T-0404: triage order puts the boss's own queue first; every blocked row
-    // keeps its actions inside one right-slot cluster (never a full-width bar).
-    assert.equal(rows[0].id, bossTask, 'boss-waiting rows sort to the top (T-0404 triage order)')
-    const clustered = await page.evaluate("[...document.querySelectorAll('.block-approve-wrap')].every((w) => w.querySelector('.block-actions'))")
-    assert.ok(clustered, 'every blocked row keeps its action inside one right-slot cluster (T-0404)')
-    const actionsOf = (id) => page.evaluate(`(() => {
-      const wrap = [...document.querySelectorAll('.block-approve-wrap')].find((w) => w.querySelector('.block-id')?.textContent === ${JSON.stringify(id)});
-      return { go: Boolean(wrap && wrap.querySelector('.block-go-decision')), approve: Boolean(wrap && wrap.querySelector('.block-approve')) };
-    })()`)
-    const bossActions = await actionsOf(bossTask)
-    assert.ok(bossActions.go && !bossActions.approve, 'boss-waiting row offers 去拍板 only (T-0405)')
-    const clientActions = await actionsOf(clientTask)
-    assert.ok(clientActions.go && !clientActions.approve, 'external-wait row also carries 去拍板 (T-0405)')
+    assert.equal(rows.length, 3, 'all three blocked tasks surface on the 拍板 tab (T-0405/0406)')
+    assert.equal(rows[0].id, bossTask, 'boss-waiting items sort to the top (T-0405)')
     const byId = Object.fromEntries(rows.map((row) => [row.id, row]))
 
     // Structured rows: waiting chip + review date; the past review is overdue.
     assert.equal(byId[clientTask].waiting, '等待：客户')
     assert.match(byId[clientTask].review, new RegExp(`复核 ${past}`))
-    assert.equal(byId[clientTask].overdue, true)
-    assert.match(byId[clientTask].title, /小王/, 'owner lives in the row tooltip')
+    assert.equal(byId[clientTask].reviewOverdue, true)
     assert.match(byId[clientTask].text, /等客户确认交付口径/)
 
     assert.equal(byId[bossTask].waiting, '等待：老板/决策')
     assert.match(byId[bossTask].review, new RegExp(`复核 ${future}`))
-    assert.equal(byId[bossTask].overdue, false)
+    assert.equal(byId[bossTask].reviewOverdue, false)
 
     // Legacy blocked task: no chip, reason text still shown (compatibility).
     assert.equal(byId[legacyTask].waiting, null)

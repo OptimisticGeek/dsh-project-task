@@ -181,13 +181,13 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
         groupTitle: boxInfo(document.querySelector('.dgroup-title')),
         ownerName: boxInfo(document.querySelector('.owner-name')),
         ownerTask: boxInfo(document.querySelector('.owner-task-title')),
-        blockText: boxInfo(document.querySelector('.block-text')),
+        blockText: boxInfo(document.querySelector('.adec-question')),
       };
     })()`)
 
     for (const viewport of VIEWPORTS) {
       await page.setViewport(viewport.width, viewport.height)
-      for (const key of ['overview', 'progress', 'coordination']) {
+      for (const key of ['overview', 'progress', 'coordination', 'decision']) {
         await clickView(key)
         const g = await geometry()
         const where = `${viewport.name} ${key}`
@@ -227,10 +227,13 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
           assert.ok(g.nowProgress.height <= g.nowProgress.lineHeight * 3 + 1, `${where}: progress body is capped at three lines (${g.nowProgress.height}/${g.nowProgress.lineHeight})`)
           assert.ok(g.nowProgress.scrollHeight > g.nowProgress.clientHeight, `${where}: long progress is actually clamped with ellipsis`)
           assert.equal(g.nowOwner.title, `负责人 ${active.holderLabel}`)
-          assert.equal(g.blockText.title, blocked.reason, `${where}: blocked reason tooltip has the full projected reason`)
-          assert.equal(g.blockText.whiteSpace, 'nowrap')
-          assert.equal(g.blockText.textOverflow, 'ellipsis')
           assert.equal(g.conclBad.title, blocked.reason, `${where}: conclusion reason tooltip keeps the complete reason`)
+        }
+        if (key === 'decision') {
+          // T-0406: stuck reasons live on the decision card as wrapping full
+          // text — rendered, never truncated, no horizontal scroll.
+          assert.ok(g.blockText, `${where}: decision card renders the stuck reason`)
+          assert.ok(g.blockText.width >= 150, `${where}: reason is not squeezed`)
         }
         if (key === 'progress') {
           // T-0397: 近期完成与里程碑摘要住 progress tab — truncation geometry

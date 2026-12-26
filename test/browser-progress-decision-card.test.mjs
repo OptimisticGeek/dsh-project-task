@@ -90,16 +90,12 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
       return el && !el.hidden ? el.textContent : null;
     })()`)
     assert.equal(badge, '2', 'fab badge shows the awaiting count')
-    // The blockers list collapses to the first row; expand so the card row
-    // (and its 待拍板 chip) is in the DOM.
-    await page.click('#viewTab-overview')
-    await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.block-list')", { label: 'overview blockers rendered' })
-    const earlyMore = await page.evaluate(`!!document.querySelector('.block-more')`)
-    if (earlyMore) await page.click('.block-more')
-    const decisionChips = await page.evaluate(`document.querySelectorAll('.block-decision').length`)
-    assert.ok(decisionChips >= 1, 'blocked row with a card shows the 待拍板 chip')
+    // T-0406: the overview carries no blockers list — every stuck item is a
+    // decision card on the 拍板 tab (信息只出现一次).
+    const overviewHasBlockers = await page.evaluate("[...document.querySelectorAll('.sec-title')].some((n) => n.textContent === '卡点')")
+    assert.equal(overviewHasBlockers, false, 'overview drops the 卡点 section (T-0406)')
     await page.click('#viewTab-decision')
-    await page.waitFor("document.querySelector('#viewTab-decision')?.getAttribute('aria-selected') === 'true'", { label: 'back on decision view' })
+    await page.waitFor("document.querySelector('#viewTab-decision')?.getAttribute('aria-selected') === 'true'", { label: 'on the decision view' })
 
     // Composer: blocked type + the card task — chips come from the decision
     // card (option labels), NOT the reason markers (方案 A/B would be the

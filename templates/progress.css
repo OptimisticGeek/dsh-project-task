@@ -145,21 +145,6 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
 .mfig { margin-top: 2px; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
 .mnote { color: var(--muted); font-size: var(--type-xs); padding: 2px 0; }
 /* 卡点：紧凑单行清单 */
-.block-list { display: flex; flex-direction: column; gap: 6px; }
-.block-row { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; border: 1px solid var(--line); border-left: 3px solid var(--red); border-radius: var(--radius-sm); background: var(--surface); font-size: var(--type-sm); color: inherit; text-decoration: none; overflow: hidden; }
-.block-row--stale { border-left-color: var(--amber); }
-.block-row:hover { background: var(--surface-soft); }
-.block-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.block-glyph { flex: none; font-weight: 700; color: var(--red); }
-.block-row--stale .block-glyph { color: var(--amber); }
-.block-id { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
-.block-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.block-age { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
-.block-tag { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--red); }
-.block-row--stale .block-tag { color: var(--amber); }
-.block-waiting { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--accent); }
-.block-review { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
-.block-review--overdue { color: var(--red); font-weight: 650; }
 /* T-0395: boss-instruction panel restyle — card container, count pills,
    scannable full-text instruction rows with status glyphs (no ellipsis). */
 .sec-inbox { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 12px 14px; display: grid; gap: 8px; }
@@ -184,8 +169,6 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
 .inbox-time { font-variant-numeric: tabular-nums; }
 .inbox-task { flex: none; color: var(--accent); text-decoration: none; font-variant-numeric: tabular-nums; font-size: var(--type-xs); }
 .inbox-task:hover { text-decoration: underline; }
-.block-more { margin-top: 6px; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: none; color: var(--muted); font: inherit; font-size: var(--type-xs); font-weight: 600; padding: 4px 10px; cursor: pointer; }
-.block-more:hover, .block-more:focus-visible { color: var(--text); border-color: var(--accent); }
 .tlrow { display: flex; gap: var(--space-2); align-items: baseline; padding: 4px 0; }
 .tlrow + .tlrow { border-top: 1px solid var(--line); }
 .tl-time { flex: none; width: 44px; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
@@ -499,11 +482,6 @@ a.done-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2p
 .count-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* T-0404: 卡点 rows are read-first — the right slot holds ONE quiet action
    cluster (text links), never a full-width bar; the row itself is the detail link. */
-.block-approve-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
-.block-actions { display: flex; gap: 12px; align-items: center; }
-.block-actions button { border: 0; background: none; padding: 0; font: inherit; font-size: var(--type-xs); font-weight: 650; cursor: pointer; white-space: nowrap; }
-.block-actions button:hover { text-decoration: underline; text-underline-offset: 3px; }
-.block-go-decision { color: var(--accent); }
 .view-tab:hover { color: var(--text); background: var(--surface-soft); }
 .view-tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
 .view-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -608,7 +586,6 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 /* T-0380 (R19): fab badge + 待你拍板 aggregation section. */
 .boss-write-badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 999px; background: var(--amber, #b45309); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
 .boss-write-badge[hidden] { display: none; }
-.block-decision { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--amber, #b45309); }
 /* T-0394: each question is its own card — clear boundaries between questions;
    options collapsed by default behind a per-row toggle. */
 .sec-awaiting .adec-row { padding: 10px 12px; margin-bottom: 10px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--amber, #b45309); border-radius: var(--radius-sm); display: grid; gap: 6px; cursor: pointer; }
@@ -622,6 +599,8 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .adec-id { font-weight: 700; font-variant-numeric: tabular-nums; }
 .adec-title { min-width: 0; overflow-wrap: anywhere; }
 .adec-age { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--amber, #b45309); font-variant-numeric: tabular-nums; }
+.adec-review { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+.adec-review--overdue { color: var(--red); font-weight: 650; }
 .adec-waiting { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--accent); }
 /* T-0393: full-display layout — the question wraps in full; options are
    full-width rows with complete labels, inline why hints and a recommended

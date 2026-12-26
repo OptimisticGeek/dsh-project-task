@@ -66,9 +66,10 @@ test('real browser: quick-write controls send task-dedicated instructions and ap
     await page.goto(url)
     await page.waitFor("document.querySelector('.boss-write-fab')", { label: 'write fab rendered' })
 
-    // The blocked row carries the 去拍板 jump (授权解除 removed at T-0405).
-    const goCount = await page.evaluate(`document.querySelectorAll('.block-go-decision').length`)
-    assert.ok(goCount >= 1, 'blocked row shows the 去拍板 jump')
+    // T-0406: the 阻塞 count chip is the jump entry to the single stuck-item
+    // board (the 拍板 tab); row-level buttons are gone.
+    await page.evaluate("(() => { const b = [...document.querySelectorAll('.count-jump')].find((x) => x.textContent.includes('阻塞')); b.click(); })()")
+    await page.waitFor("document.querySelector('#viewTab-decision')?.getAttribute('aria-selected') === 'true'", { label: 'blocked chip jumps to 拍板 tab' })
 
     // Open the composer; a blocked task WITHOUT markers keeps the static
     // fallback: clicking a preset fills the EDITABLE textarea with the
