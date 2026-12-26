@@ -75,8 +75,8 @@ test('prompt carries user-selected authority, limits, delivery delegation and UI
 
 test('project-task-board skill tells a finishing agent to ask about every remaining blocker with a recommended option and reason', () => {
   const skill = readFileSync(new URL('../skill/project-task-board/SKILL.md', import.meta.url), 'utf8')
-  // 版本随行为同步：T-0314~T-0323 的技能内容变化（goal/unblock/priority 修复、分支卫生、收口分类）→ 4.2.0。
-  assert.match(skill, /^version: 4\.2\.0$/m)
+  // 版本随行为同步：T-0314~T-0323 的技能内容变化（goal/unblock/priority 修复、分支卫生、收口分类）→ 4.2.0；T-0384 里程碑创建门槛与验收纪律 → 4.3.0。
+  assert.match(skill, /^version: 4\.3\.0$/m)
   for (const phrase of [
     '完成或收尾时仍有 blocked，必须主动请示', '包括既有遗留与看似非本轮引入的阻塞',
     '不得只汇报完成或称“与本次无关”', '主动询问希望如何推进，并给出推荐方案及理由',
@@ -100,4 +100,20 @@ test('project-task-board skill tells a finishing agent to ask about every remain
   assert.ok(leaderDoc.includes('完成后有阻塞也必须主动请示并给推荐'))
   assert.ok(leaderDoc.includes('推荐项放首位、标「推荐」并说明理由'))
   assert.ok(leaderDoc.includes('未获真实答复前不解除阻塞、不把推荐当批准'))
+})
+
+test('skill pins the milestone creation gate and evidence-based acceptance discipline', () => {
+  const skill = readFileSync(new URL('../skill/project-task-board/SKILL.md', import.meta.url), 'utf8')
+  for (const phrase of [
+    '里程碑是对外可验收的交付检查点',
+    '少而稳定、跨任务长期存在',
+    '新工作默认映射到既有里程碑',
+    '不强制建组织',
+    '建前必须能回答三问',
+    '不为单个任务、单条反馈、单个会话或版本号新建里程碑',
+    '不以「任务全部完成」替代里程碑验收',
+    '不批量标记里程碑完成',
+    '里程碑验收是事件不是计数',
+    '待验收',
+  ]) assert.ok(skill.includes(phrase), `skill missing milestone rule: ${phrase}`)
 })
