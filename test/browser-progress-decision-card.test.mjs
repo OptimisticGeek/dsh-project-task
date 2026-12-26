@@ -71,7 +71,9 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
     assert.ok(sectionRows.some((text) => text.includes(withCard) && text.includes('接口改动走哪个方案？')), 'card row shows the question')
     assert.ok(sectionRows.some((text) => text.includes(noCard) && text.includes('范围口径需老板确认') && text.includes('等待：老板/决策')), 'cardless row shows the waiting label')
     const sectionChips = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-chips .boss-write-preset')).map((el) => el.textContent)`)
-    assert.deepEqual(sectionChips, ['加字段', '新端点'], 'only the card row carries option chips')
+    // T-0391: card row chips first, then the card-less row's generic fallback
+    // chips (before T-0391 the card-less row rendered no chips at all).
+    assert.deepEqual(sectionChips, ['加字段', '新端点', '按理由收口', '再议', '暂缓'], 'card chips then generic fallback chips')
 
     // The fab badge counts the awaiting items; the blocked row carries 待拍板.
     const badge = await page.evaluate(`(() => {
@@ -181,6 +183,61 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
     assert.equal(badgeAfter, '1', 'badge drops after the card task unblocks')
     const shown = JSON.parse(runCli(world, root, ['show', withCard, '--json']).stdout)
     assert.notEqual(shown.task.status, 'blocked', 'page approve unblocked the card task')
+  } finally {
+    if (browser) await browser.close().catch(() => {})
+    if (started) await started.close().catch(() => {})
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})
+
+test('real browser: card-less blocked tasks render derived or generic action chips', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+  const world = await makeWorld()
+  let started = null
+  let browser = null
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'browser-decision-derived')
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+
+    // Lettered options inside the reason → parsed derived chips.
+    const lettered = JSON.parse(runCli(world, root, ['create', '--title', '收口方式待拍板', '--json']).stdout).task.id
+    assert.equal(runCli(world, root, ['start', lettered]).status, 0)
+    assert.equal(runCli(world, root, ['block', lettered, '--reason', '待老板拍板收口方式：A) 按证据关闭；B) 跑验收 smoke 后关闭', '--waiting-on', 'boss']).status, 0)
+    // Unparseable reason → generic fallback chips.
+    const plain = JSON.parse(runCli(world, root, ['create', '--title', '等客户确认', '--json']).stdout).task.id
+    assert.equal(runCli(world, root, ['start', plain]).status, 0)
+    assert.equal(runCli(world, root, ['block', plain, '--reason', '待老板拍板：等客户书面确认口径', '--waiting-on', 'boss']).status, 0)
+
+    const registry = await readRegistry(world)
+    const [projectId] = Object.keys(registry.projects)
+    const port = await freePort()
+    started = await startDetailServer({ home: world.home, port })
+    browser = await launchBrowser({ width: 900, height: 900, language: 'zh-CN' })
+    const page = await browser.newPage()
+    await page.setViewport(900, 900)
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.waitFor("document.querySelector('.sec-awaiting .adec-chips .boss-write-preset')", { label: 'chips render for card-less items' })
+    const rows = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).map((row) => ({
+      text: row.textContent,
+      chips: Array.from(row.querySelectorAll('.adec-chips .boss-write-preset')).map((el) => el.textContent),
+    }))`)
+    assert.equal(rows.length, 2)
+    const letteredRow = rows.find((row) => row.text.includes(lettered))
+    const plainRow = rows.find((row) => row.text.includes(plain))
+    assert.ok(letteredRow && plainRow, 'both card-less rows present')
+    assert.deepEqual(letteredRow.chips, ['A) 按证据关闭', 'B) 跑验收 smoke 后关闭'], 'reason-derived options render as chips')
+    assert.deepEqual(plainRow.chips, ['按理由收口', '再议', '暂缓'], 'unparseable reason falls back to generic chips')
+
+    // A derived chip opens the composer pre-filled (editable, never auto-sent).
+    await page.evaluate(`(() => {
+      const target = Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).find((row) => row.textContent.includes(${JSON.stringify(lettered)}));
+      target.querySelector('.adec-chips .boss-write-preset').click();
+    })()`)
+    await page.waitFor("document.querySelector('.boss-write-panel:not([hidden])')", { label: 'composer reopened by derived chip' })
+    const filled = await page.evaluate(`document.querySelector('.boss-write-text').value`)
+    assert.match(filled, new RegExp(`^阻塞项 ${lettered}：按证据关闭`), 'derived chip opens the composer pre-filled (editable)')
   } finally {
     if (browser) await browser.close().catch(() => {})
     if (started) await started.close().catch(() => {})
