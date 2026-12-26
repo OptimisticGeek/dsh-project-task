@@ -1,7 +1,9 @@
 /**
  * 单项目进度页（正式替换旧 /progress 实现）。只读、数据驱动、无弹框：
  * 详情一律新标签打开既有 /detail；里程碑时间轴左右交错；需要关注/任务整行可点。
- * 数据来自 /api/progress?id= 与 /api/projects；不写任何数据、DOM 仅用 textContent 构建。
+ * 数据来自 /api/progress?id= 与 /api/projects；DOM 仅用 textContent 构建。读为主；
+ * 经老板批准（route A）提供两个受限写控件：浮动「⚡ 下发」composer（写 BOSS-INBOX.md）
+ * 与卡点行「授权解除」（guarded unblock），均走本机只读服务的受限写端点。
  */
 (function () {
   'use strict'
@@ -192,6 +194,7 @@
     '老板指令': 'Boss instructions',
     '共 {n} 条 · 未读 {unread} · 已读 {acked} · 完成 {done}': '{n} total · {unread} unread · {acked} read · {done} done',
     '⚠ 未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。': '⚠ Unread instructions get top priority at the agent checkpoints; state updates via ptask inbox.',
+    '下发指令': 'Send instruction', '自定义要求…': 'Your request…', '发送': 'Send', '取消': 'Cancel', '选择上下文': 'Pick a context', '授权解除': 'Approve & unblock', '授权失败': 'Approve failed', '已下发，agent 将在检查点响应': 'Sent; the agent responds at its next checkpoint', '下发失败': 'Send failed',
   }
   function t(zh, subs) {
     var out = LANG === 'en' && STR[zh] ? STR[zh] : zh
@@ -1135,6 +1138,7 @@
     }
     renderScopeToggle()
     var c = compute(visibleData())
+    updateBossWriteContexts()
     renderCtx(c)
     box.replaceChildren()
     if (c.total === 0 && c.g.cancelled === 0) { renderEmptyData(c); return }
@@ -1173,11 +1177,45 @@
     return row
   }
 
+  // R16 route A: a blocked task row wrapped with a quick-authorize button.
+  // The button posts the guarded `unblock` to the restricted localhost write
+  // endpoint; on success we re-poll so the page reflects the new state.
+  function makeBlockedApproveRow(item) {
+    var wrap = make('div', 'block-approve-wrap')
+    wrap.append(makeBlockRow(item, 'blocked'))
+    var approve = make('button', 'block-approve')
+    approve.type = 'button'
+    approve.textContent = t('授权解除')
+    approve.addEventListener('click', function (event) {
+      event.preventDefault()
+      event.stopPropagation()
+      approve.disabled = true
+      fetch('/api/task-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: projectId, id: item.id, action: 'unblock' }),
+      }).then(function (response) {
+        return response.json().catch(function () { return null }).then(function (data) {
+          if (!response.ok || !data || !data.ok) throw new Error((data && data.message) || 'HTTP ' + response.status)
+          poll()
+        })
+      }).catch(function () {
+        approve.disabled = false
+        approve.textContent = t('授权失败')
+        setTimeout(function () { approve.textContent = t('授权解除') }, 2000)
+      })
+    })
+    wrap.append(approve)
+    return wrap
+  }
+
   // 卡点：紧凑单行清单，置于里程碑之后；默认只露首条，其余可展开
   function renderBlockers(c) {
     if (!c.blocked.length && !c.stale.length) return null
     var rows = []
-    c.blocked.forEach(function (b) { rows.push(makeBlockRow(b, 'blocked')) })
+    // R16 route A: blocked rows get a quick-authorize button (guarded unblock
+    // via the restricted write endpoint); stale rows stay link-only.
+    c.blocked.forEach(function (b) { rows.push(makeBlockedApproveRow(b)) })
     c.stale.forEach(function (s) { rows.push(makeBlockRow(s, 'stale')) })
     var sec = make('section', 'sec')
     sec.append(make('h2', 'sec-title', t('卡点')))
@@ -1196,6 +1234,111 @@
       sec.append(btn)
     }
     return sec
+  }
+
+  // ===== R16 route A: boss quick-write controls (restricted localhost writes) =====
+  // A persistent overlay on documentElement (survives render()'s body
+  // replaceChildren): a floating ⚡ button and a composer. Pick a context
+  // (blocker / task / milestone), type the request, and it is appended to
+  // BOSS-INBOX.md via POST /api/boss-instruction with the context id
+  // auto-concatenated. Contexts refresh from the latest projection.
+  var bossWrite = null
+
+  function bossWriteContexts() {
+    var data = state.data || {}
+    var tasks = data.tasks || []
+    var out = []
+    tasks.forEach(function (task) {
+      if (task.status === 'blocked') out.push({ kind: 'blocked', id: task.id, label: '卡点 ' + task.id, title: task.title })
+    })
+    tasks.forEach(function (task) {
+      if (task.status === 'open' || task.status === 'doing') out.push({ kind: 'task', id: task.id, label: '任务 ' + task.id, title: task.title })
+    })
+    ;(data.milestones || []).forEach(function (milestone) {
+      if (milestone && milestone.code) out.push({ kind: 'milestone', id: milestone.code, label: '里程碑 ' + milestone.code, title: milestone.name })
+    })
+    return out
+  }
+
+  function updateBossWriteContexts() {
+    if (!bossWrite) return
+    var select = bossWrite.select
+    var previous = select.value
+    select.replaceChildren()
+    var placeholder = make('option', '', '')
+    placeholder.value = ''
+    placeholder.textContent = t('选择上下文')
+    select.append(placeholder)
+    bossWriteContexts().forEach(function (ctx) {
+      var option = make('option', '', '')
+      option.value = ctx.kind + ':' + ctx.id
+      option.dataset.label = ctx.label
+      option.textContent = ctx.title ? ctx.label + ' · ' + ctx.title : ctx.label
+      select.append(option)
+    })
+    var stillThere = false
+    for (var i = 0; i < select.options.length; i += 1) if (select.options[i].value === previous) stillThere = true
+    if (previous && stillThere) select.value = previous
+  }
+
+  function buildBossWriteOverlay() {
+    var overlay = make('div', 'boss-write-overlay')
+    var panel = make('div', 'boss-write-panel')
+    panel.hidden = true
+    var select = make('select', 'boss-write-select', '')
+    var textarea = make('textarea', 'boss-write-text', '')
+    textarea.rows = 3
+    textarea.placeholder = t('自定义要求…')
+    var status = make('div', 'boss-write-status', '')
+    var actions = make('div', 'boss-write-actions')
+    var send = make('button', 'boss-write-send', t('发送'))
+    send.type = 'button'
+    var cancel = make('button', 'boss-write-cancel', t('取消'))
+    cancel.type = 'button'
+    actions.append(send, cancel)
+    panel.append(select, textarea, status, actions)
+    var fab = make('button', 'boss-write-fab', '')
+    fab.type = 'button'
+    fab.textContent = '⚡'
+    fab.title = t('下发指令')
+    fab.setAttribute('aria-label', t('下发指令'))
+    overlay.append(panel, fab)
+    document.documentElement.appendChild(overlay)
+
+    fab.addEventListener('click', function () {
+      panel.hidden = !panel.hidden
+      if (!panel.hidden) { updateBossWriteContexts(); textarea.focus() }
+    })
+    cancel.addEventListener('click', function () {
+      panel.hidden = true
+      status.textContent = ''
+    })
+    send.addEventListener('click', function () {
+      var option = select.options[select.selectedIndex]
+      var custom = String(textarea.value || '').trim()
+      if (!option || !option.value) { status.textContent = t('选择上下文'); return }
+      if (!custom) { status.textContent = t('自定义要求…'); return }
+      var text = (option.dataset.label || option.textContent) + '：' + custom
+      send.disabled = true
+      fetch('/api/boss-instruction', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: projectId, text: text }),
+      }).then(function (response) {
+        return response.json().catch(function () { return null }).then(function (data) {
+          if (!response.ok || !data || !data.ok) throw new Error((data && data.message) || 'HTTP ' + response.status)
+          status.textContent = t('已下发，agent 将在检查点响应')
+          textarea.value = ''
+          panel.hidden = true
+          poll()
+        })
+      }).catch(function (error) {
+        status.textContent = t('下发失败') + '：' + (error && error.message ? error.message : '')
+      }).finally(function () { send.disabled = false })
+    })
+
+    bossWrite = { overlay: overlay, panel: panel, select: select, textarea: textarea, status: status, send: send }
+    return bossWrite
   }
 
   // ===== Perspective panels（同一份投影，按要回答的问题重新组织） =====
@@ -1830,5 +1973,6 @@
   el('retry').textContent = t('重试')
   renderScopeToggle()
   renderSkeleton()  // 首屏立即占位，避免空白等待
+  buildBossWriteOverlay()
   poll()
 })()
