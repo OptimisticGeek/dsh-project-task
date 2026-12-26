@@ -70,10 +70,12 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
     assert.equal(sectionRows.length, 2)
     assert.ok(sectionRows.some((text) => text.includes(withCard) && text.includes('接口改动走哪个方案？')), 'card row shows the question')
     assert.ok(sectionRows.some((text) => text.includes(noCard) && text.includes('范围口径需老板确认') && text.includes('等待：老板/决策')), 'cardless row shows the waiting label')
-    const sectionChips = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-chips .boss-write-preset')).map((el) => el.textContent)`)
-    // T-0391: card row chips first, then the card-less row's generic fallback
-    // chips (before T-0391 the card-less row rendered no chips at all).
-    assert.deepEqual(sectionChips, ['加字段', '新端点', '按理由收口', '再议', '暂缓'], 'card chips then generic fallback chips')
+    const sectionChips = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-opt .adec-opt-label')).map((el) => el.textContent)`)
+    // T-0391/T-0393: card row options first, then the card-less row's generic
+    // fallback options, rendered as full-width rows with complete labels.
+    assert.deepEqual(sectionChips, ['加字段', '新端点', '按理由收口', '再议', '暂缓'], 'card options then generic fallback options')
+    const whyLines = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-opt-why')).map((el) => el.textContent)`)
+    assert.ok(whyLines.includes('改动面小'), 'card option why renders inline, not only in a tooltip')
 
     // The fab badge counts the awaiting items; the blocked row carries 待拍板.
     const badge = await page.evaluate(`(() => {
@@ -131,8 +133,8 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
     // A chip inside the 待你拍板 section opens the composer pre-filled with
     // the OTHER option (the section stays usable after sending).
     await page.evaluate(`(() => {
-      const chips = Array.from(document.querySelectorAll('.sec-awaiting .adec-chips .boss-write-preset'));
-      const target = chips.find((el) => el.textContent === '新端点');
+      const opts = Array.from(document.querySelectorAll('.sec-awaiting .adec-opt'));
+      const target = opts.find((el) => el.querySelector('.adec-opt-label').textContent === '新端点');
       target.click();
     })()`)
     await page.waitFor("document.querySelector('.boss-write-panel:not([hidden])')", { label: 'composer reopened by section chip' })
@@ -218,22 +220,22 @@ test('real browser: card-less blocked tasks render derived or generic action chi
     const page = await browser.newPage()
     await page.setViewport(900, 900)
     await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
-    await page.waitFor("document.querySelector('.sec-awaiting .adec-chips .boss-write-preset')", { label: 'chips render for card-less items' })
+    await page.waitFor("document.querySelector('.sec-awaiting .adec-opt .adec-opt-label')", { label: 'option rows render for card-less items' })
     const rows = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).map((row) => ({
       text: row.textContent,
-      chips: Array.from(row.querySelectorAll('.adec-chips .boss-write-preset')).map((el) => el.textContent),
+      chips: Array.from(row.querySelectorAll('.adec-opt .adec-opt-label')).map((el) => el.textContent),
     }))`)
     assert.equal(rows.length, 2)
     const letteredRow = rows.find((row) => row.text.includes(lettered))
     const plainRow = rows.find((row) => row.text.includes(plain))
     assert.ok(letteredRow && plainRow, 'both card-less rows present')
-    assert.deepEqual(letteredRow.chips, ['A) 按证据关闭', 'B) 跑验收 smoke 后关闭'], 'reason-derived options render as chips')
-    assert.deepEqual(plainRow.chips, ['按理由收口', '再议', '暂缓'], 'unparseable reason falls back to generic chips')
+    assert.deepEqual(letteredRow.chips, ['A) 按证据关闭', 'B) 跑验收 smoke 后关闭'], 'reason-derived options render as full-label rows (no truncation)')
+    assert.deepEqual(plainRow.chips, ['按理由收口', '再议', '暂缓'], 'unparseable reason falls back to generic options')
 
-    // A derived chip opens the composer pre-filled (editable, never auto-sent).
+    // A derived option row opens the composer pre-filled (editable, never auto-sent).
     await page.evaluate(`(() => {
       const target = Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).find((row) => row.textContent.includes(${JSON.stringify(lettered)}));
-      target.querySelector('.adec-chips .boss-write-preset').click();
+      target.querySelector('.adec-opt').click();
     })()`)
     await page.waitFor("document.querySelector('.boss-write-panel:not([hidden])')", { label: 'composer reopened by derived chip' })
     const filled = await page.evaluate(`document.querySelector('.boss-write-text').value`)

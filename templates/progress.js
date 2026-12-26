@@ -202,7 +202,7 @@
     '催办写回进度': 'Nudge write-back', '确认进度并汇报': 'Confirm progress & report', '继续推进': 'Keep advancing',
     // T-0380 (R19): decision card + "awaiting your decision" aggregation.
     '待你拍板 ({n})': 'Awaiting your decision ({n})', '待拍板': 'Decision needed',
-    '按理由收口': 'Accept per reason', '再议': 'Revisit', '暂缓': 'Hold',
+    '按理由收口': 'Accept per reason', '再议': 'Revisit', '暂缓': 'Hold', '推荐': 'Recommended',
     '理由中已含处置结论时一键确认；composer 预填可编辑后再发送': 'One-click confirm when the reason already states the conclusion; the composer pre-fills editable text',
     '暂缓拍板，任务保持阻塞状态': 'Hold the decision; the task stays blocked',
     '不关闭不推进，保留现状': 'Keep everything as it is for now',
@@ -1280,25 +1280,30 @@
       if (item.question) row.append(make('div', 'adec-question', item.question))
       // T-0391: card options win; then best-effort parsed options from the
       // reason text; then generic action chips — the panel is always actionable.
+      // T-0393: options render as full-width rows (complete label, inline why,
+      // recommended mark) instead of cramped chips — nothing truncates or hides.
       var chips = item.options && item.options.length
         ? item.options
         : item.derivedOptions && item.derivedOptions.length
           ? item.derivedOptions
           : genericAwaitingChips()
       if (chips.length) {
-        var chipRow = make('div', 'adec-chips')
+        var opts = make('div', 'adec-opts')
         chips.forEach(function (option, index) {
           var body = String(option.sendText || '').replace(/^T-\d+[：:]\s*/, '')
           if (!body) return
           var letter = String.fromCharCode(65 + index)
           var label = option.label || (LANG === 'en' ? 'Option ' : '方案 ') + letter
-          var chip = make('button', 'boss-write-preset' + (option.recommended === true ? ' boss-write-preset--rec' : ''), label)
-          chip.type = 'button'
-          chip.title = option.why || body
-          chip.addEventListener('click', function () { bossWriteFromDecision(item.id, body) })
-          chipRow.append(chip)
+          var opt = make('button', 'adec-opt' + (option.recommended === true ? ' adec-opt--rec' : ''))
+          opt.type = 'button'
+          if (option.recommended === true) opt.append(make('span', 'adec-opt-rec', t('推荐')))
+          opt.append(make('span', 'adec-opt-label', label))
+          if (option.why) opt.append(make('span', 'adec-opt-why', option.why))
+          opt.title = body || label
+          opt.addEventListener('click', function () { bossWriteFromDecision(item.id, body) })
+          opts.append(opt)
         })
-        if (chipRow.childElementCount) row.append(chipRow)
+        if (opts.childElementCount) row.append(opts)
       }
       sec.append(row)
     })
