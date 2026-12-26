@@ -34,8 +34,19 @@ test('boss-waiting block without a decision card warns but still blocks', async 
     const result = await act(root, CONFIG, { action: 'block', id, reason: '待老板拍板方案', by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
     assert.match(result.warning || '', /决策卡/)
     assert.equal(result.blockMeta, null)
+    assert.equal(result.suggestedDecision, null, 'unparseable reason yields no block-time suggestion')
     const state = await getState(root, CONFIG, {})
     assert.equal(state.board.tasks.find((entry) => entry.id === id).status, 'blocked', 'the advisory never blocks the action itself')
+    const lettered = await prepare(root, '字母选项阻塞')
+    const letteredResult = await act(
+      root,
+      CONFIG,
+      { action: 'block', id: lettered, reason: '待老板拍板收口方式：A) 按证据关闭；B) 跑验收 smoke 后关闭', by: 'Tester', person: 'Tester' },
+      'Tester',
+      { cwd: root },
+    )
+    assert.equal(letteredResult.suggestedDecision.options.length, 2, 'block time hands the agent the parsed problem options')
+    assert.match(letteredResult.suggestedDecision.question, /收口方式/)
   })
 })
 
@@ -64,6 +75,7 @@ test('carded, markered or non-boss blocks stay warning-free', async () => {
       { cwd: root },
     )
     assert.equal(cardedResult.warning, undefined)
+    assert.equal(cardedResult.suggestedDecision, null, 'a written card needs no block-time suggestion')
     const marked = await prepare(root, '带标记阻塞')
     const markedResult = await act(
       root,
