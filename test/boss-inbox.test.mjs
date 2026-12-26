@@ -16,6 +16,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { testEnv } from '../test-support/home.mjs'
+import { appendInboxLine, listInbox } from '../lib/boss-inbox.js'
 
 const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
 
@@ -286,5 +287,15 @@ test('R9: suggest surfaces unread boss instructions as an advisory (never gating
     assert.match(clean.stdout, /建议开工/)
     assert.doesNotMatch(clean.stdout, /老板指令/)
     assert.equal(json(root, ['suggest']).data.bossInboxUnread, 0)
+  })
+})
+
+test('appendInboxLine stamps issuedAt so the page can show issue time (T-0396)', async () => {
+  await withRoot(async (root) => {
+    appendInboxLine(root, '新指令带下发时间')
+    const listed = listInbox(root)
+    assert.equal(listed.items.length, 1)
+    assert.ok(listed.items[0].issuedAt, 'issue time stamped at write')
+    assert.equal(listed.items[0].status, 'unread')
   })
 })

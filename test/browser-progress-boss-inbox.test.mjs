@@ -81,7 +81,7 @@ test('real browser: progress page surfaces boss instruction channel state; absen
       };
     })()`)
     assert.equal(phase2.section, true, 'inbox section rendered')
-    assert.equal(phase2.title, '老板指令')
+    assert.equal(phase2.title, '我的指令')
     assert.deepEqual(phase2.counts, ['共 3 条', '未读 1 条', '已读 1 条', '完成 1 条'], 'count pills replace the dense comma-run (T-0395)')
     assert.equal(phase2.warn, true, 'unread warning shown')
     // R8: unread first (top priority), then newest read/completed; statuses marked.
@@ -91,6 +91,8 @@ test('real browser: progress page surfaces boss instruction channel state; absen
     assert.match(phase2.items[1].text, /补充安装文档/)
     assert.match(phase2.items[1].cls, /inbox-item--done/)
     assert.match(phase2.items[1].taskLink, new RegExp(`→ ${handled.task.id}`))
+    assert.match(phase2.items[1].taskLink, /检查导出功能/, 'task title shown beside the id (T-0396)')
+    assert.match(phase2.items[1].text, /处理 /, 'handled timestamp shown on the handled item (T-0396)')
     assert.ok(phase2.items[1].taskHref, 'task link has an href')
     assert.match(phase2.items[2].text, /下周汇报进展/)
 
