@@ -248,3 +248,33 @@ test('milestone projection exposes planned/acceptanceCount/awaitingAcceptance fo
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('awaitingDecision derives clickable options for card-less blocked tasks', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-progress-dd-'))
+  try {
+    execFileSync('git', ['init', '--quiet', '--initial-branch=feat/dd', root], { windowsHide: true })
+    const blockTask = async (title, reason) => {
+      const created = await act(root, CONFIG, { action: 'create', title, by: 'Tester' }, 'Tester', { cwd: root })
+      const id = created.task.id
+      await act(root, CONFIG, { action: 'start', id, by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
+      await act(root, CONFIG, { action: 'block', id, reason, by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
+      return id
+    }
+    const lettered = await blockTask('甲乙方案待拍板', '待老板拍板收口方式：A) 执行验收 smoke 后关闭；B) 按现有证据关闭【推荐：B】')
+    const vsList = await blockTask('模型来源待拍板', '待老板拍板视觉模型来源（通义X vs 本地Y vs 降级Z）并批准生产变更')
+    const plain = await blockTask('等客户确认', '待老板拍板：等客户书面确认口径')
+    const view = await buildProgressView(root, CONFIG, { projectId: 'prj_dd' })
+    const byId = Object.fromEntries(view.awaitingDecision.map((item) => [item.id, item]))
+    assert.equal(byId[lettered].derivedOptions.length, 2)
+    assert.match(byId[lettered].derivedOptions[0].sendText, /执行验收 smoke 后关闭/)
+    assert.equal(byId[lettered].derivedOptions[0].label.startsWith('A)'), true)
+    assert.equal(byId[lettered].derivedOptions[1].recommended, true, '【推荐：B】marks the second option')
+    assert.equal(byId[lettered].derivedOptions[0].recommended, false)
+    assert.equal(byId[vsList].derivedOptions.length, 3, 'parenthesized vs-list yields three options')
+    assert.match(byId[vsList].derivedOptions[1].sendText, /本地Y/)
+    assert.deepEqual(byId[plain].derivedOptions, [], 'unparseable reason yields no derived options; page falls back to generic chips')
+    assert.deepEqual(byId[lettered].options, [], 'card options stay empty when no decision card was written')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

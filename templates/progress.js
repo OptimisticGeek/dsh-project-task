@@ -202,6 +202,10 @@
     '催办写回进度': 'Nudge write-back', '确认进度并汇报': 'Confirm progress & report', '继续推进': 'Keep advancing',
     // T-0380 (R19): decision card + "awaiting your decision" aggregation.
     '待你拍板 ({n})': 'Awaiting your decision ({n})', '待拍板': 'Decision needed',
+    '按理由收口': 'Accept per reason', '再议': 'Revisit', '暂缓': 'Hold',
+    '理由中已含处置结论时一键确认；composer 预填可编辑后再发送': 'One-click confirm when the reason already states the conclusion; the composer pre-fills editable text',
+    '暂缓拍板，任务保持阻塞状态': 'Hold the decision; the task stays blocked',
+    '不关闭不推进，保留现状': 'Keep everything as it is for now',
     // T-0381 (R20): history reference, pinned templates, parse preview, milestone chips.
     '历史参考': 'History reference', '我的常用': 'My pinned',
     '验收里程碑': 'Accept milestone', '汇报剩余与风险': 'Report remainder & risks', '暂缓': 'Hold',
@@ -1274,9 +1278,16 @@
       }
       row.append(head)
       if (item.question) row.append(make('div', 'adec-question', item.question))
-      if (item.options && item.options.length) {
+      // T-0391: card options win; then best-effort parsed options from the
+      // reason text; then generic action chips — the panel is always actionable.
+      var chips = item.options && item.options.length
+        ? item.options
+        : item.derivedOptions && item.derivedOptions.length
+          ? item.derivedOptions
+          : genericAwaitingChips()
+      if (chips.length) {
         var chipRow = make('div', 'adec-chips')
-        item.options.forEach(function (option, index) {
+        chips.forEach(function (option, index) {
           var body = String(option.sendText || '').replace(/^T-\d+[：:]\s*/, '')
           if (!body) return
           var letter = String.fromCharCode(65 + index)
@@ -1292,6 +1303,17 @@
       sec.append(row)
     })
     return sec
+  }
+
+  // T-0391: generic one-click actions for blocked items with neither a decision
+  // card nor parseable options. The composer pre-fills editable text (never
+  // auto-submitted), so one click means "draft and confirm", not "send".
+  function genericAwaitingChips() {
+    return [
+      { label: t('按理由收口'), sendText: '按理由收口关闭；证据以任务内已记录的为准', why: t('理由中已含处置结论时一键确认；composer 预填可编辑后再发送') },
+      { label: t('再议'), sendText: '保持阻塞，补证据或讨论后再定', why: t('暂缓拍板，任务保持阻塞状态') },
+      { label: t('暂缓'), sendText: '暂缓处理，保留现状观察', why: t('不关闭不推进，保留现状') },
+    ]
   }
 
   // A chip inside the 待你拍板 section: open the composer, select the task,
