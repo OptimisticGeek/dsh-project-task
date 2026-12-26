@@ -88,7 +88,8 @@ test('P0 detail views: milestone, stage and task-graph states are derived from r
       orgChip: document.querySelector('.scope-head .scope-org-chip')?.textContent || '',
       stageBadge: document.querySelector('.scope-stage-card .status-badge')?.textContent,
       doneNote: document.querySelector('.scope-done-note')?.textContent || '',
-      progress: document.querySelector('.scope-progress-value')?.innerText.replace(/\\s+/g, ' '),
+      // P1：结构页 hero 数字区改为基线 hero-fig（bignum＋of）。
+      progress: document.querySelector('.scope-head .hero-fig')?.innerText.replace(/\\s+/g, ' '),
       stageCounts: document.querySelector('.scope-stage-card .scope-card__counts')?.textContent || '',
       taskCounts: [...document.querySelectorAll('.scope-page--milestone .scope-section__head .count-pill')].pop()?.textContent || '',
       body: document.body.innerText,
@@ -98,7 +99,7 @@ test('P0 detail views: milestone, stage and task-graph states are derived from r
     assert.match(donePage.orgChip, /组织记录：进行中/)
     assert.equal(donePage.stageBadge, '已完成')
     assert.match(donePage.doneNote, /全部完成.*收口或归档/)
-    assert.match(donePage.progress, /1 \/ 1\s*100%/)
+    assert.match(donePage.progress, /100% 1\/1/)
     assert.equal(donePage.stageCounts, '共 1 项 · 全部完成')
     assert.equal(donePage.taskCounts, '共 1 项 · 全部完成')
     assert.equal(donePage.body.includes('项活跃'), false, 'completed tasks are never labelled as active')
@@ -164,7 +165,8 @@ test('P0 terminal task: a recorded cancellation/defer decision leads the conclus
       basis: document.getElementById('detail')?.dataset.conclusionBasis,
       attentionHidden: document.getElementById('attention-section')?.hidden,
       attentionText: document.getElementById('attention-section')?.innerText || '',
-      decisions: document.getElementById('decision-key-list')?.innerText || '',
+      // P1：关键决策为 L4 折叠（默认关），全文用 textContent 读取。
+      decisions: document.getElementById('decision-key-list')?.textContent || '',
       hasDuplicateDelivery: Boolean(document.getElementById('decision-delivery')),
       bodyText: document.body.innerText,
     })`)
@@ -202,9 +204,12 @@ test('P1 task dedup: conclusion no longer repeats the H1 title, empty decisions 
       points: [...document.querySelectorAll('#delivery-points li')].map((n) => n.textContent),
       decisionHidden: document.getElementById('decision-section')?.hidden,
       hasDecisionDelivery: Boolean(document.getElementById('decision-delivery')),
-      text: document.getElementById('detail')?.innerText || '',
-      facts: document.getElementById('overview-heading')?.closest('section')?.innerText || '',
-      summaryLabels: [...document.querySelectorAll('.details-panel details > summary')].map((n) => n.innerText.replace(/\\s+/g, ' ').trim()),
+      // P1：侧栏「任务概览」已删除，事实行并入 hero meta 强调行；重复度用 textContent 判定。
+      text: document.getElementById('detail')?.textContent || '',
+      facts: document.querySelector('.hero-facts')?.innerText || '',
+      chipRow: document.querySelector('.hero-meta')?.innerText || '',
+      singleColumn: !document.querySelector('.side-column') && !document.querySelector('.layout-grid'),
+      summaryLabels: [...document.querySelectorAll('.fold-stack details > summary')].map((n) => n.innerText.replace(/\\s+/g, ' ').trim()),
       bodyText: document.getElementById('detail')?.innerText || '',
       versionInLeadStrip: document.getElementById('done-version')?.textContent,
     })`)
@@ -213,28 +218,28 @@ test('P1 task dedup: conclusion no longer repeats the H1 title, empty decisions 
     assert.equal(view.lead, '已完成交付。')
     assert.equal(view.lead.includes(view.title), false, 'conclusion lead does not repeat the H1')
     assert.ok(view.points.length >= 1, 'scannable outcome points remain')
-    assert.equal(view.decisionHidden, true, 'empty key-decisions card is hidden')
+    assert.equal(view.decisionHidden, true, 'empty key-decisions fold is hidden')
     assert.equal(view.hasDecisionDelivery, false)
     assert.equal(view.text.includes('暂无决策记录'), false)
     assert.equal(view.text.includes('ptask note decision'), false, 'write-side CLI guidance is not shown to read-only users')
-    assert.equal(view.facts.includes('状态'), false, 'overview no longer repeats status')
-    assert.equal(view.facts.includes('负责人'), false, 'overview no longer repeats owner')
-    assert.equal(view.facts.includes('优先级'), false, 'overview no longer repeats priority')
-    assert.ok(view.facts.includes('里程碑 / 阶段') && view.facts.includes('更新时间'), 'overview keeps only facts not already shown elsewhere')
+    assert.equal(view.facts.includes('优先级'), false, 'priority lives only in the hero chip row')
+    assert.ok(view.facts.includes('负责人') && view.facts.includes('最后写回'), 'hero facts row carries owner and last write-back')
+    assert.ok(view.chipRow.includes('已完成'), 'status stays in the hero chip row')
+    assert.ok(view.singleColumn, 'the side column is gone: single-column layout')
     assert.equal(view.versionInLeadStrip, 'v-dedup')
     assert.equal(view.bodyText.split('v-dedup').length - 1, 1, 'delivered version is emphasized only once in completion strip')
-    assert.equal(view.summaryLabels.some((label) => label.includes('历史决策')), false, 'aside no longer repeats decisions already shown above')
+    assert.equal(view.summaryLabels.some((label) => label.includes('历史决策')), false, 'the fold stack has no duplicate decisions panel')
     assert.ok(view.summaryLabels.some((label) => label.startsWith('补充备注')), 'notes fold stays available')
 
     await openDetail(page, origin, projectId, withDecision)
     view = await page.evaluate(`({
       decisionHidden: document.getElementById('decision-section')?.hidden,
       decisions: [...document.querySelectorAll('#decision-key-list .decision-key-text')].map((n) => n.textContent),
-      aside: document.querySelector('.details-panel')?.innerText || '',
+      pageText: document.getElementById('detail')?.textContent || '',
     })`)
     assert.equal(view.decisionHidden, false)
     assert.deepEqual(view.decisions, ['采用先结论后证据的阅读顺序，避免重复。'])
-    assert.equal(view.aside.includes('采用先结论后证据的阅读顺序，避免重复。'), false, 'the same decision is not repeated in the aside')
+    assert.equal(view.pageText.split('采用先结论后证据的阅读顺序，避免重复。').length - 1, 1, 'the decision appears exactly once on the page')
   })
 })
 
@@ -307,9 +312,10 @@ test('P1 state-led first screen: active states put action before reference, fini
   }, async ({ origin, projectId, page, done, cancelled, blocked, doing, pendingOpen }) => {
     const inspect = `(() => {
       const detail = document.getElementById('detail');
-      const main = document.querySelector('.layout-grid .main-column');
+      // P1：单列布局——主列不再嵌在 .layout-grid 双列里；折叠堆在主列底部。
+      const main = document.querySelector('.main-column');
       const history = document.getElementById('context-history');
-      const overview = document.querySelector('.overview-card');
+      const stack = document.getElementById('fold-stack');
       const visible = [...main.children].filter((el) => !el.hidden && el.offsetParent !== null).map((el) => el.id);
       return {
         state: detail?.dataset.taskState,
@@ -325,7 +331,8 @@ test('P1 state-led first screen: active states put action before reference, fini
         historyHasNotes: Boolean(history?.contains(document.getElementById('notes-section'))),
         progressHidden: document.getElementById('progress-section')?.hidden,
         mainTop: Math.round(main.getBoundingClientRect().top),
-        overviewTop: Math.round(overview.getBoundingClientRect().top),
+        stackTop: stack ? Math.round(stack.getBoundingClientRect().top) : null,
+        sideColumnGone: !document.querySelector('.side-column') && !document.querySelector('.layout-grid'),
         text: detail?.innerText || '',
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
@@ -336,7 +343,7 @@ test('P1 state-led first screen: active states put action before reference, fini
     await openDetail(page, origin, projectId, done)
     let view = await page.evaluate(inspect)
     assert.equal(view.state, 'done')
-    assert.deepEqual(view.visible, ['evidence-section', 'decision-section', 'context-history'])
+    assert.deepEqual(view.visible, ['evidence-section', 'fold-stack'])
     assert.equal(view.graphHidden, true, 'an org-only task no longer renders a large self-referential graph')
     assert.equal(view.historyHidden, false, 'old progress is available as background, not removed')
     assert.equal(view.historyOpen, false, 'history starts closed so it never competes with the outcome')
@@ -360,7 +367,7 @@ test('P1 state-led first screen: active states put action before reference, fini
     view = await page.evaluate(inspect)
     assert.equal(view.state, 'cancelled')
     assert.equal(view.heading, '为什么取消或暂缓？')
-    assert.deepEqual(view.visible, ['decision-section', 'context-history'])
+    assert.deepEqual(view.visible, ['fold-stack'])
     assert.equal(view.graphHidden, true)
     assert.equal(view.historyHidden, false)
     assert.equal(view.historyOpen, false, 'a fresh terminal view never opens old progress by default')
@@ -378,7 +385,7 @@ test('P1 state-led first screen: active states put action before reference, fini
     await openDetail(page, origin, projectId, blocked)
     view = await page.evaluate(inspect)
     assert.equal(view.state, 'blocked')
-    assert.deepEqual(view.visible, ['attention-section', 'progress-section', 'decision-section', 'notes-section'])
+    assert.deepEqual(view.visible, ['attention-section', 'progress-section', 'notes-section', 'fold-stack'])
     assert.equal(view.graphHidden, true)
     assert.equal(view.historyHidden, true, 'live blocked work never folds its current context away')
     assert.equal(view.historyHasProgress, false, 'progress is restored out of the history fold when work is not terminal')
@@ -388,10 +395,11 @@ test('P1 state-led first screen: active states put action before reference, fini
     assert.match(view.text, /接口对接已记录：本地适配完成/)
     assert.match(view.text, /原定说明：接入供应商接口并完成联调/)
 
-    // Narrow screens follow the same order: work modules before the factual overview.
+    // Narrow screens follow the same order: work modules before the bottom fold stack.
     await page.setViewport(880, 1000)
     const narrow = await page.evaluate(inspect)
-    assert.ok(narrow.mainTop < narrow.overviewTop, 'on one column the prioritized work modules precede the overview')
+    assert.ok(narrow.sideColumnGone, 'narrow screens stay single-column: the side column is gone')
+    assert.ok(narrow.mainTop < narrow.stackTop, 'work modules render above the bottom fold stack')
     assert.ok(narrow.overflow <= 0, `no horizontal overflow at 880px: ${narrow.overflow}`)
 
     // Doing: a pending decision and current progress lead; raw notes follow, and
@@ -399,7 +407,7 @@ test('P1 state-led first screen: active states put action before reference, fini
     await openDetail(page, origin, projectId, doing)
     view = await page.evaluate(inspect)
     assert.equal(view.state, 'doing')
-    assert.deepEqual(view.visible, ['attention-section', 'decision-section', 'notes-section'])
+    assert.deepEqual(view.visible, ['attention-section', 'notes-section', 'fold-stack'])
     assert.equal(view.graphHidden, true)
     assert.equal(view.progressHidden, true, 'the conclusion already carries live progress; no duplicate progress card')
     assert.equal(view.historyHidden, true)
@@ -757,12 +765,15 @@ test('P1 compact stage cards: active stages keep state, factual progress, one ba
     await page.waitFor(`document.getElementById('scope-title')?.textContent === '已完成甲' && document.querySelector('.scope-page')?.dataset.view === 'stage'`, { label: 'finished row opens stage detail', timeout: 9000 })
     const rich = await page.evaluate(`({
       badge: document.querySelector('.scope-hero-card')?.parentElement?.querySelector('.scope-head .status-badge')?.textContent || document.querySelector('.scope-head .status-badge')?.textContent,
-      largeProgress: Boolean(document.querySelector('.scope-hero-card .scope-progress-block--lg')),
-      legendItems: document.querySelectorAll('.scope-hero-card .scope-legend__item').length,
+      // P1：结构页 hero 统一为 bignum＋pbar＋counts（含阶段页），不再有 lg 进度块与图例。
+      bignum: Boolean(document.querySelector('.scope-head .bignum')),
+      bar: Boolean(document.querySelector('.scope-head .pbar')),
+      countItems: document.querySelectorAll('.scope-head .counts > *').length,
     })`)
     assert.equal(rich.badge, '已完成')
-    assert.equal(rich.largeProgress, true, 'the stage page keeps the richer full progress context')
-    assert.equal(rich.legendItems, 5)
+    assert.equal(rich.bignum, true, 'the stage page hero carries the single big number')
+    assert.equal(rich.bar, true, 'the stage page hero keeps the segmented bar')
+    assert.equal(rich.countItems, 5, 'the stage page hero keeps the full five-state count row')
 
     // Overview uses the same filter: no empty placeholder chip or extra stage count.
     await openDetail(page, origin, projectId, 'overview')
@@ -1030,7 +1041,7 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     // Open my own task from that contextual link.
     await page.goto(origin + links.aliceHref)
     await page.waitFor("document.getElementById('detail')?.hidden === false && document.getElementById('task-title')?.textContent === '我负责的交付任务'", { label: 'personal task detail loaded', timeout: 9000 })
-    await page.evaluate(`(() => { for (const fold of document.querySelectorAll('.details-panel details')) { const label = fold.querySelector('summary')?.textContent || ''; if (label.includes('历史记录') || label.includes('技术与归档信息')) fold.open = true } })()`)
+    await page.evaluate(`(() => { for (const fold of document.querySelectorAll('.fold-stack details')) { const label = fold.querySelector('summary')?.textContent || ''; if (label.includes('关键决策') || label.includes('历史记录') || label.includes('技术与归档信息')) fold.open = true } })()`)
     await new Promise((resolve) => setTimeout(resolve, 120))
     let view = await page.evaluate(`(() => {
       const owner = document.getElementById('hero-owner')
@@ -1048,7 +1059,8 @@ test('P2 personal context: progress links carry session/view/filter state, detai
         historyMetas: [...document.querySelectorAll('#history-list .log-meta')].map((n) => text(n)),
         technical: text(document.getElementById('technical-list')),
         technicalRaw: document.getElementById('technical-list')?.innerText || '',
-        brand: document.querySelector('.brand-sub')?.textContent || '',
+        // P1：品牌头已删除；只读徽章成为 ctxbar 上的恒定页面 chrome。
+        ctxBadge: document.querySelector('#context-nav .ctx-badge')?.textContent || '',
         backHref: back?.getAttribute('href') || '',
         backText: text(back),
         backTitle: back?.getAttribute('title') || '',
@@ -1072,7 +1084,7 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     assert.equal(view.technicalRaw.includes(ALICE_NAME), false)
     assert.equal(view.pageText.includes(ALICE_NAME), false, 'my real name does not appear in the visible task detail')
     assert.equal(view.rawNameInTitles, 0, 'no task-detail title attribute leaks my real name')
-    assert.equal(view.brand, '项目详情', 'the site subtitle covers tasks, stages, milestones and overview consistently')
+    assert.equal(view.ctxBadge, '仅本机 · 只读', 'the read-only badge is persistent ctxbar chrome across views')
     assert.equal(view.backText, '← 项目进度')
     assert.equal(view.backTitle, '返回项目进度并保留当前会话与视角')
     assert.equal(view.backHref, expectedProgress, 'back link preserves session, perspective and both filter states')
@@ -1309,7 +1321,7 @@ test('P2 delivery evidence: human outcomes lead the conclusion, raw technical no
     await openDetail(page, origin, projectId, placeholder)
     view = await page.evaluate(`(() => {
       const text = (el) => (el?.innerText || '').replace(/\\s+/g, ' ').trim()
-      for (const fold of document.querySelectorAll('.details-panel details')) {
+      for (const fold of document.querySelectorAll('.fold-stack details')) {
         if ((fold.querySelector('summary')?.textContent || '').includes('技术与归档信息')) fold.open = true
       }
       return {

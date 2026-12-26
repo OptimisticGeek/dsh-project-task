@@ -66,7 +66,9 @@ test('real browser: an en locale switches page chrome to English while task data
       const text = document.body.innerText;
       return {
         title: document.documentElement.lang,
-        en: ['Owner', 'Task overview', 'Key decisions'].every((word) => text.includes(word)),
+        // P1：侧栏「任务概览」已删除；en chrome 断言改用任务页恒在且不被
+        // text-transform 改写的文案（eyebrow 在 innerText 中会被大写化，不作断言）。
+        en: ['Owner', 'Key decisions', 'Last write-back'].every((word) => text.includes(word)),
         evidenceHeading: document.getElementById('evidence-heading')?.textContent || '',
         badge: document.getElementById('status-badge')?.textContent || '',
         // Server-generated narrative (conclusion question/body) stays verbatim

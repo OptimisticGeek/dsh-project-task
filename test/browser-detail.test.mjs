@@ -104,17 +104,29 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(state.forward, false)
     assert.equal(state.error, null)
     assert.match(await page.evaluate("document.getElementById('detail').innerText"), /投影已完成，等待界面验证/)
+    // P1：关键决策改为 L4 折叠（默认关、计数 pill）；展开后全文可读。
     const decisionBlock = await page.evaluate(`(() => {
       const section = document.getElementById('decision-section');
       if (!section) return null;
-      return { hidden: section.hidden, text: section.innerText.replace(/\\s+/g, ' ').trim() };
+      const fold = section.querySelector('details');
+      return {
+        hidden: section.hidden,
+        open: Boolean(fold && fold.open),
+        summary: fold ? fold.querySelector('summary').innerText.replace(/\\s+/g, ' ').trim() : '',
+        text: fold ? fold.innerText.replace(/\\s+/g, ' ').trim() : '',
+      };
     })()`)
-    assert.ok(decisionBlock, 'the task page renders the key-decision section')
+    assert.ok(decisionBlock, 'the task page renders the key-decision fold')
     assert.equal(decisionBlock.hidden, false)
-    assert.match(decisionBlock.text, /关键决策/)
-    assert.match(decisionBlock.text, /决策：采用双载体路由方案/)
-    assert.match(decisionBlock.text, /原因是需要同时兼容两种载体/, 'the full decision reads without extra action')
-    assert.equal(decisionBlock.text.includes('交付物'), false, 'deliverables are no longer duplicated under key decisions')
+    assert.equal(decisionBlock.open, false, 'key decisions start folded with a count pill')
+    assert.match(decisionBlock.summary, /关键决策/)
+    assert.match(decisionBlock.summary, /1 条/)
+    await page.click('#decision-section details > summary')
+    await page.waitFor("document.getElementById('decision-section').querySelector('details').open === true", { label: 'decision fold expands' })
+    const decisionText = await page.evaluate(`document.getElementById('decision-key-list').innerText.replace(/\\s+/g, ' ').trim()`)
+    assert.match(decisionText, /决策：采用双载体路由方案/)
+    assert.match(decisionText, /原因是需要同时兼容两种载体/, 'the full decision reads after one expand')
+    assert.equal(decisionText.includes('交付物'), false, 'deliverables are no longer duplicated under key decisions')
     const decisionOverflow = await page.evaluate(`(() => {
       const items = [...document.querySelectorAll('#decision-section .decision-key-item')];
       return {
@@ -155,20 +167,20 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(state.forward, false)
     assert.equal(state.error, null)
     let block = await page.evaluate(`(() => {
-      const hero = document.querySelector('.scope-hero-card');
-      const meter = hero.querySelector('.scope-progress');
+      const hero = document.querySelector('.scope-head');
+      const meter = hero.querySelector('.pbar');
       return {
-        now: meter.getAttribute('aria-valuenow'),
-        max: meter.getAttribute('aria-valuemax'),
+        label: meter.getAttribute('aria-label'),
         text: hero.innerText.replace(/\\s+/g, ' ').trim(),
         stages: [...document.querySelectorAll('.scope-stage-card')].map((card) => card.dataset.stage),
         stageTitles: [...document.querySelectorAll('.scope-stage-card .scope-card__title')].map((item) => item.textContent),
         tasks: [...document.querySelectorAll('#scope-view .scope-task')].map((item) => [item.dataset.task, item.classList.contains('scope-task--archived')]),
       };
     })()`)
-    assert.equal(block.now, '1')
-    assert.equal(block.max, '3')
-    for (const pattern of [/1 \/ 3/, /已完成 1/, /进行中 1/, /待开始 1/, /阻塞 0/, /已取消 0/]) assert.match(block.text, pattern)
+    // P1：结构页 hero 改为基线 pbar（role=img＋aria-label 全量计数）＋counts 行。
+    assert.match(block.label, /已完成 1/)
+    assert.match(block.label, /已取消 0/)
+    for (const pattern of [/1\/3/, /1 已完成/, /1 进行中/, /1 待开始/, /0 阻塞/, /0 已取消/]) assert.match(block.text, pattern)
     assert.deepEqual(block.stages, [dataStage.code, uiStage.code])
     assert.deepEqual(block.stageTitles, ['数据层', '界面层'])
     assert.deepEqual(new Map(block.tasks), new Map([[doing.id, false], [archived.id, true], [queued.id, false]]))
@@ -183,10 +195,10 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(state.back, true)
     assert.equal(state.forward, false)
     block = await page.evaluate(`(() => {
-      const hero = document.querySelector('.scope-hero-card');
+      const hero = document.querySelector('.scope-head');
+      const meter = hero.querySelector('.pbar');
       return {
-        now: hero.querySelector('.scope-progress').getAttribute('aria-valuenow'),
-        max: hero.querySelector('.scope-progress').getAttribute('aria-valuemax'),
+        label: meter.getAttribute('aria-label'),
         text: hero.innerText.replace(/\\s+/g, ' ').trim(),
         active: [...document.querySelectorAll('.scope-task-list:not(.scope-task-list--archived) .scope-task')].map((item) => item.dataset.task),
         archived: [...document.querySelectorAll('.scope-archived .scope-task')].map((item) => item.dataset.task),
@@ -194,9 +206,8 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
         parentHref: document.querySelector('.scope-parent-link')?.getAttribute('href'),
       };
     })()`)
-    assert.equal(block.now, '1')
-    assert.equal(block.max, '2')
-    for (const pattern of [/已完成 1/, /进行中 1/, /待开始 0/]) assert.match(block.text, pattern)
+    assert.match(block.label, /已完成 1/)
+    for (const pattern of [/1\/2/, /1 已完成/, /1 进行中/, /0 待开始/]) assert.match(block.text, pattern)
     assert.deepEqual(block.active, [doing.id])
     assert.deepEqual(block.archived, [archived.id], 'archived work stays visible inside a collapsible group')
     assert.equal(block.archivedLabel, '1')
@@ -236,20 +247,19 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(state.back, true)
     assert.equal(state.forward, false)
     block = await page.evaluate(`(() => {
-      const meter = document.querySelector('.scope-hero-card .scope-progress');
+      const hero = document.querySelector('.scope-head');
+      const meter = hero.querySelector('.pbar');
       return {
-        now: meter.getAttribute('aria-valuenow'),
-        max: meter.getAttribute('aria-valuemax'),
-        text: document.querySelector('.scope-hero-card').innerText.replace(/\\s+/g, ' ').trim(),
+        label: meter.getAttribute('aria-label'),
+        text: hero.innerText.replace(/\\s+/g, ' ').trim(),
         stats: [...document.querySelectorAll('.scope-stat')].map((item) => item.innerText.replace(/\\s+/g, ' ').trim()),
         cards: [...document.querySelectorAll('.scope-milestone-card')].map((item) => item.dataset.milestone),
         chips: [...document.querySelectorAll('.scope-stage-chip')].map((item) => [item.getAttribute('href'), item.textContent.trim()]),
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     })()`)
-    assert.equal(block.now, '1')
-    assert.equal(block.max, '3')
-    for (const pattern of [/1 \/ 3/, /已完成 1/, /进行中 1/, /待开始 1/]) assert.match(block.text, pattern)
+    assert.match(block.label, /已完成 1/)
+    for (const pattern of [/1\/3/, /1 已完成/, /1 进行中/, /1 待开始/]) assert.match(block.text, pattern)
     assert.deepEqual(block.stats, ['1 里程碑', '2 阶段', '2 未归档任务', '1 已归档'])
     assert.deepEqual(block.cards, [milestoneCode])
     assert.deepEqual(block.chips.map(([href]) => href), [`#${dataStage.code}`, `#${uiStage.code}`])
@@ -266,14 +276,13 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(state.back, true)
     assert.equal(state.forward, false)
     block = await page.evaluate(`({
-      now: document.querySelector('.scope-hero-card .scope-progress').getAttribute('aria-valuenow'),
-      max: document.querySelector('.scope-hero-card .scope-progress').getAttribute('aria-valuemax'),
+      label: document.querySelector('.scope-head .pbar').getAttribute('aria-label'),
       badge: document.querySelector('.scope-head .status-badge').textContent,
       active: [...document.querySelectorAll('.scope-task-list:not(.scope-task-list--archived) .scope-task')].map((item) => item.dataset.task),
       archived: document.querySelectorAll('.scope-archived .scope-task').length,
     })`)
-    assert.equal(block.now, '0')
-    assert.equal(block.max, '1')
+    assert.match(block.label, /已完成 0/)
+    assert.match(block.label, /待开始 1/)
     assert.equal(block.badge, '待开始')
     assert.deepEqual(block.active, [queued.id])
     assert.equal(block.archived, 0)
@@ -384,7 +393,9 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     await errors.goto(`${base}#M-9999`)
     state = await detailState(errors)
     assert.equal(state.view, 'none')
-    assert.equal(state.navHidden, true)
+    // P1：错误卡接管内容层（骨架/内容隐藏），但 ctxbar 保留且「最近写回」显示读取失败态。
+    assert.equal(state.navHidden, false)
+    assert.match(await errors.evaluate("document.querySelector('.ctx-last--failed')?.textContent || ''"), /读取失败/)
     assert.equal(state.error, '没有找到这个里程碑')
     assert.match(state.errorMessage, /没有找到里程碑/)
     for (const [hash, expectedTitle, expectedMessage] of [
@@ -396,7 +407,7 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
       await errors.waitFor(`document.getElementById('error')?.hidden === false && document.getElementById('error-title')?.textContent === ${quoted(expectedTitle)}`, { label: `error ${hash}` })
       state = await detailState(errors)
       assert.equal(state.view, 'none')
-      assert.equal(state.navHidden, true)
+      assert.equal(state.navHidden, false, 'the ctxbar survives error states')
       assert.equal(state.error, expectedTitle)
       assert.match(state.errorMessage, expectedMessage)
     }
