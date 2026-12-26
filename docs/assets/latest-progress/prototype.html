@@ -212,8 +212,8 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
     <span class="proto-place-chip">结论卡</span>
     <span class="proto-place-chip">我的拍板</span>
     <span class="proto-place-chip">正在做</span>
-    <span class="proto-place-chip">接下来</span>
     <span class="proto-place-chip proto-place-chip--new">最新进展（新增）</span>
+    <span class="proto-place-chip">接下来</span>
   </div>
 </div>
 
@@ -263,7 +263,8 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
   var params = new URLSearchParams(location.search)
   var view = {
     state: ['default', 'loading', 'empty', 'more', 'error'].indexOf(params.get('state')) >= 0 ? params.get('state') : 'default',
-    style: ['A', 'B', 'C'].indexOf(params.get('style')) >= 0 ? params.get('style') : 'A',
+    // 2026-12-26 老板拍板：采用脉冲风格 B 为默认；A/C 保留作对比方向
+    style: ['A', 'B', 'C'].indexOf(params.get('style')) >= 0 ? params.get('style') : 'B',
     theme: ['auto', 'light', 'dark'].indexOf(params.get('theme')) >= 0 ? params.get('theme') : 'auto',
     narrow: params.get('narrow') === '1',
     all: false

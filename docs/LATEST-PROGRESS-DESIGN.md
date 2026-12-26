@@ -1,6 +1,7 @@
 # 总览页「最新进展」模块 · 设计方案与交互说明
 
-> **状态**：设计方案（未实现）。本文档是 T-0407 的交付物。
+> **状态**：方案已拍板（T-0407 交付、T-0408 修订）；**未实现**。
+> **已拍板决策（2026-12-26 老板）**：① 视觉采用**脉冲风格 B**；② 模块位置在**「接下来」之前**（「正在做」与「接下来」之间）；③ 进度 tab 演进提案见 §14，**待拍板**、不在 v1 实现范围。
 > **范围**：进度页（`/progress`）**总览 tab** 新增一个只读叙事模块；不引入写操作，不做跨项目聚合。
 > **口径修正**：初始需求草案名为「最新结论」、汇总各任务"结论"；按最新指示改为「**最新进展**」——内容为**进展写回**（`ptask note progress`，不是结论/决策/完成），且**进展文本限制字数显示**（§5）。
 > **配套交付**：可交互原型 [`docs/assets/latest-progress/prototype.html`](assets/latest-progress/prototype.html)（自包含单文件，浏览器直接打开）＋ 关键状态真机渲染截图（§13）。
@@ -16,19 +17,19 @@
 
 ## 2. 模块位置、命名与边界
 
-### 2.1 位置：总览 tab 末尾（「接下来」之后）
+### 2.1 位置：「正在做」与「接下来」之间（已拍板）
 
 ```
 总览 tab（默认视图）
 ├─ 结论卡        现在怎么样？
 ├─ 我的拍板      老板输入通道状态
 ├─ 正在做        每个在办任务的最新一条写回（per task）
-├─ 接下来        下一步可开始的任务
-└─ 最新进展      ← 本模块：跨任务进展时间轴（新增）
+├─ 最新进展      ← 本模块：跨任务进展时间轴（新增）
+└─ 接下来        下一步可开始的任务
 ```
 
-**理由**：总览主轴是"行动"；时间轴是长叙事模块，放末尾可保证分页展开不推高行动信息、不占首屏行动区；阅读顺序为"现在 → 未来 → 回顾"。
-**备选**：结论卡之后（更醒目）——代价是所有行动模块下移、首屏被长列表占据。未采纳；如要切换，`renderOverview` 内调整一行调用顺序即可。
+**理由**：「正在做」与「最新进展」是同一批素材的两种视图（per task 的点 vs 跨任务的线），相邻形成"点 → 线"的阅读；「接下来」作为行动锚点收尾，老板看完最近动线再定下一步。时间轴仍是长模块：分页展开只把「接下来」下推，不影响首屏的结论/拍板/正在做。
+**历史**：初稿放总览末尾；2026-12-26 按老板反馈调整到「接下来」之前。
 
 ### 2.2 命名与关联调整
 
@@ -67,6 +68,7 @@
       "taskId": "T-0404",
       "taskTitle": "卡点重构：读优先单行＋右侧单一动作簇＋分诊排序",
       "taskGroup": "doing",
+      "milestoneCode": "default",
       "milestoneName": "默认",
       "text": "读优先单行已落地：卡点行收敛为「状态＋原因＋等待对象」一行……",
       "by": "OptimisticGeek",
@@ -81,6 +83,7 @@
 | `at` | string(ISO) | 写回时间；时间轴基准 |
 | `taskId` / `taskTitle` | string | 来源任务；标题服务端截 160 字 |
 | `taskGroup` | enum | 来源任务**当前**状态（doing/open/blocked/done/cancelled）；v1 不渲染，预留给后续"按状态过滤" |
+| `milestoneCode` | string | 来源任务里程碑编码；供 §14 进度 tab「每里程碑最新动线」聚合使用（本模块卡片不渲染） |
 | `text` | string | 进展正文；服务端空白归一（`\s+`→单空格）、300 字硬截断（与页面 `text()` 惯例一致） |
 | `by` | string? | 写回者；页面按既有隐私约定渲染（自己→「我」，他人全名） |
 | `current` | boolean | 兜底来源标记 |
@@ -196,7 +199,7 @@
 
 | 状态 | 触发 | 表现 | 截图 |
 | --- | --- | --- | --- |
-| **默认** | 有数据 | 前 8 条＋日期分隔＋「更多进展（余 N 条）」 | [pf-default-light](assets/latest-progress/pf-default-light.png) · [深色](assets/latest-progress/pf-default-dark.png) · [风格 B](assets/latest-progress/pf-style-b.png) · [风格 C](assets/latest-progress/pf-style-c.png) |
+| **默认** | 有数据 | 前 8 条＋日期分隔＋「更多进展（余 N 条）」 | [浅色](assets/latest-progress/pf-default-light.png) · [深色](assets/latest-progress/pf-default-dark.png)（脉冲风格 B·已拍板；A/C 对比见 §10） |
 | **加载中** | 页面首载 | 页面级骨架（`renderSkeleton`）覆盖整页，模块随其呈现；**静默轮询无加载态**（页面约定"不显示同步状态"） | [pf-loading](assets/latest-progress/pf-loading.png)（模块级骨架形态，供未来独立异步复用） |
 | **空** | 无任何进展写回 | 保留模块标题＋一行空状态：「暂无进展写回——任务开工或写回进度（ptask note progress）后，将按时间倒序出现在这里。」 | [pf-empty](assets/latest-progress/pf-empty.png) |
 | **无更多数据** | 已展开到全部 | 轴末端终止标记「— 已显示全部 N 条进展 —」；触达 50 上限时计数芯片加「仅显示最近 50 条」，终止标记同义提示更早内容到任务详情查看 | [pf-more](assets/latest-progress/pf-more.png) |
@@ -245,19 +248,19 @@
 
 | 方向 | 特征 | 适用 |
 | --- | --- | --- |
-| **A 极简延续（推荐基底）** | 完全复用既有令牌：`--line` 轴线、空心节点＋最新 accent 实心＋光晕、带边框卡片、克制 hover | 与页面 v7 极简基调一致，实现与维护成本最低 |
-| **B 品牌脉冲** | 轴线 accent→透明渐变、节点全 accent 实心、最新卡 accent 左边线＋浅色底、日期芯片 accent 色 | 想让"最新"更醒目、页面更有活力 |
+| **A 极简延续**（对比方向） | 完全复用既有令牌：`--line` 轴线、空心节点＋最新 accent 实心＋光晕、带边框卡片、克制 hover | 与页面 v7 极简基调一致 |
+| **B 品牌脉冲（✅ 已拍板）** | 轴线 accent→透明渐变、节点全 accent 实心、最新卡 accent 左边线＋浅色底、日期芯片 accent 色 | "最新"更醒目、页面更有活力 |
 | **C 纸面编辑** | 1px 细轴、小节点、无边框卡片（仅 `--surface-soft` 底）、日期为加粗编辑式标题 | 更杂志质感、信息密度更低 |
 
-**推荐**：A 为基底＋B 的「最新卡 accent 左边线」作克制强调（一处样式差异）。三方向截图见 §7/§13，或直接打开原型切换对比。
+**决策（2026-12-26 老板拍板）**：**采用 B 品牌脉冲**为实现风格——渐变轴、accent 节点、最新卡 accent 左边线＋浅色底、accent 日期芯片；原推荐中"A 的克制强调"已包含在 B 内，无需混搭。A、C 保留作对比方向（[风格 A](assets/latest-progress/pf-style-a.png) · [风格 C](assets/latest-progress/pf-style-c.png)）；原型默认风格已设为 B。
 
 ## 11. 实现清单（供后续开发任务直接承接）
 
 | 文件 | 改动 |
 | --- | --- |
-| `lib/progress-data.js` | `buildProgressView` 增 `progressFeed` 投影：聚合 history log `context_progress`＋`context.progress` 兜底；上限 50、300 字截断、坏数据跳过（§3） |
-| `templates/progress.js` | `renderProgressFeed(c)` 于 `renderOverview` 末尾调用；`state.moreOpen` 增 `overview:progressFeed` 键；i18n zh/en 键；`renderDoing` per-task 标签改「最新写回」（§2.2） |
-| `templates/progress.css` | `.pf-*` 样式（原型 CSS 即草稿，令牌已与 `progress.css`/`tokens.shared.css` 对齐） |
+| `lib/progress-data.js` | `buildProgressView` 增 `progressFeed` 投影：聚合 history log `context_progress`＋`context.progress` 兜底；带 `milestoneCode`（§14 依赖，待拍板）；上限 50、300 字截断、坏数据跳过（§3） |
+| `templates/progress.js` | `renderProgressFeed(c)` 于 `renderOverview` 中 **`renderDoing` 之后、`renderNext` 之前**调用（§2.1 已拍板位置）；`state.moreOpen` 增 `overview:progressFeed` 键；i18n zh/en 键；`renderDoing` per-task 标签改「最新写回」（§2.2） |
+| `templates/progress.css` | `.pf-*` 样式（**以风格 B 为基底**；原型 CSS 即草稿，令牌已与 `progress.css`/`tokens.shared.css` 对齐） |
 | `test/progress-view.test.mjs` | `progressFeed` 投影断言：排序、上限、截断、兜底、坏数据跳过、字段缺失降级 |
 | `test/browser-progress-*.test.mjs` | 真机：左右交替且 DOM 序＝时间序、日期分隔、截断与展开跨轮询保持、五状态、390px 无横向溢出、键盘焦点序 |
 
@@ -265,7 +268,8 @@
 
 ## 12. 验收标准
 
-- [ ] 总览 tab 末尾出现「最新进展」；内容为所有任务的进展写回（含已完成、排除已取消），统一倒序；
+- [ ] 总览 tab「正在做」与「接下来」之间出现「最新进展」；内容为所有任务的进展写回（含已完成、排除已取消），统一倒序；
+- [ ] 模块视觉为**脉冲风格 B**（渐变轴、accent 节点、最新卡 accent 左边线＋浅色底、accent 日期芯片）；
 - [ ] 每条明确标注来源任务编号＋标题，点击跳转任务详情（遵循页面链接打开约定）；
 - [ ] 桌面左右交替＋中轴线＋时间节点＋连接线＋日期分隔，元素对应关系符合 §4.2；
 - [ ] 进展默认 2 行截断，超长按需原地展开，展开态跨轮询保持；
@@ -278,6 +282,48 @@
 - **原型**：[`docs/assets/latest-progress/prototype.html`](assets/latest-progress/prototype.html) —— 自包含单文件（内联 CSS/JS、示例数据），浏览器直接打开。
   - URL 参数：`?state=default|loading|empty|more|error`、`?style=A|B|C`、`?theme=auto|light|dark`、`?narrow=1`、`?chrome=0`（隐藏原型控制条，供截图/嵌入）；
   - 控制条可切换状态/风格/主题/窄屏预览；卡片与"重试"点击以 toast 演示跳转反馈（原型不真正导航）。
-- **截图**（headless Edge/Chromium 真机渲染，CDP 捕获，与浏览器回归同驱动）：
-  `pf-hero`（含控制条与位置示意）· `pf-default-light` · `pf-default-dark` · `pf-more`（无更多）· `pf-loading` · `pf-empty` · `pf-error` · `pf-style-b` · `pf-style-c` · `pf-narrow`（390px 单列）。
+- **截图**（headless Edge/Chromium 真机渲染，CDP 捕获，与浏览器回归同驱动；主套为**已拍板的风格 B**）：
+  `pf-hero`（含控制条与位置示意）· `pf-default-light` · `pf-default-dark` · `pf-more`（无更多）· `pf-loading` · `pf-empty` · `pf-error` · `pf-narrow`（390px 单列）· 对比方向 `pf-style-a` · `pf-style-c`。
 - 原型示例数据为**虚构演示数据**（格式与 `progressFeed.items` 契约一致），不代表真实任务内容。
+
+## 14. 进度 tab（交付叙事）演进提案（新增 · 待拍板）
+
+> 老板 2026-12-26 原话：「进度页面你也可以想想怎么做」。本节是我的提案，**未拍板、不在 v1 实现范围**；拍板后并入 §11 实现清单。
+
+### 14.1 现状与问题
+
+- 进度 tab 现仅两模块：**里程碑**（摘要行：状态/进度/阶段胶囊，默认 5 个＋展开）与**近期完成**（时间/版本/证据，含待核验）。
+- 问题 1：里程碑卡只回答"走到哪"，不回答"**最近还活着吗**"——老板要回总览翻时间轴或点进任务详情才能判断一个里程碑是否还在动。
+- 问题 2：总览新增「最新进展」时间轴（写回粒度）后，进度 tab 的定位必须重新表述，否则两套叙事互相重复。
+
+### 14.2 重新定位
+
+- **总览＝现在与最近**：行动模块＋写回粒度的进展时间轴。
+- **进度 tab＝交付主线与证据**：里程碑粒度的交付结构（走到哪）＋完成证据（交付了什么）。
+- 边界：**进度 tab 不再放第二条写回时间轴**（避免与总览叙事重复，延续本页"同一事实只出现一次"的收敛原则，见 `docs/PROGRESS-INFO-ARCHITECTURE.md`）。
+
+### 14.3 模块提案（按序）
+
+1. **里程碑交付卡（既有增强）**：保留现有排序（进行中→未开始→阻塞→已完成）、默认 5 个＋展开；**进行中里程碑卡增加一行「最新动线」**：最新写回时间＋来源任务链接＋2 行截断摘要，点击进该任务详情。数据源：服务端随 `progressFeed` 一并聚合每里程碑最新一条（`progressFeed.byMilestone`，按 `milestoneCode` 分组、**不受 50 条窗口限制**），页面直接渲染。已完成里程碑不显示该行（交付已闭环）。
+2. **近期完成（保留不动）**：完成时间＋版本＋证据＋待核验维持现状。
+3. **交付节奏条（可选，v1.1）**：近 14 天完成数细柱图＋"本周完成 N"芯片，回答"交付在加速还是减速"；数据由任务 `doneAt` 派生，无新存储。觉得多余可直接砍，不影响 1/2。
+
+### 14.4 明确不做
+
+- 不放第二条写回时间轴（§14.2）；
+- 不放分支内容（独立「分支」tab）；
+- 不放人员/待核验视角（协作 tab）；
+- 不放写控件（只读边界）。
+
+### 14.5 备选与取舍
+
+| 备选 | 说明 | 取舍 |
+| --- | --- | --- |
+| **A · 时间轴整体搬去进度 tab** | 总览只留 3 条紧凑摘要 | 违背"最新进展放在接下来之前"的拍板；总览失去"最近动线"阅读面。不采纳 |
+| **B · 里程碑粒度时间轴** | 进度 tab 按里程碑分组写回再画一条时间轴 | 与总览时间轴构成双粒度重复叙事，阅读与维护成本双高。不采纳 |
+| **C · 本节提案（推荐）** | 里程碑卡＋一行最新动线，不放第二时间轴 | 改动最小、复用 `progressFeed` 同源数据、补齐里程碑"是否活着"的判断 |
+
+### 14.6 待你拍板的点
+
+- §14.3 的 1（里程碑卡最新动线）与 2（近期完成保留）是否并入 v1 实现范围；
+- 交付节奏条（3）保留为 v1.1 还是直接砍掉。
