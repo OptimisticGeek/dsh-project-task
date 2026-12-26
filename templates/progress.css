@@ -584,5 +584,12 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .adec-waiting { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--accent); }
 .adec-question { font-size: var(--type-sm); overflow-wrap: anywhere; }
 .adec-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* T-0381 (R20): pinned templates, history reference, parse preview, id suggestions. */
+.boss-write-templates, .boss-write-history, .boss-write-suggestrow { row-gap: 4px; }
+.boss-write-templates[hidden], .boss-write-history[hidden], .boss-write-suggestrow[hidden], .boss-write-parse[hidden] { display: none; }
+.boss-write-histlabel { flex: none; width: 100%; font-size: var(--type-xs); color: var(--muted); font-weight: 650; }
+.boss-write-hist { border-style: dashed; }
+.boss-write-parse { font-size: var(--type-xs); color: var(--amber, #b45309); overflow-wrap: anywhere; }
+.boss-write-suggest { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
 .boss-write-authorize { border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent); padding: 6px 12px; cursor: pointer; font: inherit; }
 .boss-write-authorize[hidden] { display: none; }

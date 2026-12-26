@@ -201,6 +201,15 @@
     '催办写回进度': 'Nudge write-back', '确认进度并汇报': 'Confirm progress & report', '继续推进': 'Keep advancing',
     // T-0380 (R19): decision card + "awaiting your decision" aggregation.
     '待你拍板 ({n})': 'Awaiting your decision ({n})', '待拍板': 'Decision needed',
+    // T-0381 (R20): history reference, pinned templates, parse preview, milestone chips.
+    '历史参考': 'History reference', '我的常用': 'My pinned',
+    '验收里程碑': 'Accept milestone', '汇报剩余与风险': 'Report remainder & risks', '暂缓': 'Hold',
+    '识别：同意该任务方案——发送后 agent 记录决策并执行': 'Recognized: approve this task — the agent records the decision and proceeds after sending',
+    '识别：挂起该任务——发送后 agent 释放并记录未决事项': 'Recognized: hold this task — the agent releases it and records open loops after sending',
+    '识别：验收结论——发送后 agent 按你的结论处理（验收权在你）': 'Recognized: acceptance verdict — the agent acts on your verdict after sending (acceptance stays with you)',
+    '识别：含任务编号的指令——原文下发，agent 在检查点解析处理': 'Recognized: instruction with a task id — sent verbatim; the agent parses it at its next checkpoint',
+    '常用回复 · 出现 {count} 次': 'Common reply · used {count}×',
+    '你当时对该任务的回复：{text}（{task}）': 'Your reply on that task: {text} ({task})',
   }
   function t(zh, subs) {
     var out = LANG === 'en' && STR[zh] ? STR[zh] : zh
@@ -1473,6 +1482,169 @@
     return { point: null, chips: chips }
   }
 
+  // T-0381 (R20, H4): milestone-dedicated chips from the milestone's completion
+  // state. The fill mechanism concatenates 「里程碑 <code>：」, so bodies carry
+  // only the instruction.
+  function bossWriteFindMilestone(code) {
+    if (!code || !state.data) return null
+    var milestones = state.data.milestones || []
+    for (var i = 0; i < milestones.length; i += 1) if (milestones[i].code === code) return milestones[i]
+    return null
+  }
+
+  function milestoneChips(milestone) {
+    if (!milestone) return null
+    var progress = milestone.progress || {}
+    var done = Number(progress.done) || 0
+    var total = Number(progress.total) || 0
+    var complete = total > 0 && done >= total
+    return {
+      point: null,
+      chips: [
+        { label: t('验收里程碑'), body: '请汇报达成情况与剩余事项（已完成 ' + done + '/' + total + '）', recommended: complete },
+        { label: t('汇报剩余与风险'), body: '请列出剩余事项、风险与依赖' },
+        { label: t('暂缓'), body: '暂缓，等待我确认后续安排' },
+      ],
+    }
+  }
+
+  // T-0381 (R20, F): read-only parse preview — recognizes common instruction
+  // patterns after a task id and shows what the agent will do with it.
+  // PREVIEW ONLY: sending is unchanged (verbatim to BOSS-INBOX), nothing
+  // auto-executes and task creation is never implied (boss ruling R16).
+  function parseInstructionPreview(value) {
+    var text = String(value || '')
+    var ref = text.match(/T-\d{4,}/i)
+    if (!ref) return null
+    var tail = text.slice(ref.index + ref[0].length)
+    if (/(允许|同意|按推荐|通过|批准|照办|就按)/.test(tail)) return t('识别：同意该任务方案——发送后 agent 记录决策并执行')
+    if (/(挂起|暂缓|缓缓|放一放|先停|别动)/.test(tail)) return t('识别：挂起该任务——发送后 agent 释放并记录未决事项')
+    if (/(验收|签收)/.test(tail)) return t('识别：验收结论——发送后 agent 按你的结论处理（验收权在你）')
+    return t('识别：含任务编号的指令——原文下发，agent 在检查点解析处理')
+  }
+
+  function bossWriteSyncParse() {
+    if (!bossWrite) return
+    var preview = parseInstructionPreview(bossWrite.textarea.value)
+    bossWrite.parseRow.textContent = preview || ''
+    bossWrite.parseRow.hidden = !preview
+  }
+
+  // T-0381 (R20, H5): id/title completion for the textarea's trailing token.
+  function bossWriteTrailingToken(value) {
+    var match = /([^\s]*)$/.exec(String(value || ''))
+    return match ? match[1] : ''
+  }
+
+  function bossWriteSuggestions(value) {
+    var token = bossWriteTrailingToken(value)
+    if (token.length < 2) return []
+    var idLike = /^[TtMm]-?\d{0,4}$/.test(token)
+    var cjkLike = /^[一-鿿]{2,}$/.test(token)
+    if (!idLike && !cjkLike) return []
+    var data = state.data || {}
+    var upper = token.toUpperCase()
+    var out = []
+    ;(data.tasks || []).forEach(function (task) {
+      if (out.length >= 5) return
+      var hit = idLike ? String(task.id || '').toUpperCase().indexOf(upper) === 0 : (task.title || '').indexOf(token) === 0
+      if (hit) out.push({ id: task.id, title: task.title || '' })
+    })
+    ;(data.milestones || []).forEach(function (milestone) {
+      if (out.length >= 5) return
+      var hit = idLike ? String(milestone.code || '').toUpperCase().indexOf(upper) === 0 : (milestone.name || '').indexOf(token) === 0
+      if (hit) out.push({ id: milestone.code, title: milestone.name || '' })
+    })
+    return out
+  }
+
+  function bossWriteSyncSuggest() {
+    if (!bossWrite) return
+    var row = bossWrite.suggestRow
+    row.replaceChildren()
+    row.hidden = true
+    var suggestions = bossWriteSuggestions(bossWrite.textarea.value)
+    if (!suggestions.length) return
+    row.hidden = false
+    suggestions.forEach(function (item) {
+      var chip = make('button', 'boss-write-preset boss-write-suggest', item.id + (item.title ? ' ' + bossWriteClip(item.title, 12) : ''))
+      chip.type = 'button'
+      chip.addEventListener('click', function () {
+        var value = String(bossWrite.textarea.value || '')
+        var token = bossWriteTrailingToken(value)
+        bossWrite.textarea.value = token ? value.slice(0, value.length - token.length) + item.id : value + item.id
+        bossWrite.textarea.focus()
+        bossWriteSyncParse()
+        bossWriteSyncSuggest()
+      })
+      row.append(chip)
+    })
+  }
+
+  // T-0381 (R20, H6): the boss's pinned instructions from BOSS-TEMPLATES.md
+  // (read-only file channel — no browser storage). Filled verbatim: the boss's
+  // own complete wording, no type/id prefix.
+  function bossWriteRepopulateTemplates() {
+    if (!bossWrite) return
+    var row = bossWrite.templatesRow
+    row.replaceChildren()
+    var lines = ((state.data || {}).bossTemplates || {}).lines || []
+    row.hidden = !lines.length
+    if (!lines.length) return
+    row.append(make('span', 'boss-write-histlabel', t('我的常用')))
+    lines.forEach(function (line) {
+      var chip = make('button', 'boss-write-preset', bossWriteClip(line, 18))
+      chip.type = 'button'
+      chip.title = line
+      chip.addEventListener('click', function () {
+        bossWrite.textarea.value = line
+        bossWrite.textarea.focus()
+        bossWriteSyncParse()
+        bossWriteSyncSuggest()
+      })
+      row.append(chip)
+    })
+  }
+
+  // T-0381 (R20, C): history-reference group for blocked tasks — similar past
+  // replies (traceable citations) + frequent replies (used ≥2×). Purely
+  // additive reference; chips fill the editable textarea like every other
+  // option (never auto-submitted).
+  function bossWriteRepopulateHistory(type, selected) {
+    if (!bossWrite) return
+    var row = bossWrite.histRow
+    row.replaceChildren()
+    row.hidden = true
+    if (type !== 'blocked' || !selected) return
+    var data = state.data || {}
+    var cases = (selected.historySuggestions && selected.historySuggestions.cases) || []
+    var common = data.replyCommon || []
+    if (!cases.length && !common.length) return
+    row.hidden = false
+    row.append(make('span', 'boss-write-histlabel', t('历史参考')))
+    var fill = function (body) {
+      var currentId = bossWrite.objectSelect.value
+      if (!currentId) { bossWrite.status.textContent = t('请先选择对象'); return }
+      bossWrite.textarea.value = bossWriteTypeLabel(type) + ' ' + currentId + '：' + body
+      bossWrite.textarea.focus()
+      bossWriteSyncParse()
+    }
+    cases.forEach(function (item) {
+      var chip = make('button', 'boss-write-preset boss-write-hist', item.taskId + ' · ' + bossWriteClip(item.text, 14))
+      chip.type = 'button'
+      chip.title = t('你当时对该任务的回复：{text}（{task}）', { text: item.text, task: item.taskId })
+      chip.addEventListener('click', function () { fill(item.text) })
+      row.append(chip)
+    })
+    common.forEach(function (item) {
+      var chip = make('button', 'boss-write-preset boss-write-hist', bossWriteClip(item.text, 14))
+      chip.type = 'button'
+      chip.title = t('常用回复 · 出现 {count} 次', { count: item.count })
+      chip.addEventListener('click', function () { fill(item.text) })
+      row.append(chip)
+    })
+  }
+
   function bossWriteTypeLabel(key) {
     var hit = BOSS_WRITE_TYPES.filter(function (type) { return type.key === key })[0]
     return hit ? hit.label : key
@@ -1520,6 +1692,7 @@
     for (var i = 0; i < select.options.length; i += 1) if (select.options[i].value === previous) stillThere = true
     if (previous && stillThere) select.value = previous
     bossWriteRepopulatePresets()
+    bossWriteRepopulateTemplates()
     bossWriteSyncAuthorize()
   }
 
@@ -1536,6 +1709,7 @@
     var custom = null
     if (type === 'blocked' && selected) custom = blockedDecisionChips(selected)
     else if (type === 'task' && selected) custom = taskStatusChips(selected)
+    else if (type === 'milestone' && selectedId) custom = milestoneChips(bossWriteFindMilestone(selectedId))
     if (custom) {
       if (custom.point) row.append(make('div', 'boss-write-decision', t('决策点：{point}', { point: custom.point })))
       custom.chips.forEach(function (chip) {
@@ -1551,8 +1725,7 @@
         })
         row.append(chipEl)
       })
-      return
-    }
+    } else {
     ;(BOSS_WRITE_PRESETS[type] || []).forEach(function (body) {
       var chip = make('button', 'boss-write-preset', body)
       chip.type = 'button'
@@ -1565,6 +1738,9 @@
       })
       row.append(chip)
     })
+    }
+    // T-0381 (R20, C): history-reference group under the chips (blocked type).
+    bossWriteRepopulateHistory(type, selected)
   }
 
   function bossWriteSyncAuthorize() {
@@ -1602,7 +1778,17 @@
     var objectSelect = make('select', 'boss-write-select', '')
     objectRow.append(make('span', 'boss-write-rowlabel', t('对象')), objectSelect)
 
+    // T-0381 (R20): pinned templates (H6), history reference (C), parse
+    // preview (F) and id suggestions (H5) rows around the preset chips.
+    var templatesRow = make('div', 'boss-write-presets boss-write-templates')
+    templatesRow.hidden = true
     var presetRow = make('div', 'boss-write-presets')
+    var histRow = make('div', 'boss-write-presets boss-write-history')
+    histRow.hidden = true
+    var parseRow = make('div', 'boss-write-parse', '')
+    parseRow.hidden = true
+    var suggestRow = make('div', 'boss-write-presets boss-write-suggestrow')
+    suggestRow.hidden = true
     var textarea = make('textarea', 'boss-write-text', '')
     textarea.rows = 3
     textarea.placeholder = t('预设或自定义要求…（点击预设填入后可编辑）')
@@ -1616,7 +1802,7 @@
     var cancel = make('button', 'boss-write-cancel', t('取消'))
     cancel.type = 'button'
     actions.append(authorize, send, cancel)
-    panel.append(typeRow, objectRow, presetRow, textarea, status, actions)
+    panel.append(typeRow, objectRow, templatesRow, presetRow, histRow, parseRow, suggestRow, textarea, status, actions)
 
     var fab = make('button', 'boss-write-fab', '')
     fab.type = 'button'
@@ -1634,10 +1820,13 @@
       overlay: overlay, panel: panel, typeSelect: typeRow.lastChild, objectSelect: objectSelect,
       presetRow: presetRow, textarea: textarea, status: status, send: send, authorize: authorize,
       badge: badge,
+      templatesRow: templatesRow, histRow: histRow, parseRow: parseRow, suggestRow: suggestRow,
     }
 
     bossWrite.typeSelect.addEventListener('change', function () { bossWriteRepopulateObjects() })
     objectSelect.addEventListener('change', function () { bossWriteRepopulatePresets(); bossWriteSyncAuthorize() })
+    // T-0381 (R20): live parse preview (F) + id suggestions (H5) as the boss types.
+    textarea.addEventListener('input', function () { bossWriteSyncParse(); bossWriteSyncSuggest() })
     fab.addEventListener('click', function () {
       panel.hidden = !panel.hidden
       if (!panel.hidden) { bossWriteRepopulateObjects(); textarea.focus() }
@@ -1645,6 +1834,7 @@
     cancel.addEventListener('click', function () {
       panel.hidden = true
       status.textContent = ''
+      bossWriteSyncParse()
     })
     send.addEventListener('click', function () {
       var text = String(textarea.value || '').trim()
