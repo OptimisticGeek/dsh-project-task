@@ -386,3 +386,21 @@
 - **是否新建分支**：**否** —— 验证+文档轮，无代码改动。
 - **验证**：状态验证如上（干净/已提交/clear=True/294/294）。
 - **下一步**：**目标已显式阻塞**，等待用户就上述 5 项给出方向，或下发暂停指令（暂停时将停止迭代、保存进度、输出阶段总结）。用户解除阻塞后从最新分支 `20261226-R8-inbox-unread-priority` 继续。
+
+### R16 · 老板快捷写通道（route A）+ flaky 删除 · 2026-12-26
+
+- **本轮要改进的问题**：老板反馈三件事——①不想手动编辑 BOSS-INBOX.md，希望「从进度页任意选项快捷下发建议/要求 + 自定义下发，自动拼接关键变量（里程碑/任务/卡点编号）写入文件，阻塞项给合理选项快捷授权」；②flaky 测试若仅测试代码就删除，「测试用例不得影响体验」；③问 git-sync 是否影响体验、怎么优化。
+- **老板拍板**：route A（本地服务加受限写接口）；flaky 仅测试则删除；SuperAgent 条件化暂缓（待 DSH 核心）；指令→任务＝老板给的是方向/建议、不是创建任务，怎么做由 agent 决定（**不做自动建单**）。
+- **改动内容**：
+  - **flaky 删除**（a48f9d1）：删 git-monitor.test.mjs（其唯一用例即 flaky 的 git-sync 分类）+ daemon「simultaneous cold starts」用例。覆盖说明：git 分类仍由 git-branch-graph / git-workspace-branch-graph 覆盖，daemon 启停/复用/并发队列仍由其余 6 个 daemon 用例覆盖；牺牲的是 grace 告警/复活/fetch 失败韧性/8 路冷启动选举几条额外断言。
+  - **route A 后端**（252873b）：`POST /api/boss-instruction`（向 BOSS-INBOX.md 追加单条指令，不碰台账）+ `POST /api/task-action`（仅 `unblock`，走与 CLI 相同的 `service.act()` 守卫路径，actor 记 `boss-progress-page`）；仅本机、同源、拒跨站、写路径非 POST→405；`/api/health` 与 SPEC §18 记录新写边界；DSH 任务视图（§12）保持纯只读。
+  - **route A 前端**（53bcc24）：浮动 ⚡ composer（持久 overlay 挂 documentElement 以躲过 render 的 body 重建；上下文下拉＝卡点/任务/里程碑，自动拼接编号＋自定义文字→写 BOSS-INBOX.md）+ 卡点行「授权解除」按钮（guarded unblock，成功后 re-poll）；zh/en 文案；浏览器端到端验证。
+  - progress-view 只读资源测试更新为新边界：恰两个受限 POST 端点、浏览器 storage 仍禁。
+- **改动前后对比**：
+  - 老板通道：手动编辑文件 → 页面点击下发（自动拼接变量）+ 阻塞项一键授权。
+  - 写面：纯只读 → 两个受限本机写端点（带守卫/审计/原子性）。
+  - flaky：2 个误报用例 → 删除（测试信号干净；核心逻辑覆盖保留）。
+  - 测试：292 → **294**。
+- **是否新建分支**：**否** —— 延续 `20261226-R8-inbox-unread-priority`。
+- **验证**：`node --test` **294/294** exit 0；浏览器端到端（composer 写入上下文前缀指令 + 授权解除解除阻塞）；详情服务重启后 health `readOnly=False` + 两写端点；git-sync 功能经后台 worker+缓存快照，对页面无感（flaky 仅测试层）。
+- **下一步**：收尾三项（T-0374 归档 / T-0375 合并 / T-0376 发布）涉及不可逆操作，**等老板明确一句**（全批准/只合并/再缓缓）才执行，不在模糊指令下动手；SuperAgent/指令解析维持暂缓/已澄清。
