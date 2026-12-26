@@ -202,7 +202,7 @@
     '催办写回进度': 'Nudge write-back', '确认进度并汇报': 'Confirm progress & report', '继续推进': 'Keep advancing',
     // T-0380 (R19): decision card + "awaiting your decision" aggregation.
     '待你拍板 ({n})': 'Awaiting your decision ({n})', '待拍板': 'Decision needed',
-    '按理由收口': 'Accept per reason', '再议': 'Revisit', '暂缓': 'Hold', '推荐': 'Recommended',
+    '按理由收口': 'Accept per reason', '再议': 'Revisit', '暂缓': 'Hold', '推荐': 'Recommended', '选项 ({n})': 'Options ({n})',
     '理由中已含处置结论时一键确认；composer 预填可编辑后再发送': 'One-click confirm when the reason already states the conclusion; the composer pre-fills editable text',
     '暂缓拍板，任务保持阻塞状态': 'Hold the decision; the task stays blocked',
     '不关闭不推进，保留现状': 'Keep everything as it is for now',
@@ -279,7 +279,7 @@
 
   var state = {
     data: null, selected: projectId, blockersOpen: false,
-    recentOpen: false, moreOpen: new Set(), mOpen: new Map(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
+    recentOpen: false, moreOpen: new Set(), mOpen: new Map(), adecOpen: new Set(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
     view: VIEWS.some(function (item) { return item.key === (params.get('view') || 'overview') }) ? (params.get('view') || 'overview') : 'overview',
     sessionId: String(params.get('session') || params.get('sessionId') || '').trim(),
     currentUser: null,
@@ -1288,7 +1288,21 @@
           ? item.derivedOptions
           : genericAwaitingChips()
       if (chips.length) {
+        // T-0394: options collapsed by default (boss); per-row open state,
+        // re-rendered on toggle like the milestone/task lists.
+        var adegOpen = state.adecOpen.has(item.id)
+        var toggle = make('button', 'adec-toggle')
+        toggle.type = 'button'
+        toggle.setAttribute('aria-expanded', String(adegOpen))
+        toggle.textContent = (adegOpen ? '▾ ' : '▸ ') + t('选项 ({n})', { n: chips.length })
+        toggle.addEventListener('click', function () {
+          if (state.adecOpen.has(item.id)) state.adecOpen.delete(item.id)
+          else state.adecOpen.add(item.id)
+          render()
+        })
+        row.append(toggle)
         var opts = make('div', 'adec-opts')
+        if (!adegOpen) opts.hidden = true
         chips.forEach(function (option, index) {
           var body = String(option.sendText || '').replace(/^T-\d+[：:]\s*/, '')
           if (!body) return

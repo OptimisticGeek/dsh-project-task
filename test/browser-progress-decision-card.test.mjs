@@ -64,6 +64,9 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
 
     // The 待你拍板 section aggregates both boss-waiting items.
     await page.waitFor("document.querySelector('.sec-awaiting')", { label: 'awaiting-decision section' })
+    const collapsedByDefault = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-opts')).length > 0 && Array.from(document.querySelectorAll('.sec-awaiting .adec-opts')).every((el) => el.hidden)`)
+    assert.equal(collapsedByDefault, true, 'options collapsed by default (T-0394)')
+    await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-toggle')).forEach((el) => el.click())`)
     const title = await page.evaluate(`document.querySelector('.sec-awaiting .sec-title').textContent`)
     assert.match(title, /待你拍板 \(2\)/, 'section title counts both items')
     const sectionRows = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).map((row) => row.textContent)`)
@@ -233,6 +236,10 @@ test('real browser: card-less blocked tasks render derived or generic action chi
     assert.deepEqual(plainRow.chips, ['按理由收口', '再议', '暂缓'], 'unparseable reason falls back to generic options')
 
     // A derived option row opens the composer pre-filled (editable, never auto-sent).
+    await page.evaluate(`(() => {
+      const target = Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).find((row) => row.textContent.includes(${JSON.stringify(lettered)}));
+      target.querySelector('.adec-toggle').click();
+    })()`)
     await page.evaluate(`(() => {
       const target = Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).find((row) => row.textContent.includes(${JSON.stringify(lettered)}));
       target.querySelector('.adec-opt').click();
