@@ -626,3 +626,74 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .boss-write-suggest { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
 .boss-write-authorize { border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent); padding: 6px 12px; cursor: pointer; font: inherit; }
 .boss-write-authorize[hidden] { display: none; }
+
+/* ===== T-0409: 最新进展 cross-task timeline (style B pulse, adopted 2026-12-26)
+   + milestone 最新动线 line. Tokens reuse the page palette; the module is
+   read-only: whole card links to the task detail, expand stays in place. */
+.pf-sec { margin-bottom: var(--space-6); }
+.pf-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.pf-title { margin: 0; font-size: var(--type-md); font-weight: 700; letter-spacing: .01em; }
+.pf-count { color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+.pf-list { position: relative; margin: 0; padding: 0; list-style: none; }
+/* 中轴线：垂直时间基准，上端＝最新（风格 B：accent 渐变） */
+.pf-list::before { content: ""; position: absolute; left: 50%; top: 8px; bottom: 8px; width: 2px; transform: translateX(-50%); background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 12%, transparent)); border-radius: 1px; }
+.pf-item { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr); align-items: start; margin-bottom: var(--space-4); }
+.pf-item:last-child { margin-bottom: 0; }
+/* 时间节点：轴上圆点＝一次进展写回；最新一枚加大光晕（形状差异，不单靠颜色） */
+.pf-node { grid-column: 2; grid-row: 1; justify-self: center; margin-top: 15px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); z-index: 1; }
+.pf-item--latest .pf-node { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+.pf-item--left .pf-card { grid-column: 1; grid-row: 1; }
+.pf-item--right .pf-card { grid-column: 3; grid-row: 1; }
+/* 连接线：节点→卡片近侧边缘，与节点中心同高 */
+.pf-item--left .pf-card::after { content: ""; position: absolute; top: 19px; left: 100%; width: 18px; height: 2px; background: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.pf-item--right .pf-card::after { content: ""; position: absolute; top: 19px; right: 100%; width: 18px; height: 2px; background: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.pf-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px 11px; transition: border-color .15s ease, background .15s ease; }
+.pf-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 32%, var(--surface)); }
+/* 最新卡强调：accent 左边线＋浅色底（风格 B 拍板特征） */
+.pf-item--latest .pf-card { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent-soft) 42%, var(--surface)); }
+/* 整卡热区：卡片即任务详情链接（与「正在做」整行链接同一约定） */
+.pf-hit { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.pf-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.pf-card-head { position: relative; z-index: 2; display: flex; align-items: baseline; gap: 8px; min-width: 0; pointer-events: none; }
+.pf-task-link { pointer-events: auto; position: relative; display: flex; gap: 6px; min-width: 0; flex: 1; color: var(--text); text-decoration: none; border-radius: 4px; }
+.pf-task-link:hover { color: var(--accent); }
+.pf-task-link:hover .pf-ttitle { text-decoration: underline; text-underline-offset: 3px; }
+.pf-task-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pf-tid { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pf-ttitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.pf-head-side { flex: none; display: inline-flex; gap: 6px; align-items: baseline; pointer-events: auto; }
+.pf-when { color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-author { color: var(--muted); font-size: var(--type-xs); white-space: nowrap; }
+/* 进展正文：默认 2 行截断；展开态原地放开（读屏始终读全文） */
+.pf-text { margin: 6px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pf-card.is-expanded .pf-text { display: block; overflow: visible; }
+.pf-moretext { margin: 6px 0 0; font-size: var(--type-xs); color: var(--muted); }
+.pf-expand { pointer-events: auto; position: relative; z-index: 2; appearance: none; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: var(--type-xs); font-weight: 650; padding: 4px 6px; margin: 4px 0 0 -6px; border-radius: 5px; cursor: pointer; }
+.pf-expand:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pf-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 日期分隔芯片：跨日历日时压在中轴线上 */
+.pf-day { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr); align-items: center; margin: var(--space-2) 0 var(--space-3); }
+.pf-day-chip { grid-column: 2; grid-row: 1; justify-self: center; position: relative; z-index: 1; background: var(--bg); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); color: var(--accent); font-size: var(--type-xs); font-weight: 650; font-variant-numeric: tabular-nums; padding: 1px 9px; border-radius: var(--radius-pill); white-space: nowrap; }
+.pf-end { margin-top: var(--space-4); text-align: center; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+/* 里程碑卡「最新动线」行（§14，进行中里程碑才显示） */
+.mmove { margin-top: 6px; border-top: 1px dashed var(--line); padding-top: 6px; }
+.mmove-head { display: flex; gap: 8px; align-items: baseline; font-size: var(--type-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.mmove-label { font-weight: 650; }
+.mmove-task { color: var(--accent); text-decoration: none; font-weight: 650; }
+.mmove-task:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mmove-task:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mmove-text { margin: 4px 0 0; }
+/* 窄屏降级：单列左轴（≤620px，与页面既有断点体系一致） */
+@media (max-width: 620px) {
+  .pf-list::before { left: 9px; transform: none; }
+  .pf-item { grid-template-columns: 26px minmax(0, 1fr); }
+  .pf-node { grid-column: 1; margin-top: 16px; width: 8px; height: 8px; }
+  .pf-item--latest .pf-node { width: 9px; height: 9px; margin-top: 15px; }
+  .pf-item--left .pf-card, .pf-item--right .pf-card { grid-column: 2; grid-row: 1; }
+  .pf-item--left .pf-card::after, .pf-item--right .pf-card::after { left: auto; right: 100%; width: 10px; }
+  .pf-day { grid-template-columns: 26px minmax(0, 1fr); }
+  .pf-day-chip { grid-column: 1; justify-self: start; margin-left: -4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-card { transition: none; }
+}

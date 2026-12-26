@@ -131,6 +131,8 @@ test('real browser: live progress shows current write-back and recently complete
         hint: document.querySelector('.sec-recent .sec-hint')?.textContent || '',
         nextSection: !!document.querySelector('.view-panel .sec-next'),
         nextIds: [...document.querySelectorAll('.view-panel .sec-next a.next-row .t-id')].map((node) => node.textContent),
+        feedSection: !!document.querySelector('.sec-progress-feed'),
+        feedItems: document.querySelectorAll('.sec-progress-feed .pf-item').length,
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     })()`)
@@ -150,9 +152,10 @@ test('real browser: live progress shows current write-back and recently complete
     assert.equal(view.now.length, 1)
     assert.match(view.now[0], new RegExp(ids.active))
     assert.ok(view.now[0].includes(progress), 'the active card shows the latest deliberate progress text')
-    assert.match(view.now[0], /最新进展/)
+    assert.match(view.now[0], /最新写回/, 'per-task label renamed so 最新进展 names only the timeline module (T-0409)')
     assert.match(view.now[0], /负责人 tester/)
     assert.match(view.now[0], /更新|刚刚|分钟前|小时前|天前|\d{2}:\d{2}/, 'the active card shows freshness for its latest write-back')
+    assert.ok(view.feedSection && view.feedItems >= 1, 'the 最新进展 timeline renders writebacks newest-first (T-0409)')
 
     await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
     await page.waitFor("document.querySelector('.sec-recent .done-list')", { label: 'recent completions on 进度' })

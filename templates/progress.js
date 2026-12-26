@@ -145,6 +145,13 @@
     '分支': 'Branches',
     '独立分支': 'Independent branch',
     '展开查看全部（余 {n} 条）': 'Expand to view all ({n} more)', '收起分支列表': 'Collapse branch list',
+    // T-0409: 「最新进展」 cross-task module + milestone 最新动线 line.
+    '最新进展': 'Latest progress', '共 {n} 条': '{n} entries', '仅显示最近 {n} 条': 'Showing only the latest {n}',
+    '更多进展（余 {n} 条）': 'More progress ({n} more)', '收起进展': 'Collapse progress', '展开': 'Expand',
+    '已显示全部 {n} 条进展': 'All {n} progress entries shown',
+    '暂无进展写回——任务开工或写回进度（ptask note progress）后，将按时间倒序出现在这里。': 'No progress writebacks yet — once tasks start or write progress (ptask note progress), entries appear here newest first.',
+    '完整进度见任务详情。': 'See the task details for the full progress.',
+    '最新动线': 'Latest movement', '今天 · {d}': 'Today · {d}', '昨天 · {d}': 'Yesterday · {d}',
     '仅默认分支，无其他分支': 'Default branch only; no other branches',
     '当前只有默认分支 {branch}，暂无其他分支。': 'Only the default branch {branch} exists; there are no other branches yet.',
     '推送状态': 'Push status',
@@ -286,7 +293,7 @@
 
   var state = {
     data: null, selected: projectId, blockersOpen: false,
-    recentOpen: false, moreOpen: new Set(), mOpen: new Map(), adecOpen: new Set(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
+    recentOpen: false, moreOpen: new Set(), mOpen: new Map(), feedExpanded: new Set(), adecOpen: new Set(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
     view: VIEWS.some(function (item) { return item.key === (params.get('view') || 'overview') }) ? (params.get('view') || 'overview') : 'overview',
     sessionId: String(params.get('session') || params.get('sessionId') || '').trim(),
     currentUser: null,
@@ -419,6 +426,22 @@
   function compute(d) {
     var leaves = leafTasks(d)
     var user = state.currentUser
+    // T-0409: the feed follows the page's scope filters (only current session /
+    // only my work) like the milestone lists — a narrowed view must not leak
+    // other people's writebacks; the unfiltered view shows everything.
+    var feedRaw = d.progressFeed
+    var progressFeed = feedRaw
+    if (feedRaw && ((state.onlySession && !!state.sessionId) || (state.executorOnly && !!state.currentUser))) {
+      var scopeIds = {}
+      ;(d.tasks || []).forEach(function (task) { scopeIds[task.id] = true })
+      var scopedItems = feedRaw.items.filter(function (item) { return !!scopeIds[item.taskId] })
+      var scopedMilestones = {}
+      Object.keys(feedRaw.byMilestone || {}).forEach(function (code) {
+        var move = feedRaw.byMilestone[code]
+        if (move && scopeIds[move.taskId]) scopedMilestones[code] = move
+      })
+      progressFeed = { total: scopedItems.length, capped: feedRaw.capped, items: scopedItems, byMilestone: scopedMilestones }
+    }
     // Branches are repository subjects, independent of task lists and of the
     // "only my work / only this session" task filters (visibleData removes
     // tasks, never branch facts).
@@ -478,7 +501,7 @@
       if (byTime !== 0) return byTime
       return String(a.id).localeCompare(String(b.id))
     })
-    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph, bossInbox: d.bossInbox || null, awaitingDecision: d.awaitingDecision || [] }
+    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph, bossInbox: d.bossInbox || null, awaitingDecision: d.awaitingDecision || [], progressFeed: progressFeed }
   }
   function msState(m) {
     var s = m.effectiveStatus || m.status
@@ -779,7 +802,9 @@
       var latest = task.latestUpdate
       var progText = task.progressText || (latest && latest.text) || t('尚无进展写回')
       var meta = make('div', 'now-progress')
-      var progressKind = hasProgress ? t('最新进展') : (latest ? t('最新写回') : t('最新进展'))
+      // T-0409: per-task label renamed to 最新写回 so 「最新进展」 names only
+      // the new cross-task timeline module on this page.
+      var progressKind = t('最新写回')
       var progressLabel = make('span', 'now-progress-label')
       progressLabel.append(make('span', 'now-k', progressKind))
       if (!hasProgress && latest && latest.label) progressLabel.append(make('span', 'now-kind', latest.label))
@@ -829,6 +854,130 @@
     return secNext
   }
   function emptyNote(text) { return make('div', 'recent-empty', text) }
+  // ===== T-0409: 最新进展 cross-task progress timeline (style B, adopted) =====
+  var PROGRESS_FEED_PAGE_SIZE = 8
+  function progressFeedDayLabel(iso) {
+    var key = String(iso || '').slice(0, 10)
+    var now = new Date()
+    var pad2 = function (n) { return String(n).padStart(2, '0') }
+    var today = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate())
+    var yesterday = new Date(now.getTime() - 86400000)
+    var yKey = yesterday.getFullYear() + '-' + pad2(yesterday.getMonth() + 1) + '-' + pad2(yesterday.getDate())
+    if (key === today) return t('今天 · {d}', { d: key.slice(5) })
+    if (key === yKey) return t('昨天 · {d}', { d: key.slice(5) })
+    return key
+  }
+  function renderProgressFeed(c) {
+    var feed = c.progressFeed
+    if (!feed) return null // old service without the field: skip silently
+    var sec = make('section', 'sec sec-progress-feed pf-sec pf-style-b')
+    var head = make('div', 'pf-head')
+    var title = make('h2', 'pf-title', t('最新进展'))
+    title.id = 'pfTitle'
+    sec.setAttribute('aria-labelledby', 'pfTitle')
+    head.append(title)
+    var countBits = [t('共 {n} 条', { n: feed.total })]
+    if (feed.total > feed.capped) countBits.push(t('仅显示最近 {n} 条', { n: feed.capped }))
+    head.append(make('span', 'pf-count', countBits.join(' · ')))
+    sec.append(head)
+    if (!feed.items.length) {
+      sec.append(emptyNote(t('暂无进展写回——任务开工或写回进度（ptask note progress）后，将按时间倒序出现在这里。')))
+      return sec
+    }
+    var open = state.moreOpen.has(state.view + ':progressFeed')
+    var items = open ? feed.items : feed.items.slice(0, PROGRESS_FEED_PAGE_SIZE)
+    var ol = make('ol', 'pf-list')
+    ol.id = 'pfList'
+    var lastDay = null
+    items.forEach(function (item, index) {
+      var dayKey = String(item.at || '').slice(0, 10)
+      if (dayKey !== lastDay) {
+        var day = make('li', 'pf-day')
+        day.append(make('span', 'pf-day-chip', progressFeedDayLabel(item.at)))
+        ol.append(day)
+        lastDay = dayKey
+      }
+      ol.append(progressFeedCard(item, index % 2 === 0 ? 'left' : 'right', index === 0))
+    })
+    sec.append(ol)
+    if (open || feed.items.length <= PROGRESS_FEED_PAGE_SIZE) {
+      if (open || feed.total > feed.capped) {
+        sec.append(make('div', 'pf-end', t('已显示全部 {n} 条进展', { n: feed.items.length })))
+      }
+    } else {
+      sec.append(moreButton(state.view + ':progressFeed', 'pfList', t('更多进展（余 {n} 条）', { n: feed.items.length - PROGRESS_FEED_PAGE_SIZE }), t('收起进展')))
+    }
+    return sec
+  }
+  function progressFeedCard(item, side, latest) {
+    var li = make('li', 'pf-item pf-item--' + side + (latest ? ' pf-item--latest' : ''))
+    li.append(make('span', 'pf-node'))
+    var card = make('div', 'pf-card')
+    // Whole card is the task link (stretched hit area), same convention as the
+    // 正在做 rows; the expand button sits above the hit area and stops clicks.
+    var hit = make('a', 'pf-hit')
+    hit.href = detailUrl(item.taskId)
+    hit.target = '_blank'
+    hit.rel = 'noopener'
+    hit.setAttribute('aria-label', t('打开任务 {id} 详情', { id: item.taskId }))
+    card.append(hit)
+    var headRow = make('div', 'pf-card-head')
+    var taskLink = make('a', 'pf-task-link')
+    taskLink.href = detailUrl(item.taskId)
+    taskLink.target = '_blank'
+    taskLink.rel = 'noopener'
+    taskLink.title = item.taskId + ' ' + item.taskTitle
+    taskLink.append(make('span', 'pf-tid', item.taskId))
+    taskLink.append(make('span', 'pf-ttitle', item.taskTitle))
+    headRow.append(taskLink)
+    var sideBox = make('span', 'pf-head-side')
+    var when = make('time', 'pf-when', formatWhen(item.at))
+    when.dateTime = item.at
+    when.title = dayTime(item.at)
+    sideBox.append(when)
+    if (item.by) {
+      sideBox.append(make('span', 'pf-author', '· ' + (sameActor(item.by, state.currentUser) ? t('我') : item.by)))
+    }
+    headRow.append(sideBox)
+    card.append(headRow)
+    var body = make('p', 'pf-text', item.text)
+    card.append(body)
+    var key = item.taskId + '@' + String(item.at)
+    var expanded = state.feedExpanded.has(key)
+    if (expanded) card.classList.add('is-expanded')
+    var expand = make('button', 'pf-expand', expanded ? t('收起') : t('展开'))
+    expand.type = 'button'
+    expand.hidden = true // revealed only once clamp measurement proves overflow
+    expand.setAttribute('aria-expanded', String(expanded))
+    expand.addEventListener('click', function (ev) {
+      ev.stopPropagation()
+      var nowOpen = card.classList.toggle('is-expanded')
+      if (nowOpen) state.feedExpanded.add(key)
+      else state.feedExpanded.delete(key)
+      expand.textContent = nowOpen ? t('收起') : t('展开')
+      expand.setAttribute('aria-expanded', String(nowOpen))
+      if (nowOpen && !card.querySelector('.pf-moretext') && String(item.text).endsWith('…')) {
+        card.append(make('p', 'pf-moretext', t('完整进度见任务详情。')))
+      }
+    })
+    card.append(expand)
+    li.append(card)
+    return li
+  }
+  // line-clamp hides overflow, so scrollHeight > clientHeight only reads true
+  // once the card is attached; re-check after every render (cheap, rAF-batched).
+  function queuePfClampCheck() {
+    if (typeof requestAnimationFrame !== 'function') return
+    requestAnimationFrame(function () {
+      document.querySelectorAll('.pf-card .pf-text').forEach(function (body) {
+        var card = body.parentNode
+        var expand = card.querySelector('.pf-expand')
+        if (!expand) return
+        var clamped = body.scrollHeight > body.clientHeight + 2
+        expand.hidden = !clamped && !card.classList.contains('is-expanded')
+      })
+    })
+  }
   function moreButton(key, controls, closedLabel, openLabel, extraClass) {
     var open = state.moreOpen.has(key)
     var btn = make('button', 'done-more list-more' + (extraClass ? ' ' + extraClass : ''), open ? openLabel : closedLabel)
@@ -1027,6 +1176,23 @@
       var figBits = [t('{done}/{total} 完成', { done: doneCount, total: tasks.length })]
       if (m.updatedAt) figBits.push(formatWhen(m.updatedAt))
       card.append(make('div', 'mfig', figBits.join(' · ')))
+      // T-0409 (§14, boss-approved): in-progress milestone cards carry a
+      // 「最新动线」 line — the milestone's newest progress writeback with its
+      // source task, so "is this milestone still alive" reads without drilling.
+      var move = st === 'doing' && c.progressFeed && c.progressFeed.byMilestone ? c.progressFeed.byMilestone[m.code] : null
+      if (move) {
+        var moveRow = make('div', 'mmove')
+        var moveHead = make('div', 'mmove-head')
+        moveHead.append(make('span', 'mmove-label', t('最新动线')))
+        var moveWhen = make('time', 'mmove-when', formatWhen(move.at))
+        moveWhen.dateTime = move.at
+        moveWhen.title = dayTime(move.at)
+        moveHead.append(moveWhen)
+        moveHead.append(detailLink(move.taskId, move.taskId, t('打开任务 {id} 详情', { id: move.taskId }), 'mmove-task'))
+        moveRow.append(moveHead)
+        moveRow.append(make('p', 'pf-text mmove-text', move.text))
+        card.append(moveRow)
+      }
       row.append(card)
       list.append(row)
       if (open) {
@@ -1192,6 +1358,7 @@
     box.append(renderHero(c))
     box.append(renderViewBar())
     box.append(renderActiveView(c))
+    queuePfClampCheck()
   }
 
   // T-0380 (R19): "待你拍板" — blocked tasks waiting on the boss, aggregated
@@ -2316,6 +2483,10 @@
     if (inbox) frag.append(inbox)
     var doing = renderDoing(c)
     if (doing) frag.append(doing)
+    // T-0409: 最新进展 cross-task timeline sits between 正在做 and 接下来
+    // (boss decision 2026-12-26): per-task "point" view then cross-task "line".
+    var feedSec = renderProgressFeed(c)
+    if (feedSec) frag.append(feedSec)
     // T-0398: awaiting-decision moved to its own 拍板 tab; T-0406: the 卡点
     // list left the overview too — the 拍板 tab is the single stuck-item board.
     var next = renderNext(c)
