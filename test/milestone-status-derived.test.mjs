@@ -19,7 +19,9 @@ test('real browser: milestone status is derived from its tasks (partial without 
       assert.equal(result.status, 0, `${label || args.join(' ')}: ${result.stderr || result.stdout}`)
       return JSON.parse(result.stdout)
     }
-    const ms = run(['milestone', 'create', '--name', '推导验收'], 'milestone').milestone
+    // T-0386: stages are explicit now — the fixture creates one instead of
+    // relying on the removed implicit「未分类」placeholder.
+    const ms = run(['milestone', 'create', '--name', '推导验收', '--stages', '实现'], 'milestone').milestone
     const listed = run(['milestone', 'list'], 'list')
     const stage = listed.stages.find((item) => item.milestoneCode === ms.code)
     const t1 = run(['create', '--title', '任务一', '--stage', stage.code], 't1').task.id

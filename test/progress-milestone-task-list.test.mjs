@@ -44,7 +44,7 @@ test('real browser: milestone bodies list tasks by status then last-update desc 
       ids[key] = run(['create', '--title', title, '--stage', stage], `create ${key}`).task.id
     }
     // 第二个里程碑全完成：排序垫底且默认收起，用来验证“非前沿非活跃不展开”。
-    const second = run(['milestone', 'create', '--name', '收起里程碑'], 'milestone 2').milestone
+    const second = run(['milestone', 'create', '--name', '收起里程碑', '--stages', '收起阶段'], 'milestone 2').milestone
     const listed2 = run(['milestone', 'list'], 'milestone list 2')
     const stage2 = listed2.stages.find((item) => item.milestoneCode === second.code).code
     const collapseTask = run(['create', '--title', '收起里程碑里的任务', '--stage', stage2], 'create collapseOnly').task.id

@@ -59,3 +59,25 @@
 - **是否新建分支**：**是** —— `ptask/t-0381-quick-reply-p3`（专用任务分支；完成后合入 main）。
 - **验证**：`node --test` **304/304** exit 0（零回归）；浏览器端到端全过；合并后 main 树与已验证分支一致；daemon 与 detail 服务以新代码重启。
 - **下一步**：第三期（非端点范围）完成。H2 页面验收卡（需新写端点 + 老板批准）与 B agent 现生成档维持暂缓；C 语料随真实使用更准（试用反馈驱动调优）。
+
+### R21 · 里程碑机制调整：从「工作批次容器」回到「对外可验收的交付检查点」（T-0383~T-0389） · 2026-12-26
+
+- **本轮要改进的问题**：老板反馈「里程碑创建逻辑完全成了『为了创建里程碑而创建』，不符合正常项目开发中里程碑的实际应用方式」。基于本仓库真实台账与机制代码分析：12-25 一天创建 19 个里程碑（M-0014~0017 三秒连建 4 个）、5 个单任务里程碑、17 个在 18 秒内被批量标 done、65% 任务仍在 default 收件箱、ITERATIONS 与版本 1:1 且事后补建——里程碑退化为按反馈轮建、用完即弃的工作批次容器。根因是四层激励叠加：提示词强制「先有里程碑再开工」且无「何时不建」；档位允许自由创建（milestones.structure=self）；数据模型零门槛（只要求名字、无验收标准字段、依赖不约束任务、自动造「未分类」阶段）；验收被计数偷换（complete=done===total、closeout 不查里程碑）；进度页给多建里程碑正反馈。
+- **老板拍板**（2026-12-26 18:23，提问工具答复）：「按方案启动」——P0 指令层→对账层→数据模型→生命周期→UI→收尾；档位权限调整（milestones.structure 降档）与存量数据治理保留给老板单独拍板，负责人不自行处理；不推送远端、不部署。
+- **改动内容**：
+  - **指令层（T-0383/T-0384）**：persona 提示词里程碑段重写——里程碑是对外可验收的交付检查点，来自项目计划/合同阶段/发布节点，少而稳定、跨任务长期存在；新工作默认映射既有里程碑（或建阶段/任务），不强制建组织（新任务直接进 default 收件箱完全可以）；新建前必须回答三问（对外可验收的交付物是什么/为何既有里程碑与阶段覆盖不了/达成如何判定）；负面清单（不为单个任务/单条反馈/单个会话/版本号新建；不以「任务全部完成」替代里程碑验收；不批量标记完成）。skill project-task-board §2 同步升 4.3.0（三问+负面清单+验收事件协议+生命周期+里程碑交付文档范式），测试钉扎同步（10 短语 + 版本断言）。
+  - **对账层（T-0385）**：新增 lib/milestone-health.js——closeout/status 附三类只读健康警告：single-task（单任务里程碑）/ awaiting-acceptance（任务全 done 仍 active）/ stale（≥14 天无任务或组织更新），advisory 不门禁（仿 branchWarnings 模式）。
+  - **数据模型（T-0386）**：milestone 新增 acceptanceCriteria/deliverable/acceptMode(self|user|customer)/reason/doneEvidence/signOff/acceptedAt/acceptedBy；createMilestone 不再自动创建「未分类」阶段（空里程碑是合法的计划检查点），缺验收标准时软警告不阻塞；`milestone update --status done` 必须附 --evidence（缺则 INVALID「任务全部完成不等于验收」），acceptMode≠self 另须 --sign-off 签收凭证，关闭记录 doneEvidence/acceptedAt/acceptedBy；CLI 新增 --criteria/--deliverable/--accept-mode/--reason/--evidence/--sign-off，get 展示新字段、list 显示标准数，schema 同步；normalizeMilestone 向后兼容旧数据。
+  - **生命周期（T-0387）**：derive 派生 awaitingAcceptance（active 且叶子任务全 done 且 total>0，只派生不存储——关闭仍是带证据的真实动作）；progress-data/detail-structure 透传；task done 提示重写——从「已全部完成＋归档命令」改为「进入待验收：任务完成不等于验收——对照验收标准逐项核验（未填标准先提示补填）→ milestone update --status done --evidence 关闭（≠self 另需 --sign-off）→ 需用户签收时保持未结束并明确请求确认」，保留归档前询问用户提醒。
+  - **UI（T-0388）**：进度页时间轴保守区分（不重构 DOM，既有浏览器断言零破坏）——计划里程碑（有验收标准/交付物/依赖）保持正常权重；其余 mrow--group 视觉弱化（hover 恢复）＋「工作分组」徽标；待验收行加琥珀色「待验收」徽标；i18n 中英＋CSS（沿用 .mnow 徽标模式、color-mix 主题安全）。
+  - **fixture 修正**：milestone-status-derived / progress-goal-steps / progress-milestone-task-list 三个浏览器测试 fixture 原依赖已移除的自动「未分类」阶段，改为显式 --stages（测试意图与自动阶段无关）。
+  - **测试**：新增 test/milestone-health.test.mjs（9 例）、test/milestone-cli.test.mjs（4 例：创建警告+字段落库 / done 证据门禁 / 签收门禁 / task done 待验收提示）；org.test.mjs +4 例（字段往返与验收方式校验 / done 证据+签收门禁 / legacy 归一化缺省 / awaitingAcceptance 派生；首用例改钉显式阶段+无自动阶段+软警告）；progress-view.test.mjs +1 例（planned/acceptanceCount/awaiting 投影）；project-leader-mode.test.mjs 新增里程碑规则钉扎测试。
+- **改动前后对比**：
+  - 里程碑定位：工作批次容器（按反馈轮建、用完即弃、版本号容器）→ 对外可验收的交付检查点（少而稳定、源于计划、长期存在）。
+  - 创建：只要求名字＋自动阶段＋自由创建 → 三问门槛＋软警告＋不强制建组织＋默认映射既有。
+  - 关闭：任务计数 done===total、批量标记、无证据 → 证据门禁＋签收凭证＋待验收派生＋健康警告＋closeout/status 可见。
+  - 进度页：所有里程碑都是整体目标「步骤」→ 计划里程碑是项目叙事，工作分组弱化，验收缺口一眼可见。
+  - 测试：全量回归 **326/326** exit 0（零回归）。
+- **是否新建分支**：**是** —— `feat/milestone-rework`（T-0383~T-0388 各一提交：564f2e1 / 72d0445 / da1f28c / ed97934 / cbb63a7 / a0a7c86，另加本轮收尾提交；完成后合入 main；不推送远端，推送留老板）。
+- **验证**：`node --test` **326/326** exit 0（零回归，含浏览器端到端全过）；活体核验：本仓库 closeout milestoneWarnings=0（20 个历史里程碑均已关闭，符合预期）、buildProgressView 计划/待验收标志透传正确（20 个历史里程碑 planned=false 如实反映未填标准）；lib 变更后 ptask daemon restart 同步新代码。
+- **下一步**：存量治理与档位决策老板已拍板（2026-12-26）：关联项目台账不处理；本仓库 20 个单日历史里程碑保留现状（ITERATIONS 文档按编号引用、均已 done、新机制治理未来增量）；档位降档未执行（未明示授权，按不明确时更低权限处理——提示词三问门槛＋创建软警告已约束行为）。详情页里程碑视图的新字段展示为可选后续项；提示词/skill 改动需插件重载后对新会话生效（DSH 重启留老板）。

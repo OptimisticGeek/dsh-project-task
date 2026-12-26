@@ -79,7 +79,7 @@ ptask timeline [--type T] [--task id] [--limit N] [--all]
 
 | 域 | 入口 | 先记住这一点 |
 |---|---|---|
-| 里程碑、阶段 | `ptask milestone …`、`ptask stage …` | 默认「默认／未分类」始终存在；组织依赖不阻塞任务就绪 |
+| 里程碑、阶段 | `ptask milestone …`、`ptask stage …` | 默认「默认／未分类」始终存在；组织依赖不阻塞任务就绪；closeout/status 附里程碑健康警告（单任务／待验收／长期停滞），只提示不门禁 |
 | 上下文 | `ptask note get\|decision\|progress\|loop` | 只记有长期价值的决策、进度、未关闭事项 |
 | 资料 | `ptask res …` | 任务内清单，不是全局文档库；替换旧资料会留待复核提醒 |
 | 前置条件 | `ptask pre …` | 多个条件 AND；除 `manual_confirm` 外实时判定；必填未满足会阻塞就绪 |
