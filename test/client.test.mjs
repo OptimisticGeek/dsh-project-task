@@ -105,7 +105,7 @@ async function renderClient(state, options = {}) {
   const openedTabs = []
   const closedTabs = []
   const focusedTabs = []
-  if (Array.isArray(options.seedTabs)) openedTabs.push(...options.seedTabs)
+  if (Array.isArray(options.seedTabs)) openedTabs.push(...options.seedTabs.map((tab) => ({ session: options.mountedSession || 'session-test', ...tab })))
   const registeredTabs = []
   let nextTab = 0
   let mountedSession = options.mountedSession ?? 'session-test'
@@ -268,13 +268,16 @@ async function renderClient(state, options = {}) {
           mounted: { getSnapshot: () => mountedSession },
           openTab: (kind, opts) => {
             openedLinks.push({ kind, ...opts })
-            const tab = { id: 'tab-' + (++nextTab), kind, contentId: 'page-' + nextTab, title: 'Browser' }
+            // Real committed tab records keep their navigation params, which
+            // is what URL-based reuse matching reads. Tabs belong to the
+            // session they were opened in, exactly like the host service.
+            const tab = { id: 'tab-' + (++nextTab), kind, params: opts && opts.params, session: mountedSession, contentId: 'page-' + nextTab, title: 'Browser' }
             openedTabs.push(tab)
             activeTabId = tab.id
             sidebarExpanded = true
             return tab
           },
-          tabsIn: () => [...openedTabs],
+          tabsIn: (sessionId) => openedTabs.filter((tab) => tab.session === sessionId),
           close: (id) => {
             closedTabs.push(id)
             const index = openedTabs.findIndex((tab) => tab.id === id)
@@ -375,6 +378,17 @@ async function renderClient(state, options = {}) {
   Object.defineProperty(tree, 'setWatchReply', { value: (reply) => { watchReply = reply }, enumerable: false })
   Object.defineProperty(tree, 'setMountedSession', { value: (value) => { mountedSession = value }, enumerable: false })
   Object.defineProperty(tree, 'watchIntervals', { value: [...intervals.values()], enumerable: false })
+  // Re-run a registered surface with fresh hooks: the stand-in for the user
+  // clicking the sidebar capsule a second time (the dock handoff mounts anew
+  // on every capsule click).
+  Object.defineProperty(tree, 'remount', {
+    value: async (name, props) => {
+      const surface = mount(name, props)
+      await surface.passes()
+      return surface.getTree()
+    },
+    enumerable: false,
+  })
   return tree
 }
 
@@ -1278,23 +1292,27 @@ function watchPayload(signature, extra = {}) {
   }
 }
 
-test('task-mode progress watcher reveals the board on task start, reuses only its own tab, and respects collapse and close', async () => {
+test('task-mode progress watcher opens once per session id on a real start and never re-triggers', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
-    const tree = await renderClient(state, { autoOpen: true, watch: watchPayload('history', { hasTasks: true }) })
+    // The session is detected while the shared board already has work running:
+    // first detection baselines silently. Creating or entering a session must
+    // never pop the board open just because work runs elsewhere.
+    const tree = await renderClient(state, { autoOpen: true, watch: watchPayload('running-at-first-look', { doing: ['T-0001'] }) })
     await tree.tickWatch()
     assert.equal(tree.watchRequests[0], '/api/dsh-project-task/progress-watch?sessionId=session-test')
     assert.equal(tree.watchIntervals.length, 1)
     assert.equal(tree.watchIntervals[0].ms, 4000, 'the start trigger is a low-frequency check; the opened page refreshes itself')
-    assert.equal(tree.openedLinks.length, 0, 'old/open/completed history alone never steals the right sidebar')
+    assert.equal(tree.openedLinks.length, 0, 'first detection of a session id baselines running work without opening')
 
     // Creating or editing a planned task is not a start either.
-    tree.setWatchReply(watchPayload('created-only', { hasTasks: true }))
+    tree.setWatchReply(watchPayload('created-only', { hasTasks: true, doing: ['T-0001'] }))
     await tree.tickWatch()
     assert.equal(tree.openedLinks.length, 0)
 
-    // The first task entering doing reveals the live board.
-    tree.setWatchReply(watchPayload('started-1', { doing: ['T-0001'] }))
+    // The first genuine start reveals the live board — the one auto-open for
+    // this session id.
+    tree.setWatchReply(watchPayload('started-1', { doing: ['T-0001', 'T-0002'] }))
     await tree.tickWatch()
     assert.equal(tree.openedLinks.length, 1)
     assert.equal(tree.openedLinks[0].kind, 'browser')
@@ -1305,94 +1323,41 @@ test('task-mode progress watcher reveals the board on task start, reuses only it
     assert.equal(tree.sidebarState.expanded, true)
     assert.equal(tree.closedTabs.length, 0)
 
-    // Ordinary progress, decisions, notes and other tasks completing are not
-    // new starts. The page polls itself, so the watcher never reloads it.
-    const requestsBefore = tree.watchRequests.length
-    await tree.tickWatch()
-    assert.ok(tree.watchRequests.length > requestsBefore, 'the start watcher keeps checking')
-    for (const signature of ['progress-1', 'decision-1', 'progress-2']) {
-      tree.setWatchReply(watchPayload(signature, { doing: ['T-0001'] }))
+    // The session id has spent its one auto-open: the watcher stops polling
+    // it, and ordinary writes or later starts never reopen, refocus or
+    // duplicate the board.
+    const requestsAfterOpen = tree.watchRequests.length
+    for (const signature of ['progress-1', 'decision-1', 'started-2', 'started-3']) {
+      tree.setWatchReply(watchPayload(signature, { doing: ['T-0001', 'T-0002', 'T-0003'] }))
       await tree.tickWatch()
     }
-    assert.equal(tree.openedLinks.length, 1, 'ordinary writes never reopen or duplicate the board')
+    assert.equal(tree.watchRequests.length, requestsAfterOpen, 'an already-opened session id is not polled again')
+    assert.equal(tree.openedLinks.length, 1, 'ordinary writes and later starts never reopen or duplicate the board')
     assert.deepEqual(tree.focusedTabs, [])
     assert.deepEqual(tree.closedTabs, [])
 
-    // The user switches to another tab. Normal updates must not steal it back.
+    // The user switches to another tab and collapses the rail. Nothing a task
+    // does afterwards may steal focus back or force the rail open.
     tree.openedTabs.push({ id: 'user-notes', kind: 'markdown', title: 'User notes' })
     tree.sidebarState.activeTabId = 'user-notes'
-    tree.setWatchReply(watchPayload('progress-while-reading-notes', { doing: ['T-0001'] }))
+    tree.sidebarState.expanded = false
+    tree.setWatchReply(watchPayload('started-collapsed', { doing: ['T-0001', 'T-0002', 'T-0003', 'T-0004'] }))
     await tree.tickWatch()
     assert.equal(tree.sidebarState.activeTabId, 'user-notes')
-    assert.equal(tree.openedLinks.length, 1)
-
-    // A second genuine start refocuses the existing live board; same tab/page,
-    // no replacement, no extra copy and no touch to the user's other tab.
-    tree.setWatchReply(watchPayload('started-2', { doing: ['T-0001', 'T-0002'] }))
-    await tree.tickWatch()
-    assert.deepEqual(tree.focusedTabs, ['tab-1'])
-    assert.equal(tree.sidebarState.activeTabId, 'tab-1')
-    assert.equal(tree.openedLinks.length, 1)
-    assert.equal(tree.openedTabs.length, 2)
-    assert.deepEqual(tree.closedTabs, [])
-
-    // The user collapses the right sidebar while work continues. Progress and
-    // note writes leave it collapsed.
-    tree.sidebarState.expanded = false
-    tree.setWatchReply(watchPayload('note-while-collapsed', { doing: ['T-0001', 'T-0002'] }))
-    await tree.tickWatch()
-    assert.equal(tree.sidebarState.expanded, false, 'ordinary activity never forces a collapsed rail open')
-    assert.deepEqual(tree.focusedTabs, ['tab-1'])
+    assert.equal(tree.sidebarState.expanded, false, 'nothing re-expands the rail for a session that already auto-opened')
     assert.equal(tree.sidebarState.expands, 0)
 
-    // A new task starting re-expands the right sidebar on our existing tab.
-    tree.setWatchReply(watchPayload('started-3', { doing: ['T-0001', 'T-0002', 'T-0003'] }))
-    await tree.tickWatch()
-    assert.equal(tree.sidebarState.expanded, true)
-    assert.equal(tree.sidebarState.expands, 1)
-    assert.deepEqual(tree.focusedTabs, ['tab-1', 'tab-1'])
-    assert.equal(tree.openedLinks.length, 1)
-    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['tab-1', 'user-notes'])
-
-    // The user closes our progress tab while the remaining tasks keep running.
-    // Finishing another task and writing notes must not reopen what they closed.
+    // The user closes our progress tab while tasks keep running. Closing it
+    // never re-arms the auto-open for this session id — reopening is manual
+    // click only — and the user's own tab is never touched.
     const ownedIndex = tree.openedTabs.findIndex((tab) => tab.id === 'tab-1')
     tree.openedTabs.splice(ownedIndex, 1)
-    tree.sidebarState.activeTabId = 'user-notes'
-    tree.setWatchReply(watchPayload('finished-one-and-note', { doing: ['T-0002', 'T-0003'] }))
+    tree.setWatchReply(watchPayload('after-close', { doing: ['T-0002'] }))
     await tree.tickWatch()
-    assert.equal(tree.openedLinks.length, 1, 'closing the board is respected until the next task starts')
+    assert.equal(tree.openedLinks.length, 1, 'a closed board is never reopened automatically for the same session id')
     assert.equal(tree.sidebarState.activeTabId, 'user-notes')
-    assert.deepEqual(tree.closedTabs, [])
-    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['user-notes'])
-
-    // Transport failures stay contained and never throw into the chat UI or
-    // consume the pending reveal.
-    tree.setWatchReply(new Error('offline'))
-    await tree.tickWatch()
-    assert.equal(tree.openedLinks.length, 1)
-    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['user-notes'])
-
-    // The next new task start opens a fresh private tab; the user's tab stays.
-    tree.setWatchReply(watchPayload('started-4', { doing: ['T-0002', 'T-0003', 'T-0004'] }))
-    await tree.tickWatch()
-    assert.equal(tree.openedLinks.length, 2)
     assert.deepEqual(tree.closedTabs, [], 'a closed watcher tab is never passed to close and other tabs are never closed')
-    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['user-notes', 'tab-2'])
-    assert.equal(tree.sidebarState.activeTabId, 'tab-2')
-
-    // Other presets never trigger or disturb the sidebar; returning to task
-    // mode while work is still running reveals our existing board without
-    // creating a duplicate.
-    tree.setWatchReply(watchPayload('standard', { active: false, preset: 'standard' }))
-    await tree.tickWatch()
-    assert.equal(tree.openedLinks.length, 2)
-    assert.equal(tree.sidebarState.activeTabId, 'tab-2')
-    tree.setWatchReply(watchPayload('back-to-task-mode', { doing: ['T-0002', 'T-0003', 'T-0004'] }))
-    await tree.tickWatch()
-    assert.equal(tree.openedLinks.length, 2)
-    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['user-notes', 'tab-2'])
-    assert.equal(tree.focusedTabs.at(-1), 'tab-2')
+    assert.deepEqual(tree.openedTabs.map((tab) => tab.id), ['user-notes'])
   })
 })
 
@@ -1418,6 +1383,12 @@ test('task-mode progress watcher waits for an actual start and available URL, an
     await tree.tickWatch()
     assert.equal(tree.openedLinks.length, 0)
 
+    // A transport failure stays contained and never consumes the pending
+    // reveal: it neither throws into the chat UI nor empties the memory.
+    tree.setWatchReply(new Error('offline'))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 0)
+
     // The same running state completes the pending reveal once available; no
     // additional task write is needed.
     tree.setWatchReply(watchPayload('first-running', { doing: ['T-0001'] }))
@@ -1425,14 +1396,47 @@ test('task-mode progress watcher waits for an actual start and available URL, an
     assert.equal(tree.openedLinks.length, 1)
     assert.equal(tree.openedLinks[0].params.url, 'http://127.0.0.1:41739/progress?id=prj_test')
 
-    // Switching to a session that is already running reveals its board on the
-    // first successful look, using that mounted conversation id.
+    // Switching to another session baselines its running work silently: a
+    // session id is auto-opened only on a genuine start after its id has been
+    // detected, never merely on arrival.
     tree.setMountedSession('session-other')
     tree.setWatchReply(watchPayload('other-running', { sessionId: 'session-other', doing: ['T-0100'] }))
     await tree.tickWatch()
     assert.ok(tree.watchRequests.at(-1).includes('sessionId=session-other'))
+    assert.equal(tree.openedLinks.length, 1, 'arriving at a session with running work does not auto-open its board')
+
+    // The first genuine start in the new session spends its one auto-open.
+    tree.setWatchReply(watchPayload('other-start', { sessionId: 'session-other', doing: ['T-0100', 'T-0101'] }))
+    await tree.tickWatch()
     assert.equal(tree.openedLinks.length, 2)
     assert.equal(tree.sidebarState.activeTabId, 'tab-2')
+
+    // Switching back to the first session never re-triggers it: its one
+    // auto-open is spent, for good.
+    tree.setMountedSession('session-test')
+    tree.setWatchReply(watchPayload('back-again', { sessionId: 'session-test', doing: ['T-0001', 'T-0002'] }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 2, 'a session id that already auto-opened is never re-opened, even after switching away and back')
+  })
+})
+
+test('the once-per-session auto-open memory survives a GUI reload', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    const storage = {}
+    const first = await renderClient(state, { autoOpen: true, storage, watch: watchPayload('idle', { hasTasks: true }) })
+    await first.tickWatch()
+    assert.equal(first.openedLinks.length, 0, 'first detection baselines without opening')
+    first.setWatchReply(watchPayload('start-1', { doing: ['T-0001'] }))
+    await first.tickWatch()
+    assert.equal(first.openedLinks.length, 1, 'the genuine start spends the one auto-open')
+    assert.ok(storage['dsh-project-task-auto-opened-sessions-v1'], 'the opened session id is remembered browser-locally')
+
+    // Simulate a GUI reload: a fresh client render sharing the same storage.
+    const second = await renderClient(state, { autoOpen: true, storage, watch: watchPayload('start-2', { doing: ['T-0001', 'T-0002'] }) })
+    await second.tickWatch()
+    assert.equal(second.watchRequests.length, 0, 'a session id that already auto-opened is not polled after reload')
+    assert.equal(second.openedLinks.length, 0, 'reload never re-triggers the auto-open for the same session id')
   })
 })
 
@@ -1553,19 +1557,52 @@ test('the dock body hands the capsule click to the in-page browser tab', async (
   await new Promise((resolve) => setTimeout(resolve, 20))
   const opened = tree.openedLinks.find((link) => link.kind === 'browser')
   assert.ok(opened, 'the dock body opens the URL page in the sidebar browser tab')
+  // Without a mounted-session observable the handoff has no session to bind,
+  // so the link carries no session filter.
   assert.equal(opened.params.url, 'http://127.0.0.1:41739/progress?id=prj_test')
   assert.equal(nodeText(tree), '', 'the success path renders no relay UI at all')
   const failed = await renderClient(panelState(), { surface: 'dock', detail: null })
   assert.match(nodeText(failed), /打不开项目进度页/, 'an unavailable detail service surfaces as an error card')
   assert.equal(failed.openedLinks.some((link) => link.kind === 'browser'), false, 'no tab opens when the project cannot resolve')
 })
+test('the dock handoff reuses an already-open progress tab instead of stacking a duplicate', async () => {
+  // The progress page for this session's link is already docked — from an
+  // earlier click, the watcher, or a restored layout.
+  const tree = await renderClient(panelState(), {
+    autoOpen: true,
+    surface: 'dock',
+    seedTabs: [{ id: 'tab-prog', kind: 'browser', params: { url: 'http://127.0.0.1:41739/progress?id=prj_test&session=session-test' } }],
+  })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(tree.openedLinks.filter((link) => link.kind === 'browser').length, 0, 'an open progress page is reused, not duplicated')
+  assert.equal(tree.openedTabs.length, 1, 'no extra browser tab is stacked')
+  assert.ok(tree.focusedTabs.includes('tab-prog'), 'the existing tab is focused instead')
+  assert.equal(nodeText(tree), '', 'the success path renders no relay UI at all')
+})
+test('a second capsule click in the same session refocuses the first board tab', async () => {
+  const tree = await renderClient(panelState(), { autoOpen: true, surface: 'dock' })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(tree.openedLinks.filter((link) => link.kind === 'browser').length, 1, 'the first click opens the board')
+  // The user clicks the sidebar entry again: the handoff mounts anew.
+  await tree.remount('sidebar.right.pane.tab', { sessionId: 'session-test' })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(tree.openedLinks.filter((link) => link.kind === 'browser').length, 1, 'the second click does not stack a duplicate')
+  assert.ok(tree.focusedTabs.includes('tab-1'), 'the second click focuses the tab the first click opened')
+  assert.equal(tree.openedTabs.length, 1)
+})
 test('the watcher reuses an existing progress tab instead of stacking duplicates', async () => {
   const tree = await renderClient(panelState(), {
     autoOpen: true,
-    watch: watchPayload('reuse-run', { doing: ['T-0001'] }),
+    watch: watchPayload('reuse-baseline', { hasTasks: true }),
     seedTabs: [{ id: 'tab-prog', kind: 'browser', params: { url: 'http://127.0.0.1:41739/progress?id=prj_test' } }],
   })
   const tabsBefore = tree.openedTabs.length
+  await tree.tickWatch()
+  assert.equal(tree.openedTabs.length, tabsBefore, 'first detection baselines without opening')
+  assert.deepEqual(tree.focusedTabs, [])
+  // The genuine start reveals onto the already-open progress tab instead of
+  // stacking a duplicate.
+  tree.setWatchReply(watchPayload('reuse-run', { doing: ['T-0001'] }))
   await tree.tickWatch()
   assert.equal(tree.openedTabs.length, tabsBefore, 'no duplicate browser tab is stacked')
   assert.equal(tree.focusedTabs.includes('tab-prog'), true, 'the existing tab is focused instead')

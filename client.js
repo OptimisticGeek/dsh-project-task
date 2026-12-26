@@ -24,6 +24,37 @@ window.__ModuleLoader__.load({
     const PROGRESS_WATCH_POLL_MS = 4000
     /** Right-sidebar entry id; the docked tab body shares this id. */
     const PROGRESS_PANEL_ID = 'dsh-project-task-progress'
+    /**
+     * Browser-local memory of session ids that already spent their one
+     * progress auto-open. The reveal is deliberately once-per-session-id and
+     * survives GUI reloads: once it fired — even if the user closed the page
+     * afterwards — only a manual click on the sidebar entry may open the
+     * board again for that session id.
+     */
+    const AUTO_OPENED_SESSIONS_KEY = 'dsh-project-task-auto-opened-sessions-v1'
+    const AUTO_OPENED_SESSIONS_LIMIT = 500
+
+    function readAutoOpenedSessions() {
+      try {
+        const raw = typeof window !== 'undefined' && window.localStorage ? window.localStorage.getItem(AUTO_OPENED_SESSIONS_KEY) : null
+        const parsed = raw ? JSON.parse(raw) : []
+        if (!Array.isArray(parsed)) return new Set()
+        return new Set(parsed.filter((id) => typeof id === 'string' && id.trim()).slice(-AUTO_OPENED_SESSIONS_LIMIT))
+      } catch {
+        return new Set()
+      }
+    }
+
+    function rememberAutoOpenedSession(opened, sessionId) {
+      opened.add(sessionId)
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(AUTO_OPENED_SESSIONS_KEY, JSON.stringify([...opened].slice(-AUTO_OPENED_SESSIONS_LIMIT)))
+        }
+      } catch {
+        /* Best-effort memory: the in-memory set still gates this session. */
+      }
+    }
 
     /** Explain a 404 from the carrier: the route is missing, not the data. */
     function hostHalfHint() {
@@ -994,9 +1025,15 @@ window.__ModuleLoader__.load({
          * Task-mode progress auto-reveal. This is a best-effort side effect
          * owned by the on-screen root conversation: it only wakes for the
          * built-in task-mode preset and never writes task data. The board is
-         * revealed when work enters `doing` (or is already running on mount),
-         * not on ordinary progress/notes/completion writes. A collapsed or
-         * closed board stays as the user left it until another start begins.
+         * revealed at most once per session id, and only after that session id
+         * has actually been detected and a task genuinely enters `doing`: a
+         * newly created or reloaded session never pops the board open just
+         * because the shared project board already has work running, and an
+         * absent session id never opens anything. Ordinary
+         * progress/notes/completion writes never re-trigger it either. Once
+         * the one auto-open for a session id is spent — even if the user
+         * closes the page, starts more tasks, or reloads the GUI — only a
+         * manual click on the sidebar entry may open it again.
          * The page refreshes itself; this watcher only handles presentation.
          */
         const startProgressWatch = () => {
@@ -1004,6 +1041,8 @@ window.__ModuleLoader__.load({
           if (!sidebar || typeof sidebar.openTab !== 'function') return () => {}
           if (typeof window === 'undefined' || typeof window.setInterval !== 'function' || typeof window.clearInterval !== 'function') return () => {}
           const records = new Map()
+          /** Session ids that already spent their one auto-open (browser-local). */
+          const autoOpened = readAutoOpenedSessions()
           let disposed = false
           let inFlight = false
           const mountedSession = () => {
@@ -1068,7 +1107,15 @@ window.__ModuleLoader__.load({
           const poll = async () => {
             if (disposed || inFlight) return
             const sessionId = mountedSession()
+            // No session id has been detected yet (a brand-new session is not
+            // named on screen): never open anything for it.
             if (!sessionId) return
+            // Once per session id: a session that already auto-opened its
+            // board is never auto-opened again — not by later task starts, not
+            // after the user closed the page, not after a preset switch or a
+            // GUI reload. Reopening is a manual sidebar click away, so skip
+            // polling it entirely.
+            if (autoOpened.has(sessionId)) return
             inFlight = true
             try {
               const response = await window.fetch(`${BASE}/progress-watch?sessionId=${encodeURIComponent(sessionId)}`, {
@@ -1093,9 +1140,12 @@ window.__ModuleLoader__.load({
               const doing = Array.isArray(data.activity.doing) ? data.activity.doing.filter((id) => typeof id === 'string') : []
               let record = records.get(sessionId)
               if (!record) {
-                // Entering or reloading an already-running task should show it.
-                // Merely having old/open/completed tasks is not a reason to open.
-                record = { doing: new Set(doing), tabId: null, pendingOpen: doing.length > 0 }
+                // First detection of this session id: baseline whatever is
+                // already running. Entering a session — brand new or reloaded
+                // — is not a start event, so the board stays put until a task
+                // genuinely begins; merely having old/open/completed tasks is
+                // not a reason to open either.
+                record = { doing: new Set(doing), tabId: null, pendingOpen: false }
                 records.set(sessionId, record)
               } else {
                 // Only a task newly entering doing is a start/resume event. Notes,
@@ -1105,7 +1155,13 @@ window.__ModuleLoader__.load({
                 if (started) record.pendingOpen = true
               }
               const url = data.progress && data.progress.available === true ? String(data.progress.url || '') : ''
-              if (record.pendingOpen && url && revealProgress(sessionId, url, record)) record.pendingOpen = false
+              if (record.pendingOpen && url && revealProgress(sessionId, url, record)) {
+                record.pendingOpen = false
+                // The one auto-open for this session id is now spent: remember
+                // it so no later start, page close or GUI reload re-triggers
+                // the reveal. Reopening is manual-click only.
+                rememberAutoOpenedSession(autoOpened, sessionId)
+              }
             } catch {
               /* Auto-open is optional: a closed detail service or offline host never breaks chat. */
             } finally {
@@ -2551,6 +2607,10 @@ window.__ModuleLoader__.load({
          * own dock tab. The success path renders nothing, so a click reaches
          * the URL page in one step with no intermediate window; only a failed
          * handoff renders an error card.
+         * When this session's dock already carries a browser tab on the same
+         * progress link — an earlier click, the auto-open watcher, or a
+         * restored layout — the handoff focuses and reuses that tab instead of
+         * stacking a duplicate; reopening never piles up copies.
          */
         function ProgressDockHandoff() {
           const [error, setError] = useState('')
@@ -2593,7 +2653,29 @@ window.__ModuleLoader__.load({
                   throw new Error(detail && detail.error ? String(detail.error) : '项目进度地址暂不可用')
                 }
                 const url = `${String(detail.origin).replace(/\/+$/, '')}/progress?id=${encodeURIComponent(detail.projectId)}${dockSession ? `&session=${encodeURIComponent(dockSession)}` : ''}`
-                sidebar.openTab('browser', { params: { url } })
+                // Reuse instead of stack: match an already-open browser tab on
+                // this exact progress link (same rule the auto-open watcher
+                // uses) and focus it — expanding a collapsed dock — instead of
+                // opening another copy of the page.
+                const urlOf = (tab) => {
+                  const params = tab && tab.params
+                  return (params && typeof params.url === 'string' && params.url) || (tab && typeof tab.url === 'string' && tab.url) || ''
+                }
+                let reusable
+                try {
+                  const tabs = typeof sidebar.tabsIn === 'function' ? sidebar.tabsIn(mountedSession()) : []
+                  reusable = [...(tabs || [])].find((tab) => tab && tab.kind === 'browser' && urlOf(tab) === url)
+                } catch {
+                  reusable = undefined
+                }
+                if (reusable && typeof sidebar.focus === 'function') {
+                  sidebar.focus(reusable.id)
+                  if (typeof sidebar.isExpanded === 'function' && !sidebar.isExpanded() && typeof sidebar.toggleExpanded === 'function') {
+                    sidebar.toggleExpanded()
+                  }
+                } else {
+                  sidebar.openTab('browser', { params: { url } })
+                }
                 if (!closeOwn() && !retried) {
                   retried = true
                   setTimeout(() => { closeOwn() }, 250)
