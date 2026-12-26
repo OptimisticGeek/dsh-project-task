@@ -633,13 +633,16 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .sec-awaiting .adec-row { padding: 10px 12px; margin-bottom: 10px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--amber, #b45309); border-radius: var(--radius-sm); display: grid; gap: 6px; cursor: pointer; }
 .sec-awaiting .adec-row:hover { background: var(--surface-soft); }
 .sec-awaiting .adec-row:last-child { margin-bottom: 0; }
-.adec-toggle { justify-self: start; border: none; background: transparent; padding: 0; cursor: pointer; font: inherit; font-size: var(--type-xs); font-weight: 650; color: var(--accent); }
+/* T-0404: the toggle is the head line's right-hand action cluster. */
+.adec-toggle { margin-left: auto; flex: none; border: none; background: transparent; padding: 0; cursor: pointer; font: inherit; font-size: var(--type-xs); font-weight: 650; color: var(--accent); }
 .adec-toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
 .adec-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .adec-opts[hidden] { display: none; }
-.adec-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.adec-id { font-weight: 700; font-variant-numeric: tabular-nums; }
-.adec-title { min-width: 0; overflow-wrap: anywhere; }
+/* T-0404: read cluster stays on a single nowrap line; title ellipsizes with
+   the full text on hover. */
+.adec-head { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; min-width: 0; }
+.adec-id { font-weight: 700; font-variant-numeric: tabular-nums; flex: none; }
+.adec-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .adec-age { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--amber, #b45309); font-variant-numeric: tabular-nums; }
 .adec-review { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
 .adec-review--overdue { color: var(--red); font-weight: 650; }
@@ -647,7 +650,8 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 /* T-0393: full-display layout — the question wraps in full; options are
    full-width rows with complete labels, inline why hints and a recommended
    mark, so nothing truncates, clips or hides behind a tooltip. */
-.adec-question { font-size: var(--type-sm); overflow-wrap: anywhere; line-height: 1.55; }
+/* T-0404: question clamps to one line (full text via title tooltip). */
+.adec-question { font-size: var(--type-sm); line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .adec-opts { display: grid; gap: 6px; }
 .adec-opt { display: grid; gap: 2px; justify-items: start; text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); padding: 6px 10px; cursor: pointer; font: inherit; color: inherit; overflow-wrap: anywhere; }
 .adec-opt:hover { background: var(--surface-soft); border-left-color: var(--accent); }
