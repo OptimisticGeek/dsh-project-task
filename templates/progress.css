@@ -568,5 +568,8 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .boss-write-presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .boss-write-preset { border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); padding: 3px 10px; cursor: pointer; font: inherit; font-size: var(--type-xs); text-align: left; }
 .boss-write-preset:hover { border-color: var(--accent); color: var(--accent); }
+.boss-write-preset--rec { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.boss-write-preset--warn { border-color: #b45309; color: #b45309; }
+.boss-write-decision { width: 100%; font-size: var(--type-xs); color: var(--muted); }
 .boss-write-authorize { border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent); padding: 6px 12px; cursor: pointer; font: inherit; }
 .boss-write-authorize[hidden] { display: none; }
