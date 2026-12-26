@@ -199,6 +199,8 @@
     // T-0379 (R18): task-level reply options — decision markers + status chips.
     '决策点：{point}': 'Decision point: {point}', '先看更多信息': 'Need more info',
     '催办写回进度': 'Nudge write-back', '确认进度并汇报': 'Confirm progress & report', '继续推进': 'Keep advancing',
+    // T-0380 (R19): decision card + "awaiting your decision" aggregation.
+    '待你拍板 ({n})': 'Awaiting your decision ({n})', '待拍板': 'Decision needed',
   }
   function t(zh, subs) {
     var out = LANG === 'en' && STR[zh] ? STR[zh] : zh
@@ -455,7 +457,7 @@
       if (byTime !== 0) return byTime
       return String(a.id).localeCompare(String(b.id))
     })
-    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph, bossInbox: d.bossInbox || null }
+    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph, bossInbox: d.bossInbox || null, awaitingDecision: d.awaitingDecision || [] }
   }
   function msState(m) {
     var s = m.effectiveStatus || m.status
@@ -1143,6 +1145,7 @@
     renderScopeToggle()
     var c = compute(visibleData())
     bossWriteRepopulateObjects()
+    bossWriteSyncBadge((c.awaitingDecision || []).length)
     renderCtx(c)
     box.replaceChildren()
     if (c.total === 0 && c.g.cancelled === 0) { renderEmptyData(c); return }
@@ -1170,6 +1173,10 @@
     if (kind === 'blocked' && item.waitingOn) {
       var waitingLabel = { client: t('客户'), boss: t('老板/决策'), tech: t('技术/依赖'), other: t('其他') }[item.waitingOn] || item.waitingOn
       row.append(make('span', 'block-waiting', t('等待：{who}', { who: waitingLabel })))
+    }
+    // T-0380 (R19): a structured decision card means the boss can answer now.
+    if (kind === 'blocked' && item.decisionRequest) {
+      row.append(make('span', 'block-decision', t('待拍板')))
     }
     if (kind === 'blocked' && item.reviewOn) {
       var reviewText = item.reviewOverdue ? t('复核 {date} · 已逾期', { date: item.reviewOn }) : t('复核 {date}', { date: item.reviewOn })
@@ -1211,6 +1218,80 @@
     })
     wrap.append(approve)
     return wrap
+  }
+
+  // T-0380 (R19): "待你拍板" — blocked tasks waiting on the boss, aggregated
+  // from structured decision cards, waiting-on=boss, and the 待老板拍板 bridge
+  // open loop (ask_user_question convention). Longest waiting first. Read-only:
+  // chips reuse the composer's fill mechanism (click → the composer opens with
+  // the task selected and the instruction filled, editable, never auto-submitted
+  // — the R17 principle).
+  function awaitingAgeLabel(iso) {
+    var ms = Date.parse(String(iso || ''))
+    if (!isFinite(ms)) return ''
+    var mins = Math.max(0, Math.floor((Date.now() - ms) / 60000))
+    if (mins < 1) return LANG === 'en' ? 'Waiting just now' : '刚刚'
+    var prefix = LANG === 'en' ? 'Waiting ' : '已等待 '
+    if (mins < 60) return prefix + mins + (LANG === 'en' ? ' min' : ' 分钟')
+    var hours = Math.floor(mins / 60)
+    if (hours < 24) return prefix + hours + (LANG === 'en' ? ' h' : ' 小时')
+    return prefix + Math.floor(hours / 24) + (LANG === 'en' ? ' d' : ' 天')
+  }
+
+  function renderAwaitingDecision(c) {
+    var items = c.awaitingDecision || []
+    if (!items.length) return null
+    var sec = make('section', 'sec sec-awaiting')
+    sec.append(make('h2', 'sec-title', t('待你拍板 ({n})', { n: items.length })))
+    items.forEach(function (item) {
+      var row = make('div', 'adec-row')
+      var head = make('div', 'adec-head')
+      var link = make('a', 'adec-id', item.id)
+      link.href = detailUrl(item.id)
+      link.target = '_blank'
+      link.rel = 'noopener'
+      head.append(link)
+      if (item.title) head.append(make('span', 'adec-title', item.title))
+      var age = awaitingAgeLabel(item.askedAt)
+      if (age) head.append(make('span', 'adec-age', age))
+      if (item.waitingOn && !(item.options && item.options.length)) {
+        var waitingLabel = { client: t('客户'), boss: t('老板/决策'), tech: t('技术/依赖'), other: t('其他') }[item.waitingOn] || item.waitingOn
+        head.append(make('span', 'adec-waiting', t('等待：{who}', { who: waitingLabel })))
+      }
+      row.append(head)
+      if (item.question) row.append(make('div', 'adec-question', item.question))
+      if (item.options && item.options.length) {
+        var chipRow = make('div', 'adec-chips')
+        item.options.forEach(function (option, index) {
+          var body = String(option.sendText || '').replace(/^T-\d+[：:]\s*/, '')
+          if (!body) return
+          var letter = String.fromCharCode(65 + index)
+          var label = option.label || (LANG === 'en' ? 'Option ' : '方案 ') + letter
+          var chip = make('button', 'boss-write-preset' + (option.recommended === true ? ' boss-write-preset--rec' : ''), label)
+          chip.type = 'button'
+          chip.title = option.why || body
+          chip.addEventListener('click', function () { bossWriteFromDecision(item.id, body) })
+          chipRow.append(chip)
+        })
+        if (chipRow.childElementCount) row.append(chipRow)
+      }
+      sec.append(row)
+    })
+    return sec
+  }
+
+  // A chip inside the 待你拍板 section: open the composer, select the task,
+  // fill its instruction (editable; never auto-submitted).
+  function bossWriteFromDecision(taskId, body) {
+    if (!bossWrite) return
+    bossWrite.panel.hidden = false
+    bossWrite.typeSelect.value = 'blocked'
+    bossWriteRepopulateObjects()
+    bossWrite.objectSelect.value = taskId
+    bossWriteRepopulatePresets()
+    bossWriteSyncAuthorize()
+    bossWrite.textarea.value = bossWriteTypeLabel('blocked') + ' ' + taskId + '：' + body
+    bossWrite.textarea.focus()
   }
 
   // 卡点：紧凑单行清单，置于里程碑之后；默认只露首条，其余可展开
@@ -1324,8 +1405,38 @@
     return null
   }
 
-  // Blocked type: decision chips derived from the reason markers.
+  // Blocked type: task-dedicated reply chips. The structured decisionRequest
+  // (ptask block --decision, T-0380) wins; the R18 reason markers are the
+  // lightweight fallback; without either the caller keeps the static presets.
   function blockedDecisionChips(task) {
+    var fromRequest = decisionRequestChips(task)
+    if (fromRequest) return fromRequest
+    return reasonMarkerChips(task)
+  }
+
+  function decisionRequestChips(task) {
+    var request = task && task.decisionRequest
+    if (!request || !request.options || !request.options.length) return null
+    var isEn = LANG === 'en'
+    var chips = []
+    request.options.forEach(function (option, index) {
+      // sendText is the instruction body; strip a leading task-id prefix the
+      // agent may have included (the fill re-concatenates the key variable).
+      var body = String(option.sendText || '').replace(/^T-\d+[：:]\s*/, '')
+      if (!body) return
+      var letter = String.fromCharCode(65 + index)
+      chips.push({
+        label: option.label || (isEn ? 'Option ' : '方案 ') + letter,
+        body: body,
+        recommended: option.recommended === true,
+        why: option.why || null,
+      })
+    })
+    if (!chips.length) return null
+    return { point: request.question ? bossWriteClip(request.question, 80) : null, chips: chips }
+  }
+
+  function reasonMarkerChips(task) {
     var parsed = parseDecisionMarkers(task && task.reason)
     if (!parsed) return null
     var isEn = LANG === 'en'
@@ -1430,7 +1541,7 @@
       custom.chips.forEach(function (chip) {
         var chipEl = make('button', 'boss-write-preset' + (chip.recommended ? ' boss-write-preset--rec' : '') + (chip.warn ? ' boss-write-preset--warn' : ''), chip.label)
         chipEl.type = 'button'
-        chipEl.title = chip.body
+        chipEl.title = chip.why || chip.body
         chipEl.addEventListener('click', function () {
           var currentId = bossWrite.objectSelect.value
           if (!currentId) { bossWrite.status.textContent = t('请先选择对象'); return }
@@ -1459,6 +1570,13 @@
   function bossWriteSyncAuthorize() {
     if (!bossWrite) return
     bossWrite.authorize.hidden = !(bossWrite.typeSelect.value === 'blocked' && bossWrite.objectSelect.value)
+  }
+
+  // T-0380 (R19): the ⚡ fab carries the count of items awaiting the boss.
+  function bossWriteSyncBadge(count) {
+    if (!bossWrite || !bossWrite.badge) return
+    bossWrite.badge.textContent = count > 0 ? String(count) : ''
+    bossWrite.badge.hidden = !(count > 0)
   }
 
   function buildBossWriteOverlay() {
@@ -1505,12 +1623,17 @@
     fab.textContent = '⚡'
     fab.title = t('下发指令')
     fab.setAttribute('aria-label', t('下发指令'))
+    // T-0380 (R19): count badge — how many items are awaiting the boss.
+    var badge = make('span', 'boss-write-badge', '')
+    badge.hidden = true
+    fab.append(badge)
     overlay.append(panel, fab)
     document.documentElement.appendChild(overlay)
 
     bossWrite = {
       overlay: overlay, panel: panel, typeSelect: typeRow.lastChild, objectSelect: objectSelect,
       presetRow: presetRow, textarea: textarea, status: status, send: send, authorize: authorize,
+      badge: badge,
     }
 
     bossWrite.typeSelect.addEventListener('change', function () { bossWriteRepopulateObjects() })
@@ -2027,6 +2150,10 @@
     if (inbox) frag.append(inbox)
     var doing = renderDoing(c)
     if (doing) frag.append(doing)
+    // T-0380 (R19): "awaiting your decision" sits right above the blockers —
+    // both need attention, and this one the boss can answer directly.
+    var awaiting = renderAwaitingDecision(c)
+    if (awaiting) frag.append(awaiting)
     var blockers = renderBlockers(c)
     if (blockers) frag.append(blockers)
     var next = renderNext(c)

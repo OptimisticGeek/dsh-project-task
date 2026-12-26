@@ -19,3 +19,23 @@
 - **是否新建分支**：**是** —— `ptask/T-0379-quick-reply-p1`（专用任务分支；完成后合入 main）。
 - **验证**：`node --test` **294/294** exit 0；浏览器端到端全过：标记 → 决策点行 + 推荐 chip → 填入「阻塞项 T-xxxx：同意按推荐方案 A（加字段）推进」→ 发送落 BOSS-INBOX；doing → 状态 chips + 进度摘录 tooltip；stale → 催办 chip（--warn 样式）；无标记 → 静态预设回退；授权解除不变。
 - **下一步**：第二期（方向 A decisionRequest schema + 决策卡、G 待拍板聚合）待老板确认第一期效果后启动；B agent 现生成档暂缓；H2 页面验收需新写端点（route A 模式 + 老板单独批准）；第三期 C/F/H4–H6 按需排期。
+
+### R19 · 第二期：结构化决策卡 decisionRequest + 待你拍板聚合（A+G，T-0380） · 2026-12-26
+
+- **本轮要改进的问题**：老板拍板「立即启动第二期」。第一期（R18）的专属回复选项靠 block reason 里的文本标记（【决策点】【候选】【推荐】）——软约定，依赖 agent 书写纪律，解析失败即回退通用预设。本轮升级为结构化决策卡（A）+ 把「等老板拍板」的事项聚合出来主动呈现（G）。
+- **老板拍板**（2026-12-26，提问工具答复）：立即启动第二期；约束不变——不新增写端点（回复走现有 BOSS-INBOX 通道）、点选只填入不直发（R17 原则）、浏览器 storage 仍禁、验收权在老板。
+- **改动内容**：
+  - **A · 决策卡 schema**：`task.context.decisionRequest`（question + options[label?, sendText, recommended?, why?]）。`lib/model.js` 增 `validateDecisionRequest`（严格：2–4 项、sendText 必填≤500 字、question≤300 字、至多一个推荐；非法整单拒绝——同事务语义，半张卡不落库）与 `normalizeDecisionRequest`（宽松读侧归一，畸形降级 null）。`ptask block --decision '<JSON>'`（cli/task.mjs + schema.mjs）；`unblock`/`release` 清除（阻塞态属性）；`resultPayload` 白名单增 `decisionRequest`（修复输出投影丢字段）。
+  - **A · 页面渲染**：composer 阻塞类型优先渲染决策卡 chips（选项名 label + 推荐高亮 + why tooltip + 问题行），回退 R18 标记 → 静态预设；sendText 只存指令正文、页面自动拼接编号（沿用 R16/R17 变量约定，渲染时防御性剥离 agent 误带的编号前缀）；阻塞行增「待拍板」chip。progress-data 暴露 `decisionRequest` + `awaitingDecision` 聚合（决策卡 / waiting-on=boss / 「待老板拍板」loop 三种来源，最久等待在前，上限 10）。
+  - **G · 待你拍板聚合**：总览视图卡点区上方新增「待你拍板 (N)」分区——编号/标题链接 + 等待时长 + 问题 + 选项 chips；点分区 chip 打开 composer（type=blocked + 选中对象 + 预填，可编辑不直发）；⚡ FAB 计数角标。
+  - **写后即时反映**：`/api/boss-instruction` 与 `/api/task-action` 成功后使进度投影缓存失效——写后页面下一次轮询（≤3s）即反映，读侧仍受 4s TTL 节流（原写后最坏 ~7s 才更新，老板授权后页面像没反应）。
+  - **约定同步**：persona【阻塞任务须带任务专属回复选项】升级为 --decision 首选 + reason 标记兜底 + --waiting-on boss；skill project-task-board §3 同步（junction 改源即生效；persona 对新会话生效）。
+  - **测试**：新增 `test/block-decision-request.test.mjs`（校验矩阵 6 例非法整单拒绝 + 存储归一 + unblock/release 清除生命周期）与 `test/browser-progress-decision-card.test.mjs`（决策卡 chips 优先于标记 / 推荐填入发送落 BOSS-INBOX / 聚合分区 + 角标 / 分区 chip 联动 composer / 授权后角标回落）。
+- **改动前后对比**：
+  - 决策载体：reason 文本标记（软约定）→ 结构化 decisionRequest（硬校验、同事务），标记保留为兜底。
+  - 可发现性：阻塞项散在卡点区 → 「待你拍板」聚合 + FAB 角标，决策请求主动找老板。
+  - 写后反映：授权/下发后页面最坏 ~7s 才更新 → 写失效缓存，≤3s（下一次轮询）反映。
+  - 测试：294 → **296**（+2）。
+- **是否新建分支**：**是** —— `ptask/t-0380-quick-reply-p2`（专用任务分支；完成后合入 main）。
+- **验证**：`node --test` **296/296** exit 0（零回归）；浏览器端到端全过（卡 chips 优先 / 推荐填入 / 发送 / 聚合 / 角标 / 分区 chip 联动 / 授权回落）；retired-cli 的「标签」退役词子串冲突已修（schema 描述改用「选项名」）。
+- **下一步**：第三期按需排期——C 历史语料「常用回复/类似案例」、F 规则档解析预览、H2 页面验收卡（需新写端点 + 老板批准）、H4 里程碑级 / H5 编号补全 / H6 个人 pin（文件档）；B agent 现生成档维持暂缓。

@@ -546,7 +546,7 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 
 /* R16 route A: boss quick-write controls (restricted localhost writes). */
 .boss-write-overlay { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: grid; justify-items: end; gap: 8px; }
-.boss-write-fab { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel, #1e293b); color: var(--text); font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgb(0 0 0 / .35); }
+.boss-write-fab { position: relative; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel, #1e293b); color: var(--text); font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgb(0 0 0 / .35); }
 .boss-write-fab:hover { border-color: var(--accent); }
 .boss-write-panel { width: min(360px, 88vw); background: var(--panel, #1e293b); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / .45); }
 .boss-write-panel[hidden] { display: none; }
@@ -571,5 +571,18 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .boss-write-preset--rec { border-color: var(--accent); color: var(--accent); font-weight: 700; }
 .boss-write-preset--warn { border-color: #b45309; color: #b45309; }
 .boss-write-decision { width: 100%; font-size: var(--type-xs); color: var(--muted); }
+/* T-0380 (R19): fab badge + 待你拍板 aggregation section. */
+.boss-write-badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 999px; background: var(--amber, #b45309); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.boss-write-badge[hidden] { display: none; }
+.block-decision { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--amber, #b45309); }
+.sec-awaiting .adec-row { padding: 6px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.sec-awaiting .adec-row:last-child { border-bottom: none; }
+.adec-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.adec-id { font-weight: 700; font-variant-numeric: tabular-nums; }
+.adec-title { min-width: 0; overflow-wrap: anywhere; }
+.adec-age { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--amber, #b45309); font-variant-numeric: tabular-nums; }
+.adec-waiting { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--accent); }
+.adec-question { font-size: var(--type-sm); overflow-wrap: anywhere; }
+.adec-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .boss-write-authorize { border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent); padding: 6px 12px; cursor: pointer; font: inherit; }
 .boss-write-authorize[hidden] { display: none; }
