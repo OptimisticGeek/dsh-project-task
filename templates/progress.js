@@ -193,8 +193,8 @@
     '负责人 {who}': 'Owner {who}',
     // R1 (continuous loop): boss instruction channel status on the progress page.
     '老板指令': 'Boss instructions',
-    '共 {n} 条 · 未读 {unread} · 已读 {acked} · 完成 {done}': '{n} total · {unread} unread · {acked} read · {done} done',
-    '⚠ 未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。': '⚠ Unread instructions get top priority at the agent checkpoints; state updates via ptask inbox.',
+    '共 {n} 条': '{n} total', '未读 {n} 条': '{n} unread', '已读 {n} 条': '{n} read', '完成 {n} 条': '{n} done',
+    '未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。': 'Unread instructions get top priority at the agent checkpoints; state updates automatically after handling (ptask inbox).',
     '下发指令': 'Send instruction', '自定义要求…': 'Your request…', '发送': 'Send', '取消': 'Cancel', '选择上下文': 'Pick a context', '授权解除': 'Approve & unblock', '授权失败': 'Approve failed', '已下发，agent 将在检查点响应': 'Sent; the agent responds at its next checkpoint', '下发失败': 'Send failed',
     '类型': 'Type', '对象': 'Object', '选择对象': 'Pick an object', '该类型暂无可选对象': 'No selectable objects of this type yet', '请先选择对象': 'Pick an object first', '预设或自定义要求…（点击预设填入后可编辑）': 'Preset or custom request… (click a preset to fill, then edit)', '请填写或点击预设要求': 'Type a request or click a preset', '已授权解除': 'Approved & unblocked',
     // T-0379 (R18): task-level reply options — decision markers + status chips.
@@ -1278,6 +1278,14 @@
       }
       row.append(head)
       if (item.question) row.append(make('div', 'adec-question', item.question))
+      // T-0395: the whole card toggles the options; clicks on links/buttons
+      // (task id, option rows, the toggle itself) keep their native behavior.
+      row.addEventListener('click', function (event) {
+        if (event.target.closest('a, button')) return
+        if (state.adecOpen.has(item.id)) state.adecOpen.delete(item.id)
+        else state.adecOpen.add(item.id)
+        render()
+      })
       // T-0391: card options win; then best-effort parsed options from the
       // reason text; then generic action chips — the panel is always actionable.
       // T-0393: options render as full-width rows (complete label, inline why,
@@ -2410,21 +2418,32 @@
     var inbox = c.bossInbox
     if (!inbox || !inbox.exists || !inbox.total) return null
     var sec = make('section', 'sec sec-inbox')
-    sec.append(make('h2', 'sec-title', t('老板指令')))
-    sec.append(make('div', 'inbox-line', t('共 {n} 条 · 未读 {unread} · 已读 {acked} · 完成 {done}', { n: inbox.total, unread: inbox.unread, acked: inbox.acked, done: inbox.done })))
+    // T-0395: header = title + count pills (the old comma-run read as one dense
+    // line); instructions render as scannable full-text rows, never ellipsized.
+    var head = make('div', 'inbox-head')
+    head.append(make('h2', 'sec-title', t('老板指令')))
+    var counts = make('div', 'inbox-counts')
+    counts.append(make('span', 'inbox-count', t('共 {n} 条', { n: inbox.total })))
+    counts.append(make('span', 'inbox-count' + (inbox.unread ? ' inbox-count--unread' : ''), t('未读 {n} 条', { n: inbox.unread })))
+    counts.append(make('span', 'inbox-count', t('已读 {n} 条', { n: inbox.acked })))
+    counts.append(make('span', 'inbox-count', t('完成 {n} 条', { n: inbox.done })))
+    head.append(counts)
+    sec.append(head)
     if (inbox.unread) {
-      sec.append(make('div', 'inbox-warn', t('⚠ 未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。')))
+      sec.append(make('div', 'inbox-warn', t('未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。')))
     }
     if (inbox.items && inbox.items.length) {
       var list = make('ul', 'inbox-items')
       inbox.items.forEach(function (item) {
         var li = make('li', 'inbox-item' + (item.status === 'done' ? ' inbox-item--done' : '') + (item.status === 'unread' ? ' inbox-item--unread' : ''))
-        var mark = item.status === 'unread' ? '⚠' : item.status === 'acked' ? '·' : '✓'
-        li.textContent = mark + ' ' + item.text
+        var glyph = item.status === 'unread' ? '●' : item.status === 'acked' ? '○' : '✓'
+        var glyphCls = item.status === 'unread' ? ' inbox-glyph--unread' : item.status === 'done' ? ' inbox-glyph--done' : ''
+        li.append(make('span', 'inbox-glyph' + glyphCls, glyph))
+        li.append(make('span', 'inbox-text', item.text))
         // R3: the task that handled this instruction links to its detail page,
         // closing the boss loop (instruction → task) on the page itself.
         if (item.task) {
-          var taskLink = make('a', 'inbox-task', ' → ' + item.task)
+          var taskLink = make('a', 'inbox-task', '→ ' + item.task)
           taskLink.href = detailUrl(item.task)
           taskLink.target = '_blank'
           taskLink.rel = 'noopener'
