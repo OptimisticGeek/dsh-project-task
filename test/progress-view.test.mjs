@@ -217,3 +217,34 @@ test('the projection aggregates task decisions newest-first with their task iden
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('milestone projection exposes planned/acceptanceCount/awaitingAcceptance for the timeline split', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-progress-ms-'))
+  try {
+    execFileSync('git', ['init', '--quiet', '--initial-branch=feat/ms', root], { windowsHide: true })
+    const planned = await act(root, CONFIG, { action: 'milestone_create', name: '计划里程碑', acceptanceCriteria: ['标准一'], by: 'Tester' }, 'Tester', { cwd: root })
+    const plannedCode = planned.milestone.code
+    const plain = await act(root, CONFIG, { action: 'milestone_create', name: '工作分组', by: 'Tester' }, 'Tester', { cwd: root })
+    const plainCode = plain.milestone.code
+
+    const stage = await act(root, CONFIG, { action: 'stage_create', name: '实现', milestoneCode: plannedCode, by: 'Tester' }, 'Tester', { cwd: root })
+    const taskCreated = await act(root, CONFIG, { action: 'create', title: '唯一任务', stageCode: stage.stage.code, by: 'Tester' }, 'Tester', { cwd: root })
+    await act(root, CONFIG, { action: 'start', id: taskCreated.task.id, by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
+    await act(root, CONFIG, { action: 'done', id: taskCreated.task.id, evidence: '交付了', version: 'v1', by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
+
+    const plainStage = await act(root, CONFIG, { action: 'stage_create', name: '杂项', milestoneCode: plainCode, by: 'Tester' }, 'Tester', { cwd: root })
+    await act(root, CONFIG, { action: 'create', title: '随手任务', stageCode: plainStage.stage.code, by: 'Tester' }, 'Tester', { cwd: root })
+
+    const view = await buildProgressView(root, CONFIG, { projectId: 'prj_ms' })
+    const plannedEntry = view.milestones.find((entry) => entry.code === plannedCode)
+    const plainEntry = view.milestones.find((entry) => entry.code === plainCode)
+    assert.equal(plannedEntry.planned, true, 'criteria make it a planned checkpoint')
+    assert.equal(plannedEntry.acceptanceCount, 1)
+    assert.equal(plannedEntry.awaitingAcceptance, true, 'all tasks done but still active')
+    assert.equal(plainEntry.planned, false, 'no criteria/deliverable/dependencies → work group')
+    assert.equal(plainEntry.acceptanceCount, 0)
+    assert.equal(plainEntry.awaitingAcceptance, false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

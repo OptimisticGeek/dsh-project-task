@@ -135,6 +135,13 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
 .mname:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mstate { color: var(--muted); font-size: var(--type-xs); white-space: nowrap; }
 .mnow { flex: none; color: var(--accent); background: var(--accent-soft); font-size: var(--type-xs); font-weight: 700; border-radius: var(--radius-pill); padding: 0 8px; line-height: 1.7; }
+/* T-0388: planned milestones keep the normal timeline weight; work groups
+   (no acceptance criteria/deliverable/dependencies) recede; 待验收 flags the
+   missing acceptance event in amber. */
+.maccept { flex: none; color: var(--amber); background: color-mix(in srgb, var(--amber) 15%, transparent); font-size: var(--type-xs); font-weight: 700; border-radius: var(--radius-pill); padding: 0 8px; line-height: 1.7; }
+.mgroup { flex: none; color: var(--muted); background: var(--surface-soft); border: 1px solid var(--line); font-size: var(--type-xs); border-radius: var(--radius-pill); padding: 0 8px; line-height: 1.7; }
+.mrow--group .mcard { opacity: .74; }
+.mrow--group:hover .mcard { opacity: 1; }
 .mfig { margin-top: 2px; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
 .mnote { color: var(--muted); font-size: var(--type-xs); padding: 2px 0; }
 /* 卡点：紧凑单行清单 */

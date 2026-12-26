@@ -91,6 +91,7 @@
     '近 24 小时暂无新交付成果。': 'No new outcomes delivered in the last 24 hours.',
     '另有 {n} 项近期完成，可切换交付或执行视角查看。': '{n} more completed recently; switch to Delivery or Execution to see them.',
     '里程碑达成': 'Milestone outcomes', '{done}/{total} 个里程碑已达成': '{done}/{total} milestones achieved',
+    '待验收': 'Awaiting acceptance', '工作分组': 'Work group',
     '还差 {n} 项': '{n} left', '已达成': 'Achieved', '需要关注与拍板': 'Needs attention or a decision',
     '另有 {n} 项待关注，见执行或协作视角。': '{n} more need attention; see Execution or Coordination.',
     '里程碑与阶段': 'Milestones & stages', '还没有里程碑；以下按任务队列交付。': 'No milestones yet; delivery is tracked by the task queue below.',
@@ -970,7 +971,7 @@
       shown += 1
       var st = item.state  // 由其下任务推导，而非台账手工状态
       var isFrontier = c.frontier && m.code === c.frontier.code
-      var row = make('div', 'mrow mrow--' + st + (isFrontier ? ' mrow--frontier' : ''))
+      var row = make('div', 'mrow mrow--' + st + (isFrontier ? ' mrow--frontier' : '') + (m.planned ? '' : ' mrow--group'))
       var dot = make('span', 'mdot')
       row.append(dot)
       var card = make('div', 'mcard')
@@ -978,6 +979,10 @@
       var mileName = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'mname')
       mileName.title = m.code + ' ' + (m.name || m.code)
       head.append(mileName)
+      // T-0388: acceptance gap vs. work-group distinction — planned checkpoints
+      // keep the normal look; groups recede; 待验收 flags the missing acceptance.
+      if (m.awaitingAcceptance) head.append(make('span', 'maccept', t('待验收')))
+      if (!m.planned) head.append(make('span', 'mgroup', t('工作分组')))
       if (isFrontier) head.append(make('span', 'mnow', t('当前')))
       head.append(make('span', 'mstate', msLabel(st)))
       var open = state.mOpen.has(m.code) ? !!state.mOpen.get(m.code) : !!(st === 'doing' || st === 'blocked' || isFrontier)
