@@ -83,6 +83,19 @@ test('real browser: blocker rows show structured waiting info; legacy rows uncha
     assert.match(hint, /等您拍板/, 'blockers section explains the 拍板 subset (T-0402)')
     const goLinks = await page.evaluate("document.querySelectorAll('.block-go-decision').length")
     assert.ok(goLinks >= 1, 'boss-waiting blocker rows carry a jump to the 拍板 tab')
+    // T-0404: triage order puts the boss's own queue first; every blocked row
+    // keeps its actions inside one right-slot cluster (never a full-width bar).
+    assert.equal(rows[0].id, bossTask, 'boss-waiting rows sort to the top (T-0404 triage order)')
+    const clustered = await page.evaluate("[...document.querySelectorAll('.block-approve-wrap')].every((w) => w.querySelector('.block-actions'))")
+    assert.ok(clustered, 'every blocked row keeps its action inside one right-slot cluster (T-0404)')
+    const actionsOf = (id) => page.evaluate(`(() => {
+      const wrap = [...document.querySelectorAll('.block-approve-wrap')].find((w) => w.querySelector('.block-id')?.textContent === ${JSON.stringify(id)});
+      return { go: Boolean(wrap && wrap.querySelector('.block-go-decision')), approve: Boolean(wrap && wrap.querySelector('.block-approve')) };
+    })()`)
+    const bossActions = await actionsOf(bossTask)
+    assert.ok(bossActions.go && bossActions.approve, 'boss-waiting row offers 去拍板 plus a quiet 授权解除 (T-0404)')
+    const clientActions = await actionsOf(clientTask)
+    assert.ok(clientActions.approve && !clientActions.go, 'external-wait row carries only the 授权解除 override (T-0404)')
     const byId = Object.fromEntries(rows.map((row) => [row.id, row]))
 
     // Structured rows: waiting chip + review date; the past review is overdue.

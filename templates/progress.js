@@ -193,8 +193,9 @@
     '负责人 {who}': 'Owner {who}',
     // R1 (continuous loop): boss instruction channel status on the progress page.
     '我的拍板': 'My decisions', '进度': 'Progress', '拍板': 'Decisions', '查看 {label}': 'View {label}',
-    '卡点＝全部被阻塞项；其中 {n} 项等您拍板，在「拍板」tab 一键回复': 'Blockers = all blocked items; {n} of them await your decision — reply in one click on the 拍板 tab',
+    '等您拍板 {n} · 等外部 {e} · 待核对 {s}；等您的在「拍板」tab 一键回复': 'Awaiting you {n} · waiting on others {e} · to verify {s}; answer the first group in one click on the 拍板 tab',
     '去拍板 →': 'Go to decisions →',
+    '到「拍板」tab 用选项一键回复': 'Answer with an option on the 拍板 tab',
     '待拍板': 'Decisions', '分支': 'Branches', '{n} 项待处理': '{n} items need attention',
     '暂无待拍板事项——全部健康。': 'Nothing awaiting a decision — all healthy.',
     '暂无分支状态——仓库未扫描或无分支。': 'No branch status yet — repo not scanned or no branches.',
@@ -1227,16 +1228,25 @@
   // R16 route A: a blocked task row wrapped with a quick-authorize button.
   // The button posts the guarded `unblock` to the restricted localhost write
   // endpoint; on success we re-poll so the page reflects the new state.
+  // T-0404: 卡点 triage model. Rows are read-first (one line, ellipsis, status
+  // tags, row = link to detail); the right slot carries one quiet action
+  // cluster — never a full-width bar. Boss-waiting rows get 去拍板 (the reply
+  // lives in the 拍板 tab) plus a quiet 授权解除 override; external waits get
+  // 授权解除 only; stale rows get nothing.
+  function isBossWaiting(item) {
+    return !!(item.decisionRequest || item.waitingOn === 'boss' || /^待老板拍板/.test(item.reason || ''))
+  }
   function makeBlockedApproveRow(item) {
     var wrap = make('div', 'block-approve-wrap')
     wrap.append(makeBlockRow(item, 'blocked'))
-    // T-0402: boss-waiting rows point at the single reply surface (拍板 tab).
-    if (item.decisionRequest || item.waitingOn === 'boss' || /^待老板拍板/.test(item.reason || '')) {
+    var actions = make('div', 'block-actions')
+    if (isBossWaiting(item)) {
       var go = make('button', 'block-go-decision')
       go.type = 'button'
       go.textContent = t('去拍板 →')
+      go.title = t('到「拍板」tab 用选项一键回复')
       go.addEventListener('click', function () { selectView('decision', false) })
-      wrap.append(go)
+      actions.append(go)
     }
     var approve = make('button', 'block-approve')
     approve.type = 'button'
@@ -1260,7 +1270,8 @@
         setTimeout(function () { approve.textContent = t('授权解除') }, 2000)
       })
     })
-    wrap.append(approve)
+    actions.append(approve)
+    wrap.append(actions)
     return wrap
   }
 
@@ -1387,18 +1398,23 @@
   function renderBlockers(c) {
     if (!c.blocked.length && !c.stale.length) return null
     var rows = []
-    // R16 route A: blocked rows get a quick-authorize button (guarded unblock
-    // via the restricted write endpoint); stale rows stay link-only.
-    c.blocked.forEach(function (b) { rows.push(makeBlockedApproveRow(b)) })
+    // T-0404: triage order — what the boss can act on first (等您拍板), then
+    // overdue review dates, then the rest in board order. The row itself is
+    // the detail link; the right slot carries the action.
+    var blocked = c.blocked.slice().sort(function (a, b) {
+      var boss = (isBossWaiting(b) ? 1 : 0) - (isBossWaiting(a) ? 1 : 0)
+      if (boss) return boss
+      return (b.reviewOverdue ? 1 : 0) - (a.reviewOverdue ? 1 : 0)
+    })
+    blocked.forEach(function (b) { rows.push(makeBlockedApproveRow(b)) })
     c.stale.forEach(function (s) { rows.push(makeBlockRow(s, 'stale')) })
     var sec = make('section', 'sec')
     sec.append(make('h2', 'sec-title', t('卡点')))
-    // T-0402: 卡点 = ALL blocked items; the boss-waiting subset is answered in
-    // the 拍板 tab — state the relationship once, here, instead of hiding either list.
-    var bossWaiting = (c.awaitingDecision || []).length
-    if (bossWaiting > 0) {
-      sec.append(make('div', 'sec-hint', t('卡点＝全部被阻塞项；其中 {n} 项等您拍板，在「拍板」tab 一键回复', { n: bossWaiting })))
-    }
+    // T-0404: one-line triage summary so the list is scannable before reading.
+    var bossWaiting = blocked.filter(isBossWaiting).length
+    var external = blocked.length - bossWaiting
+    var staleN = c.stale.length
+    sec.append(make('div', 'sec-hint', t('等您拍板 {n} · 等外部 {e} · 待核对 {s}；等您的在「拍板」tab 一键回复', { n: bossWaiting, e: external, s: staleN })))
     var list = make('div', 'block-list')
     list.id = 'blockList'
     var open = state.blockersOpen
