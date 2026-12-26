@@ -24,7 +24,7 @@ test('real browser: phased goals render as timeline nodes with status dots, a cu
     }
     const first = run(['milestone', 'create', '--name', '阶段一', '--stages', '交付'], 'milestone one').milestone
     run(['milestone', 'update', first.code, '--description', '阶段一：验证时间轴节点呈现'], 'describe one')
-    const second = run(['milestone', 'create', '--name', '阶段二'], 'milestone two').milestone
+    const second = run(['milestone', 'create', '--name', '阶段二', '--stages', '交付'], 'milestone two').milestone
     const listed = run(['milestone', 'list'], 'milestone list')
     const stageOne = listed.stages.find((item) => item.milestoneCode === first.code)
     const stageTwo = listed.stages.find((item) => item.milestoneCode === second.code)
