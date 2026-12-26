@@ -193,6 +193,8 @@
     '负责人 {who}': 'Owner {who}',
     // R1 (continuous loop): boss instruction channel status on the progress page.
     '我的拍板': 'My decisions', '进度': 'Progress', '拍板': 'Decisions', '查看 {label}': 'View {label}',
+    '卡点＝全部被阻塞项；其中 {n} 项等您拍板，在「拍板」tab 一键回复': 'Blockers = all blocked items; {n} of them await your decision — reply in one click on the 拍板 tab',
+    '去拍板 →': 'Go to decisions →',
     '待拍板': 'Decisions', '分支': 'Branches', '{n} 项待处理': '{n} items need attention',
     '暂无待拍板事项——全部健康。': 'Nothing awaiting a decision — all healthy.',
     '暂无分支状态——仓库未扫描或无分支。': 'No branch status yet — repo not scanned or no branches.',
@@ -1228,6 +1230,14 @@
   function makeBlockedApproveRow(item) {
     var wrap = make('div', 'block-approve-wrap')
     wrap.append(makeBlockRow(item, 'blocked'))
+    // T-0402: boss-waiting rows point at the single reply surface (拍板 tab).
+    if (item.decisionRequest || item.waitingOn === 'boss' || /^待老板拍板/.test(item.reason || '')) {
+      var go = make('button', 'block-go-decision')
+      go.type = 'button'
+      go.textContent = t('去拍板 →')
+      go.addEventListener('click', function () { selectView('decision', false) })
+      wrap.append(go)
+    }
     var approve = make('button', 'block-approve')
     approve.type = 'button'
     approve.textContent = t('授权解除')
@@ -1383,6 +1393,12 @@
     c.stale.forEach(function (s) { rows.push(makeBlockRow(s, 'stale')) })
     var sec = make('section', 'sec')
     sec.append(make('h2', 'sec-title', t('卡点')))
+    // T-0402: 卡点 = ALL blocked items; the boss-waiting subset is answered in
+    // the 拍板 tab — state the relationship once, here, instead of hiding either list.
+    var bossWaiting = (c.awaitingDecision || []).length
+    if (bossWaiting > 0) {
+      sec.append(make('div', 'sec-hint', t('卡点＝全部被阻塞项；其中 {n} 项等您拍板，在「拍板」tab 一键回复', { n: bossWaiting })))
+    }
     var list = make('div', 'block-list')
     list.id = 'blockList'
     var open = state.blockersOpen

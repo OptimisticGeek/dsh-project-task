@@ -79,6 +79,10 @@ test('real browser: blocker rows show structured waiting info; legacy rows uncha
       }));
     })()`)
     assert.ok(Array.isArray(rows), 'blocker section rendered')
+    const hint = await page.evaluate("(() => { const s = document.querySelector('#blockList')?.closest('section'); return s?.querySelector('.sec-hint')?.textContent || '' })()")
+    assert.match(hint, /等您拍板/, 'blockers section explains the 拍板 subset (T-0402)')
+    const goLinks = await page.evaluate("document.querySelectorAll('.block-go-decision').length")
+    assert.ok(goLinks >= 1, 'boss-waiting blocker rows carry a jump to the 拍板 tab')
     const byId = Object.fromEntries(rows.map((row) => [row.id, row]))
 
     // Structured rows: waiting chip + review date; the past review is overdue.
