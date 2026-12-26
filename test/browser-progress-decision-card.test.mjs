@@ -235,11 +235,19 @@ test('real browser: card-less blocked tasks render derived or generic action chi
     assert.deepEqual(letteredRow.chips, ['A) 按证据关闭', 'B) 跑验收 smoke 后关闭'], 'reason-derived options render as full-label rows (no truncation)')
     assert.deepEqual(plainRow.chips, ['按理由收口', '再议', '暂缓'], 'unparseable reason falls back to generic options')
 
-    // A derived option row opens the composer pre-filled (editable, never auto-sent).
+    // T-0395: options start collapsed; clicking the card body toggles them.
+    const collapsedNow = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-opts')).every((el) => el.hidden)`)
+    assert.equal(collapsedNow, true, 'derived rows start collapsed')
     await page.evaluate(`(() => {
       const target = Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).find((row) => row.textContent.includes(${JSON.stringify(lettered)}));
-      target.querySelector('.adec-toggle').click();
+      target.click();
     })()`)
+    const expandedNow = await page.evaluate(`(() => {
+      const target = Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).find((row) => row.textContent.includes(${JSON.stringify(lettered)}));
+      return !target.querySelector('.adec-opts').hidden;
+    })()`)
+    assert.equal(expandedNow, true, 'clicking the card body expands the options (T-0395)')
+    // A derived option row opens the composer pre-filled (editable, never auto-sent).
     await page.evaluate(`(() => {
       const target = Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).find((row) => row.textContent.includes(${JSON.stringify(lettered)}));
       target.querySelector('.adec-opt').click();

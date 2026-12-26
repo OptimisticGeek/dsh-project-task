@@ -70,7 +70,7 @@ test('real browser: progress page surfaces boss instruction channel state; absen
       return {
         section: true,
         title: section.querySelector('.sec-title')?.textContent,
-        line: section.querySelector('.inbox-line')?.textContent,
+        counts: Array.from(section.querySelectorAll('.inbox-count')).map((node) => node.textContent),
         warn: Boolean(section.querySelector('.inbox-warn')),
         items: [...section.querySelectorAll('.inbox-item')].map((node) => ({
           text: node.textContent,
@@ -82,7 +82,7 @@ test('real browser: progress page surfaces boss instruction channel state; absen
     })()`)
     assert.equal(phase2.section, true, 'inbox section rendered')
     assert.equal(phase2.title, '老板指令')
-    assert.match(phase2.line, /共 3 条 · 未读 1 · 已读 1 · 完成 1/)
+    assert.deepEqual(phase2.counts, ['共 3 条', '未读 1 条', '已读 1 条', '完成 1 条'], 'count pills replace the dense comma-run (T-0395)')
     assert.equal(phase2.warn, true, 'unread warning shown')
     // R8: unread first (top priority), then newest read/completed; statuses marked.
     assert.match(phase2.items[0].text, /加急：检查导出功能/)
