@@ -215,14 +215,16 @@ h1#task-title, h1.scope-title {
 }
 .conclusion-card--blocked { border-left-color: var(--red); }
 .conclusion-card--done, .conclusion-card--archived { border-left-color: var(--green); }
+.conclusion-card--green { border-left-color: var(--green); }
 .conclusion-card--cancelled { border-left-color: var(--muted); }
+.conclusion-card--amber { border-left-color: var(--amber); }
+.conclusion-card--neutral { border-left-color: var(--muted); }
 .conclusion-card .conclusion-label { margin: 0 0 4px; color: var(--muted); font-size: var(--type-xs); line-height: 1.5; font-weight: 700; letter-spacing: .03em; }
 .conclusion { margin: 0; max-width: 68ch; font-size: var(--type-lg); line-height: 1.6; font-weight: 650; overflow-wrap: anywhere; word-break: break-word; text-wrap: pretty; }
 .conclusion--lead { margin-bottom: var(--space-3); }
 .delivery-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .delivery-points li { position: relative; min-width: 0; padding-left: 18px; color: var(--text); font-size: var(--type-lg); line-height: 1.6; overflow-wrap: anywhere; word-break: break-word; text-wrap: pretty; }
 .delivery-points li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.delivery-more-note { margin: var(--space-3) 0 0; color: var(--muted); font-size: var(--type-xs); line-height: 1.6; }
 .completion-strip { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-7); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); }
 .completion-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .completion-label { color: var(--muted); font-size: var(--type-xs); line-height: 1.5; letter-spacing: .02em; }
@@ -245,6 +247,8 @@ h1#task-title, h1.scope-title {
 
 /* 需要关注：左 3px 语义边卡片行（仅 blocked/待决时渲染） */
 .attention-section { padding: var(--space-4) var(--space-5); background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--red); border-radius: var(--radius-sm); }
+/* 仅待决（无 blocked）时左语义边改 amber（§3.5 理想态）。 */
+.attention-section--pending { border-left-color: var(--amber); }
 .attention-section .count-pill { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); }
 .attention-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .attention-item { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; }
@@ -261,18 +265,25 @@ h1#task-title, h1.scope-title {
 .attention-link__id { flex: none; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--type-xs); line-height: 1.6; font-weight: 600; white-space: nowrap; }
 .attention-link__arrow { flex: none; margin-left: auto; color: var(--accent); font-size: var(--type-xs); line-height: 1.6; font-weight: 700; white-space: nowrap; }
 
-/* 验收与证据：独立 mcard；剩余项原地展开 */
+/* 验收并入结论卡脚（§3.7）：「剩余验收记录 N [展开]」＋L3 原地列表。
+   独立验收卡已删除；evidenceSplit 口径不变（卡内要点与剩余项同一分区）。 */
+.conclusion-foot { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); min-width: 0; }
+.acceptance-toggle {
+  appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 30px; padding: 4px 12px; margin: 0; border: 1px solid var(--line); border-radius: var(--radius-ctrl);
+  background: var(--surface); color: var(--muted); font: inherit; font-size: var(--type-xs); line-height: 1.5;
+  font-weight: 650; cursor: pointer; user-select: none;
+}
+.acceptance-toggle::before { content: "▸"; font-size: var(--type-xs); }
+.acceptance-toggle[aria-expanded="true"]::before { content: "▾"; }
+.acceptance-toggle:hover { color: var(--text); border-color: var(--accent); }
+.acceptance-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acceptance-toggle__count { color: var(--text); font-variant-numeric: tabular-nums; }
+.acceptance-toggle__action { color: var(--accent); }
 .evidence-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.evidence-list--inline { margin-top: var(--space-3); }
 .evidence-list li { position: relative; padding-left: 18px; font-size: var(--type-lg); line-height: 1.6; overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
 .evidence-list li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
-.evidence-list--more { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); }
-.evidence-more { margin-top: var(--space-3); }
-.evidence-more summary { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 3px 10px; list-style: none; cursor: pointer; color: var(--muted); font-size: var(--type-xs); font-weight: 600; border: 1px solid var(--line); border-radius: var(--radius-ctrl); user-select: none; }
-.evidence-more summary::-webkit-details-marker { display: none; }
-.evidence-more summary::before { content: "▸"; font-size: var(--type-xs); }
-.evidence-more[open] summary::before { content: "▾"; }
-.evidence-more summary:hover { color: var(--text); border-color: var(--accent); }
-.evidence-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 折叠堆：基线折叠形态（summary＝图标＋标题＋右侧计数 pill；空折叠整块隐藏） */
 .fold-stack { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; margin-top: var(--space-2); }
@@ -313,6 +324,8 @@ h1#task-title, h1.scope-title {
 
 /* 交付去向（结论卡内） */
 .git-delivery { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); display: grid; gap: 9px; min-width: 0; }
+/* git 去向已移入「技术与归档信息」折叠（§3.7）：折叠体内作首块，分隔线改下边。 */
+.git-delivery--fold { margin: 0 0 var(--space-4); padding: 0 0 var(--space-4); border-top: 0; border-bottom: 1px solid var(--line); }
 .git-delivery-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .git-delivery-title { color: var(--muted); font-size: var(--type-xs); font-weight: 700; letter-spacing: .03em; }
 .git-state { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: var(--radius-pill); border: 1px solid var(--line); font-size: var(--type-xs); font-weight: 650; line-height: 1.5; }
@@ -346,61 +359,17 @@ h1#task-title, h1.scope-title {
 .meta-chip .person-tag { min-width: 0; }
 .scope-task__owner.person-tag { overflow-wrap: normal; }
 
-/* 归属与依赖（折叠内 SVG 图谱；P2 降级为行列表） */
-.graph-section { overflow: hidden; }
-.graph-fold summary { cursor: pointer; }
-.graph-fold[open] .graph-fold__hint { display: none; }
-.relation-graph { width: 100%; min-width: 0; }
-.graph-solo { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-2) 0 2px; text-align: center; }
-.graph-solo .graph-node { position: relative; left: auto; top: auto; transform: none; width: min(100%, 260px); height: auto; min-height: 88px; }
-.graph-solo__note { margin: 0; color: var(--muted); font-size: var(--type-md); line-height: 1.6; }
-.graph-canvas { position: relative; margin: 0 auto; border-radius: var(--radius); isolation: isolate; max-width: 100%; }
-.graph-edges { position: absolute; inset: 0; z-index: 1; overflow: visible; pointer-events: none; }
-.graph-lane { position: absolute; z-index: 0; border: 1px solid color-mix(in srgb, var(--tone, var(--accent)) 26%, var(--line)); border-radius: var(--radius); background: color-mix(in srgb, var(--tone, var(--accent)) 5%, var(--surface)); }
-.graph-lane__cap { position: absolute; z-index: 2; display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; min-width: 0; pointer-events: none; }
-.graph-lane__role { flex: none; color: var(--tone, var(--accent)); font-size: var(--type-xs); line-height: 1.5; font-weight: 750; letter-spacing: .035em; }
-.graph-lane__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--type-xs); line-height: 1.5; font-weight: 650; }
-.graph-lane__count { flex: none; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
-.graph-lane__toggle { flex: none; pointer-events: auto; min-height: 28px; margin-left: 2px; padding: 2px var(--space-2); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 7px; background: var(--surface); color: var(--accent); font: inherit; font-size: 10.5px; line-height: 1.4; font-weight: 650; cursor: pointer; }
-.graph-lane__toggle:hover { background: var(--accent-soft); }
-.graph-lane__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.graph-node {
-  position: absolute; z-index: 3; transform: translate(-50%, -50%);
-  display: flex; flex-direction: column; align-items: stretch; justify-content: center;
-  margin: 0; padding: var(--space-2) var(--space-3); min-width: 0; overflow: hidden;
-  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 11px;
-  text-align: left; font: inherit; line-height: 1.35;
-}
-button.graph-node { appearance: none; -webkit-appearance: none; cursor: pointer; }
-.graph-node--link:hover { border-color: var(--accent); background: var(--accent-soft); }
-.graph-node--link:active { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
-.graph-node--link:focus-visible, .graph-node--fold:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; z-index: 5; }
-.graph-node--current { border-color: var(--accent); background: var(--accent-soft); cursor: default; }
-.graph-node--org { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); background: var(--accent-soft); }
-.graph-node--fold { border-style: dashed; border-color: color-mix(in srgb, var(--tone, var(--accent)) 46%, var(--line)); }
-.graph-node--missing { opacity: .78; border-style: dotted; }
-.graph-node__top { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; min-width: 0; }
-.graph-node__role { flex: none; color: var(--tone, var(--accent)); font-size: var(--type-xs); line-height: 1.45; font-weight: 750; letter-spacing: .04em; white-space: nowrap; }
-.graph-node__id { min-width: 0; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--type-xs); line-height: 1.45; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.graph-node__action { flex: none; margin-left: auto; color: var(--accent); font-size: var(--type-xs); line-height: 1.45; font-weight: 700; white-space: nowrap; }
-.graph-node--link:hover .graph-node__action { text-decoration: underline; }
-.graph-node__dot { flex: none; margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--tone, var(--muted)); }
-.graph-node__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--text); font-size: var(--type-sm); line-height: 1.36; font-weight: 650; overflow-wrap: anywhere; }
-.graph-node--current .graph-node__title { font-size: var(--type-md); line-height: 1.4; }
-.graph-node__meta { margin-top: var(--space-1); color: var(--muted); font-size: var(--type-xs); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.graph-node__status { align-self: flex-start; margin-top: 6px; display: inline-flex; align-items: center; min-height: 20px; padding: 1px var(--space-2); border-radius: var(--radius-pill); border: 1px solid color-mix(in srgb, var(--tone, var(--accent)) 38%, var(--line)); background: color-mix(in srgb, var(--tone, var(--accent)) 10%, transparent); color: var(--tone, var(--accent)); font-size: 10px; line-height: 1.4; font-weight: 700; }
-.graph-flow { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
-.graph-flow__lane { min-width: 0; padding: var(--space-3) var(--space-3) 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-soft); }
-.graph-flow__lane--current { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); background: var(--accent-soft); }
-.graph-flow__head { position: static; margin: 0 2px var(--space-2); max-width: 100%; }
-.graph-flow__head .graph-lane__toggle { min-height: 32px; padding: 3px 9px; font-size: var(--type-xs); }
-.graph-flow__items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: var(--space-2); align-items: stretch; min-width: 0; }
-.graph-flow .graph-node { position: relative; inset: auto; transform: none; width: 100%; height: auto; min-height: 66px; }
-.graph-flow .graph-node--current { min-height: 96px; }
-.graph-flow .graph-node--link:active { transform: scale(.99); }
-.graph-flow__connector { position: relative; flex: none; width: 100%; height: 20px; }
-.graph-flow__connector::before { content: ""; position: absolute; left: 50%; top: 3px; width: 1px; height: 10px; background: var(--line); }
-.graph-flow__connector::after { content: ""; position: absolute; left: 50%; top: 10px; width: 6px; height: 6px; margin-left: -3px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); }
+/* 归属与依赖（D4/T9）：SVG 图谱已删除，折叠体＝dependencyLine 式行列表。
+   每行＝标签 muted 11px＋链接 accent；空折叠整块隐藏由 JS 控制（§2.9④）。 */
+.relation-rows { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.relation-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 0; font-size: var(--type-xs); line-height: 1.55; min-width: 0; }
+.relation-row__label { flex: none; color: var(--muted); font-weight: 650; min-width: 5.5em; }
+.relation-row__link { color: var(--accent); text-decoration: none; font-weight: 650; overflow-wrap: anywhere; border-radius: 4px; }
+.relation-row__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.relation-row__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.relation-row__sep { flex: none; color: var(--muted); opacity: .55; }
+.relation-row__text { min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.relation-row__meta { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* 结构页（总览/里程碑/阶段） */
 .scope-view { display: block; min-width: 0; }
@@ -563,6 +532,99 @@ button.graph-node { appearance: none; -webkit-appearance: none; cursor: pointer;
 .scope-dot--active { background: var(--accent); }
 .scope-dot--skipped { background: var(--muted); }
 
+/* P2 容器结论卡（阶段/里程碑/总览）：状态化问题＋短答＋风险行/脚。
+   结构页为 flex 列（gap），结论卡不再自带外边距。 */
+.scope-page .conclusion-card { margin-bottom: 0; }
+.scope-conclusion .conclusion { margin-bottom: 0; }
+.risk-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: 7px; min-width: 0; }
+.risk-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; min-width: 0; font-size: var(--type-sm); line-height: 1.55; }
+.risk-row--more { color: var(--muted); font-size: var(--type-xs); }
+.risk-kind { flex: none; padding: 1px 8px; border-radius: var(--radius-pill); font-size: var(--type-xs); line-height: 1.5; font-weight: 700; white-space: nowrap; }
+.risk-row--blocked .risk-kind { color: var(--red); background: var(--red-soft); }
+.risk-row--overdue .risk-kind { color: var(--amber); background: var(--amber-soft); }
+.risk-row--stale .risk-kind { color: var(--amber); background: var(--amber-soft); }
+.risk-task { flex: none; color: var(--accent); text-decoration: none; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--type-xs); font-weight: 700; border-radius: 4px; }
+.risk-task:hover { text-decoration: underline; text-underline-offset: 3px; }
+.risk-task:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.risk-text { min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.risk-action { flex: none; margin-left: auto; color: var(--accent); text-decoration: none; font-size: var(--type-xs); font-weight: 700; white-space: nowrap; border-radius: 4px; }
+.risk-action:hover { text-decoration: underline; text-underline-offset: 3px; }
+.risk-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.concl-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); min-width: 0; }
+.concl-foot--stack { align-items: flex-start; flex-direction: column; gap: var(--space-3); }
+.concl-foot__text { color: var(--text); font-size: var(--type-sm); font-weight: 650; font-variant-numeric: tabular-nums; }
+.concl-decide-link { color: var(--accent); text-decoration: none; font-size: var(--type-sm); font-weight: 700; white-space: nowrap; border-radius: 4px; }
+.concl-decide-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.concl-decide-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.concl-foot .scope-done-note { margin: 0; flex-basis: 100%; }
+.scope-concl-versions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 7px; min-width: 0; }
+.scope-concl-versions__label { color: var(--muted); font-size: var(--type-xs); font-weight: 700; letter-spacing: .02em; }
+.scope-version-chip {
+  color: var(--green); background: var(--green-soft); font-weight: 650;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--type-xs);
+}
+
+/* G1 状态分布环圈（总览 hero）：空心环＋只读图例（色点＋标签＋计数）。 */
+.g1 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-5); margin-top: var(--space-4); min-width: 0; }
+.g1-ring { flex: none; width: 44px; height: 44px; display: block; }
+.g1-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-4); min-width: 0; }
+.g1-legend__item { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--type-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
+.g1-legend__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.g1-legend__count { color: var(--text); font-weight: 650; }
+
+/* G2 里程碑完成度子弹条：条轨 line、填充＝派生状态色、末端值标常显。
+   打印时轨道隐藏、值标即「名称 N/M %」文字列表（§6.8）。 */
+.g2-bar { display: flex; align-items: center; gap: var(--space-2); margin-top: 7px; min-width: 0; }
+.g2-track { flex: 1 1 auto; min-width: 40px; height: 6px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
+.g2-fill { display: block; height: 100%; border-radius: var(--radius-pill); }
+.g2-value { flex: none; color: var(--text); font-size: var(--type-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.g2-row .mcard { padding-bottom: 10px; }
+
+/* G3 完成趋势线：y 3 刻度＋x 首/中/末桶标签＋末点值标与端点；高 ≤96px。 */
+.g3-block { margin-top: var(--space-2); min-width: 0; }
+.scope-subhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px var(--space-3); margin-bottom: var(--space-2); }
+.scope-subhead__title { margin: 0; color: var(--text); font-size: var(--type-sm); line-height: 1.4; font-weight: 700; }
+.scope-subhead__hint { color: var(--muted); font-size: var(--type-xs); line-height: 1.55; }
+.g3 { min-width: 0; }
+.g3-body { display: flex; align-items: stretch; gap: var(--space-2); min-width: 0; }
+.g3-yaxis { flex: none; display: flex; flex-direction: column; justify-content: space-between; height: 72px; color: var(--muted); font-size: 10px; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
+.g3-plotcol { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.g3-plot { position: relative; height: 72px; min-width: 0; }
+.g3-svg { display: block; width: 100%; height: 72px; overflow: visible; }
+.g3-area { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: none; }
+.g3-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g3-endpoint { position: absolute; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); transform: translateY(-50%); }
+.g3-endvalue { position: absolute; right: 6px; transform: translateY(-150%); color: var(--text); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.g3-xaxis { display: flex; justify-content: space-between; gap: var(--space-2); color: var(--muted); font-size: 10px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.g3-xaxis__mid { text-align: center; }
+
+/* 里程碑节点行（hero 12px 单行）与时间线（紧凑单轴 ≤4＋展开）。 */
+.hero-nodes { margin: var(--space-3) 0 0; color: var(--muted); font-size: var(--type-sm); line-height: 1.55; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-node { white-space: nowrap; }
+.hero-nodes__sep { margin: 0 5px; opacity: .5; }
+.hero-nodes time { color: var(--text); }
+.ms-timeline { list-style: none; margin: 0; padding: 0 0 0 2px; display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.ms-tl-node { position: relative; display: flex; align-items: baseline; gap: var(--space-3); padding: 5px 0 5px 16px; font-size: var(--type-sm); line-height: 1.55; min-width: 0; }
+.ms-tl-node::before { content: ""; position: absolute; left: 3px; top: -4px; bottom: -4px; width: 2px; background: var(--line); }
+.ms-tl-node:first-child::before { top: 10px; }
+.ms-tl-node:last-child::before { bottom: calc(100% - 10px); }
+.ms-tl-dot { position: absolute; left: 0; top: 10px; width: 8px; height: 8px; margin-left: -0.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--bg); transform: translateY(-50%); }
+.ms-tl-text { min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.ms-tl-text time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ms-tl-more { margin-top: 4px; min-width: 0; }
+.ms-tl-more > summary { display: inline-flex; align-items: center; gap: 7px; min-height: 26px; padding: 3px var(--space-1); list-style: none; cursor: pointer; color: var(--muted); font-size: var(--type-xs); line-height: 1.5; font-weight: 650; border-radius: 5px; user-select: none; }
+.ms-tl-more > summary::-webkit-details-marker { display: none; }
+.ms-tl-more > summary::before { content: "▸"; font-size: var(--type-xs); }
+.ms-tl-more[open] > summary::before { content: "▾"; }
+.ms-tl-more > summary:hover { color: var(--accent); }
+.ms-tl-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 兄弟阶段列表（阶段页 L3）：行＝mdot 环＋名称＋N/M＋%＋[当前]；当前高亮。 */
+.scope-sibling-list { min-width: 0; }
+.scope-sibling-row--current { background: var(--accent-soft); border-radius: var(--radius-xs); }
+.scope-sibling-row--current .scope-stage-row__name { color: var(--accent); }
+.scope-sibling-row--current:hover { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+
 /* 骨架屏 / 错误卡 / 空态（基线形态） */
 .loading-region { min-width: 0; }
 .loading-region .hero { padding-bottom: 0; }
@@ -618,9 +680,13 @@ button.graph-node { appearance: none; -webkit-appearance: none; cursor: pointer;
   }
   body { background: #ffffff; }
   .page { max-width: none; padding: 0; }
-  .context-progress-link, .context-history-btn, .retry, .skel, .evidence-more summary, .scope-desc-more > summary, .mtoggle { display: none !important; }
+  .context-progress-link, .context-history-btn, .retry, .skel, .acceptance-toggle, .scope-desc-more > summary, .mtoggle { display: none !important; }
+  /* 打印（§6.8）：G2 退化为「名称 N/M %」文字列表（值标即文本，轨道隐藏）；
+     G1 环圈与 G3 趋势线隐藏。 */
+  .g1, .g3 { display: none !important; }
+  .g2-track { display: none !important; }
   a { color: inherit; text-decoration: none; }
-  .card, .conclusion-card, .fold-body, .decision-key-item, .empty-note, .mcard, .scope-task, .scope-stage-row { break-inside: avoid; }
+  .card, .conclusion-card, .fold-body, .decision-key-item, .empty-note, .mcard, .scope-task, .scope-stage-row, .risk-row, .ms-tl-node { break-inside: avoid; }
   h1, h2, h3 { break-after: avoid-page; }
   .fold summary { list-style: none; }
 }

@@ -146,14 +146,20 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(doingBrief.questionDataset, '现在在做什么？')
     assert.equal(doingBrief.basis, 'progress')
     assert.equal(doingBrief.answer, '投影已完成，等待界面验证', 'the lead shows real progress without repeating the H1 title')
-    const graphState = await page.evaluate(`({
-      hidden: document.getElementById('graph-section').hidden,
-      nodes: document.querySelectorAll('#graph-root .graph-node').length,
-      summary: document.getElementById('graph-summary').textContent,
+    // P2：SVG 关联图谱已删除（D4/T9），「归属与依赖」改为折叠行列表；纯组织
+    // 归属不挣得折叠（§3.3「仅存在依赖时」），且无 .relation-graph SVG 残留。
+    const relationsState = await page.evaluate(`({
+      hidden: document.getElementById('relations-section').hidden,
+      rows: document.querySelectorAll('#relations-rows .relation-row').length,
+      summary: document.getElementById('relations-count').textContent,
+      svg: document.querySelectorAll('#relations-section svg').length,
+      legacyGraph: document.querySelectorAll('.relation-graph').length,
     })`)
-    assert.equal(graphState.hidden, true, 'a task with only milestone/stage/self affiliation renders no large graph')
-    assert.equal(graphState.nodes, 0)
-    assert.equal(graphState.summary, '', 'no empty-graph placeholder or relation count is shown')
+    assert.equal(relationsState.hidden, true, 'a task with only milestone/stage/self affiliation earns no relations fold')
+    assert.equal(relationsState.rows, 0)
+    assert.equal(relationsState.summary, '', 'no empty-fold placeholder or relation count is shown')
+    assert.equal(relationsState.svg, 0, 'no SVG graph remains in the fold')
+    assert.equal(relationsState.legacyGraph, 0, 'the old .relation-graph container is gone')
     await capture(page, 'detail-task.png')
 
     await page.click(`.context-crumb[data-nav-target="${milestoneCode}"]`)
@@ -223,7 +229,9 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
       lead: document.getElementById('conclusion').textContent,
       points: [...document.querySelectorAll('#delivery-points li')].map((item) => item.textContent),
       listHidden: document.getElementById('delivery-points').hidden,
-      evidenceHidden: document.getElementById('evidence-section').hidden,
+      // P2：验收并入结论卡脚；无剩余验收项时脚整体隐藏（不再独立验收卡）。
+      acceptanceFootHidden: document.getElementById('acceptance-foot').hidden,
+      evidenceCardExists: Boolean(document.getElementById('evidence-section')),
       stripHidden: document.getElementById('completion-strip').hidden,
       version: document.getElementById('done-version').textContent,
     })`)
@@ -231,7 +239,8 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(archivedBrief.lead, '已完成并归档。', 'archived delivery lead is concise and does not repeat the title')
     assert.deepEqual(archivedBrief.points, ['归档前已验证'])
     assert.equal(archivedBrief.listHidden, false)
-    assert.equal(archivedBrief.evidenceHidden, true, 'evidence already shown as card points is not repeated below')
+    assert.equal(archivedBrief.acceptanceFootHidden, true, 'evidence already shown as card points leaves no acceptance foot')
+    assert.equal(archivedBrief.evidenceCardExists, false, 'the standalone acceptance card no longer exists in the DOM')
     assert.equal(archivedBrief.stripHidden, false)
     assert.equal(archivedBrief.version, 'v1.0.0')
     await page.evaluate('history.back()')
@@ -248,9 +257,13 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(state.forward, false)
     block = await page.evaluate(`(() => {
       const hero = document.querySelector('.scope-head');
-      const meter = hero.querySelector('.pbar');
+      const ring = hero.querySelector('.g1');
       return {
-        label: meter.getAttribute('aria-label'),
+        ringRole: ring ? ring.getAttribute('role') : null,
+        ringLabel: ring ? ring.getAttribute('aria-label') : null,
+        legend: [...hero.querySelectorAll('.g1-legend__item')].map((item) => [item.querySelector('.g1-legend__label').textContent, item.querySelector('.g1-legend__count').textContent]),
+        hasPbar: Boolean(hero.querySelector('.pbar')),
+        hasCounts: Boolean(hero.querySelector('.counts')),
         text: hero.innerText.replace(/\\s+/g, ' ').trim(),
         stats: [...document.querySelectorAll('.scope-stat')].map((item) => item.innerText.replace(/\\s+/g, ' ').trim()),
         cards: [...document.querySelectorAll('.scope-milestone-card')].map((item) => item.dataset.milestone),
@@ -258,8 +271,16 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     })()`)
-    assert.match(block.label, /已完成 1/)
-    for (const pattern of [/1\/3/, /1 已完成/, /1 进行中/, /1 待开始/]) assert.match(block.text, pattern)
+    // P2：总览 hero 的 pbar＋counts 行由 G1 状态分布环圈＋只读图例替代（§6.8）；
+    // 大 % 保留，环圈空心不载数字。
+    assert.equal(block.ringRole, 'img')
+    assert.match(block.ringLabel, /已完成 1/)
+    assert.match(block.ringLabel, /进行中 1/)
+    assert.match(block.ringLabel, /待开始 1/)
+    assert.deepEqual(block.legend, [['已完成', '1'], ['进行中', '1'], ['阻塞', '0'], ['待开始', '1'], ['已取消', '0']])
+    assert.equal(block.hasPbar, false, 'the overview hero no longer renders the segmented bar')
+    assert.equal(block.hasCounts, false, 'counts moved into the read-only G1 legend')
+    assert.match(block.text, /1\/3 已完成/)
     assert.deepEqual(block.stats, ['1 里程碑', '2 阶段', '2 未归档任务', '1 已归档'])
     assert.deepEqual(block.cards, [milestoneCode])
     assert.deepEqual(block.chips.map(([href]) => href), [`#${dataStage.code}`, `#${uiStage.code}`])

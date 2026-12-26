@@ -69,7 +69,9 @@ test('real browser: an en locale switches page chrome to English while task data
         // P1：侧栏「任务概览」已删除；en chrome 断言改用任务页恒在且不被
         // text-transform 改写的文案（eyebrow 在 innerText 中会被大写化，不作断言）。
         en: ['Owner', 'Key decisions', 'Last write-back'].every((word) => text.includes(word)),
-        evidenceHeading: document.getElementById('evidence-heading')?.textContent || '',
+        // P2：独立验收卡已并入结论卡脚；验收脚 toggle 标签属于 en chrome
+        // （applyStaticI18n 翻译全部 data-i18n 节点，含折叠隐藏态）。
+        acceptanceToggle: document.querySelector('#acceptance-toggle .acceptance-toggle__label')?.textContent || '',
         badge: document.getElementById('status-badge')?.textContent || '',
         // Server-generated narrative (conclusion question/body) stays verbatim
         // until host-side projection i18n lands; page chrome must still be en.
@@ -83,7 +85,7 @@ test('real browser: an en locale switches page chrome to English while task data
     assert.equal(detailView.conclusionHeading, 'What are you working on?', 'the server conclusion question localizes with the request language')
     assert.match(detailView.conclusion, /^Status is in progress/, 'the localized lead starts with the status without repeating the H1 title')
     assert.equal(detailView.en, true, 'detail section chrome renders in English')
-    assert.equal(detailView.evidenceHeading, 'Acceptance results', 'the evidence heading node translates even while its section stays hidden')
+    assert.equal(detailView.acceptanceToggle, 'Remaining acceptance records', 'the acceptance fold toggle translates under an en locale even while folded away')
     assert.equal(detailView.badge, 'In progress', 'the status badge prefers the client enum under an en locale')
     assert.deepEqual(detailView.zhChrome, [], 'no Chinese chrome copy remains on the detail page')
     assert.equal(detailView.dataVerbatim, true, 'task data stays verbatim under an en locale')

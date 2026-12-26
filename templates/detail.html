@@ -43,12 +43,18 @@
         <h2 id="conclusion-heading" class="conclusion-label" data-i18n="当前结论">当前结论</h2>
         <p id="conclusion" class="conclusion"></p>
         <ul id="delivery-points" class="delivery-points" aria-label="交付与验证结果" data-i18n-aria="交付与验证结果" hidden></ul>
-        <p id="delivery-more-note" class="delivery-more-note" hidden></p>
+        <div id="acceptance-foot" class="conclusion-foot" hidden>
+          <button type="button" id="acceptance-toggle" class="acceptance-toggle" aria-expanded="false" aria-controls="evidence-list">
+            <span class="acceptance-toggle__label" data-i18n="剩余验收记录">剩余验收记录</span>
+            <b id="acceptance-count" class="acceptance-toggle__count"></b>
+            <span id="acceptance-action" class="acceptance-toggle__action" data-i18n="展开">展开</span>
+          </button>
+          <ul id="evidence-list" class="evidence-list evidence-list--inline" hidden></ul>
+        </div>
         <div id="completion-strip" class="completion-strip" hidden>
           <div id="completion-version-item" class="completion-item"><span class="completion-label" data-i18n="完成版本">完成版本</span><strong id="done-version"></strong></div>
           <div id="completion-done-at-item" class="completion-item"><span class="completion-label" data-i18n="完成时间">完成时间</span><time id="done-at"></time></div>
         </div>
-        <div id="git-delivery" class="git-delivery" aria-label="交付去向" data-i18n-aria="交付去向" hidden></div>
       </section>
 
       <div class="main-column" id="task-sections">
@@ -72,19 +78,6 @@
           <p id="notes-body" class="body-text"></p>
         </section>
 
-        <section id="evidence-section" class="section card evidence-card" aria-labelledby="evidence-heading">
-          <div class="section-head">
-            <h2 id="evidence-heading" data-i18n="验收结果">验收结果</h2>
-            <span id="evidence-count" class="count-pill"></span>
-          </div>
-          <ul id="evidence-list" class="evidence-list"></ul>
-          <details id="evidence-more" class="evidence-more" hidden>
-            <summary id="evidence-more-summary" data-i18n="展开其余验收结果">展开其余验收结果</summary>
-            <ul id="evidence-more-list" class="evidence-list evidence-list--more"></ul>
-          </details>
-          <p id="evidence-empty" class="empty-note" hidden></p>
-        </section>
-
         <div class="fold-stack" id="fold-stack">
           <section id="decision-section" class="section fold-section" aria-labelledby="decision-heading" hidden>
             <details id="decision-fold" class="fold">
@@ -96,16 +89,12 @@
             </details>
           </section>
 
-          <details id="graph-section" class="fold graph-section graph-fold" hidden>
-            <summary class="graph-fold__summary">
-              <span class="fold-title" id="graph-heading" data-i18n="归属与依赖">归属与依赖</span>
-              <span id="graph-summary" class="count-pill"></span>
-              <span class="fold-hint graph-fold__hint" data-i18n="点击展开关系图">点击展开关系图</span>
+          <details id="relations-section" class="fold" data-fold-key="relations" hidden>
+            <summary>
+              <span class="fold-title" data-i18n="归属与依赖">归属与依赖</span>
+              <span id="relations-count" class="count-pill"></span>
             </summary>
-            <div class="fold-body graph-fold__body">
-              <div id="graph-root" class="relation-graph"></div>
-              <noscript><p class="empty-note" data-i18n="关联图谱需要启用 JavaScript。">关联图谱需要启用 JavaScript。</p></noscript>
-            </div>
+            <div class="fold-body"><div id="relations-rows" class="relation-rows"></div></div>
           </details>
 
           <details id="context-history" class="fold context-history" hidden>
@@ -136,7 +125,10 @@
             <summary>
               <span class="fold-title" data-i18n="技术与归档信息">技术与归档信息</span>
             </summary>
-            <div class="fold-body"><dl id="technical-list" class="technical-list"></dl></div>
+            <div class="fold-body">
+              <div id="git-delivery" class="git-delivery git-delivery--fold" aria-label="交付去向" data-i18n-aria="交付去向" hidden></div>
+              <dl id="technical-list" class="technical-list"></dl>
+            </div>
           </details>
         </div>
       </div>

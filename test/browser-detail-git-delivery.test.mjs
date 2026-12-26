@@ -43,6 +43,9 @@ test('real browser: delivery facts stay concise for routine states, prefer main 
     browser = await launchBrowser({ width: 1180, height: 1000, language: 'zh-CN' })
     const read = async (page) => {
       await page.waitFor("document.getElementById('detail') && !document.getElementById('detail').hidden && document.querySelector('#git-delivery') && !document.querySelector('#git-delivery').hidden", { label: 'git delivery rendered' })
+      // P2：git 去向块移入「技术与归档信息」折叠（§3.7）；先展开折叠再读渲染内容。
+      await page.evaluate("document.getElementById('technical-fold').open = true")
+      await page.waitFor("document.querySelector('#git-delivery').offsetParent !== null", { label: 'technical fold expands', timeout: 9000 })
       const view = await page.evaluate(`(() => {
         const g = document.querySelector('#git-delivery');
         return { state: g.dataset.gitState, text: g.innerText.replace(/\\s+/g, ' ').trim(), cls: g.querySelector('.git-state')?.className || '', stateLabel: g.querySelector('.git-state')?.textContent || '', stateHint: g.querySelector('.git-state')?.title || '', hasState: Boolean(g.querySelector('.git-state')), hasContains: Boolean(g.querySelector('.git-contain')), hasReason: Boolean(g.querySelector('.git-reason')), technical: document.querySelector('#technical-list')?.textContent.replace(/\\s+/g, ' ').trim() || '', overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
@@ -231,6 +234,9 @@ test('real browser: a completed task without any background snapshot still shows
     const read = async (id) => {
       await page.goto(`${origin}/detail?id=${encodeURIComponent(projectId)}#${id}`)
       await page.waitFor("document.getElementById('detail')?.hidden === false && document.querySelector('#git-delivery') && !document.querySelector('#git-delivery').hidden", { label: `legacy delivery card ${id}`, timeout: 9000 })
+      // P2：git 去向块移入「技术与归档信息」折叠；先展开折叠再读渲染内容。
+      await page.evaluate("document.getElementById('technical-fold').open = true")
+      await page.waitFor("document.querySelector('#git-delivery').offsetParent !== null", { label: `technical fold expands ${id}`, timeout: 9000 })
       return page.evaluate(`(() => {
         const g = document.getElementById('git-delivery')
         return { state: g.dataset.gitState, text: g.innerText.replace(/\\s+/g, ' ').trim(), cls: g.querySelector('.git-state')?.className || '', stateLabel: g.querySelector('.git-state')?.textContent || '', hasState: Boolean(g.querySelector('.git-state')), hasReason: Boolean(g.querySelector('.git-reason')), hasContains: Boolean(g.querySelector('.git-contain')), strip: document.getElementById('completion-strip')?.innerText.replace(/\\s+/g, ' ').trim() || '', overflow: document.documentElement.scrollWidth - window.innerWidth }
