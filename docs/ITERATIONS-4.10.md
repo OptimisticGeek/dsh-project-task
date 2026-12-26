@@ -124,3 +124,16 @@
 - **验证**：browser-progress-decision-card 2/2（新增默认折叠＋卡体点击展开断言）；browser-progress-boss-inbox 1/1（计数 pill 断言替换旧计数行断言）；900px 截图自查无截断无遮挡。
 - **是否新建分支**：**是** —— `feat/awaiting-card-toggle-inbox`（完成后合入 main `5920c0c`；不推送远端，推送留老板）。
 - **下一步**：无新增诉求；待你拍板的解析选项（关联项目 存量两条）依赖服务端代码，仍需 DSH 重启后生效。
+
+### R26 · 我的指令：改名＋条目补任务名称/全文/下发时间（T-0396） · 2026-12-26
+
+- **本轮要改进的问题**：老板反馈：① 「老板指令」栏目改名「我的指令」，页面标题/文案同步；② 条目只显示任务编号——补任务名称、指令内容全文（或可完整查看）、下发时间。
+- **改动内容**：
+  - **改名**：页面区标题与 i18n → 「我的指令／My instructions」；CLI 与 skill 保留「老板指令通道」概念措辞不变（改名限页面）。
+  - **lib/boss-inbox.js**：appendInboxLine 写入时向侧车盖 `issuedAt`（temp+rename 原子写、失败仅 advisory 不阻断写入）；listInbox 暴露 issuedAt。
+  - **lib/progress-data.js**：readInboxProjection 移除 120 字截断（全文）、新增 taskTitle（board 解析）、issuedAt、handledAt（doneAt/ackAt）；buildProgressView 传入 board.tasks。
+  - **templates/progress.js**：条目＝字形＋全文 body＋meta 行（→ 任务 id＋标题链接、下发时间、处理时间）；i18n 下发/处理补齐。
+  - **CSS**：.inbox-body/.inbox-meta/.inbox-time。截图存 `docs/assets/iteration/inbox-meta-900.png`。
+- **验证**：boss-inbox 单测＋浏览器 9/9（新增 issuedAt 盖章测试、改名断言、任务标题与处理时间断言）；全量 `node --test` **331/331** exit 0；900px 截图自查。
+- **是否新建分支**：**是** —— `feat/inbox-rename-meta`（完成后合入 main；不推送远端，推送留老板）。
+- **下一步**：历史指令（时间戳机制前写入的）无下发时间、仅显示处理时间；此后新指令写入即盖下发时间。

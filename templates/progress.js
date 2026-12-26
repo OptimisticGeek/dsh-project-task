@@ -192,8 +192,9 @@
     '等待：{who}': 'Waiting: {who}', '复核 {date}': 'Review {date}', '复核 {date} · 已逾期': 'Review {date} · overdue',
     '负责人 {who}': 'Owner {who}',
     // R1 (continuous loop): boss instruction channel status on the progress page.
-    '老板指令': 'Boss instructions',
+    '我的指令': 'My instructions',
     '共 {n} 条': '{n} total', '未读 {n} 条': '{n} unread', '已读 {n} 条': '{n} read', '完成 {n} 条': '{n} done',
+    '下发 {t}': 'Issued {t}', '处理 {t}': 'Handled {t}',
     '未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。': 'Unread instructions get top priority at the agent checkpoints; state updates automatically after handling (ptask inbox).',
     '下发指令': 'Send instruction', '自定义要求…': 'Your request…', '发送': 'Send', '取消': 'Cancel', '选择上下文': 'Pick a context', '授权解除': 'Approve & unblock', '授权失败': 'Approve failed', '已下发，agent 将在检查点响应': 'Sent; the agent responds at its next checkpoint', '下发失败': 'Send failed',
     '类型': 'Type', '对象': 'Object', '选择对象': 'Pick an object', '该类型暂无可选对象': 'No selectable objects of this type yet', '请先选择对象': 'Pick an object first', '预设或自定义要求…（点击预设填入后可编辑）': 'Preset or custom request… (click a preset to fill, then edit)', '请填写或点击预设要求': 'Type a request or click a preset', '已授权解除': 'Approved & unblocked',
@@ -2421,7 +2422,7 @@
     // T-0395: header = title + count pills (the old comma-run read as one dense
     // line); instructions render as scannable full-text rows, never ellipsized.
     var head = make('div', 'inbox-head')
-    head.append(make('h2', 'sec-title', t('老板指令')))
+    head.append(make('h2', 'sec-title', t('我的指令')))
     var counts = make('div', 'inbox-counts')
     counts.append(make('span', 'inbox-count', t('共 {n} 条', { n: inbox.total })))
     counts.append(make('span', 'inbox-count' + (inbox.unread ? ' inbox-count--unread' : ''), t('未读 {n} 条', { n: inbox.unread })))
@@ -2439,16 +2440,22 @@
         var glyph = item.status === 'unread' ? '●' : item.status === 'acked' ? '○' : '✓'
         var glyphCls = item.status === 'unread' ? ' inbox-glyph--unread' : item.status === 'done' ? ' inbox-glyph--done' : ''
         li.append(make('span', 'inbox-glyph' + glyphCls, glyph))
-        li.append(make('span', 'inbox-text', item.text))
-        // R3: the task that handled this instruction links to its detail page,
-        // closing the boss loop (instruction → task) on the page itself.
+        var body = make('div', 'inbox-body')
+        body.append(make('span', 'inbox-text', item.text))
+        // T-0396: meta row — task id+title link, issue time, handled time
+        // (R3: the task link closes the boss loop instruction → task on-page).
+        var meta = make('div', 'inbox-meta')
         if (item.task) {
-          var taskLink = make('a', 'inbox-task', '→ ' + item.task)
+          var taskLink = make('a', 'inbox-task', '→ ' + item.task + (item.taskTitle ? ' ' + item.taskTitle : ''))
           taskLink.href = detailUrl(item.task)
           taskLink.target = '_blank'
           taskLink.rel = 'noopener'
-          li.append(taskLink)
+          meta.append(taskLink)
         }
+        if (item.issuedAt) meta.append(make('span', 'inbox-time', t('下发 {t}', { t: dayTime(item.issuedAt) })))
+        if (item.handledAt) meta.append(make('span', 'inbox-time', t('处理 {t}', { t: dayTime(item.handledAt) })))
+        if (meta.childElementCount) body.append(meta)
+        li.append(body)
         list.append(li)
       })
       sec.append(list)

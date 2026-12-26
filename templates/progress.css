@@ -178,6 +178,10 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
 .inbox-glyph--unread { color: var(--amber, #b45309); }
 .inbox-glyph--done { color: var(--green, #16a34a); }
 .inbox-text { min-width: 0; }
+/* T-0396: per-instruction meta row — task link with title + issue/handled times. */
+.inbox-body { display: grid; gap: 2px; min-width: 0; }
+.inbox-meta { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; font-size: var(--type-xs); color: var(--muted); }
+.inbox-time { font-variant-numeric: tabular-nums; }
 .inbox-task { flex: none; color: var(--accent); text-decoration: none; font-variant-numeric: tabular-nums; font-size: var(--type-xs); }
 .inbox-task:hover { text-decoration: underline; }
 .block-more { margin-top: 6px; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: none; color: var(--muted); font: inherit; font-size: var(--type-xs); font-weight: 600; padding: 4px 10px; cursor: pointer; }
