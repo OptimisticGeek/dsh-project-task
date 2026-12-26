@@ -489,7 +489,7 @@ batch:      { claimLimit: 3 }
 - **稳定标识**：随机项目标识保存在项目本地状态（Git 目录 `.git/ptask-detail.json` 或非 Git 的 `docs/ptask/.local-project.json`），不提交、不进入发布包；移动后沿用并更新全局 `root`。
 - **并发与损坏**：跨进程锁 + 原子写；损坏的全局配置原样备份为 `config.json.corrupt-*.bak` 后重建并明确告警，非法端口直接报错不静默回退。
 - **端口**：`--port` → `PTASK_PORT`（兼容 `PTASK_DETAIL_PORT`）→ 用户配置 `port` → `41739`；严格整数 `1024–65535`，占用时 `CONFLICT`，不静默改端口。
-- **只读服务**：Node `http` 仅绑定 `127.0.0.1`，校验回环 Host/Origin，仅 `GET`/`HEAD`；固定路由 `/detail`、`/assets/detail.css|js`、`/progress`、`/assets/progress.css|js`、`/api/health`、`/api/detail?id=<项目标识>&task=<完整编号>`、`/api/progress?id=<项目标识>`。无修改、删除、命令执行或路径读取入口。
+- **只读服务 + 受限写**：Node `http` 仅绑定 `127.0.0.1`，校验回环 Host/Origin；读路由仅 `GET`/`HEAD`：`/detail`、`/assets/detail.css|js`、`/progress`、`/assets/progress.css|js`、`/api/health`、`/api/detail?id=<项目标识>&task=<完整编号>`、`/api/progress?id=<项目标识>`。经老板批准（route A，R16）新增两个**受限本机写**端点：`POST /api/boss-instruction`（向 BOSS-INBOX.md 追加单条老板指令，同源校验 + 拒绝跨站）与 `POST /api/task-action`（仅 `unblock`，走与 CLI 相同的 `service.act()` 守卫路径，actor 记为 `boss-progress-page`）；写路径对非 POST 返回 405。仍无修改、删除、命令执行或路径读取入口；DSH 任务视图（§12）保持纯只读，写面仅限进度页这两个受限端点。
 - **页面与数据**：`/detail` 只返回骨架，前端读取 `location.hash` 后请求只读 API；服务每次从全局 SQLite 实时读任务，只发送可读投影，文本仅用 `textContent` 渲染；详情备注/历史/技术信息折叠。归档任务返回归档状态与历史。
 - **真实链接与原生打开**：`ptask detail link` 校验项目登记与任务存在，确保本机只读服务可用后输出唯一最终 HTTP URL / Markdown。任务页不在前端拼路径：Host `/state.detail` 提供 origin、项目标识、端口与可用性，客户端据此构造普通链接；普通左键由 DSH 原生 `sidebarRight.openTab('browser',…)` 打开在右侧栏。后台服务在 DSH Desktop 内通过 `ELECTRON_RUN_AS_NODE=1` 启动 CLI。自定义协议、系统级注册与处理器入口不提供；旧命令和参数明确报错。
 - **隐私**：代码、文档、示例、测试不包含真实项目标识、私有路径、内部名称或实际端口覆盖；测试使用临时目录、合成数据和隔离 HOME。

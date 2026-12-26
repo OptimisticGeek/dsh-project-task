@@ -85,7 +85,10 @@ test('ptask core works end-to-end outside DSH and without task mode, and progres
     const health = await (await fetch(`http://127.0.0.1:${port}/api/health`)).json()
     servicePid = health.service?.pid ?? health.pid ?? null
     assert.equal(health.ok, true)
-    assert.equal(health.readOnly, true)
+    // R16 route A (boss-approved): the service is no longer purely read-only —
+    // it exposes two restricted localhost write endpoints; reads stay read-only.
+    assert.equal(health.readOnly, false)
+    assert.deepEqual(health.restrictedWrites, ['/api/boss-instruction', '/api/task-action'])
     const projection = await (await fetch(`http://127.0.0.1:${port}/api/progress?id=${encodeURIComponent(linked.project.id)}`)).json()
     assert.equal(projection.ok, true)
     assert.equal(projection.project.name, 'standalone-ledger')
