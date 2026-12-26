@@ -106,3 +106,11 @@
 - **验证**：browser-progress-decision-card 2/2（新增内联 why、全标签行、点击预填断言）；progress-view/block-boss-warning/block-structured/cli-command-contract 15/15；视觉自查双宽度截图；活体探针证实运行中服务为旧服务端代码（derivedOptions 缺失）——**面板加载新服务端代码需 DSH 重启**。
 - **是否新建分支**：**是** —— `feat/awaiting-decision-redesign`（完成后合入 main；不推送远端，推送留老板）。
 - **下一步**：硬门禁老板明确不加（保持弱警告三层现状）；关联项目 两条存量项的解析选项待 DSH 重启后由老板在面板上直接拍板。
+
+### R24 · 待你拍板区域：问题块卡片化＋选项默认折叠（T-0394） · 2026-12-26
+
+- **本轮要改进的问题**：老板反馈：选项行样式可以，但问题与问题之间分不清边界；选项改默认折叠、需要时再展开。范围仍限待你拍板区域。
+- **改动内容**：每个问题块独立卡片（surface 底＋描边＋琥珀左强调线＋圆角＋行间距），边界一目了然；每行加「▸ 选项 (N)」展开/收起控件（aria-expanded、逐行状态 `state.adecOpen`、点击重渲染），选项默认隐藏（`.adec-opts[hidden]`）；i18n「选项 ({n})／Options ({n})」。截图存 `docs/assets/iteration/awaiting-collapsed-900.png` / `awaiting-expanded-900.png`。
+- **验证**：browser-progress-decision-card 2/2（新增默认折叠断言＋展开交互）；折叠/展开双态 900px 截图自查：边界清晰、无截断无遮挡。
+- **是否新建分支**：**是** —— `feat/awaiting-decision-collapse`（完成后合入 main；不推送远端，推送留老板）。
+- **下一步**：无新增诉求；注意页面模板按请求实时生效（刷新即可见折叠与卡片），但 关联项目 存量项的解析选项依赖服务端代码，仍需 DSH 重启。
