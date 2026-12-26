@@ -1,6 +1,6 @@
 # ptask 常驻守护进程
 
-> 适用版本 **4.8.0**（4.5.0 引入；4.8.0 起 worker 固化 `lib/` 代码指纹，`daemon status`/`doctor` 与 launcher 会在代码已更新但 worker 仍是旧代码时提示 restart）。目标：第一次触发后常驻一个本机 worker，后续调用复用同一个进程，不再为每条命令重复启动整套 Node/CLI；需要真正消除逐条 launcher 时，用一条常驻连接执行批量命令。
+> 适用版本 **4.9.0**（4.5.0 引入；4.8.0 起 worker 固化 `lib/` 代码指纹，`daemon status`/`doctor` 与 launcher 会在代码已更新但 worker 仍是旧代码时提示 restart）。目标：第一次触发后常驻一个本机 worker，后续调用复用同一个进程，不再为每条命令重复启动整套 Node/CLI；需要真正消除逐条 launcher 时，用一条常驻连接执行批量命令。
 
 ## 1. 方案评估与结论
 
