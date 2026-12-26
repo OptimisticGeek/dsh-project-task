@@ -95,3 +95,14 @@
 - **验证**：`node --test` 全量 **330/330** exit 0（零回归）；浏览器端到端 2/2；活体核验（关联项目 台账只读、零写入）：T-0355 解析出 3 个模型选项、T-0272 解析出 2 个收口选项——原纯文本两条在面板上已有可点选项。
 - **是否新建分支**：**是** —— `feat/awaiting-decision-options`（完成后合入 main；不推送远端，推送留老板）。
 - **下一步**：关联项目 两条存量项由老板在面板上自行拍板（负责人不代处理）；派生选项的推荐标记依赖阻塞方在理由中写【推荐：X】或决策卡 recommended。
+
+### R23 · 决策选项：阻断时生成＋待你拍板区域全显示（T-0392、T-0393） · 2026-12-26
+
+- **本轮要改进的问题**：① 老板反馈面板给的通用选项不是问题自身的推荐回答——「这个不应该在生成阻断的时候就生成了吗？」；② 待你拍板区域排版不佳、内容显示不全（派生选项标签 14 字截断、why 藏在 tooltip、chip 拥挤）。老板同轮拍板：**block 不加强制门禁，保持弱警告**。
+- **改动内容**：
+  - **T-0392 阻断时生成**：新增 lib/decision-options.js 共享解析模块；service block 等老板拍板且无卡无【决策点】标记时返回 `suggestedDecision`（question＋解析出的问题选项），CLI 文本模式附重试指引（--decision 写卡 / composer 发送）；resultPayload 白名单加 suggestedDecision。阻断方写卡既有约束（警告＋提示词首选）又有便利（现成选项一次重试成卡）。
+  - **T-0393 排版重设计**：待你拍板区域选项改全宽选项行（.adec-opt：完整标签＋why 内联＋「推荐」标记＋推荐琥珀左边框）；derived 标签去 14 字截断；问题文本完整换行（line-height 1.55）；行距/内边距微调；样式沿用 block-row 设计族（描边＋左强调线＋hover/focus-visible）。截图存 `docs/assets/iteration/awaiting-redesign-{900,390}.png`。
+- **改动前后对比**：选项标签 14 字截断＋tooltip → 全文内联；why 仅悬停可见 → 常驻可见；chip 挤一行 → 纵向全宽选项行；900px/390px 双宽度截图自查无截断无遮挡。
+- **验证**：browser-progress-decision-card 2/2（新增内联 why、全标签行、点击预填断言）；progress-view/block-boss-warning/block-structured/cli-command-contract 15/15；视觉自查双宽度截图；活体探针证实运行中服务为旧服务端代码（derivedOptions 缺失）——**面板加载新服务端代码需 DSH 重启**。
+- **是否新建分支**：**是** —— `feat/awaiting-decision-redesign`（完成后合入 main；不推送远端，推送留老板）。
+- **下一步**：硬门禁老板明确不加（保持弱警告三层现状）；关联项目 两条存量项的解析选项待 DSH 重启后由老板在面板上直接拍板。
