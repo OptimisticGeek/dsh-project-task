@@ -184,7 +184,7 @@
     '未合并进任何分支': 'Not merged into any branch', '主分支': 'the default branch', '其他分支': 'another branch', '仅远端': 'Remote only',
     '共 {n} 个分支': '{n} branch(es)', '仓库当前只有 {branch}，暂无其他分支': 'Only {branch} exists in this repository; no other branches yet',
     '尚无分支扫描结果': 'No branch scan result yet',
-    '检测于 {at}': 'Checked {at}', '检测于': 'Checked',
+    '检测于 {at}': 'Checked {at}', '检测于': 'Checked', '昨天 {t}': 'yesterday {t}', '前天 {t}': 'the day before yesterday {t}',
     '数据可能已过期': 'Data may be stale', '待后台核验': 'Waiting for background verification', '后台核验失败': 'Background verification failed',
     '未记录': 'Not recorded',
     // T-0327: structured block waiting info on the blocker list.
@@ -239,36 +239,32 @@
     if (isNaN(d.getTime())) return ''
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
   }
-  var clock = function (iso) {
-    var d = new Date(iso)
-    return isNaN(d.getTime()) ? '—' : pad(d.getHours()) + ':' + pad(d.getMinutes())
-  }
-  var agoParts = function (iso) {
-    var ms = Date.parse(String(iso || ''))
-    if (!isFinite(ms)) return null
-    var diff = Math.max(0, Date.now() - ms)
-    if (diff < 60000) return ['刚刚', '刚刚更新']
-    if (diff < 3600000) return ['{n} 分钟前', '{n} 分钟前更新', Math.floor(diff / 60000)]
-    if (diff < 86400000) return ['{n} 小时前', '{n} 小时前更新', Math.floor(diff / 3600000)]
-    return ['{n} 天前', '{n} 天前更新', Math.floor(diff / 86400000)]
-  }
-  var ago = function (iso) {
-    var parts = agoParts(iso)
-    if (!parts) return ''
-    return t(parts[0], parts.length > 2 ? { n: parts[2] } : null)
-  }
-  var updatedAgo = function (iso) {
-    var parts = agoParts(iso)
-    if (!parts) return ''
-    return t(parts[1], parts.length > 2 ? { n: parts[2] } : null)
-  }
-  var shortTime = function (iso) {
+  // T-0400: one utility for every event-time display on this page. Today →
+  // relative (刚刚 / N 分钟前 / N 小时前) or clock HH:mm for older today
+  // entries; yesterday / day-before → 昨天/前天 + HH:mm; older → the exact
+  // YYYY-MM-DD HH:mm. Tooltips keep the absolute stamp via dayTime.
+  var formatWhen = function (iso) {
     var d = new Date(iso)
     if (isNaN(d.getTime())) return ''
     var now = new Date()
     var hm = pad(d.getHours()) + ':' + pad(d.getMinutes())
-    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return hm
-    return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + hm
+    var sameDay = function (a, b) {
+      return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+    }
+    if (sameDay(d, now)) {
+      var diff = Math.max(0, now - d)
+      if (diff < 60000) return t('刚刚')
+      if (diff < 3600000) return t('{n} 分钟前', { n: Math.floor(diff / 60000) })
+      if (diff < 6 * 3600000) return t('{n} 小时前', { n: Math.floor(diff / 3600000) })
+      return hm
+    }
+    var y = new Date(now)
+    y.setDate(y.getDate() - 1)
+    var b = new Date(now)
+    b.setDate(b.getDate() - 2)
+    if (sameDay(d, y)) return t('昨天 {t}', { t: hm })
+    if (sameDay(d, b)) return t('前天 {t}', { t: hm })
+    return dayTime(iso)
   }
   var sentence = function (value, max) {
     var clean = String(value || '').replace(/\s+/g, ' ').trim()
@@ -548,7 +544,7 @@
         meta.append(branches)
       } else if (d.branch) meta.append(make('span', '', t('分支 {branch}', { branch: d.branch })))
       if (c.lastAt) {
-        var writeAt = make('span', 'ctx-last', t('最近写回 {at}', { at: shortTime(c.lastAt) }))
+        var writeAt = make('span', 'ctx-last', t('最近写回 {at}', { at: formatWhen(c.lastAt) }))
         writeAt.title = dayTime(c.lastAt)
         meta.append(writeAt)
       }
@@ -710,7 +706,7 @@
       vDone.className = 'v-done'
       vDone.title = lastDone.title
       vDone.append(detailLink(lastDone.id, lastDone.id, t('打开任务 {id} 详情', { id: lastDone.id })), make('span', '', ' ' + sentence(lastDone.title, 84)))
-      var doneAt = make('time', 'concl-when', ' · ' + ago(lastDone.doneAt))
+      var doneAt = make('time', 'concl-when', ' · ' + formatWhen(lastDone.doneAt))
       doneAt.dateTime = lastDone.doneAt
       doneAt.title = dayTime(lastDone.doneAt)
       vDone.append(doneAt)
@@ -755,8 +751,8 @@
       var owner = ownerBadge(task)
       if (owner) side.append(owner)
       var activityAt = task.lastActivityAt || (task.latestUpdate && task.latestUpdate.at) || task.updatedAt
-      if (activityAt && updatedAgo(activityAt)) {
-        var when = make('time', 'now-when', updatedAgo(activityAt))
+      if (activityAt && formatWhen(activityAt)) {
+        var when = make('time', 'now-when', formatWhen(activityAt))
         when.dateTime = activityAt
         when.title = dayTime(activityAt)
         side.append(when)
@@ -861,7 +857,7 @@
     var doneTitle = make('span', 'done-title', task.title)
     doneTitle.title = task.title
     head.append(doneTitle)
-    var when = make('time', 'done-when', ago(task.doneAt))
+    var when = make('time', 'done-when', formatWhen(task.doneAt))
     when.dateTime = task.doneAt
     when.title = dayTime(task.doneAt)
     head.append(when)
@@ -1013,7 +1009,7 @@
       var doneCount = tasks.filter(function (x) { return x.group === 'done' }).length
       dot.style.background = statusPie(tasks)
       var figBits = [t('{done}/{total} 完成', { done: doneCount, total: tasks.length })]
-      if (m.updatedAt) figBits.push(dayTime(m.updatedAt))
+      if (m.updatedAt) figBits.push(formatWhen(m.updatedAt))
       card.append(make('div', 'mfig', figBits.join(' · ')))
       row.append(card)
       list.append(row)
@@ -2127,7 +2123,7 @@
     titleRow.append(branchName)
     if (item.scope === 'remote') titleRow.append(make('span', 'bt-scope', t('仅远端')))
     if (item.tipAt) {
-      var time = make('time', 'bt-when', dayTime(item.tipAt))
+      var time = make('time', 'bt-when', formatWhen(item.tipAt))
       time.dateTime = item.tipAt
       time.title = t('最新提交于 {at}', { at: dayTime(item.tipAt) })
       titleRow.append(time)
@@ -2185,7 +2181,7 @@
     if (panel.scanned) {
       meta.append(make('span', 'bt-meta__total', totalBranches > 0 ? t('共 {n} 个分支', { n: totalBranches }) : t('仅默认分支，无其他分支')))
     }
-    if (repo.scannedAt) meta.append(make('span', '', t('检测于 {at}', { at: dayTime(repo.scannedAt) })))
+    if (repo.scannedAt) meta.append(make('span', '', t('检测于 {at}', { at: formatWhen(repo.scannedAt) })))
     if (repo.stale) meta.append(make('span', 'bt-meta__warn', t('数据可能已过期')))
     if (repo.scanOk === false) meta.append(make('span', 'bt-meta__warn', t('后台核验失败')))
     if (!panel.scanned) meta.append(make('span', 'bt-meta__warn', t('待后台核验')))
@@ -2351,8 +2347,8 @@
         var side = make('span', 'owner-when')
         if (task.stale) side.append(make('span', 'now-flag', t('待核对')))
         var activityAt = task.lastActivityAt || (task.latestUpdate && task.latestUpdate.at)
-        if (activityAt && updatedAgo(activityAt)) {
-          var when = make('time', 'now-when', updatedAgo(activityAt))
+        if (activityAt && formatWhen(activityAt)) {
+          var when = make('time', 'now-when', formatWhen(activityAt))
           when.dateTime = activityAt
           when.title = dayTime(activityAt)
           side.append(when)
@@ -2518,8 +2514,8 @@
           taskLink.rel = 'noopener'
           meta.append(taskLink)
         }
-        if (item.issuedAt) meta.append(make('span', 'inbox-time', t('下发 {t}', { t: dayTime(item.issuedAt) })))
-        if (item.handledAt) meta.append(make('span', 'inbox-time', t('处理 {t}', { t: dayTime(item.handledAt) })))
+        if (item.issuedAt) meta.append(make('span', 'inbox-time', t('下发 {t}', { t: formatWhen(item.issuedAt) })))
+        if (item.handledAt) meta.append(make('span', 'inbox-time', t('处理 {t}', { t: formatWhen(item.handledAt) })))
         if (meta.childElementCount) body.append(meta)
         li.append(body)
         list.append(li)

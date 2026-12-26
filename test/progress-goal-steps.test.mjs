@@ -66,7 +66,7 @@ test('real browser: phased goals render as timeline nodes with status dots, a cu
     assert.equal(view.frontier, 1, 'the frontier ring lands on the first unclosed node')
     assert.equal(view.now, 1, 'only the first unclosed node is marked current')
     assert.ok(view.text.includes('阶段一') && view.text.includes('阶段二'), 'nodes follow the advancement order')
-    assert.match(view.text, /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, 'the node carries a timestamp')
+    assert.match(view.text, /刚刚|\d+ 分钟前|\d+ 小时前|\d{2}:\d{2}|昨天 \d{2}:\d{2}|前天 \d{2}:\d{2}|\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, 'the node carries a timestamp in the unified formatWhen form')
     assert.ok(view.overflow <= 0, 'narrow layout has no horizontal overflow')
 
     const empty = await browser.newPage()

@@ -169,3 +169,14 @@
 - **验证**：`node --test` **331/331** exit 0；截图 `docs/assets/iteration/pulse-overview-900.png`（五 tab＋拍板角标 2＋全貌脉冲条＋我的拍板栏目）。
 - **是否新建分支**：是 —— `feat/pulse-rename`（合入 main；不推送，推送留老板）。
 - **下一步**：无新增诉求。
+
+### R30 · 进度页时间显示统一 formatWhen（T-0400） · 2026-12-26
+
+- **老板反馈**：分支 tab 时间显示对齐进度页规则——今天：刚刚/N 分钟前/20:25（以现有规则为准）；昨天：昨天＋时间；前天：前天＋时间；更早：YYYY-MM-DD HH:mm。日期处理统一工具方法，全页涉及时间显示处统一。
+- **改动内容**：
+  - progress.js 新增单一工具 `formatWhen`：今天→相对（刚刚/N 分钟前/N 小时前）或时钟 HH:mm；昨天/前天→＋HH:mm；更早→YYYY-MM-DD HH:mm。
+  - 全部显示点改用：ctxMeta 最近写回、结论卡刚完成、正在做/完成行 now-when/done-when、里程碑 mfig、**分支 bt-when 最新提交与「检测于」扫描时间**、我的拍板 下发/处理。tooltip 保留 dayTime 全精度绝对时间。
+  - 删除死代码 clock/agoParts/ago/updatedAgo/shortTime 五个旧时间 helper（多套时间逻辑的根源）；i18n 补 昨天/前天 键；4 处测试正则同步新格式。
+- **验证**：`node --test` **331/331** exit 0；node --check 通过；无旧 helper 残留。
+- **是否新建分支**：是 —— `feat/unified-time`（合入 main；不推送，推送留老板）。
+- **下一步**：无新增诉求。

@@ -207,7 +207,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
     assert.match(coordination.owners[0].name, /^tester(@[0-9a-f]{8})?$/)
     assert.equal(coordination.owners[0].count, '1 项进行中')
     assert.deepEqual(coordination.owners[0].tasks.map((task) => task.id), [ids.active])
-    assert.match(coordination.owners[0].tasks[0].when, /更新/)
+    assert.match(coordination.owners[0].tasks[0].when, /刚刚|\d+ 分钟前|\d+ 小时前|\d+ 天前|\d{2}:\d{2}|昨天|前天/)
     assert.equal(coordination.readyTitle, '待接手')
     assert.deepEqual(coordination.ready, [ids.readyP0, ids.designReady])
     assert.deepEqual(coordination.recentIds, [ids.evidenceMissing, ids.implDone, ids.designDone, ids.baseDone])
