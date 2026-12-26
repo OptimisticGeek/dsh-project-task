@@ -165,3 +165,48 @@ test('structure API projects project overview, milestones, stages and archived w
     await cleanupWorld(world)
   }
 })
+
+test('structure progress excludes cancelled tasks from the completion denominator (single caliber of DETAIL.md / lib/derive.js)', async () => {
+  const world = await makeWorld()
+  let started = null
+  try {
+    const root = await initProject(world, 'caliber-alpha')
+    const created = json(runCli(world, root, ['milestone', 'create', '--name', '口径', '--stages', '开发', '--by', 'tester', '--json']), 'milestone create')
+    const milestoneCode = created.milestone.code
+    const listed = json(runCli(world, root, ['milestone', 'list', '--json']), 'milestone list')
+    const [develop] = listed.stages.filter((stage) => stage.milestoneCode === milestoneCode)
+    assert.ok(develop?.code, 'stage projected')
+    const create = (title) => json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--stage', develop.code, '--by', 'tester', '--json']), `create ${title}`).task
+    const doneTask = create('已交付')
+    const cancelledTask = create('已取消不计分母')
+    for (const args of [
+      ['start', doneTask.id, '--by', 'tester'],
+      ['done', doneTask.id, '--version', 'v1.0.0', '--evidence', '已验证', '--by', 'tester'],
+    ]) ok(runCli(world, root, args), args.join(' '))
+    ok(runCli(world, root, ['admin', 'delete', cancelledTask.id]), 'admin delete soft-cancels')
+
+    const config = await readRegistry(world)
+    const [projectId] = Object.keys(config.projects)
+    const port = await freePort()
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    started = await startDetailServer({ home: world.home, port })
+
+    const stage = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=${develop.code}`)
+    assert.equal(stage.status, 200, stage.text)
+    const projected = stage.body.milestones.find((item) => item.code === milestoneCode).stages.find((item) => item.code === develop.code)
+    assert.deepEqual(
+      projected.progress,
+      { done: 1, total: 1, percent: 100, segments: { done: 1, doing: 0, blocked: 0, open: 0, cancelled: 1 } },
+      'cancelled leaf stays out of the denominator; count kept for legend',
+    )
+    const overview = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=overview`)
+    assert.equal(overview.status, 200, overview.text)
+    assert.equal(overview.body.progress.total, 1, 'overview denominator excludes cancelled too')
+    assert.equal(overview.body.progress.percent, 100)
+    assert.equal(overview.body.progress.segments.cancelled, 1, 'cancelled count kept for legend display')
+  } finally {
+    if (started) await started.close()
+    delete process.env.PTASK_DB_PATH
+    await cleanupWorld(world)
+  }
+})

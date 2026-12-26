@@ -388,12 +388,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 }
 
 /* tokens:begin */
-/* Shared type / radius / space scale for the read-only progress and detail
+/* Shared type / radius / space / palette scale for the read-only progress and detail
    pages. Single source of truth: edit this file, then run
    `node tools/sync-tokens.mjs` to splice the block (between the marker pair)
    into templates/progress.css and templates/detail.css. The spliced blocks are
-   generated; edit the pages outside the markers only. */
+   generated; edit the pages outside the markers only.
+   The palette values are byte-identical to the progress page's own :root
+   definitions, so splicing into progress.css is a zero-visual-change refactor. */
 :root {
+  color-scheme: light dark;
   --type-xs: 11px;
   --type-sm: 12px;
   --type-md: 13px;
@@ -413,6 +416,45 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
   --space-8: 24px;
   --space-9: 26px;
   --space-10: 40px;
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-soft: #f7f9fc;
+  --text: #172033;
+  --muted: #667085;
+  --line: #e2e8f0;
+  --accent: #2563eb;
+  --accent-soft: #eaf1ff;
+  --green: #0a7a55;
+  --green-soft: #e6f7f1;
+  --amber: #b45309;
+  --amber-soft: #fff3df;
+  --red: #c0392b;
+  --red-soft: #fdecea;
+  /* Independent branches are informational (not merged / no follow-up), not an
+     error, so they use a calm violet instead of the red reserved for problems. */
+  --violet: #6d5ad8;
+  --violet-soft: #efecfb;
+  font-family: Inter, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111827;
+    --surface: #192233;
+    --surface-soft: #202c40;
+    --text: #ecf2ff;
+    --muted: #9aa9c1;
+    --line: #2d3b54;
+    --accent: #79a8ff;
+    --accent-soft: #1d3155;
+    --green: #42d3a5;
+    --green-soft: #153b32;
+    --amber: #ffc36b;
+    --amber-soft: #3d2d15;
+    --red: #ff9285;
+    --red-soft: #402224;
+    --violet: #ab9df2;
+    --violet-soft: #2a2447;
+  }
 }
 /* tokens:end */
 
