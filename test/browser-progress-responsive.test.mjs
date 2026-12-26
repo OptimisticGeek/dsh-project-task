@@ -187,7 +187,7 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
 
     for (const viewport of VIEWPORTS) {
       await page.setViewport(viewport.width, viewport.height)
-      for (const key of ['overview', 'coordination']) {
+      for (const key of ['overview', 'progress', 'coordination']) {
         await clickView(key)
         const g = await geometry()
         const where = `${viewport.name} ${key}`
@@ -227,8 +227,14 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
           assert.ok(g.nowProgress.height <= g.nowProgress.lineHeight * 3 + 1, `${where}: progress body is capped at three lines (${g.nowProgress.height}/${g.nowProgress.lineHeight})`)
           assert.ok(g.nowProgress.scrollHeight > g.nowProgress.clientHeight, `${where}: long progress is actually clamped with ellipsis`)
           assert.equal(g.nowOwner.title, `负责人 ${active.holderLabel}`)
-          // Recently completed: title 2-line clamp, evidence 1-line ellipsis;
-          // both keep complete tooltip text.
+          assert.equal(g.blockText.title, blocked.reason, `${where}: blocked reason tooltip has the full projected reason`)
+          assert.equal(g.blockText.whiteSpace, 'nowrap')
+          assert.equal(g.blockText.textOverflow, 'ellipsis')
+          assert.equal(g.conclBad.title, blocked.reason, `${where}: conclusion reason tooltip keeps the complete reason`)
+        }
+        if (key === 'progress') {
+          // T-0397: 近期完成与里程碑摘要住 progress tab — truncation geometry
+          // is asserted where the rows actually render.
           assert.equal(g.doneTitle.title, done.title, `${where}: completed title tooltip has the full title`)
           assert.equal(g.doneTitle.webkitLineClamp, '2')
           assert.ok(g.doneTitle.height <= g.doneTitle.lineHeight * 2 + 1, `${where}: completed title is capped at two lines`)
@@ -237,19 +243,11 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
           assert.equal(g.doneEvidence.whiteSpace, 'nowrap')
           assert.equal(g.doneEvidence.textOverflow, 'ellipsis')
           assert.ok(g.doneEvidence.scrollWidth > g.doneEvidence.clientWidth, `${where}: long evidence is ellipsized`)
-          // Milestones are summary rows only: long names keep their full
-          // tooltip, and no task row is rendered underneath.
           assert.ok(g.milestoneName.title.includes(longMilestone), `${where}: milestone tooltip keeps its full name`)
-          // The milestone body is part of the overview again (T-0367): task
-          // titles keep full tooltips and stay single-line ellipsized.
-          assert.ok(g.unitTitle, `${where}: overview renders the expanded milestone body`)
+          assert.ok(g.unitTitle, `${where}: 进度 renders the expanded milestone body`)
           assert.ok(g.unitTitle.title.length > 0, `${where}: body task title keeps its full tooltip`)
           assert.equal(g.unitTitle.whiteSpace, 'nowrap')
           assert.equal(g.unitTitle.textOverflow, 'ellipsis')
-          assert.equal(g.blockText.title, blocked.reason, `${where}: blocked reason tooltip has the full projected reason`)
-          assert.equal(g.blockText.whiteSpace, 'nowrap')
-          assert.equal(g.blockText.textOverflow, 'ellipsis')
-          assert.equal(g.conclBad.title, blocked.reason, `${where}: conclusion reason tooltip keeps the complete reason`)
         }
         if (key === 'coordination') {
           assert.equal(g.unitTitle, null, `${where}: coordination shows no milestone task list`)

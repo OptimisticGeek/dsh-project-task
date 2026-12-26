@@ -404,7 +404,7 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     /* -------- the existing live progress page opens the same detail views -------- */
     const progress = await browser.newPage()
     await progress.setViewport(620, 900)
-    await progress.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
+    await progress.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
     await progress.waitFor("document.querySelectorAll('.mlist .mrow').length >= 1 && document.querySelectorAll('a[href*=\"#M-\"], a[href*=\"#T-\"]').length >= 2", { label: 'progress links' })
     const progressChrome = await progress.evaluate(`({
       statusNodes: Boolean(document.getElementById('syncText') || document.getElementById('syncDot') || document.getElementById('updatedText')),
@@ -419,10 +419,10 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
       tasks: [...document.querySelectorAll('a.trow')].map((item) => item.getAttribute('href')),
       overflow: document.documentElement.scrollWidth - window.innerWidth,
     })`)
-    assert.equal(progressLinks.overview, `/detail?id=${encodeURIComponent(projectId)}#overview`)
-    assert.equal(progressLinks.milestone, `/detail?id=${encodeURIComponent(projectId)}#${milestoneCode}`)
+    assert.equal(progressLinks.overview, `/detail?id=${encodeURIComponent(projectId)}&view=progress#overview`)
+    assert.equal(progressLinks.milestone, `/detail?id=${encodeURIComponent(projectId)}&view=progress#${milestoneCode}`)
     assert.match(progressLinks.milestoneText, /交付导航/)
-    assert.ok(progressLinks.tasks.includes(`/detail?id=${encodeURIComponent(projectId)}#${doing.id}`), 'progress page links the active task to detail')
+    assert.ok(progressLinks.tasks.includes(`/detail?id=${encodeURIComponent(projectId)}&view=progress#${doing.id}`), 'progress page links the active task to detail')
     assert.ok(progressLinks.overflow <= 0)
 
     // 详情链接在新标签打开（不遮挡、较完整展示），不再是同页跳转或弹框

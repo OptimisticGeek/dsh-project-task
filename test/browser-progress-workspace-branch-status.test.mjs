@@ -81,7 +81,7 @@ test('real browser: a non-git project with nested Git repositories shows one fla
     browser = await launchBrowser({ width: 1000, height: 1000, language: 'zh-CN' })
     const page = await browser.newPage()
     await page.setViewport(1000, 1000)
-    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=branches`)
     await page.waitFor("document.querySelectorAll('#viewPanel .bt-repo-panel').length === 2 && document.querySelector('.counts')", { label: 'workspace branch panels rendered', timeout: 9000 })
     await sleep(100)
 
@@ -131,10 +131,9 @@ test('real browser: a non-git project with nested Git repositories shows one fla
     assert.equal(view.exists, true)
     assert.equal(view.title, '分支')
     assert.equal(view.aria, '分支')
-    assert.deepEqual(view.tabs, ['总览', '协作'])
-    assert.equal(view.sections[view.sections.length - 2], '近期完成', 'branch status sits directly below recent completions')
-    assert.equal(view.sections[view.sections.length - 1], '分支')
-    assert.equal(view.branchIndex, view.childClasses.length - 1, 'branch status is the last overview section')
+    assert.deepEqual(view.tabs, ['总览', '进度', '协作', '待拍板', '分支2'], 'branch tab carries the red risk badge (T-0398)')
+    assert.deepEqual(view.sections, ['分支'], 'branch status is its own tab since T-0398')
+    assert.equal(view.branchIndex, view.childClasses.length - 1, 'branch status is the only section on its tab')
     assert.deepEqual(view.counts, ['独立分支 2'], 'top chips aggregate independent branches across every nested repository; merged-into-default branches are no longer counted')
     assert.deepEqual(view.panels.map((panel) => panel.repo), ['api', 'web'], 'one panel per directly nested primary repository, sorted by folder name')
     assert.deepEqual(view.panels.map((panel) => panel.heading), ['api', 'web'])
@@ -223,7 +222,7 @@ test('real browser: a non-git project with nested Git repositories shows one fla
     // Narrow sidebar: repository headings, meta, flat lists and branch cards
     // fit without horizontal overflow.
     await page.setViewport(390, 900)
-    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=branches`)
     await page.waitFor("document.querySelectorAll('#viewPanel .bt-repo-panel').length === 2 && document.querySelector('.counts')", { label: 'narrow workspace branch panels rendered', timeout: 9000 })
     await sleep(120)
     view = await inspect()

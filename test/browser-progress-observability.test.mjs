@@ -105,7 +105,7 @@ test('real browser: live progress shows current write-back and recently complete
     const shots = process.env.PTASK_SCREENSHOT_DIR
     if (shots) await mkdir(shots, { recursive: true })
     await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
-    await page.waitFor("document.querySelector('.counts') && document.querySelector('.done-list')", { label: 'progress observation rendered' })
+    await page.waitFor("document.querySelector('.counts') && document.querySelector('.sec-now')", { label: 'progress overview rendered' })
 
     const snapshot = () => page.evaluate(`(() => {
       const text = (selector) => [...document.querySelectorAll(selector)].map((node) => node.innerText.replace(/\\s+/g, ' ').trim());
@@ -136,10 +136,12 @@ test('real browser: live progress shows current write-back and recently complete
     })()`)
 
     let view = await snapshot()
-    const sectionOrder = ['正在做', '接下来', '里程碑', '近期完成']
+    const sectionOrder = ['正在做', '接下来']
     for (const name of sectionOrder) assert.ok(view.sections.includes(name), `overview contains ${name}`)
     const sectionIndexes = sectionOrder.map((name) => view.sections.indexOf(name))
-    assert.ok(sectionIndexes.every((value, index) => index === 0 || sectionIndexes[index - 1] < value), 'overview order is current work → ready queue → milestones → recently completed')
+    assert.ok(sectionIndexes.every((value, index) => index === 0 || sectionIndexes[index - 1] < value), 'overview order is current work → ready queue (delivery narrative lives on 进度 since T-0397)')
+    assert.equal(view.sections.includes('里程碑'), false, 'milestones moved to the 进度 view (T-0397)')
+    assert.equal(view.sections.includes('近期完成'), false, 'recent completions moved to the 进度 view (T-0397)')
     assert.equal(view.nextSection, true, 'overview owns the ready-task queue now that milestones are summary-only')
     assert.equal(view.sections.includes('接下来'), true, 'Up next appears in overview')
     assert.deepEqual(view.nextIds, [ids.ready], 'the ready task is listed in Up next, not inside a milestone card')
@@ -152,6 +154,9 @@ test('real browser: live progress shows current write-back and recently complete
     assert.match(view.now[0], /负责人 tester/)
     assert.match(view.now[0], /更新|分钟前|小时前|天前/, 'the active card shows freshness for its latest write-back')
 
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
+    await page.waitFor("document.querySelector('.sec-recent .done-list')", { label: 'recent completions on 进度' })
+    view = await snapshot()
     assert.equal(view.hint, '近 24 小时 · 6 项', 'six completions fall inside the wall-clock window')
     assert.equal(view.done.length, 5, 'first five recent completions are visible without interaction')
     assert.deepEqual(view.done.map((item) => item.id), [ids.doneA, ids.doneB, ids.doneC, ids.oldHistorical, ids.doneD], 'newest completion first, independent of the legacy historical fold')
@@ -180,9 +185,11 @@ test('real browser: live progress shows current write-back and recently complete
     // a newly completed task appear through polling, without a reload.
     const liveProgress = '实时写回：当前进展无需刷新即可看到'
     run(['note', 'progress', ids.active, liveProgress], 'live progress update')
+    await page.click('#viewTab-overview')
     await page.waitFor(`document.querySelector('a.now-row')?.innerText.includes(${JSON.stringify(liveProgress)})`, { label: 'live progress refresh', timeout: 9000 })
     run(['start', ids.ready], 'start ready')
     run(['done', ids.ready, '--version', 'v-live', '--evidence', '实时完成证据：观测列表自动刷新'], 'done ready')
+    await page.click('#viewTab-progress')
     await page.waitFor(`(() => { const first = document.querySelector('a.done-row'); return !!first && first.querySelector('.t-id')?.textContent === ${JSON.stringify(ids.ready)} && first.innerText.includes('实时完成证据') && first.innerText.includes('v-live'); })()`, { label: 'newly completed task enters recent list', timeout: 9000 })
     view = await snapshot()
     assert.equal(view.done[0].id, ids.ready, 'a task completed while watching becomes the newest recent completion')

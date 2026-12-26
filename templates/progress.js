@@ -192,7 +192,10 @@
     '等待：{who}': 'Waiting: {who}', '复核 {date}': 'Review {date}', '复核 {date} · 已逾期': 'Review {date} · overdue',
     '负责人 {who}': 'Owner {who}',
     // R1 (continuous loop): boss instruction channel status on the progress page.
-    '我的指令': 'My instructions',
+    '我的指令': 'My instructions', '进度': 'Progress',
+    '待拍板': 'Decisions', '分支': 'Branches', '{n} 项待处理': '{n} items need attention',
+    '暂无待拍板事项——全部健康。': 'Nothing awaiting a decision — all healthy.',
+    '暂无分支状态——仓库未扫描或无分支。': 'No branch status yet — repo not scanned or no branches.',
     '共 {n} 条': '{n} total', '未读 {n} 条': '{n} unread', '已读 {n} 条': '{n} read', '完成 {n} 条': '{n} done',
     '下发 {t}': 'Issued {t}', '处理 {t}': 'Handled {t}',
     '未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。': 'Unread instructions get top priority at the agent checkpoints; state updates automatically after handling (ptask inbox).',
@@ -274,8 +277,11 @@
     return head.length > max ? head.slice(0, max - 1) + '…' : head
   }
   var VIEWS = [
-    { key: 'overview', label: '总览', title: '总览：项目现在怎样、在做什么、卡在哪里、里程碑与近期完成、分支' },
+    { key: 'overview', label: '总览', title: '总览：现在要处理什么——结论、我的指令、卡点、正在做、接下来' },
+    { key: 'progress', label: '进度', title: '进度：走到哪里、交付了什么——里程碑、近期完成' },
     { key: 'coordination', label: '协作', title: '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验' },
+    { key: 'decision', label: '待拍板', title: '待拍板：等你裁决的事项与推荐选项；仅在有非健康条目时显示角标' },
+    { key: 'branches', label: '分支', title: '分支：交付去向与活跃状态；仅在有非健康条目时显示角标' },
   ]
 
   var state = {
@@ -2395,21 +2401,44 @@
     if (inbox) frag.append(inbox)
     var doing = renderDoing(c)
     if (doing) frag.append(doing)
-    // T-0380 (R19): "awaiting your decision" sits right above the blockers —
-    // both need attention, and this one the boss can answer directly.
-    var awaiting = renderAwaitingDecision(c)
-    if (awaiting) frag.append(awaiting)
+    // T-0398: awaiting-decision moved to its own 待拍板 tab.
     var blockers = renderBlockers(c)
     if (blockers) frag.append(blockers)
     var next = renderNext(c)
     if (next) frag.append(next)
-    // 里程碑只展示摘要；“要做什么”由上面的正在做/接下来承担，“做完了什么”由近期完成承担。
+    // T-0397: 里程碑/近期完成/分支状态拆去「进度」tab——总览只留行动面。
+    return frag
+  }
+
+  // T-0397: 进度 tab — the delivery narrative split out of 总览 (milestones,
+  // recent completions, branch state). One scroll, ordered by narrative.
+  function renderProgress(c) {
+    var frag = document.createDocumentFragment()
     frag.append(renderMilestones(c))
     frag.append(renderRecentDone(c))
-    // 分支状态是仓库级交付事实，只在总览、且固定放在近期完成之后出现一次。
-    var branches = renderBranchPanel(c)
-    if (branches) frag.append(branches)
+    // T-0398: branch panel moved to its own 分支 tab.
     return frag
+  }
+
+  // T-0398: 待拍板 tab — the boss's decision panel; an empty note keeps the
+  // tab from rendering blank when everything is healthy.
+  function renderDecision(c) {
+    var awaiting = renderAwaitingDecision(c)
+    if (awaiting) return awaiting
+    var empty = make('section', 'sec sec-awaiting-decision')
+    empty.append(make('h2', 'sec-title', t('待拍板')))
+    empty.append(emptyNote(t('暂无待拍板事项——全部健康。')))
+    return empty
+  }
+
+  // T-0398: 分支 tab — delivery去向 panel with its own empty note.
+  function renderBranches(c) {
+    var branches = renderBranchPanel(c)
+    if (branches) return branches
+    var empty = make('section', 'sec sec-branches')
+    empty.append(make('h2', 'sec-title', t('分支')))
+    empty.append(emptyNote(t('暂无分支状态——仓库未扫描或无分支。')))
+    return empty
   }
 
   // R1 (continuous loop): compact read-only status of BOSS-INBOX.md — counts
@@ -2491,6 +2520,15 @@
       btn.setAttribute('aria-controls', 'viewPanel')
       btn.setAttribute('tabindex', active ? '0' : '-1')
       btn.title = t(item.title)
+      // T-0398: status badges — only shown when the tab holds non-healthy
+      // entries (boss rule): 待拍板 counts awaiting decisions (amber),
+      // 分支 counts unmerged/local-only branches (red). Healthy => no badge.
+      var badge = tabBadgeFor(item.key)
+      if (badge) {
+        var badgeEl = make('span', 'tab-badge ' + badge.cls, String(badge.count))
+        badgeEl.setAttribute('aria-label', t('{n} 项待处理', { n: badge.count }))
+        btn.append(badgeEl)
+      }
       btn.addEventListener('click', function () { selectView(item.key, false) })
       btn.addEventListener('keydown', function (event) {
         var target = index
@@ -2506,12 +2544,30 @@
     })
     return nav
   }
+  // T-0398: tab status badges. Returns null when the tab's entries are all
+  // healthy/normal — badges only surface non-healthy counts.
+  function tabBadgeFor(key) {
+    var data = state.data || {}
+    if (key === 'decision') {
+      var n = (data.awaitingDecision || []).length
+      return n > 0 ? { count: n, cls: 'tab-badge--amber' } : null
+    }
+    if (key === 'branches') {
+      var counts = (data.branchGraph || {}).counts || {}
+      var risk = Number(counts.unmerged || 0) + Number(counts.local_only || 0)
+      return risk > 0 ? { count: risk, cls: 'tab-badge--red' } : null
+    }
+    return null
+  }
   function renderActiveView(c) {
     var panel = make('div', 'view-panel')
     panel.id = 'viewPanel'
     panel.setAttribute('role', 'tabpanel')
     panel.setAttribute('aria-labelledby', 'viewTab-' + state.view)
     if (state.view === 'coordination') panel.append(renderCoordination(c))
+    else if (state.view === 'progress') panel.append(renderProgress(c))
+    else if (state.view === 'decision') panel.append(renderDecision(c))
+    else if (state.view === 'branches') panel.append(renderBranches(c))
     else panel.append(renderOverview(c))
     return panel
   }

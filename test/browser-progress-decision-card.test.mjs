@@ -59,7 +59,7 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
     browser = await launchBrowser({ width: 900, height: 900, language: 'zh-CN' })
     const page = await browser.newPage()
     await page.setViewport(900, 900)
-    await page.goto(url)
+    await page.goto(`${url}&view=decision`)
     await page.waitFor("document.querySelector('.boss-write-fab')", { label: 'write fab rendered' })
 
     // The 待你拍板 section aggregates both boss-waiting items.
@@ -67,6 +67,10 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
     const collapsedByDefault = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-opts')).length > 0 && Array.from(document.querySelectorAll('.sec-awaiting .adec-opts')).every((el) => el.hidden)`)
     assert.equal(collapsedByDefault, true, 'options collapsed by default (T-0394)')
     await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-toggle')).forEach((el) => el.click())`)
+    const decisionBadge = await page.evaluate("document.querySelector('#viewTab-decision .tab-badge')?.textContent || null")
+    assert.equal(decisionBadge, '2', 'the 待拍板 tab carries a count badge for non-healthy items (T-0398)')
+    assert.equal(await page.evaluate("document.querySelector('#viewTab-decision .tab-badge')?.className.includes('tab-badge--amber')"), true, 'decision badge is amber')
+    assert.equal(await page.evaluate("document.querySelector('#viewTab-branches .tab-badge')?.textContent || null"), null, 'no branch badge without branch risk (T-0398)')
     const title = await page.evaluate(`document.querySelector('.sec-awaiting .sec-title').textContent`)
     assert.match(title, /待你拍板 \(2\)/, 'section title counts both items')
     const sectionRows = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).map((row) => row.textContent)`)
@@ -88,10 +92,14 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
     assert.equal(badge, '2', 'fab badge shows the awaiting count')
     // The blockers list collapses to the first row; expand so the card row
     // (and its 待拍板 chip) is in the DOM.
+    await page.click('#viewTab-overview')
+    await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.block-list')", { label: 'overview blockers rendered' })
     const earlyMore = await page.evaluate(`!!document.querySelector('.block-more')`)
     if (earlyMore) await page.click('.block-more')
     const decisionChips = await page.evaluate(`document.querySelectorAll('.block-decision').length`)
     assert.ok(decisionChips >= 1, 'blocked row with a card shows the 待拍板 chip')
+    await page.click('#viewTab-decision')
+    await page.waitFor("document.querySelector('#viewTab-decision')?.getAttribute('aria-selected') === 'true'", { label: 'back on decision view' })
 
     // Composer: blocked type + the card task — chips come from the decision
     // card (option labels), NOT the reason markers (方案 A/B would be the
@@ -151,6 +159,8 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
 
     // Approving the card task's blocker removes it from the aggregation.
     await page.evaluate(`(() => { document.querySelector('.boss-write-cancel').click(); })()`)
+    await page.click('#viewTab-overview')
+    await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true'", { label: 'overview for approve' })
     // The list may already be expanded (early expansion above); only toggle
     // when the target row is not in the DOM.
     const wrapPresent = await page.evaluate(`(() => {
@@ -222,7 +232,7 @@ test('real browser: card-less blocked tasks render derived or generic action chi
     browser = await launchBrowser({ width: 900, height: 900, language: 'zh-CN' })
     const page = await browser.newPage()
     await page.setViewport(900, 900)
-    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=decision`)
     await page.waitFor("document.querySelector('.sec-awaiting .adec-opt .adec-opt-label')", { label: 'option rows render for card-less items' })
     const rows = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).map((row) => ({
       text: row.textContent,

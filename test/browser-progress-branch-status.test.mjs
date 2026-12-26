@@ -107,7 +107,7 @@ test('real browser: branch area lists the default branch and independent branche
     })()`
 
     const openOverview = async () => {
-      await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
+      await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=branches`)
       await page.waitFor("document.querySelector('#viewPanel .bt-sec') && document.querySelector('.counts')", { label: 'overview branch list', timeout: 9000 })
       await sleep(120)
     }
@@ -118,8 +118,8 @@ test('real browser: branch area lists the default branch and independent branche
     assert.equal(view.exists, true)
     assert.equal(view.title, '分支')
     assert.equal(view.aria, '分支')
-    assert.equal(view.timelineIndex, view.childClasses.length - 1, 'branch area stays last in overview')
-    assert.match(view.childClasses[view.timelineIndex - 1], /sec-recent/, 'branch area sits directly below recent completions')
+    assert.equal(view.timelineIndex, view.childClasses.length - 1, 'branch area is the only section on its own tab (T-0398)')
+    assert.equal(view.childClasses.length, 1, 'branch status is alone on its tab since T-0398')
     assert.deepEqual(view.counts, ['独立分支 6'], 'the only top chip counts the six independent branches')
     assert.match(view.meta, /main · origin\/main/)
     assert.match(view.meta, /共 8 个分支/, 'meta counts every non-default branch in the snapshot, including hidden ones')

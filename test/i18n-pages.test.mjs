@@ -44,7 +44,7 @@ test('real browser: an en locale switches page chrome to English while task data
       return {
         title: document.documentElement.lang,
         docTitle: document.title,
-        en: ['Milestones', 'How is it going?'].every((word) => text.includes(word)),
+        en: ['How is it going?', 'Progress'].every((word) => text.includes(word)),
         zhChrome: ['里程碑', '现在怎么样？', '进行中', '待开始', '阻塞', '已完成'].filter((word) => text.includes(word)),
         dataVerbatim: text.includes('交付界面文案验证'),
       };
@@ -54,6 +54,10 @@ test('real browser: an en locale switches page chrome to English while task data
     assert.equal(progressView.en, true, 'progress section chrome renders in English')
     assert.deepEqual(progressView.zhChrome, [], 'no Chinese chrome copy remains under an en locale')
     assert.equal(progressView.dataVerbatim, true, 'task titles stay verbatim under an en locale (decisions moved off the progress page)')
+    await progress.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
+    await progress.waitFor("document.querySelector('.sec-milestones')", { label: 'milestones section in en' })
+    const progressEn = await progress.evaluate(`document.body.innerText.includes('Milestones')`)
+    assert.equal(progressEn, true, 'milestones chrome renders in English on the 进度 view (T-0397)')
 
     const detail = await browser.newPage()
     await detail.goto(`${origin}/detail?id=${encodeURIComponent(projectId)}#${taskId}`)

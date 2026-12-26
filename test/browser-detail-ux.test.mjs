@@ -1351,7 +1351,7 @@ test('P2 delivery evidence: human outcomes lead the conclusion, raw technical no
     assert.equal(projectedHead.doneVersionLabel, null)
     assert.equal(projectedHuman.doneVersionLabel, 'v-human-first')
 
-    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=execution`)
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
     await page.waitFor("document.querySelector('.view-panel') && document.querySelectorAll('.done-row').length > 0", { label: 'progress recent completions rendered', timeout: 9000 })
     const progressView = await page.evaluate(`({
       versions: [...document.querySelectorAll('.done-version')].map((node) => node.textContent),

@@ -79,7 +79,7 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
     if (shots) await mkdir(shots, { recursive: true })
     const capture = async (name) => { if (shots) await page.screenshot(path.join(shots, name)) }
     await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
-    await page.waitFor("document.querySelector('.counts') && document.querySelector('.sec-milestones')", { label: 'progress rendered' })
+    await page.waitFor("document.querySelector('.counts') && document.querySelector('.sec-now')", { label: 'progress rendered' })
 
     const snapshot = () => page.evaluate(`(() => {
       const counts = document.querySelector('.counts')?.innerText.replace(/\\s+/g, ' ') || '';
@@ -105,13 +105,26 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
     })()`)
 
     let view = await snapshot()
-    assert.deepEqual(view.tabs, ['总览', '协作'])
-    assert.deepEqual(view.sections, ['正在做', '卡点', '接下来', '里程碑', '近期完成'])
+    assert.deepEqual(view.tabs, ['总览', '进度', '协作', '待拍板', '分支'])
+    assert.deepEqual(view.sections, ['正在做', '卡点', '接下来'])
     assert.match(view.counts, /1 进行中/, 'the doing group is counted first')
     assert.match(view.counts, /2 待开始/)
     assert.match(view.counts, /2 阻塞/, 'dependency-blocked work reads as blocked')
     assert.match(view.counts, /3 已完成/)
     assert.equal(view.concl, true, 'the conclusion answers 卡在哪')
+    assert.equal(view.milestoneRows.length, 0, 'overview carries no milestone rows since T-0397')
+    assert.deepEqual(view.doingIds, [ids.active], 'doing work belongs to its own queue')
+    assert.deepEqual(view.nextIds, [ids.plannedOpen, ids.depBlocker], 'ready work is listed by priority in Up next, independent of milestones')
+    assert.match(view.progress, /正在验证状态顺序与里程碑摘要口径/)
+    assert.ok(view.overflow <= 0, 'narrow right-sidebar layout has no horizontal overflow')
+    assert.equal(view.forbiddenCopy, false, 'no branch-binding warning or unbound-branch noise appears')
+    await capture('progress-overview-420.png')
+
+    // T-0397: the delivery narrative (milestones + recent completions) lives
+    // on the 进度 tab; its rows and embedded bodies are asserted there.
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
+    await page.waitFor("document.querySelector('.sec-milestones .mrow')", { label: 'milestone rows on 进度' })
+    view = await snapshot()
     assert.equal(view.milestoneRows.length, 1, 'one milestone is shown as one compact summary row')
     assert.match(view.milestoneRows[0].cls, /mrow--blocked/, 'milestone status is derived from its tasks (has blocked)')
     assert.equal(view.milestoneRows[0].name, `${milestone.code} 实时看板验收`)
@@ -125,20 +138,18 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
     )
     assert.match(view.milestoneMoreLabel, /更多任务（余 3 条）/, 'the remaining three tasks stay behind a More button')
     assert.equal(view.milestoneText.includes('正在交付实时看板'), true, 'the embedded body shows task titles')
-    assert.deepEqual(view.doingIds, [ids.active], 'doing work belongs to its own queue')
-    assert.deepEqual(view.nextIds, [ids.plannedOpen, ids.depBlocker], 'ready work is listed by priority in Up next, independent of milestones')
-    assert.deepEqual(view.recentIds, [ids.recentDone, ids.oldDoneNew, ids.oldDoneOld], 'recent completions stay in their own section')
-    assert.match(view.progress, /正在验证状态顺序与里程碑摘要口径/)
-    assert.ok(view.overflow <= 0, 'narrow right-sidebar layout has no horizontal overflow')
-    assert.equal(view.forbiddenCopy, false, 'no branch-binding warning or unbound-branch noise appears')
-    await capture('progress-overview-420.png')
+    assert.deepEqual(view.recentIds, [ids.recentDone, ids.oldDoneNew, ids.oldDoneOld], 'recent completions stay in their own section on 进度')
 
     // A committed progress update refreshes in place without producing any
     // milestone task list or collapsing the milestone summary.
     run(['note', 'progress', ids.active, '轮询刷新后仍只有里程碑摘要'], 'new progress for active task')
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
     await page.waitFor("document.querySelector('#viewPanel .sec-now .now-progress-text')?.textContent.includes('轮询刷新后仍只有里程碑摘要')", { label: 'live progress refresh', timeout: 9000 })
     view = await snapshot()
     assert.equal(view.progress, '轮询刷新后仍只有里程碑摘要')
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
+    await page.waitFor("document.querySelector('.sec-milestones .mrow')", { label: 'milestone after polling' })
+    view = await snapshot()
     assert.equal(view.milestoneRows.length, 1)
     assert.ok(view.embeddedTaskUi > 0)
     assert.equal(view.flatTaskRows, 5, 'polling keeps the embedded list in place without duplicating rows elsewhere')

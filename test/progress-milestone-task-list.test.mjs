@@ -85,7 +85,7 @@ test('real browser: milestone bodies list tasks by status then last-update desc 
     started = await startDetailServer({ home: world.home, port })
     browser = await launchBrowser({ width: 900, height: 1200, language: 'zh-CN' })
     const page = await browser.newPage()
-    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
     await page.waitFor(`document.querySelectorAll('.mlist .mrow').length === 2`, { label: 'two milestone rows' })
 
     // 行与展开体按里程碑名字对齐，避免依赖排序位置。

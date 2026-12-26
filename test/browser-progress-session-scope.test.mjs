@@ -127,6 +127,14 @@ test('real browser: session links resolve the current executor, default to my cl
       await page.click(`#viewTab-${key}`)
       await page.waitFor(`document.querySelector('#viewTab-${key}')?.getAttribute('aria-selected') === 'true'`, { label: `switch to ${key}` })
     }
+    // T-0397: recent completions live on the 进度 tab; capture them without
+    // leaving the caller's view in a different state.
+    const progressSnapshot = async () => {
+      await clickView('progress')
+      const snap = await snapshot()
+      await clickView('overview')
+      return snap
+    }
     const clickCheckbox = async (selector, expectedChecked) => {
       await page.click(selector)
       await page.waitFor(`document.querySelector(${JSON.stringify(selector)})?.checked === ${expectedChecked}`, { label: `${selector} checked=${expectedChecked}` })
@@ -162,8 +170,12 @@ test('real browser: session links resolve the current executor, default to my cl
     let queue = await readQueue()
     assert.equal(queue.section, true)
     assert.deepEqual(queue.ids, [ids.claimZero, ids.claimTwo], 'overview queue keeps remaining claimable tasks created in this session, in priority order')
-    assert.equal(queue.milestoneRows, 1, 'the active milestone expands with its filtered task body')
-    assert.deepEqual(view.recent, [ids.aliceDoneMain], 'default recent completions contain only my work in this session')
+    await clickView('progress')
+    const progressQueue = await readQueue()
+    assert.equal(progressQueue.milestoneRows, 1, 'the active milestone expands with its filtered task body on 进度 (T-0397)')
+    const progressView = await snapshot()
+    assert.deepEqual(progressView.recent, [ids.aliceDoneMain], 'default recent completions contain only my work in this session (on 进度)')
+    await clickView('overview')
     assert.match(view.counts, /1 进行中/)
     assert.match(view.counts, /2 待开始/)
     assert.match(view.counts, /1 已完成/)
@@ -171,8 +183,8 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.equal(view.panelText.includes('Bob'), false, 'other people\'s tasks are excluded by the default filters')
     assert.equal(view.nowText.every((row) => !row.includes('负责人')), true, 'own owner badge is hidden on Doing now cards')
     assert.equal(queue.text.every((row) => !row.includes('负责人')), true, 'unowned claimable rows have no author badge; my name does not appear')
-    assert.deepEqual(view.unit, [ids.aliceDoing, ids.claimTwo, ids.claimZero, ids.aliceDoneMain], 'the milestone body lists only the session-filtered tasks, by status then last-update desc')
-    assert.ok(await page.evaluate("document.querySelectorAll('.view-panel .sec-milestones a.trow, .view-panel .mbody, .view-panel .mtoggle').length") > 0, 'the expanded body exists under the default filters')
+    assert.deepEqual(progressView.unit, [ids.aliceDoing, ids.claimTwo, ids.claimZero, ids.aliceDoneMain], 'the milestone body lists only the session-filtered tasks, by status then last-update desc (on 进度)')
+    assert.ok(progressView.unit.length > 0, 'the expanded body exists under the default filters (on 进度)')
 
     // Coordination respects both default filters and names my group without exposing my real name.
     for (const key of ['coordination']) {
@@ -199,7 +211,7 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.deepEqual(new Set(view.doing), new Set([ids.aliceDoing, ids.aliceOtherDoing]), 'My work only shows my claimed work across my sessions, not Bob doing work')
     queue = await readQueue()
     assert.deepEqual(queue.ids, [ids.claimZero, ids.claimTwo, ids.claimOne], 'my own default-owned tasks stay ahead of another person\'s claimable task, then priority decides within each group')
-    assert.deepEqual(view.recent, [ids.aliceDoneOther, ids.aliceDoneMain], 'recent completions contain only my completed work')
+    assert.deepEqual((await progressSnapshot()).recent, [ids.aliceDoneOther, ids.aliceDoneMain], 'recent completions contain only my completed work (on 进度)')
     assert.match(view.counts, /2 进行中/)
     assert.match(view.counts, /3 待开始/)
     assert.match(view.counts, /2 已完成/)
@@ -208,7 +220,10 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.match(queue.text.find((row) => row.includes(ids.claimOne)) || '', /负责人 Bob@bbbbbbbb/, 'an unstarted task assigned by default to Bob stays claimable and shows its default owner')
     assert.equal(view.nowText.every((row) => !row.includes('负责人')), true)
     assert.deepEqual(queue.ids, [ids.claimZero, ids.claimTwo, ids.claimOne], 'the handoff/ready queue contains my claimable tasks and Bob\'s default-owned claimable task, with no milestones mixed in')
-    assert.deepEqual(view.unit, [ids.aliceOtherDoing, ids.aliceDoing, ids.claimTwo, ids.claimOne, ids.claimZero], 'the body lists my cross-session tasks, capped at five')
+    await clickView('progress')
+    const unitCross = await snapshot()
+    assert.deepEqual(unitCross.unit, [ids.aliceOtherDoing, ids.aliceDoing, ids.claimTwo, ids.claimOne, ids.claimZero], 'the body lists my cross-session tasks, capped at five (on 进度)')
+    await clickView('overview')
 
     // --- Uncheck executor-only: everyone's tasks return, my work stays first and my name stays hidden ---
     await clickCheckbox('#onlyExecutor', false)
@@ -219,13 +234,14 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.equal(view.doing[2], ids.bobDoing, 'my claimed tasks are prioritised before other people\'s, even for Doing now')
     queue = await readQueue()
     assert.deepEqual(queue.ids, [ids.claimZero, ids.claimTwo, ids.claimOne], 'own tasks lead; Bob\'s default-owned unstarted task remains claimable after them')
-    assert.deepEqual(view.recent, [ids.aliceDoneOther, ids.aliceDoneMain, ids.bobDone], 'my completed work leads; Bob\'s newer completion follows')
+    assert.deepEqual((await progressSnapshot()).recent, [ids.aliceDoneOther, ids.aliceDoneMain, ids.bobDone], 'my completed work leads; Bob\'s newer completion follows (on 进度)')
     assert.equal(view.bodyText.includes('Alice'), false, 'my own name remains hidden when viewing everyone')
     const bobRows = view.nowText.filter((row) => row.includes(ids.bobDoing))
     assert.equal(bobRows.length, 1)
     assert.match(bobRows[0], /负责人 Bob@bbbbbbbb/, 'another person\'s owner label is still shown to distinguish their work')
-    assert.deepEqual(view.recentText.map((row) => row.split(' ').slice(0, 2).join(' ')), [ids.aliceDoneOther + ' 另一会话已完成交付', ids.aliceDoneMain + ' 主会话已完成交付', ids.bobDone + ' 他人已完成交付'])
-    assert.equal(view.recentText.some((row) => /完成人|负责人|Alice|Bob/.test(row)), false, 'completed rows keep completer names hidden for everyone by design')
+    const recentEveryone = await progressSnapshot()
+    assert.deepEqual(recentEveryone.recentText.map((row) => row.split(' ').slice(0, 2).join(' ')), [ids.aliceDoneOther + ' 另一会话已完成交付', ids.aliceDoneMain + ' 主会话已完成交付', ids.bobDone + ' 他人已完成交付'])
+    assert.equal(recentEveryone.recentText.some((row) => /完成人|负责人|Alice|Bob/.test(row)), false, 'completed rows keep completer names hidden for everyone by design')
     await clickView('coordination')
     view = await snapshot()
     assert.equal(view.owners.includes('Bob@bbbbbbbb'), true, 'coordination shows another owner group with their name')
@@ -233,9 +249,13 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.equal(view.bodyText.includes('Alice'), false)
     await clickView('overview')
     view = await snapshot()
-    assert.deepEqual(view.unit, [ids.bobDoing, ids.aliceOtherDoing, ids.aliceDoing, ids.claimTwo, ids.claimOne], 'the team view body leads with doing work across people, capped at five')
+    await clickView('progress')
+    const unitTeam = await snapshot()
+    assert.deepEqual(unitTeam.unit, [ids.bobDoing, ids.aliceOtherDoing, ids.aliceDoing, ids.claimTwo, ids.claimOne], 'the team view body leads with doing work across people, capped at five (on 进度)')
+    await clickView('overview')
     assert.deepEqual(new Set(view.next), new Set([ids.claimZero, ids.claimOne, ids.claimTwo]), 'team view Up next holds every claimable task and no doing/completed work')
-    assert.equal(view.recent.indexOf(ids.aliceDoneOther) < view.recent.indexOf(ids.bobDone), true, 'my completions precede Bob\'s in the recent list')
+    const recentTeamOrder = await progressSnapshot()
+    assert.equal(recentTeamOrder.recent.indexOf(ids.aliceDoneOther) < recentTeamOrder.recent.indexOf(ids.bobDone), true, 'my completions precede Bob\'s in the recent list (on 进度)')
 
     // --- Check session-only as well: only Alice's main session's claimed/created tasks remain ---
     await clickView('overview')
@@ -245,7 +265,7 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.deepEqual(view.doing, [ids.aliceDoing], 'session-only removes Alice\'s other-session doing task and Bob\'s task')
     queue = await readQueue()
     assert.deepEqual(queue.ids, [ids.claimZero, ids.claimTwo], 'claimable tasks created by this session remain; Bob-created claimable task is excluded')
-    assert.deepEqual(view.recent, [ids.aliceDoneMain], 'only this session\'s completed task remains')
+    assert.deepEqual((await progressSnapshot()).recent, [ids.aliceDoneMain], 'only this session\'s completed task remains (on 进度)')
     assert.match(view.counts, /1 进行中/)
     assert.match(view.counts, /2 待开始/)
     assert.match(view.counts, /1 已完成/)
@@ -258,7 +278,7 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.deepEqual(view.doing, [ids.aliceDoing])
     queue = await readQueue()
     assert.deepEqual(queue.ids, [ids.claimZero, ids.claimTwo])
-    assert.deepEqual(view.recent, [ids.aliceDoneMain])
+    assert.deepEqual((await progressSnapshot()).recent, [ids.aliceDoneMain], 'session-only recent completions (on 进度)')
 
     // Uncheck session-only: executor-only restores the default personal view; both toggles remain usable.
     await clickCheckbox('#onlySession', false)
@@ -266,7 +286,7 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.deepEqual(new Set(view.doing), new Set([ids.aliceDoing, ids.aliceOtherDoing]))
     queue = await readQueue()
     assert.deepEqual(queue.ids, [ids.claimZero, ids.claimTwo, ids.claimOne], 'own default-owned tasks lead; another person\'s unstarted task stays claimable')
-    assert.deepEqual(view.recent, [ids.aliceDoneOther, ids.aliceDoneMain])
+    assert.deepEqual((await progressSnapshot()).recent, [ids.aliceDoneOther, ids.aliceDoneMain], 'executor-only recent completions (on 进度)')
     assert.equal(view.overflow, 0)
 
     // --- Short session code in the URL resolves the same executor; default stays checked ---
@@ -286,7 +306,10 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.equal(shortState.executor, true, 'a short session code also identifies the current executor')
     assert.equal(shortState.executorDisabled, false)
     assert.deepEqual(new Set(shortState.doing), new Set([ids.aliceDoing]))
-    assert.deepEqual(shortState.recent, [ids.aliceDoneMain])
+    await shortPage.goto(`${base}&session=aaaaaaaa&view=progress`)
+    await shortPage.waitFor("document.querySelector('.view-panel .sec-recent')", { label: 'recent on 进度' })
+    const shortRecent = await shortPage.evaluate(`[...document.querySelectorAll('.view-panel .sec-recent a.done-row .t-id')].map((n) => n.textContent)`)
+    assert.deepEqual(shortRecent, [ids.aliceDoneMain])
     assert.equal(shortState.hasSelfName, false)
 
     // --- Plain link without a session id: both checkboxes are unavailable and no personal filtering is invented ---
@@ -305,7 +328,10 @@ test('real browser: session links resolve the current executor, default to my cl
     assert.deepEqual(plainState.session, { checked: false, disabled: true })
     assert.deepEqual(plainState.executor, { checked: false, disabled: true })
     assert.equal(plainState.doing.length, 3)
-    assert.equal(plainState.recent.length, 3)
+    await plain.goto(`${base}&view=progress`)
+    await plain.waitFor("document.querySelector('.view-panel .sec-recent')", { label: 'recent on 进度 (plain)' })
+    const plainRecentCount = await plain.evaluate(`document.querySelectorAll('.view-panel .sec-recent a.done-row').length`)
+    assert.equal(plainRecentCount, 3)
     assert.match(plainState.sessionTitle, /session/)
     assert.match(plainState.executorTitle, /当前用户/)
   } finally {

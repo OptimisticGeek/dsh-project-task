@@ -49,7 +49,7 @@ test('real browser: phased goals render as timeline nodes with status dots, a cu
     browser = await launchBrowser({ width: 760, height: 900 })
     const page = await browser.newPage()
     await page.setViewport(360, 800)
-    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
     await page.waitFor(`document.querySelectorAll('.mlist .mrow').length === 2`, { label: 'two milestone nodes' })
 
     const view = await page.evaluate(`(() => {
@@ -71,7 +71,7 @@ test('real browser: phased goals render as timeline nodes with status dots, a cu
 
     const empty = await browser.newPage()
     await empty.setViewport(760, 900)
-    await empty.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(emptyProjectId)}`)
+    await empty.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(emptyProjectId)}&view=progress`)
     await empty.waitFor(`document.body.innerText.includes('这个项目还没有任务')`, { label: 'empty project state' })
   } finally {
     if (browser) await browser.close()

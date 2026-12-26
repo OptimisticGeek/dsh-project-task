@@ -41,7 +41,7 @@ test('progress projection exposes holder@session, latest progress and ready task
   })
 })
 
-test('progress page keeps milestone summaries expandable into task bodies, renders the ready queue separately in overview, shows holder@session and exposes only overview + coordination perspectives', () => {
+test('progress page splits 总览 (action) from 进度 (delivery): milestone summaries expandable on 进度, ready queue on 总览, shows holder@session and exposes overview + progress + coordination perspectives', () => {
   const js = readFileSync(new URL('../templates/progress.js', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../templates/progress.css', import.meta.url), 'utf8')
   const detailJs = readFileSync(new URL('../templates/detail.js', import.meta.url), 'utf8')
@@ -49,16 +49,22 @@ test('progress page keeps milestone summaries expandable into task bodies, rende
   const overviewBody = js.match(/function renderOverview\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
   assert.ok(overviewBody.includes('renderDoing(c)'), 'overview still renders Doing now')
   assert.ok(overviewBody.includes('renderNext(c)'), 'overview owns the ready queue now that milestones no longer embed tasks')
-  assert.ok(overviewBody.includes('renderMilestones(c)'), 'overview still summarizes milestones')
-  assert.ok(overviewBody.includes('renderRecentDone(c)'))
-  assert.ok(overviewBody.includes('renderBranchPanel(c)'), 'overview owns the single branch status panel')
-  assert.ok(overviewBody.indexOf('renderRecentDone(c)') < overviewBody.indexOf('renderBranchPanel(c)'), 'branch status sits below recent completions')
+  assert.ok(!overviewBody.includes('renderMilestones(c)'), 'milestones moved to the 进度 view (T-0397)')
+  assert.ok(!overviewBody.includes('renderRecentDone(c)'), 'recent completions moved to the 进度 view (T-0397)')
+  assert.ok(!overviewBody.includes('renderBranchPanel(c)'), 'branch panel moved to the 进度 view (T-0397)')
+  const progressBody = js.match(/function renderProgress\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
+  assert.ok(progressBody.includes('renderMilestones(c)') && progressBody.includes('renderRecentDone(c)'), 'progress view owns the delivery narrative')
+  assert.ok(!progressBody.includes('renderBranchPanel(c)'), 'branch panel moved to its own 分支 tab (T-0398)')
+  const branchesBody = js.match(/function renderBranches\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
+  assert.ok(branchesBody.includes('renderBranchPanel(c)'), 'branches view owns the branch panel')
+  const decisionBody = js.match(/function renderDecision\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
+  assert.ok(decisionBody.includes('renderAwaitingDecision(c)'), 'decision view owns the awaiting-decision panel')
   assert.equal(overviewBody.includes("'handoff'"), false, 'overview keeps the Up next wording')
   const coordinationBody = js.match(/function renderCoordination\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
   assert.ok(coordinationBody.includes("renderNext(c, 'handoff')"), 'coordination frames ready tasks as work to pick up')
   assert.equal(coordinationBody.includes('renderBranchPanel'), false, 'branch status is not repeated in coordination')
   const viewsBody = js.match(/var VIEWS = \[([\s\S]*?)\n  \]/)?.[1] || ''
-  assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'coordination'])
+  assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'progress', 'coordination', 'decision', 'branches'])
   assert.equal(/function render(?:Outcome|Delivery|Execution)\(/.test(js), false, 'overlapping perspective renderers were removed')
   assert.ok(/function mTaskRow\(task\)/.test(js) && /make\('div', 'mbody'\)/.test(js), 'milestone rows expand into task bodies (T-0367)')
   const milestonesBody = js.match(/function renderMilestones\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''

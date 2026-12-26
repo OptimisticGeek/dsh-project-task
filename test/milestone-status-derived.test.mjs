@@ -34,7 +34,7 @@ test('real browser: milestone status is derived from its tasks (partial without 
     started = await startDetailServer({ home: world.home, port })
     browser = await launchBrowser({ width: 760, height: 900 })
     const page = await browser.newPage()
-    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
     await page.waitFor(`document.querySelector('.mlist .mrow')`, { label: 'milestone rendered' })
 
     const stateOf = () => page.evaluate(`document.querySelector('.mlist .mrow .mstate')?.textContent || ''`)
