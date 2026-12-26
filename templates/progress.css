@@ -561,3 +561,12 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .block-approve { border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent); padding: 4px 10px; cursor: pointer; font: inherit; font-size: var(--type-xs); white-space: nowrap; }
 .block-approve:hover { background: var(--accent); color: #082f49; }
 .block-approve:disabled { opacity: .6; cursor: default; }
+
+/* R17: composer type/object rows, preset chips, in-panel authorize. */
+.boss-write-row { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+.boss-write-rowlabel { font-size: var(--type-xs); color: var(--muted); }
+.boss-write-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.boss-write-preset { border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); padding: 3px 10px; cursor: pointer; font: inherit; font-size: var(--type-xs); text-align: left; }
+.boss-write-preset:hover { border-color: var(--accent); color: var(--accent); }
+.boss-write-authorize { border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent); padding: 6px 12px; cursor: pointer; font: inherit; }
+.boss-write-authorize[hidden] { display: none; }

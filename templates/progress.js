@@ -195,6 +195,7 @@
     '共 {n} 条 · 未读 {unread} · 已读 {acked} · 完成 {done}': '{n} total · {unread} unread · {acked} read · {done} done',
     '⚠ 未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。': '⚠ Unread instructions get top priority at the agent checkpoints; state updates via ptask inbox.',
     '下发指令': 'Send instruction', '自定义要求…': 'Your request…', '发送': 'Send', '取消': 'Cancel', '选择上下文': 'Pick a context', '授权解除': 'Approve & unblock', '授权失败': 'Approve failed', '已下发，agent 将在检查点响应': 'Sent; the agent responds at its next checkpoint', '下发失败': 'Send failed',
+    '类型': 'Type', '对象': 'Object', '选择对象': 'Pick an object', '该类型暂无可选对象': 'No selectable objects of this type yet', '请先选择对象': 'Pick an object first', '预设或自定义要求…（点击预设填入后可编辑）': 'Preset or custom request… (click a preset to fill, then edit)', '请填写或点击预设要求': 'Type a request or click a preset', '已授权解除': 'Approved & unblocked',
   }
   function t(zh, subs) {
     var out = LANG === 'en' && STR[zh] ? STR[zh] : zh
@@ -1138,7 +1139,7 @@
     }
     renderScopeToggle()
     var c = compute(visibleData())
-    updateBossWriteContexts()
+    bossWriteRepopulateObjects()
     renderCtx(c)
     box.replaceChildren()
     if (c.total === 0 && c.g.cancelled === 0) { renderEmptyData(c); return }
@@ -1238,65 +1239,155 @@
 
   // ===== R16 route A: boss quick-write controls (restricted localhost writes) =====
   // A persistent overlay on documentElement (survives render()'s body
-  // replaceChildren): a floating ⚡ button and a composer. Pick a context
-  // (blocker / task / milestone), type the request, and it is appended to
-  // BOSS-INBOX.md via POST /api/boss-instruction with the context id
-  // auto-concatenated. Contexts refresh from the latest projection.
+  // replaceChildren). R17: a TYPE selector (milestone / task / blocker) filters
+  // the object list; per-type preset templates fill the EDITABLE textarea
+  // (clicking a preset never submits); key variables (the object id) are
+  // auto-filled from the selection. Blocker type also reuses the
+  // quick-authorize (guarded unblock) inside the panel.
   var bossWrite = null
 
-  function bossWriteContexts() {
-    var data = state.data || {}
-    var tasks = data.tasks || []
-    var out = []
-    tasks.forEach(function (task) {
-      if (task.status === 'blocked') out.push({ kind: 'blocked', id: task.id, label: '卡点 ' + task.id, title: task.title })
-    })
-    tasks.forEach(function (task) {
-      if (task.status === 'open' || task.status === 'doing') out.push({ kind: 'task', id: task.id, label: '任务 ' + task.id, title: task.title })
-    })
-    ;(data.milestones || []).forEach(function (milestone) {
-      if (milestone && milestone.code) out.push({ kind: 'milestone', id: milestone.code, label: '里程碑 ' + milestone.code, title: milestone.name })
-    })
-    return out
+  var BOSS_WRITE_TYPES = [
+    { key: 'milestone', label: '里程碑', en: 'Milestone' },
+    { key: 'task', label: '任务', en: 'Task' },
+    { key: 'blocked', label: '阻塞项', en: 'Blocker' },
+  ]
+
+  // Per-type preset instruction templates. Milestone and task sets are
+  // deliberately separate (boss requirement): clicking one fills the editable
+  // textarea, it never submits.
+  var BOSS_WRITE_PRESETS = {
+    blocked: [
+      '请说明该阻塞项的具体原因与等待对象',
+      '请先挂起，等待外部输入到位',
+      '请升级该阻塞项，我来协调资源',
+    ],
+    task: [
+      '请推进该任务并汇报当前进展与卡点',
+      '请汇报该任务的最新进展与下一步',
+      '请自查该任务的验收标准并回报结论',
+      '请先挂起该任务，稍后我确认细节',
+    ],
+    milestone: [
+      '请汇报该里程碑的达成情况与剩余事项',
+      '请评估该里程碑是否可以验收',
+      '请列出该里程碑的风险与依赖',
+      '请准备该里程碑的归档材料',
+    ],
   }
 
-  function updateBossWriteContexts() {
+  function bossWriteTypeLabel(key) {
+    var hit = BOSS_WRITE_TYPES.filter(function (type) { return type.key === key })[0]
+    return hit ? hit.label : key
+  }
+
+  // Object list filtered by type. Data-model mapping note: "阻塞项" is not a
+  // separate entity — it is tasks whose status is `blocked`; "任务" covers
+  // active (open/doing) tasks; milestones are M- codes.
+  function bossWriteObjects(type) {
+    var data = state.data || {}
+    var tasks = data.tasks || []
+    if (type === 'milestone') {
+      return (data.milestones || []).filter(function (m) { return m && m.code }).map(function (m) {
+        return { id: m.code, title: m.name || '' }
+      })
+    }
+    if (type === 'blocked') {
+      return tasks.filter(function (task) { return task.status === 'blocked' }).map(function (task) {
+        return { id: task.id, title: task.title || '' }
+      })
+    }
+    return tasks.filter(function (task) { return task.status === 'open' || task.status === 'doing' }).map(function (task) {
+      return { id: task.id, title: task.title || '' }
+    })
+  }
+
+  function bossWriteRepopulateObjects() {
     if (!bossWrite) return
-    var select = bossWrite.select
+    var select = bossWrite.objectSelect
     var previous = select.value
+    var type = bossWrite.typeSelect.value
     select.replaceChildren()
+    var objects = bossWriteObjects(type)
     var placeholder = make('option', '', '')
     placeholder.value = ''
-    placeholder.textContent = t('选择上下文')
+    placeholder.textContent = objects.length ? t('选择对象') : t('该类型暂无可选对象')
     select.append(placeholder)
-    bossWriteContexts().forEach(function (ctx) {
+    objects.forEach(function (obj) {
       var option = make('option', '', '')
-      option.value = ctx.kind + ':' + ctx.id
-      option.dataset.label = ctx.label
-      option.textContent = ctx.title ? ctx.label + ' · ' + ctx.title : ctx.label
+      option.value = obj.id
+      option.textContent = obj.title ? obj.id + ' · ' + obj.title : obj.id
       select.append(option)
     })
     var stillThere = false
     for (var i = 0; i < select.options.length; i += 1) if (select.options[i].value === previous) stillThere = true
     if (previous && stillThere) select.value = previous
+    bossWriteRepopulatePresets()
+    bossWriteSyncAuthorize()
+  }
+
+  function bossWriteRepopulatePresets() {
+    if (!bossWrite) return
+    var row = bossWrite.presetRow
+    row.replaceChildren()
+    var type = bossWrite.typeSelect.value
+    ;(BOSS_WRITE_PRESETS[type] || []).forEach(function (body) {
+      var chip = make('button', 'boss-write-preset', body)
+      chip.type = 'button'
+      chip.addEventListener('click', function () {
+        var id = bossWrite.objectSelect.value
+        if (!id) { bossWrite.status.textContent = t('请先选择对象'); return }
+        // Fill for editing with the key variable auto-concatenated; never submit.
+        bossWrite.textarea.value = bossWriteTypeLabel(type) + ' ' + id + '：' + body
+        bossWrite.textarea.focus()
+      })
+      row.append(chip)
+    })
+  }
+
+  function bossWriteSyncAuthorize() {
+    if (!bossWrite) return
+    bossWrite.authorize.hidden = !(bossWrite.typeSelect.value === 'blocked' && bossWrite.objectSelect.value)
   }
 
   function buildBossWriteOverlay() {
     var overlay = make('div', 'boss-write-overlay')
     var panel = make('div', 'boss-write-panel')
     panel.hidden = true
-    var select = make('select', 'boss-write-select', '')
+
+    var typeRow = make('div', 'boss-write-row')
+    typeRow.append(make('span', 'boss-write-rowlabel', t('类型')), (function () {
+      var select = make('select', 'boss-write-select', '')
+      BOSS_WRITE_TYPES.forEach(function (type) {
+        var option = make('option', '', '')
+        option.value = type.key
+        // Type-selector labels bypass the STR dict on purpose: a '里程碑' STR
+        // key would collide with the milestones-section title's translation.
+        option.textContent = LANG === 'en' ? type.en : type.label
+        select.append(option)
+      })
+      select.value = 'task'
+      return select
+    })())
+    var objectRow = make('div', 'boss-write-row')
+    var objectSelect = make('select', 'boss-write-select', '')
+    objectRow.append(make('span', 'boss-write-rowlabel', t('对象')), objectSelect)
+
+    var presetRow = make('div', 'boss-write-presets')
     var textarea = make('textarea', 'boss-write-text', '')
     textarea.rows = 3
-    textarea.placeholder = t('自定义要求…')
+    textarea.placeholder = t('预设或自定义要求…（点击预设填入后可编辑）')
     var status = make('div', 'boss-write-status', '')
     var actions = make('div', 'boss-write-actions')
+    var authorize = make('button', 'boss-write-authorize', t('授权解除'))
+    authorize.type = 'button'
+    authorize.hidden = true
     var send = make('button', 'boss-write-send', t('发送'))
     send.type = 'button'
     var cancel = make('button', 'boss-write-cancel', t('取消'))
     cancel.type = 'button'
-    actions.append(send, cancel)
-    panel.append(select, textarea, status, actions)
+    actions.append(authorize, send, cancel)
+    panel.append(typeRow, objectRow, presetRow, textarea, status, actions)
+
     var fab = make('button', 'boss-write-fab', '')
     fab.type = 'button'
     fab.textContent = '⚡'
@@ -1305,20 +1396,24 @@
     overlay.append(panel, fab)
     document.documentElement.appendChild(overlay)
 
+    bossWrite = {
+      overlay: overlay, panel: panel, typeSelect: typeRow.lastChild, objectSelect: objectSelect,
+      presetRow: presetRow, textarea: textarea, status: status, send: send, authorize: authorize,
+    }
+
+    bossWrite.typeSelect.addEventListener('change', function () { bossWriteRepopulateObjects() })
+    objectSelect.addEventListener('change', function () { bossWriteSyncAuthorize() })
     fab.addEventListener('click', function () {
       panel.hidden = !panel.hidden
-      if (!panel.hidden) { updateBossWriteContexts(); textarea.focus() }
+      if (!panel.hidden) { bossWriteRepopulateObjects(); textarea.focus() }
     })
     cancel.addEventListener('click', function () {
       panel.hidden = true
       status.textContent = ''
     })
     send.addEventListener('click', function () {
-      var option = select.options[select.selectedIndex]
-      var custom = String(textarea.value || '').trim()
-      if (!option || !option.value) { status.textContent = t('选择上下文'); return }
-      if (!custom) { status.textContent = t('自定义要求…'); return }
-      var text = (option.dataset.label || option.textContent) + '：' + custom
+      var text = String(textarea.value || '').trim()
+      if (!text) { status.textContent = t('请填写或点击预设要求'); return }
       send.disabled = true
       fetch('/api/boss-instruction', {
         method: 'POST',
@@ -1336,8 +1431,25 @@
         status.textContent = t('下发失败') + '：' + (error && error.message ? error.message : '')
       }).finally(function () { send.disabled = false })
     })
+    authorize.addEventListener('click', function () {
+      var id = objectSelect.value
+      if (!id) { status.textContent = t('请先选择对象'); return }
+      authorize.disabled = true
+      fetch('/api/task-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: projectId, id: id, action: 'unblock' }),
+      }).then(function (response) {
+        return response.json().catch(function () { return null }).then(function (data) {
+          if (!response.ok || !data || !data.ok) throw new Error((data && data.message) || 'HTTP ' + response.status)
+          status.textContent = t('已授权解除')
+          poll()
+        })
+      }).catch(function () {
+        status.textContent = t('授权失败')
+      }).finally(function () { authorize.disabled = false })
+    })
 
-    bossWrite = { overlay: overlay, panel: panel, select: select, textarea: textarea, status: status, send: send }
     return bossWrite
   }
 

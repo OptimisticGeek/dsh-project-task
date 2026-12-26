@@ -44,19 +44,32 @@ test('real browser: progress page quick-write controls send instructions and app
     const approveCount = await page.evaluate(`document.querySelectorAll('.block-approve').length`)
     assert.ok(approveCount >= 1, 'blocked row shows an approve button')
 
-    // Open the composer, pick the blocked context, type, send.
+    // Open the composer; choose type=blocked, pick the blocked object, click a
+    // preset (fills the EDITABLE textarea with the auto-concatenated key
+    // variable — never submits), then send.
     await page.click('.boss-write-fab')
     await page.waitFor("document.querySelector('.boss-write-panel:not([hidden])')", { label: 'composer open' })
     await page.evaluate(`(() => {
-      const select = document.querySelector('.boss-write-select');
-      const opt = [...select.options].find((o) => o.value.startsWith('blocked:'));
-      select.value = opt.value;
-      document.querySelector('.boss-write-text').value = '请优先处理';
+      const sels = document.querySelectorAll('.boss-write-panel select');
+      sels[0].value = 'blocked';
+      sels[0].dispatchEvent(new Event('change'));
     })()`)
+    await page.evaluate(`(() => {
+      const sels = document.querySelectorAll('.boss-write-panel select');
+      sels[1].value = ${JSON.stringify(blocked)};
+      sels[1].dispatchEvent(new Event('change'));
+    })()`)
+    assert.ok(
+      await page.evaluate(`!document.querySelector('.boss-write-authorize').hidden`),
+      'blocker type reveals the in-panel quick-authorize button',
+    )
+    await page.click('.boss-write-preset')
+    const filled = await page.evaluate(`document.querySelector('.boss-write-text').value`)
+    assert.match(filled, new RegExp(`^阻塞项 ${blocked}：`), 'preset fills the editable textarea with the auto-concatenated key variable')
     await page.click('.boss-write-send')
     await sleep(700)
     const inbox = await readFile(path.join(root, 'docs', 'ptask', 'BOSS-INBOX.md'), 'utf8')
-    assert.match(inbox, /卡点 T-\d+：请优先处理/, 'composer wrote a context-prefixed instruction')
+    assert.match(inbox, new RegExp(`阻塞项 ${blocked}：`), 'composer wrote the preset instruction')
 
     // Approve the blocker via the page button (guarded unblock).
     await page.click('.block-approve')
