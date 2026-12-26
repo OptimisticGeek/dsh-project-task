@@ -192,8 +192,7 @@
     '等待：{who}': 'Waiting: {who}', '复核 {date}': 'Review {date}', '复核 {date} · 已逾期': 'Review {date} · overdue',
     '负责人 {who}': 'Owner {who}',
     // R1 (continuous loop): boss instruction channel status on the progress page.
-    '我的拍板': 'My decisions', '进度': 'Progress', '拍板': 'Decisions', '全貌': 'At a glance',
-    '在办': 'In flight', '近 24 小时': 'Last 24h', '分支风险': 'Branch risk',
+    '我的拍板': 'My decisions', '进度': 'Progress', '拍板': 'Decisions', '查看 {label}': 'View {label}',
     '待拍板': 'Decisions', '分支': 'Branches', '{n} 项待处理': '{n} items need attention',
     '暂无待拍板事项——全部健康。': 'Nothing awaiting a decision — all healthy.',
     '暂无分支状态——仓库未扫描或无分支。': 'No branch status yet — repo not scanned or no branches.',
@@ -632,12 +631,25 @@
     hero.append(fig)
     hero.append(bar(c))
     var counts = make('div', 'counts')
-    var items = [['c-doing', t('进行中'), c.g.doing], ['', t('待开始'), c.g.open], ['c-blocked', t('阻塞'), c.g.blocked], ['c-done', t('已完成'), c.g.done]]
+    var items = [['c-doing', t('进行中'), c.g.doing, '.sec-now'], ['', t('待开始'), c.g.open, '.sec-next'], ['c-blocked', t('阻塞'), c.g.blocked, '.block-list'], ['c-done', t('已完成'), c.g.done, 'view:progress']]
     if (c.stale.length) items.push(['c-stale', t('待核对'), c.stale.length])
     items.push(['', t('已取消'), c.g.cancelled])
     items.forEach(function (it) {
-      var s = make('span', it[0])
+      // T-0401: count chips double as jump entries — one click to the queue
+      // they summarize (scroll within overview, or switch to the 进度 tab).
+      var s = it[3] ? make('button', 'count-jump ' + it[0]) : make('span', it[0])
       s.append(make('b', '', it[2] + ' '), make('span', '', it[1]))
+      if (it[3]) {
+        s.type = 'button'
+        s.title = t('查看 {label}', { label: it[1] })
+        s.addEventListener('click', function () {
+          if (it[3].indexOf('view:') === 0) selectView(it[3].slice(5), false)
+          else {
+            var target = document.querySelector(it[3])
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+        })
+      }
       counts.append(s)
     })
     hero.append(counts)
@@ -2389,44 +2401,8 @@
     return frag
   }
 
-  // T-0399: 总览 purpose = one-glance whole picture + what needs handling now.
-  // The pulse strip answers "how is the project right now" in one row; every
-  // chip jumps to its tab or scrolls to the detail it summarizes. Zero counts
-  // stay visible but muted — the whole picture never hides a zero.
-  function renderPulse(c) {
-    var sec = make('section', 'sec sec-pulse')
-    sec.append(make('h2', 'sec-title', t('全貌')))
-    var counts = c.counts || {}
-    var branchCounts = (c.branchGraph || {}).counts || {}
-    var branchRisk = Number(branchCounts.unmerged || 0) + Number(branchCounts.local_only || 0)
-    var chips = [
-      { label: t('拍板'), n: (c.awaitingDecision || []).length, cls: 'pulse-chip--amber', go: 'decision' },
-      { label: t('卡点'), n: Number(counts.blocked || 0), cls: 'pulse-chip--red', sel: '.block-list' },
-      { label: t('在办'), n: Number(counts.doing || 0), cls: '', sel: '.sec-now' },
-      { label: t('待开始'), n: Number(counts.open || 0), cls: '', sel: '.sec-next' },
-      { label: t('近 24 小时'), n: (c.recentDone || []).length, cls: '', go: 'progress' },
-      { label: t('分支风险'), n: branchRisk, cls: 'pulse-chip--red', go: 'branches' },
-    ]
-    var row = make('div', 'pulse-row')
-    chips.forEach(function (chip) {
-      var btn = make('button', 'pulse-chip ' + chip.cls + (chip.n > 0 ? ' pulse-chip--on' : ''), chip.label + ' ' + chip.n)
-      btn.type = 'button'
-      btn.title = chip.label + '：' + chip.n
-      btn.addEventListener('click', function () {
-        if (chip.go) selectView(chip.go, false)
-        else {
-          var target = document.querySelector(chip.sel)
-          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        }
-      })
-      row.append(btn)
-    })
-    sec.append(row)
-    return sec
-  }
   function renderOverview(c) {
     var frag = document.createDocumentFragment()
-    frag.append(renderPulse(c))
     frag.append(renderConcl(c))
     // R1: the boss's own instruction channel status goes right below the
     // conclusion line — it is the boss's input channel, not task work.
