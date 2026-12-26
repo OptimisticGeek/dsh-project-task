@@ -81,7 +81,7 @@ test('real browser: progress page surfaces boss instruction channel state; absen
       };
     })()`)
     assert.equal(phase2.section, true, 'inbox section rendered')
-    assert.equal(phase2.title, '我的指令')
+    assert.equal(phase2.title, '我的拍板')
     assert.deepEqual(phase2.counts, ['共 3 条', '未读 1 条', '已读 1 条', '完成 1 条'], 'count pills replace the dense comma-run (T-0395)')
     assert.equal(phase2.warn, true, 'unread warning shown')
     // R8: unread first (top priority), then newest read/completed; statuses marked.

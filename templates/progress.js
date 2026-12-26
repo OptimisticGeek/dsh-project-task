@@ -192,13 +192,14 @@
     '等待：{who}': 'Waiting: {who}', '复核 {date}': 'Review {date}', '复核 {date} · 已逾期': 'Review {date} · overdue',
     '负责人 {who}': 'Owner {who}',
     // R1 (continuous loop): boss instruction channel status on the progress page.
-    '我的指令': 'My instructions', '进度': 'Progress',
+    '我的拍板': 'My decisions', '进度': 'Progress', '拍板': 'Decisions', '全貌': 'At a glance',
+    '在办': 'In flight', '近 24 小时': 'Last 24h', '分支风险': 'Branch risk',
     '待拍板': 'Decisions', '分支': 'Branches', '{n} 项待处理': '{n} items need attention',
     '暂无待拍板事项——全部健康。': 'Nothing awaiting a decision — all healthy.',
     '暂无分支状态——仓库未扫描或无分支。': 'No branch status yet — repo not scanned or no branches.',
     '共 {n} 条': '{n} total', '未读 {n} 条': '{n} unread', '已读 {n} 条': '{n} read', '完成 {n} 条': '{n} done',
     '下发 {t}': 'Issued {t}', '处理 {t}': 'Handled {t}',
-    '未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。': 'Unread instructions get top priority at the agent checkpoints; state updates automatically after handling (ptask inbox).',
+    '未拍板事项由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。': 'Unread decisions get top priority at the agent checkpoints; state updates automatically after handling (ptask inbox).',
     '下发指令': 'Send instruction', '自定义要求…': 'Your request…', '发送': 'Send', '取消': 'Cancel', '选择上下文': 'Pick a context', '授权解除': 'Approve & unblock', '授权失败': 'Approve failed', '已下发，agent 将在检查点响应': 'Sent; the agent responds at its next checkpoint', '下发失败': 'Send failed',
     '类型': 'Type', '对象': 'Object', '选择对象': 'Pick an object', '该类型暂无可选对象': 'No selectable objects of this type yet', '请先选择对象': 'Pick an object first', '预设或自定义要求…（点击预设填入后可编辑）': 'Preset or custom request… (click a preset to fill, then edit)', '请填写或点击预设要求': 'Type a request or click a preset', '已授权解除': 'Approved & unblocked',
     // T-0379 (R18): task-level reply options — decision markers + status chips.
@@ -280,7 +281,7 @@
     { key: 'overview', label: '总览', title: '总览：现在要处理什么——结论、我的指令、卡点、正在做、接下来' },
     { key: 'progress', label: '进度', title: '进度：走到哪里、交付了什么——里程碑、近期完成' },
     { key: 'coordination', label: '协作', title: '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验' },
-    { key: 'decision', label: '待拍板', title: '待拍板：等你裁决的事项与推荐选项；仅在有非健康条目时显示角标' },
+    { key: 'decision', label: '拍板', title: '拍板：等你裁决的事项与推荐选项；仅在有非健康条目时显示角标' },
     { key: 'branches', label: '分支', title: '分支：交付去向与活跃状态；仅在有非健康条目时显示角标' },
   ]
 
@@ -2392,8 +2393,44 @@
     return frag
   }
 
+  // T-0399: 总览 purpose = one-glance whole picture + what needs handling now.
+  // The pulse strip answers "how is the project right now" in one row; every
+  // chip jumps to its tab or scrolls to the detail it summarizes. Zero counts
+  // stay visible but muted — the whole picture never hides a zero.
+  function renderPulse(c) {
+    var sec = make('section', 'sec sec-pulse')
+    sec.append(make('h2', 'sec-title', t('全貌')))
+    var counts = c.counts || {}
+    var branchCounts = (c.branchGraph || {}).counts || {}
+    var branchRisk = Number(branchCounts.unmerged || 0) + Number(branchCounts.local_only || 0)
+    var chips = [
+      { label: t('拍板'), n: (c.awaitingDecision || []).length, cls: 'pulse-chip--amber', go: 'decision' },
+      { label: t('卡点'), n: Number(counts.blocked || 0), cls: 'pulse-chip--red', sel: '.block-list' },
+      { label: t('在办'), n: Number(counts.doing || 0), cls: '', sel: '.sec-now' },
+      { label: t('待开始'), n: Number(counts.open || 0), cls: '', sel: '.sec-next' },
+      { label: t('近 24 小时'), n: (c.recentDone || []).length, cls: '', go: 'progress' },
+      { label: t('分支风险'), n: branchRisk, cls: 'pulse-chip--red', go: 'branches' },
+    ]
+    var row = make('div', 'pulse-row')
+    chips.forEach(function (chip) {
+      var btn = make('button', 'pulse-chip ' + chip.cls + (chip.n > 0 ? ' pulse-chip--on' : ''), chip.label + ' ' + chip.n)
+      btn.type = 'button'
+      btn.title = chip.label + '：' + chip.n
+      btn.addEventListener('click', function () {
+        if (chip.go) selectView(chip.go, false)
+        else {
+          var target = document.querySelector(chip.sel)
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
+      })
+      row.append(btn)
+    })
+    sec.append(row)
+    return sec
+  }
   function renderOverview(c) {
     var frag = document.createDocumentFragment()
+    frag.append(renderPulse(c))
     frag.append(renderConcl(c))
     // R1: the boss's own instruction channel status goes right below the
     // conclusion line — it is the boss's input channel, not task work.
@@ -2426,7 +2463,7 @@
     var awaiting = renderAwaitingDecision(c)
     if (awaiting) return awaiting
     var empty = make('section', 'sec sec-awaiting-decision')
-    empty.append(make('h2', 'sec-title', t('待拍板')))
+    empty.append(make('h2', 'sec-title', t('拍板')))
     empty.append(emptyNote(t('暂无待拍板事项——全部健康。')))
     return empty
   }
@@ -2451,7 +2488,7 @@
     // T-0395: header = title + count pills (the old comma-run read as one dense
     // line); instructions render as scannable full-text rows, never ellipsized.
     var head = make('div', 'inbox-head')
-    head.append(make('h2', 'sec-title', t('我的指令')))
+    head.append(make('h2', 'sec-title', t('我的拍板')))
     var counts = make('div', 'inbox-counts')
     counts.append(make('span', 'inbox-count', t('共 {n} 条', { n: inbox.total })))
     counts.append(make('span', 'inbox-count' + (inbox.unread ? ' inbox-count--unread' : ''), t('未读 {n} 条', { n: inbox.unread })))
@@ -2460,7 +2497,7 @@
     head.append(counts)
     sec.append(head)
     if (inbox.unread) {
-      sec.append(make('div', 'inbox-warn', t('未读指令由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。')))
+      sec.append(make('div', 'inbox-warn', t('未拍板事项由 agent 在检查点最高优先级响应；处理后状态自动更新（ptask inbox）。')))
     }
     if (inbox.items && inbox.items.length) {
       var list = make('ul', 'inbox-items')

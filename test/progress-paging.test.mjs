@@ -47,7 +47,7 @@ test('real browser: with no milestones the 82 ready tasks are shown through the 
       };
     })()`)
     let view = await read()
-    assert.deepEqual(view.sections, ['接下来'], 'overview is the ready queue only; 里程碑/近期完成 moved to 进度 since T-0397')
+    assert.deepEqual(view.sections, ['全貌', '接下来'], 'overview is the pulse strip plus the ready queue only; 里程碑/近期完成 moved to 进度 since T-0397')
     assert.equal(view.milestoneRows, 0, 'no invented milestones')
     assert.equal(view.milestoneNote, '', 'the empty-milestone note lives on 进度 now')
     assert.equal(view.flatRows, 0, 'no flat task list under 里程碑')
@@ -63,7 +63,7 @@ test('real browser: with no milestones the 82 ready tasks are shown through the 
     view = await read()
     assert.equal(view.nextRows, 82, 'More discloses all ready tasks through the queue, not through milestones')
     assert.equal(view.more.text, '收起接下来')
-    assert.deepEqual(view.sections, ['接下来'])
+    assert.deepEqual(view.sections, ['全貌', '接下来'])
     assert.equal(view.flatRows, 0)
     assert.equal(view.embeddedTaskUi, 0)
     await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)

@@ -118,7 +118,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
     // --- Overview: project state and delivery; milestones are summaries only ---
     let view = await snapshot()
     assert.equal(view.title, 'browser-progress-views')
-    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '进度', '协作', '待拍板', '分支'], 'five non-overlapping perspectives are offered')
+    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '进度', '协作', '拍板', '分支'], 'five non-overlapping perspectives are offered')
     assert.deepEqual(view.tabs.map((tab) => tab.key), ['overview', 'progress', 'coordination', 'decision', 'branches'])
     assert.equal(view.tablistRole, 'tablist')
     assert.equal(view.tablistLabel, '观测视角')
@@ -129,7 +129,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
     assert.equal(view.panelLabelledBy, 'viewTab-overview')
     assert.equal(view.view, 'overview')
     assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}`, 'default overview keeps a clean shareable URL')
-    assert.deepEqual(view.sections, ['正在做', '卡点', '接下来'], 'overview is the action surface; the delivery narrative (里程碑/近期完成) lives in 进度 since T-0397')
+    assert.deepEqual(view.sections, ['全貌', '正在做', '卡点', '接下来'], 'overview opens with the one-glance pulse strip, then the action surface')
     assert.equal(view.hasBranchPanel, false, 'no repository snapshot means no fabricated branch panel')
     assert.match(view.concl[0], /现在怎么样/)
     assert.match(view.concl[0], /刚完成/)
@@ -258,7 +258,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
       await deep.goto(`${url}&view=${retired}`)
       await deep.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.counts')", { label: `${retired} falls back to overview` })
       assert.equal(await deep.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '总览')
-      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '进度', '协作', '待拍板', '分支'])
+      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '进度', '协作', '拍板', '分支'])
     }
 
     // Both perspectives stay within a narrow right-sidebar width without horizontal scrolling.
