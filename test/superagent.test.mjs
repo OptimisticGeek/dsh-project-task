@@ -20,6 +20,11 @@ test('SuperAgent dispatches independent main-session assignments with capacity, 
   const policyFile = path.join(base, 'policy.json')
   const stateFile = path.join(base, 'dispatch.json')
   const trees = path.join(base, 'trees')
+  // One coherent world: the in-process act() calls (done gate reads the dispatch
+  // ledger to honour the SuperAgent merge obligation) must see the same state
+  // file the lib functions and the CLI write to.
+  const previousState = process.env.PTASK_SUPERAGENT_STATE
+  process.env.PTASK_SUPERAGENT_STATE = stateFile
   try {
     const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true }).trim()
     execFileSync('git', ['init', '--quiet', '--initial-branch=main', root], { windowsHide: true })
@@ -74,6 +79,8 @@ test('SuperAgent dispatches independent main-session assignments with capacity, 
     await saveTaskModeSettings(root, { superAgent: { enabled: false } }, policyFile)
     await assert.rejects(dispatchTask(root, CONFIG, c.id, opts), (error) => error.code === 'FORBIDDEN')
   } finally {
+    if (previousState === undefined) delete process.env.PTASK_SUPERAGENT_STATE
+    else process.env.PTASK_SUPERAGENT_STATE = previousState
     await rm(base, { recursive: true, force: true })
   }
 })

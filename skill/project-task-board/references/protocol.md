@@ -107,7 +107,7 @@ ptask start T-0007
 | `openLoops` | 未关闭事项 |
 | `preconditions` | 全部前置及满足情况 |
 | `blocking` | 被依赖任务 |
-| `nextStep` | 下一步建议（未满足前置 → 未关闭事项 → 目标 → 上游证据 → 补 goal） |
+| `nextStep` | 下一步建议（未满足前置 → 未关闭事项 → 目标 → 已有进度 → 上游证据 → 任务描述/标题；goal 缺失不再死路，提示可用 note goal 补充） |
 
 - 已在本人名下且 `doing` 且**同会话**：**幂等**，只回简报，不重复认领、不报错。被同一人的另一会话占用 → `SESSION_HELD`(11)（不走幂等）：消息含占用方短码 + 活动证据 + `ptask session`/`ptask takeover` 指引；确认对方已结束后用 `takeover` 接管。
 - 不就绪：`NOT_READY`（10），消息列出「依赖 X 未完成 / 前置 pc-xxxx 未满足」；若任务被他人持有、非 `open` 或阶段/里程碑已归档，也返回 `NOT_READY`（可能没有具体原因，先 `task get` 看 holder）。
@@ -125,10 +125,20 @@ ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
 - 返回 `handoff`：`{id, title, progress, openLoops, note, nextStep}`；下一位 `ptask start` 会在简报里看到。
 - 非持有者释放 → `CONFLICT`；同一人的另一会话持有 → `SESSION_HELD`(11)：对方已结束就 `takeover` 接管，仅想放回待办池才用 `release --force`。
 
+### 5.1 一站式交接（ptask handoff）
+
+- `handoff <id> --note "已做什么/关键事实" [--next "下一步建议"] [--waiting-on "等待对象"]`：一次完成「释放 + 结构化交接落盘」。交接写入 `context.handoff`（note/next/waitingOn/by/at），进度写「中断于 …：<note>；原进度：…」；未关闭事项仍走 openLoops。
+- 下一位 `start` 的简报**逐字包含**交接（已做/下一步/等待/署名时间），且 `nextStep` 优先采用交接的下一步——换手不再依赖 release→start→note 手工串联。
+- 守卫与 release 相同：非持有者 `CONFLICT`、另一会话 `SESSION_HELD`（takeover 或 --force）；本就未占用时仅记录交接、不产生占用变化。`reopen` 会清除旧交接（新一轮周期）。
+
 ## 6. 完成与解锁（ptask done）
 
 - 仅当前持有者可完成；同一人的另一会话持有 → `SESSION_HELD`(11)：先 `takeover` 接管再完成（`--force` 兜底）；`--evidence` 缺省时用 `git log --grep=<id>` 的前 3 条提交摘要（无 git 则为空）。
 - 版本解析顺序：显式 `--version` → `version.gitDir` → 会话 cwd → 项目根；优先直接读 `.git`（不依赖子进程），取不到才尝试 `git`。
+- 证据门禁：`--evidence` 与自动证据（git 提交摘要）均为空 → `INVALID` 拒绝完成；确无证据可写时用 `--allow-empty-evidence` 显式放行（done JSON 的 `doneEvidence` 不再静默为 null）。
+- 发布/部署门禁：标题含「发布/部署/release/deploy」的任务（标题启发式）必须显式 `--version <release tag>`（如 `v1.2.3`）；git hash 形态的值会被拒绝，拒绝消息附规则说明。
+- `versionSource`（manual/git/none）随 done JSON 输出；版本来自自动 git hash 时附警告，提示发布节点改用显式版本。
+- 合并门禁：任务经 `worktree record` 登记了分支/工作树且未合并 → `INVALID` 拒绝完成。两条出路：① 用 git 完成合并后 `worktree mark-merged <id> --into <集成分支> --commit <合并提交>` 登记；② `--awaiting-merge-owner <负责人> --merge-due <YYYY-MM-DD>` 显式登记等待合并后再完成（done 输出带 ⚠ 等待合并提示；后续 mark-merged 会清除等待登记）。ptask 不执行 git、不推断合并状态，只读登记事实。
 - `version.require=true`（默认）且两处都取不到版本 → 拒绝完成（`INVALID`，提示显式传版本）。
 - 若 `context.progress` 为空，自动写入 `完成于 <ISO>：<证据>`。
 - 完成后计算 `unlocked`：所有以本任务为 `hard` 依赖、且自身其余硬依赖都已完成的 `open` 任务；同时追加一条 `dependency_resolved` 历史。
@@ -137,13 +147,15 @@ ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
 
 - `open|doing → blocked`；`doing` 必须是本人持有。
 - `--reason` 必填，写入 `context.openLoops`，并出现在下一次开工简报与 release handoff 里。
-- 解除：`task unblock`；有 holder 回 `doing`，无 holder 回 `open`。
+- 结构化等待信息（T-0327，全部可选）：`--waiting-on client|boss|tech|other`、`--owner <负责人>`、`--review-on <YYYY-MM-DD>` 写入 `task.blockMeta`；`closeout`/`status` 按等待对象分组 blocked 并对过期复核日标「已逾期」。`unblock` 清除 blockMeta；旧任务无 blockMeta 归「未分类」，不强制回填。reason 仍是自由文本权威，结构只服务分组与复核。
+- 解除：`unblock`（顶层，等价 `task unblock`）；有 holder 回 `doing`，无 holder 回 `open`。
 
 ## 8. 上下文折叠
 
 - `context.decisions` 上限 `context.maxDecisions`（默认 50）；`openLoops` 上限 `context.maxOpenLoops`（默认 20）。
 - 超限时最旧条目被替换为一条 `{by:"system", folded:true, text:"[已折叠 N 条更早决策/未关闭事项，见时间轴]"}`，只保留 1 条摘要 + 最新 `max-1` 条。
 - 被折叠的原文仍保留在 SQLite `history` 表对应事件的 `before/after` 快照里（备份包以 JSON 数组导出），可用 `timeline --scope task` 追溯；旧 `history.jsonl` 只在首次导入时读取。
+- `goal` 写回：`note goal <id> "目标"`（覆盖）/ `note goal <id> --clear`（清除）；`create --goal` 与 `update --goal`（空字符串清除）写同一字段。goal 是**可选**字段：未设置不阻塞 start/done 任何流程，也不进 doctor 告警（doctor 只在项目已使用 goal 且 open/doing/blocked 任务缺失时提醒）。
 
 ## 9. 父子、排序与并发
 
@@ -159,3 +171,9 @@ ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
 - 需求清楚时按已确认的范围推进；口径未定且会影响实现方向时，先用 `block --reason` 写清等什么，不要带着未决问题猜测实现。
 - 通用技能不规定任何具体需求目录。项目如需专属登记或三查规则，应在私有环境补充，不写进通用技能稿。
 - 复杂需求先给出方案、里程碑和验收供确认，确认后再认领开发；简单明确任务可按轻量流程先做后补记。
+
+## 11. 老板指令通道（ptask inbox）
+
+- 老板直接编辑 `<项目>/docs/ptask/BOSS-INBOX.md` 追加指令：每行一条（支持 `-`/`*`/`1.` 列表前缀，`#` 标题、空行与单行 HTML 注释忽略），ptask 不改写老板的文本。
+- agent 的约定检查点：**每轮开始/恢复**与**重要节点**（里程碑验收、收口前）运行 `ptask inbox`；未读指令**最高优先级响应**——能立即执行的执行并建任务跟踪（指令本身不直接改台账），需决策的按「完成后有阻塞必须主动请示」规则处理；处理后 `ptask inbox ack <编号|--all|子串>` / `done` 写回，并尽量 `--task T-xxxx` 记录承接任务（闭合「老板指令→任务」环；进度页把指令链接到该任务）。
+- 状态存侧车 `.boss-inbox-state.json`：按指令内容哈希记录已读/完成，重排不丢状态；重复行共享状态（设计如此）。`status`/`closeout` 输出未读数提醒（`bossInboxUnread`），仅提醒不门禁——指令衍生的工作以普通任务身份纳入既有收口判据。

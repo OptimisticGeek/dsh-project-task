@@ -36,8 +36,9 @@ test('prompt carries user-selected authority, limits, delivery delegation and UI
     'git merge --no-ff', 'git merge --abort', 'ptask superagent conflict', 'git worktree remove',
     'fallback-current', '回退到当前会话继续', 'ptask superagent fallback', '多个独立主会话',
     '完成必须同时包含实际交付已验证和 ptask 状态已写回', '收口的判据是台账清零，不是完成一份固定清单',
-    '`ptask closeout --json` 对账，它同时核对 doing 与 open 两种状态', '不要只查 doing 就收口',
+    '`ptask closeout --json` 对账（同时核对 open 与 doing，不要只查 doing）',
     '运行期间新产生的 open 任务', '绝不默认划出目标范围后停手',
+    'doing 卫生细则见 skill project-task-board',
     '结束一轮前用 `ptask closeout` 同时核对 open 与 doing',
     '每次委派都对应一个台账任务', '收口对账（ptask closeout）不会把子代理工作排除在停止条件之外',
     'subagent 子会话是 DSH 原生的首选', 'DSH 没有面向 agent 的「新建独立主会话」工具',
@@ -47,25 +48,23 @@ test('prompt carries user-selected authority, limits, delivery delegation and UI
     '持续运行直到任务台账清零——不再存在 open/doing 状态的任务', '或所有需要老板拍板的事项都已列明并交老板确认',
     '绝不绑定在固定的任务清单或任务数量上', '核心不替你核对台账（没有独立评估器',
     'create_goal 之后只要 agent 空闲且目标仍 active 就自动续轮', 'autoContinue 恒为 false 属正常', '别把它误读为可以提前收口',
-    '绝不把已经做完的任务留在 doing', '待确认收口',
-    '写清正在做什么、当前到哪一步、已经得到什么结果、下一步或卡点是什么',
-    '不要只重复标题或填“进行中”', '不要只写“已完成”之类空话',
+    // T-0323 去重：逐条核对/doing 卫生/待确认收口细则移入 skill（在下方 skill 测试中钉住）；
+    // 提示词保留义务本身并指向 skill。
+    '进度写清状态、结果、下一步或卡点', '不要只写“已完成”之类空话',
     '完成证据先写人话摘要', '可复核的命令、测试矩阵、文件清单、提交哈希等技术明细放后面作验收记录',
     '不要把 HEAD、工作区、未提交、未知等低信息占位当版本号',
     '任务进入进行中后右侧实时项目进度页会自动展开并置前', '页面自行定时刷新',
     '普通进展/完成写回不会关闭重开或抢焦点', '用户手动收起/关闭保持到下一次新任务开始',
-    '普通 ptask 短命令会自动复用常驻守护进程，无需手工启动', '不要用脚本循环逐条启动 ptask（N+1 进程）',
-    '`ptask daemon run` 一条常驻连接传 JSONL/收 NDJSON', '能单次聚合查询的优先单次查询', '`PTASK_DAEMON=0` 可直跑回退',
+    // 守护进程复用细则在 skill cli.md（下方钉住）；提示词只留 N+1 义务。
+    '批量/循环不要逐条起 ptask 进程（N+1）', '优先单次聚合查询',
+    '`ptask daemon run` 一条常驻连接', '`PTASK_DAEMON=0` 可直跑回退', '详见 skill cli.md 与 docs/DAEMON.md',
     '完成后有阻塞，必须主动请示', '包括既有遗留、他人的或看似与本轮无关的',
-    '不得只汇报完成、静默略过或称“与本次无关”', '主动向用户展示每条阻塞项',
-    '给出可执行的推荐推进方案及理由', '主动询问用户希望如何推进',
-    '有提问工具（如 ask_user_question）时必须实际调用提问工具',
-    '让用户可选择推荐项、其他可行方案或自行输入', '推荐项放首位并用中文标明“推荐”',
-    '每个选项用白话写清会发生什么、代价或适用条件', '推荐理由基于阻塞类型与当前授权',
-    '属于授权/范围/口径/优先级取舍或待用户拍板的，推荐先由用户定边界再推进，未获授权前保持阻塞',
-    '属于外部环境/上游依赖/账号权限等暂时不具备条件的，推荐保留阻塞并先推进不依赖它的工作',
-    '同时写清等待条件与可跟进的负责人', '属于目标过大或信息不足的，推荐先拆小范围或补一个最小验证再继续',
-    '缺少可执行路径的，推荐先向负责人补齐事实并维持阻塞', '用户选择或输入后，先复述确认并把决定写回台账再行动',
+    // T-0323 去重：四类阻塞的推荐分类细则在 skill §3（下方钉住）；提示词保留请示义务。
+    '不得只汇报完成、静默略过或称“与本次无关”', '主动向用户逐条展示阻塞项',
+    '给出可执行的推荐推进方案及理由', '询问用户希望如何推进',
+    '实际调用提问工具（如 ask_user_question）', '推荐项放首位并用中文标明“推荐”',
+    '每个选项用白话写清会发生什么、代价或适用条件',
+    '推荐分类细则见 skill project-task-board', '用户选择或输入后，先复述确认并把决定写回台账再行动',
     '跳过、空白、未答复、超时或取消都不是批准', '不自动解除阻塞、不把推荐当已授权', '没有阻塞时才按正常结果汇报即可',
   ]) assert.ok(patch.includes(phrase), `missing key rule: ${phrase}`)
   for (const obsolete of [
@@ -76,7 +75,8 @@ test('prompt carries user-selected authority, limits, delivery delegation and UI
 
 test('project-task-board skill tells a finishing agent to ask about every remaining blocker with a recommended option and reason', () => {
   const skill = readFileSync(new URL('../skill/project-task-board/SKILL.md', import.meta.url), 'utf8')
-  assert.match(skill, /^version: 4\.1\.0-rc\.9$/m)
+  // 版本随行为同步：T-0314~T-0323 的技能内容变化（goal/unblock/priority 修复、分支卫生、收口分类）→ 4.2.0。
+  assert.match(skill, /^version: 4\.2\.0$/m)
   for (const phrase of [
     '完成或收尾时仍有 blocked，必须主动请示', '包括既有遗留与看似非本轮引入的阻塞',
     '不得只汇报完成或称“与本次无关”', '主动询问希望如何推进，并给出推荐方案及理由',
@@ -84,7 +84,18 @@ test('project-task-board skill tells a finishing agent to ask about every remain
     '授权/范围/口径/优先级取舍→先请用户拍板边界', '外部环境/依赖/权限暂缺→保留阻塞',
     '目标过大/信息不足→先拆小或补最小验证', '未获真实答复前不解除阻塞、不把推荐当批准',
     '答复后先记录决定再执行', '有提问工具却只发文字清单不等于已请示',
+    // T-0323 从提示词移入 skill 的规则（提示词测试已放开对应钉）：
+    '逐项核对自己本轮 start 过、实际做过或负责人为自己的任务',
+    '绝不把已经做完的任务留在 doing', '待确认收口',
+    '收口汇报把剩余项分类',
   ]) assert.ok(skill.includes(phrase), `skill missing blocker-ask rule: ${phrase}`)
+  // cli.md 承接的写回/守护细则（提示词只留义务摘要）。
+  const cliDoc = readFileSync(new URL('../skill/project-task-board/references/cli.md', import.meta.url), 'utf8')
+  for (const phrase of [
+    '写清状态、结果、下一步或卡点，不重复标题或空填「进行中」',
+    '普通短命令默认自动把工作交给本机常驻 worker',
+    '批量/循环不要 N+1',
+  ]) assert.ok(cliDoc.includes(phrase), `cli.md missing operational rule: ${phrase}`)
   const leaderDoc = readFileSync(new URL('../docs/PROJECT-LEADER.md', import.meta.url), 'utf8')
   assert.ok(leaderDoc.includes('完成后有阻塞也必须主动请示并给推荐'))
   assert.ok(leaderDoc.includes('推荐项放首位、标「推荐」并说明理由'))

@@ -112,3 +112,36 @@ test('formatCloseout renders verdict, remaining ids and blocked reasons', () => 
   assert.match(text, /主动请示/)
   assert.match(text, /推荐推进方案及理由/)
 })
+
+test('R4: awaiting-merge (done but unmerged branch) is surfaced as advisory, never gates closeout', () => {
+  const result = evaluateCloseout(board(
+    task('T-0050', { status: 'done', awaitingMerge: { owner: 'alice', due: '2020-01-01', since: '2026-01-01T00:00:00.000Z' } }),
+    task('T-0051', { status: 'done', awaitingMerge: { owner: 'bob', due: '2099-01-01', since: '2026-01-01T00:00:00.000Z' } }),
+    task('T-0052', { status: 'done' }),
+  ))
+  // Does not gate: no open/doing → clear.
+  assert.equal(result.clear, true)
+  // Surfaced as advisory with owner/due/overdue.
+  assert.equal(result.awaitingMerge.length, 2)
+  const byId = Object.fromEntries(result.awaitingMerge.map((entry) => [entry.id, entry]))
+  assert.equal(byId['T-0050'].owner, 'alice')
+  assert.equal(byId['T-0050'].overdue, true)
+  assert.equal(byId['T-0051'].overdue, false)
+  assert.equal(byId['T-0052'], undefined, 'done tasks without awaitingMerge are not listed')
+  assert.match(result.verdict, /awaiting-merge/)
+  assert.match(result.verdict, /已过截止/)
+  // formatCloseout renders the section.
+  const text = formatCloseout(result)
+  assert.match(text, /已完成但分支未合并 awaiting-merge（2）/)
+  assert.match(text, /T-0050/)
+  assert.match(text, /等待 alice/)
+  assert.match(text, /已过截止/)
+})
+
+test('R4: boards without awaiting-merge are unaffected', () => {
+  const result = evaluateCloseout(board(task('T-0060', { status: 'done' })))
+  assert.equal(result.clear, true)
+  assert.deepEqual(result.awaitingMerge, [])
+  assert.doesNotMatch(result.verdict, /awaiting-merge/)
+  assert.doesNotMatch(formatCloseout(result), /awaiting-merge/)
+})

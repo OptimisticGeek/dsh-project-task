@@ -32,6 +32,7 @@
 | `tag.strict` | `false` | 遗留兼容配置；CLI 已无标签写入命令，不再以它提供标签校验 |
 | `context.maxDecisions` / `maxOpenLoops` | `50` / `20` | 上下文字段折叠阈值 |
 | `batch.claimLimit` | `3` | 兼容批量认领默认条数 |
+| `branchAudit.*` | 黄/橙/红 = 落后 30/70/100 提交或 2/5/10 天；缓存 300 秒 | 只读分支逾期审计阈值与缓存（`worktree audit` 运行并缓存，`doctor` 刷新，`status`/`closeout` 读缓存；`enabled=false` 关闭） |
 
 配置优先级：默认值 < `config.json` < DSH loader 行配置。支持项之外的值会被忽略，不改变行为；`ptask doctor` 会列出已停用或未知的键。旧配置项包括 `archive.afterDays`（归档一直手动）、`dependency.suggestOnCreate`、`actor.requirePrefix`、`skill.targets`（改用 `ptask skill install --targets`）、`version.docDir`（版本文档体检已移除）、`import.source` 与 `ui.defaultTab`（已停用，视图固定为聚焦看板与任务全景）。配置文件损坏或顶层不是对象是硬错误，避免 CLI 与页面悄悄使用不同路径。
 
@@ -74,7 +75,7 @@ ptask migrate
 
 ## 为什么没有 audit
 
-当前版本不做定时审计，也不拦截工具调用。工作方式的约束来自三处：
+当前版本不做定时审计，也不拦截工具调用；只读的分支逾期审计是按需检查而非定时任务：`ptask worktree audit` 主动扫描真实 git（只读、写缓存），`ptask doctor` 过期自动刷新并报告 `branches` 检查，`ptask status`/`ptask closeout` 读取新鲜缓存输出 `branchWarnings`（不内联跑 git）。工作方式的约束来自三处：
 
 1. 通用技能稿：按复杂度选择流程，先做后补记、复杂需求先确认、面向老板讲结果与任务概要、证据最小充分；
 2. 插件提供的会话短摘要与 CLI 的版本／证据可见性；

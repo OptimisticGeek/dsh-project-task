@@ -57,7 +57,7 @@ test('live projection expands only doing tasks and exposes deliberate updates, n
   }
 })
 
-test('progress page assets are self-contained, read-only and render data as text', async () => {
+test('progress page assets are self-contained, read-mostly (two restricted write endpoints) and render data as text', async () => {
   const html = await readFile(new URL('../templates/progress.html', import.meta.url), 'utf8')
   const js = await readFile(new URL('../templates/progress.js', import.meta.url), 'utf8')
   const css = await readFile(new URL('../templates/progress.css', import.meta.url), 'utf8')
@@ -80,7 +80,13 @@ test('progress page assets are self-contained, read-only and render data as text
   assert.doesNotMatch(html + js + css, /drawer|role="dialog"|modal/, 'no modal/drawer detail surface')
   assert.doesNotMatch(html, /只读窗口/, 'low-value footer copy removed')
   assert.doesNotMatch(js, /historyExpanded|历史已完成/, 'history fold is not part of the replacement page')
-  assert.doesNotMatch(js, /method:\s*['"]POST|localStorage|sessionStorage/)
+  // R16 route A (boss-approved): the page is read-mostly — it may POST only to
+  // the two restricted localhost write endpoints (boss instruction / guarded
+  // unblock); browser storage stays forbidden and there are no other writes.
+  assert.doesNotMatch(js, /localStorage|sessionStorage/)
+  assert.equal((js.match(/method:\s*['"]POST/g) || []).length, 3, 'only the restricted write endpoints POST (instruction once; guarded unblock twice: in-panel + row)')
+  assert.match(js, /fetch\('\/api\/boss-instruction'/)
+  assert.match(js, /fetch\('\/api\/task-action'/)
   assert.match(css, /prefers-color-scheme: dark/); assert.match(css, /prefers-reduced-motion/)
   assert.match(css, /\.mlist/); assert.match(css, /\.bt-sec/)
 })

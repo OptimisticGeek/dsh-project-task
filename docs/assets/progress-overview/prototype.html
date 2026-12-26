@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>项目进度（单项目）· 设计原型 v7</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f6fa; --surface: #ffffff; --surface-soft: #f7f9fc;
+      --text: #172033; --muted: #667085; --line: #e2e8f0;
+      --accent: #2563eb; --accent-soft: #eaf1ff;
+      --green: #0a7a55; --green-soft: #e6f7f1;
+      --amber: #b45309; --amber-soft: #fff3df;
+      --red: #c0392b; --red-soft: #fdecea;
+      --type-xs: 11px; --type-sm: 12px; --type-md: 13px; --type-lg: 14px;
+      --radius-xs: 6px; --radius-ctrl: 8px; --radius-sm: 10px; --radius: 12px; --radius-pill: 999px;
+      --space-1: 4px; --space-2: 8px; --space-3: 10px; --space-4: 12px; --space-5: 14px;
+      --space-6: 16px; --space-7: 20px; --space-8: 24px; --space-9: 26px; --space-10: 40px;
+      font-family: Inter, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+      --bg: #111827; --surface: #192233; --surface-soft: #202c40; --text: #ecf2ff; --muted: #9aa9c1; --line: #2d3b54;
+      --accent: #79a8ff; --accent-soft: #1d3155; --green: #42d3a5; --green-soft: #153b32;
+      --amber: #ffc36b; --amber-soft: #3d2d15; --red: #ff9285; --red-soft: #402224;
+    } }
+    :root[data-theme="dark"] {
+      --bg: #111827; --surface: #192233; --surface-soft: #202c40; --text: #ecf2ff; --muted: #9aa9c1; --line: #2d3b54;
+      --accent: #79a8ff; --accent-soft: #1d3155; --green: #42d3a5; --green-soft: #153b32;
+      --amber: #ffc36b; --amber-soft: #3d2d15; --red: #ff9285; --red-soft: #402224;
+    }
+    .review-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; padding: var(--space-2) var(--space-6); background: var(--surface); border-bottom: 1px solid var(--line); font-size: var(--type-xs); color: var(--muted); }
+    .review-label { font-weight: 700; }
+    .review-group { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+    .review-group button { border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: var(--surface-soft); color: var(--muted); font: inherit; font-size: var(--type-xs); padding: 3px 9px; cursor: pointer; }
+    .review-group button:hover { color: var(--text); border-color: var(--accent); }
+    .review-group button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+    .review-group button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--type-md); line-height: 1.5; }
+    body.has-review { padding-top: 52px; }
+    .shell { width: 100%; max-width: 820px; margin: 0 auto; padding: var(--space-6) var(--space-7) var(--space-10); }
+    .ctxbar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+    .ctx-label { color: var(--muted); font-size: var(--type-xs); font-weight: 650; }
+    .select-wrap { position: relative; display: inline-flex; align-items: center; }
+    select.proj { appearance: none; -webkit-appearance: none; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: var(--surface); color: var(--text); font: inherit; font-size: var(--type-sm); font-weight: 650; padding: 5px 26px 5px 10px; cursor: pointer; max-width: 240px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+    select.proj:hover { border-color: var(--accent); }
+    select.proj:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .select-wrap::after { content: "▾"; position: absolute; right: 9px; color: var(--muted); font-size: 9px; pointer-events: none; }
+    .ctx-meta { margin-left: auto; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; display: flex; gap: var(--space-2); flex-wrap: wrap; }
+    .ctx-link { color: var(--muted); text-decoration: none; border-radius: 5px; background: none; border: 0; font: inherit; cursor: pointer; }
+    .ctx-link:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+    .ctx-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .hero { padding: var(--space-6) 0 var(--space-5); }
+    .hero-top { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+    .proj-name { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; overflow-wrap: anywhere; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--radius-pill); font-size: var(--type-xs); font-weight: 650; white-space: nowrap; }
+    .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+    .chip--doing { color: var(--accent); background: var(--accent-soft); }
+    .chip--blocked { color: var(--red); background: var(--red-soft); }
+    .chip--stale { color: var(--amber); background: var(--amber-soft); }
+    .chip--done { color: var(--green); background: var(--green-soft); }
+    .chip--open { color: var(--muted); background: var(--surface-soft); }
+    .hero-fig { display: flex; align-items: baseline; gap: var(--space-3); margin-top: var(--space-4); }
+    .bignum { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+    .hero-fig .of { color: var(--muted); font-size: var(--type-sm); font-variant-numeric: tabular-nums; }
+    .pbar { display: flex; align-items: stretch; width: 100%; height: 6px; border-radius: var(--radius-pill); overflow: hidden; background: var(--line); margin-top: var(--space-3); }
+    .pseg { display: block; height: 100%; min-width: 0; }
+    .pseg + .pseg { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--bg) 70%, transparent); }
+    .counts { margin-top: var(--space-3); color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; display: flex; gap: var(--space-2); flex-wrap: wrap; }
+    .counts b { font-weight: 650; }
+    .counts .c-doing b { color: var(--accent); } .counts .c-blocked b { color: var(--red); }
+    .counts .c-stale b { color: var(--amber); } .counts .c-done b { color: var(--green); }
+
+    .concl { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface); padding: var(--space-4) var(--space-5); margin-bottom: var(--space-6); }
+    .concl--warn { border-left-color: var(--red); }
+    .concl-q { color: var(--muted); font-size: var(--type-xs); font-weight: 700; letter-spacing: .03em; margin-bottom: 4px; }
+    .concl-a { font-size: var(--type-lg); font-weight: 650; line-height: 1.45; }
+    .concl-list { margin: var(--space-3) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .concl-list li { display: flex; gap: var(--space-2); font-size: var(--type-sm); line-height: 1.5; overflow-wrap: anywhere; }
+    .concl-k { flex: none; min-width: 44px; color: var(--muted); font-size: var(--type-xs); font-weight: 650; padding-top: 1px; }
+    .concl-list .v-bad { color: var(--red); } .concl-list .v-warn { color: var(--amber); }
+    .concl-list button { color: inherit; background: none; border: 0; padding: 0; font: inherit; font-weight: 650; cursor: pointer; border-radius: 4px; }
+    .concl-list button:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+    .concl-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .sec { margin-bottom: var(--space-6); }
+    .sec--tight-bottom { margin-bottom: var(--space-3); }
+    .block-more { margin-top: 6px; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: none; color: var(--muted); font: inherit; font-size: var(--type-xs); font-weight: 600; padding: 4px 10px; cursor: pointer; }
+    .block-more:hover, .block-more:focus-visible { color: var(--text); border-color: var(--accent); }
+    .sec-title { margin: 0 0 var(--space-3); font-size: var(--type-md); font-weight: 700; }
+
+    /* 里程碑：单列顺序（v7：去交错、去阶段层、空里程碑不渲染） */
+    .mlist { display: flex; flex-direction: column; }
+    .mrow { display: flex; gap: 10px; padding: 6px 0; }
+    .mdot { flex: none; margin-top: 10px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); box-shadow: 0 0 0 3px var(--bg); }
+    .mrow--done .mdot { background: var(--green); border-color: var(--green); }
+    .mrow--doing .mdot { background: var(--accent); border-color: var(--accent); }
+    .mrow--frontier .mdot { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent-soft); }
+    .mrow--blocked .mdot { background: var(--red); border-color: var(--red); }
+    .mrow--archived .mdot { opacity: .55; }
+    .mcard { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 12px; }
+    .mcard-head { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; min-width: 0; }
+    .mname { color: inherit; background: none; border: 0; padding: 0; font: inherit; font-size: var(--type-sm); font-weight: 650; cursor: pointer; text-align: left; border-radius: 5px; overflow-wrap: anywhere; }
+    .mname:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+    .mname:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .mstate { color: var(--muted); font-size: var(--type-xs); white-space: nowrap; }
+    .mnow { flex: none; color: var(--accent); background: var(--accent-soft); font-size: var(--type-xs); font-weight: 700; border-radius: var(--radius-pill); padding: 0 8px; line-height: 1.7; }
+    .mfig { margin-top: 2px; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+    .mtoggle { margin-left: auto; flex: none; width: 24px; height: 24px; border: 0; border-radius: var(--radius-xs); background: var(--surface-soft); color: var(--muted); font: inherit; font-size: var(--type-xs); line-height: 1; cursor: pointer; }
+    .mtoggle:hover, .mtoggle:focus-visible { color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+    .mbody { margin: 2px 0 10px 22px; padding: var(--space-2) 0 0 12px; border-left: 2px solid var(--line); }
+    .block-list { display: flex; flex-direction: column; gap: 6px; }
+    .block-row { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; border: 1px solid var(--line); border-left: 3px solid var(--red); border-radius: var(--radius-sm); background: var(--surface); font-size: var(--type-sm); color: inherit; text-decoration: none; overflow: hidden; }
+    .block-row--stale { border-left-color: var(--amber); }
+    .block-row:hover { background: var(--surface-soft); }
+    .block-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .block-glyph { flex: none; font-weight: 700; color: var(--red); }
+    .block-row--stale .block-glyph { color: var(--amber); }
+    .block-id { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .block-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .block-age { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+    .block-tag { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--red); }
+    .block-row--stale .block-tag { color: var(--amber); }
+    .mnote { color: var(--muted); font-size: var(--type-xs); padding: 2px 0; }
+    .tlrow { display: flex; gap: var(--space-2); align-items: baseline; padding: 4px 0; }
+    .tlrow + .tlrow { border-top: 1px solid var(--line); }
+    .tl-time { flex: none; width: 44px; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+    .tl-more { margin-top: 6px; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: none; color: var(--muted); font: inherit; font-size: var(--type-xs); font-weight: 600; padding: 4px 10px; cursor: pointer; }
+    .tl-more:hover, .tl-more:focus-visible { color: var(--text); border-color: var(--accent); }
+
+    .trow { display: flex; align-items: baseline; gap: var(--space-2); padding: 4px 0; font-size: var(--type-sm); min-width: 0; }
+    .trow + .trow { border-top: 1px solid var(--line); }
+    .trow-btn { display: flex; align-items: baseline; gap: var(--space-2); flex: 1; min-width: 0; color: inherit; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: left; border-radius: var(--radius-xs); }
+    .trow-btn:hover .t-title { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+    .trow-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .t-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-1px); }
+    .t-dot--doing { background: var(--accent); } .t-dot--blocked { background: var(--red); }
+    .t-dot--open { background: var(--muted); } .t-dot--done { background: var(--green); }
+    .t-id { flex: none; color: var(--muted); font-size: var(--type-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .t-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .t-meta { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    a.attn-item, button.attn-item { display: flex; gap: var(--space-2); align-items: baseline; width: 100%; text-align: left; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); font: inherit; font-size: var(--type-sm); overflow-wrap: anywhere; color: inherit; text-decoration: none; cursor: pointer; }
+    a.attn-item:hover, button.attn-item:hover { background: var(--surface-soft); }
+    a.attn-item:focus-visible, button.attn-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .attn-list { display: flex; flex-direction: column; gap: var(--space-2); }
+    .attn-item--blocked { border-left: 3px solid var(--red); }
+    .attn-item--stale { border-left: 3px solid var(--amber); }
+    .attn-glyph { flex: none; font-weight: 700; }
+    .attn-item--blocked .attn-glyph { color: var(--red); } .attn-item--stale .attn-glyph { color: var(--amber); }
+    .attn-id { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .attn-age { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+    .attn-tag { flex: none; margin-left: auto; font-size: var(--type-xs); font-weight: 650; }
+    .attn-item--blocked .attn-tag { color: var(--red); } .attn-item--stale .attn-tag { color: var(--amber); }
+
+    .more-toggle { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: none; color: var(--muted); font: inherit; font-size: var(--type-sm); font-weight: 600; padding: 6px var(--space-3); cursor: pointer; }
+    .more-toggle:hover, .more-toggle:focus-visible { color: var(--text); border-color: var(--accent); }
+    .more-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .more-body { margin-top: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); padding: var(--space-2) var(--space-4); }
+    .more-block { padding: var(--space-3) 0; }
+    .more-block + .more-block { border-top: 1px solid var(--line); }
+    .more-label { display: block; color: var(--muted); font-size: var(--type-xs); font-weight: 700; margin-bottom: 6px; }
+    .more-note { color: var(--muted); font-size: var(--type-xs); }
+
+    /* 详情视图（原型内整页切换，非弹框；正式实现跳转 /detail 新标签） */
+    .detail-back { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--type-sm); font-weight: 600; padding: 5px 12px; cursor: pointer; margin-bottom: var(--space-4); }
+    .detail-back:hover, .detail-back:focus-visible { color: var(--text); border-color: var(--accent); }
+    .detail-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .detail-card { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface); padding: var(--space-4) var(--space-5); }
+    .detail-title { margin: 0 0 var(--space-3); font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+    .detail-row { display: flex; gap: var(--space-2); padding: 6px 0; font-size: var(--type-sm); border-top: 1px solid var(--line); }
+    .detail-k { flex: none; min-width: 64px; color: var(--muted); font-size: var(--type-xs); font-weight: 650; padding-top: 1px; }
+    .detail-v { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .detail-note { margin-top: var(--space-3); color: var(--muted); font-size: var(--type-xs); border: 1px dashed var(--line); border-radius: var(--radius-xs); padding: 6px 8px; }
+
+    .error-card { margin: 0 0 var(--space-5); border: 1px solid var(--red); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); color: var(--red); }
+    .error-card strong { font-size: var(--type-md); }
+    .error-card p { margin: 3px 0 0; font-size: var(--type-sm); overflow-wrap: anywhere; }
+    .error-card .retry { margin-top: var(--space-2); border: 1px solid var(--red); border-radius: var(--radius-ctrl); background: none; color: var(--red); font: inherit; font-size: var(--type-sm); font-weight: 650; padding: 4px 12px; cursor: pointer; }
+    .error-card .retry:hover, .error-card .retry:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+    .empty { padding: var(--space-9) var(--space-6); text-align: center; color: var(--muted); font-size: var(--type-sm); }
+    .empty strong { display: block; margin-bottom: 4px; color: var(--text); font-size: var(--type-md); font-weight: 650; }
+    .skel { height: 12px; border-radius: var(--radius-xs); background: var(--surface-soft); margin: var(--space-3) 0; }
+    .skel--bar { height: 8px; } .skel--big { height: 30px; width: 120px; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    @media (max-width: 560px) {
+      .shell { padding: var(--space-5) var(--space-4) var(--space-9); }
+      .ctx-meta { margin-left: 0; width: 100%; }
+    }
+    @media (prefers-reduced-motion: no-preference) {}
+    @media print {
+      :root { --bg:#fff; --surface:#fff; --surface-soft:#fff; --text:#111; --muted:#444; --line:#bbb; --accent:#111; --accent-soft:#fff; --green:#111; --green-soft:#fff; --amber:#111; --amber-soft:#fff; --red:#111; --red-soft:#fff; }
+      body { background: #fff; } .shell { max-width: none; padding: 0; }
+      .review-bar, .mtoggle, .more-toggle, .retry, .skel, .ctx-link, select.proj, .detail-back { display: none !important; }
+      a, button { color: inherit; text-decoration: none; }
+      .concl, .attn-item, .more-body, .empty, .error-card, .mcard, .detail-card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="has-review">
+  <div class="review-bar" id="reviewBar" role="toolbar" aria-label="设计稿评审工具（非页面内容）">
+    <span class="review-label">评审工具 · 非页面内容 · v7</span>
+    <div class="review-group" role="group" aria-label="状态切换">
+      <button type="button" data-state="default" aria-pressed="true">默认</button>
+      <button type="button" data-state="loading" aria-pressed="false">加载</button>
+      <button type="button" data-state="empty-select" aria-pressed="false">未选项目</button>
+      <button type="button" data-state="empty-data" aria-pressed="false">无数据</button>
+      <button type="button" data-state="error" aria-pressed="false">读取失败</button>
+      <button type="button" data-state="permission" aria-pressed="false">权限受限</button>
+    </div>
+    <div class="review-group" role="group" aria-label="主题切换">
+      <button type="button" data-theme="auto" aria-pressed="true">跟随系统</button>
+      <button type="button" data-theme="light" aria-pressed="false">浅色</button>
+      <button type="button" data-theme="dark" aria-pressed="false">深色</button>
+    </div>
+  </div>
+
+  <main class="shell">
+    <div class="ctxbar">
+      <span class="ctx-meta" id="ctxMeta"></span>
+    </div>
+    <div class="error-card" id="errorCard" hidden>
+      <strong id="errorTitle"></strong>
+      <p id="errorText"></p>
+      <button type="button" class="retry" id="retryBtn">重试</button>
+    </div>
+    <div id="body"></div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict'
+      var PROJECTS = [
+        {
+          id: 'p1', name: 'dsh-project-task', branch: 'main', valid: true, lastAt: '16:30',
+          counts: { doing: 2, open: 5, blocked: 1, done: 23, cancelled: 1 },
+          milestones: [
+            { code: 'M-0022', name: '4.5.0 守护进程', state: 'done', time: '12-24 10:07',
+              tasks: [{ id: 'T-0301', title: '守护进程 worker', status: 'done' }, { id: 'T-0302', title: '批量调用协议', status: 'done' }] },
+            // M-0023 无任务 → 空里程碑，不渲染（点1）
+            { code: 'M-0023', name: '4.5.x 收口与回归', state: 'done', time: '12-24 15:40', tasks: [] },
+            { code: 'M-0024', name: '4.6.0 进度总览页', state: 'doing', time: '12-24 16:30', frontier: true,
+              tasks: [
+                { id: 'T-0312', title: '实现总览页原型', status: 'doing', holder: 'lead', at: '16:30' },
+                { id: 'T-0305', title: '更新使用文档', status: 'doing', holder: 'lead', at: '13:40' },
+                { id: 'T-0311', title: '收口 4.5.x 回归', status: 'blocked', holder: 'lead', at: '15:41', reason: '等上游 M-0023 收口', age: '已卡 2 天' },
+                { id: 'T-0313', title: '设计总览页配色', status: 'open' },
+              ] },
+            { code: 'M-0025', name: '4.7.0 规划', state: 'open', precondition: 'M-0024', tasks: [] },
+          ],
+          blocked: [{ id: 'T-0311', text: '回归用例未跑完', resolved: '上游 M-0023 收口', age: '已卡 2 天' }],
+          stale: [{ id: 'T-0305', text: '进行中但近 3 小时无写回' }],
+          decisions: [{ text: '进度口径只统计叶子任务，取消不计分母', by: 'lead', at: '12-24 15:40' }],
+          holder: 'lead', updatedAt: '16:39',
+        },
+        { id: 'p3', name: 'data-pipeline', branch: null, valid: true, emptyTasks: true,
+          counts: { doing: 0, open: 0, blocked: 0, done: 0, cancelled: 0 }, milestones: [], blocked: [], stale: [], decisions: [], holder: null, updatedAt: '09:12' },
+      ]
+      var state = { current: 'default', selected: 'p1', moreOpen: false, mOpen: new Map(), detail: null, tlLimit: 20, blockersOpen: false }
+      var el = function (id) { return document.getElementById(id) }
+      var make = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = String(text); return n }
+      function project() { return PROJECTS.find(function (p) { return p.id === state.selected }) || null }
+      // 时间轴时间规则：当天显 HH:MM、当天之前显 MM-DD；不可解析则原样
+      function tlTime(iso) {
+        if (!iso) return '—'
+        var d = new Date(iso)
+        var pad = function (n) { return String(n).padStart(2, '0') }
+        if (isNaN(d.getTime())) return String(iso)
+        var now = new Date()
+        var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
+        return sameDay ? pad(d.getHours()) + ':' + pad(d.getMinutes()) : pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+      }
+      // 里程碑状态由其下任务推导（与实现一致）
+      function derivedState(tasks) {
+        if (!tasks.length) return 'open'
+        var done = 0, blocked = 0, doing = 0
+        tasks.forEach(function (t) {
+          if (t.status === 'done') done += 1
+          else if (t.status === 'blocked') blocked += 1
+          else if (t.status === 'doing') doing += 1
+        })
+        if (done === tasks.length) return 'done'
+        if (blocked > 0) return 'blocked'
+        if (doing > 0 || done > 0) return 'doing'
+        return 'open'
+      }
+      function mTaskRow(t) {
+        var a = make('a', 'trow')
+        a.href = '#detail/' + t.id; a.target = '_blank'; a.rel = 'noopener'
+        a.title = '打开任务详情'; a.setAttribute('aria-label', '打开任务 ' + t.id + ' ' + t.title + ' 详情')
+        a.append(make('span', 't-dot t-dot--' + t.status))
+        a.append(make('span', 't-id', t.id))
+        a.append(make('span', 't-title', t.title))
+        return a
+      }
+      function openDetail(kind, code, name) { state.detail = { kind: kind, code: code, name: name }; render() }
+      function closeDetail() { state.detail = null; render() }
+      function total(c) { return c.doing + c.open + c.blocked + c.done }
+      function renderCtx() {
+        var meta = el('ctxMeta'); meta.replaceChildren()
+        var p = project()
+        if (p && p.valid && !state.detail) {
+          if (p.branch) meta.append(make('span', '', '分支 ' + p.branch))
+          var full = make('button', 'ctx-link', '完整进度页 ↗'); full.type = 'button'; meta.append(full)
+        }
+      }
+      function bar(c) {
+        var b = make('div', 'pbar'); b.setAttribute('role', 'img'); var t = total(c)
+        ;[[c.done, 'var(--green)'], [c.doing, 'var(--accent)'], [c.blocked, 'var(--red)'], [c.open, 'var(--muted)']].forEach(function (s) {
+          if (s[0] <= 0 || t <= 0) return
+          var seg = make('span', 'pseg'); seg.style.width = (s[0] / t) * 100 + '%'; seg.style.background = s[1]; b.append(seg)
+        })
+        return b
+      }
+      function renderHero(p) {
+        var c = p.counts, t = total(c), rate = t > 0 ? Math.round((c.done / t) * 100) : 0
+        var hero = make('section', 'hero')
+        var top = make('div', 'hero-top'); top.append(make('h1', 'proj-name', p.name))
+        var st = c.blocked > 0 ? { x: '有阻塞', c: 'chip--blocked' } : p.stale.length ? { x: '待核对', c: 'chip--stale' } : c.doing > 0 ? { x: '进行中', c: 'chip--doing' } : t > 0 && c.done === t ? { x: '已完成', c: 'chip--done' } : { x: '待开始', c: 'chip--open' }
+        var chip = make('span', 'chip ' + st.c); chip.append(make('span', 'dot'), make('span', '', st.x)); top.append(chip)
+        hero.append(top)
+        var fig = make('div', 'hero-fig')
+        if (t > 0) { fig.append(make('span', 'bignum', rate + '%')); fig.append(make('span', 'of', c.done + '/' + t + ' 已完成')) }
+        else fig.append(make('span', 'of', '0/0 · 暂无任务'))
+        hero.append(fig); hero.append(bar(c))
+        var counts = make('div', 'counts')
+        ;[['c-doing', '进行中', c.doing], ['', '待开始', c.open], ['c-blocked', '阻塞', c.blocked], ['c-done', '已完成', c.done]].concat(p.stale.length ? [['c-stale', '其中待核对', p.stale.length]] : []).concat([['', '已取消', c.cancelled]])
+          .forEach(function (it) { var s = make('span', it[0]); s.append(make('b', '', it[2] + ' '), make('span', '', it[1])); counts.append(s) })
+        hero.append(counts)
+        return hero
+      }
+      function renderConcl(p) {
+        var c = p.counts, attn = c.blocked + p.stale.length
+        var card = make('div', 'concl' + (attn > 0 ? ' concl--warn' : ''))
+        card.append(make('div', 'concl-q', '现在怎么样？'))
+        card.append(make('div', 'concl-a', attn > 0 ? '整体推进中，但 ' + attn + ' 个事项需要关注。' : c.doing > 0 ? '项目推进正常，没有需要处理的事项。' : '暂无进行中的任务。'))
+        var list = make('ul', 'concl-list')
+        function li(k) { var r = make('li'); r.append(make('span', 'concl-k', k)); var v = make('span'); r.append(v); list.append(r); return v }
+        if (p.blocked.length) { var b = p.blocked[0]; var v1 = li('卡在哪'); v1.className = 'v-bad'; var bb = make('button', '', b.id); bb.type = 'button'; bb.setAttribute('aria-label', '打开任务 ' + b.id + ' 详情'); bb.addEventListener('click', function () { openDetail('task', b.id, b.title || b.text) }); v1.append(bb, make('span', '', ' ' + b.text + ' · 等 ' + b.resolved + ' · ' + b.age)) }
+        if (p.stale.length) { var s = p.stale[0]; var v2 = li('待核对'); v2.className = 'v-warn'; var sb = make('button', '', s.id); sb.type = 'button'; sb.setAttribute('aria-label', '打开任务 ' + s.id + ' 详情'); sb.addEventListener('click', function () { openDetail('task', s.id, s.text) }); v2.append(sb, make('span', '', ' ' + s.text)) }
+        var fr = p.milestones.find(function (m) { return m.frontier })
+        var v3 = li('下一步')
+        if (c.doing > 0 && fr) { var fb = make('button', '', fr.code); fb.type = 'button'; fb.setAttribute('aria-label', '打开里程碑 ' + fr.code + ' 详情'); fb.addEventListener('click', function () { openDetail('milestone', fr.code, fr.name) }); v3.append(make('span', '', '继续 '), fb, make('span', '', ' ' + fr.name)) }
+        else v3.append(make('span', '', '暂无进行中的任务'))
+        if (list.children.length) card.append(list)
+        return card
+      }
+      function taskRow(p, t) {
+        var row = make('div', 'trow')
+        var btn = make('button', 'trow-btn')
+        btn.type = 'button'
+        btn.setAttribute('aria-label', '打开任务 ' + t.id + ' ' + t.title + ' 详情')
+        btn.addEventListener('click', function () { openDetail('task', t.id, t.title) })
+        btn.append(make('span', 't-dot t-dot--' + t.status))
+        btn.append(make('span', 't-id', t.id))
+        btn.append(make('span', 't-title', t.title))
+        row.append(btn)
+        var bits = []; if (t.holder) bits.push(t.holder); if (t.at) bits.push(t.at)
+        if (bits.length) row.append(make('span', 't-meta', bits.join(' · ')))
+        return row
+      }
+      function renderMilestones(p, tight) {
+        var sec = make('section', 'sec' + (tight ? ' sec--tight-bottom' : ''))
+        sec.append(make('h2', 'sec-title', '里程碑'))
+        var list = make('div', 'mlist')
+        var shown = 0
+        p.milestones.forEach(function (m) {
+          if (!m.tasks.length) return  // 空里程碑不渲染
+          shown += 1
+          var st = derivedState(m.tasks)
+          var row = make('div', 'mrow mrow--' + st + (m.frontier ? ' mrow--frontier' : ''))
+          row.append(make('span', 'mdot'))
+          var card = make('div', 'mcard')
+          var head = make('div', 'mcard-head')
+          var nb = make('button', 'mname', m.code + ' ' + m.name)
+          nb.type = 'button'
+          nb.setAttribute('aria-label', '打开里程碑 ' + m.code + ' 详情')
+          nb.addEventListener('click', function () { openDetail('milestone', m.code, m.name) })
+          head.append(nb)
+          if (m.frontier) head.append(make('span', 'mnow', '当前'))
+          head.append(make('span', 'mstate', st === 'done' ? '已完成' : st === 'doing' ? '进行中' : st === 'blocked' ? '阻塞' : '待开始'))
+          var open = state.mOpen.has(m.code) ? state.mOpen.get(m.code) : (st === 'doing' || st === 'blocked' || m.frontier)
+          var btn = make('button', 'mtoggle', open ? '▾' : '▸')
+          btn.type = 'button'; btn.setAttribute('aria-expanded', String(open)); btn.setAttribute('aria-controls', 'mb-' + m.code)
+          btn.setAttribute('aria-label', (open ? '收起 ' : '展开 ') + m.code + ' 的任务'); btn.title = btn.getAttribute('aria-label')
+          btn.addEventListener('click', function () { state.mOpen.set(m.code, !open); render() })
+          head.append(btn)
+          card.append(head)
+          var done = m.tasks.filter(function (t) { return t.status === 'done' }).length
+          var fig = [done + '/' + m.tasks.length + ' 完成']; if (m.time) fig.push(m.time)
+          card.append(make('div', 'mfig', fig.join(' · ')))
+          row.append(card)
+          list.append(row)
+          if (open) {
+            var body = make('div', 'mbody'); body.id = 'mb-' + m.code
+            var act = m.tasks.filter(function (t) { return t.status === 'doing' || t.status === 'blocked' || t.status === 'open' })
+            ;(act.length ? act : m.tasks).forEach(function (t) { body.append(mTaskRow(t)) })
+            list.append(body)
+          }
+        })
+        if (!shown) sec.append(make('div', 'mnote', '暂无含任务的里程碑'))
+        sec.append(list)
+        return sec
+      }
+      function renderAttn(p) {
+        if (!p.blocked.length && !p.stale.length) return null
+        var sec = make('section', 'sec'); sec.append(make('h2', 'sec-title', '需要关注'))
+        var list = make('div', 'attn-list')
+        p.blocked.forEach(function (b) {
+          var item = make('button', 'attn-item attn-item--blocked'); item.type = 'button'
+          item.setAttribute('aria-label', '打开阻塞任务 ' + b.id + ' 详情')
+          item.addEventListener('click', function () { openDetail('task', b.id, b.text) })
+          item.append(make('span', 'attn-glyph', '⚠')); item.append(make('span', 'attn-id', b.id))
+          item.append(make('span', '', b.text + ' · 等 ' + b.resolved)); if (b.age) item.append(make('span', 'attn-age', b.age))
+          item.append(make('span', 'attn-tag', '阻塞')); list.append(item)
+        })
+        p.stale.forEach(function (s) {
+          var item = make('button', 'attn-item attn-item--stale'); item.type = 'button'
+          item.setAttribute('aria-label', '打开待核对任务 ' + s.id + ' 详情')
+          item.addEventListener('click', function () { openDetail('task', s.id, s.text) })
+          item.append(make('span', 'attn-glyph', '⚠')); item.append(make('span', 'attn-id', s.id))
+          item.append(make('span', '', s.text)); item.append(make('span', 'attn-tag', '待核对')); list.append(item)
+        })
+        sec.append(list)
+        return sec
+      }
+      function renderMore(p) {
+        var sec = make('section', 'sec')
+        var btn = make('button', 'more-toggle'); btn.type = 'button'
+        btn.setAttribute('aria-expanded', String(state.moreOpen)); btn.setAttribute('aria-controls', 'moreBody')
+        btn.textContent = (state.moreOpen ? '▾ 收起' : '▸ 更多：任务与元信息')
+        btn.addEventListener('click', function () { state.moreOpen = !state.moreOpen; render() })
+        sec.append(btn)
+        if (!state.moreOpen) return sec
+        var body = make('div', 'more-body'); body.id = 'moreBody'
+        var tl = make('div', 'more-block'); tl.append(make('span', 'more-label', '任务时间轴'))
+        var entries = []
+        p.milestones.forEach(function (m) { m.tasks.forEach(function (t) { entries.push({ task: t, at: t.at || m.time || '' }) }) })
+        entries.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)) })
+        entries.slice(0, state.tlLimit).forEach(function (e) {
+          var row = make('div', 'tlrow')
+          row.append(make('span', 'tl-time', tlTime(e.at)))
+          var btn = make('button', 'trow-btn')
+          btn.type = 'button'; btn.setAttribute('aria-label', '打开任务 ' + e.task.id + ' ' + e.task.title + ' 详情')
+          btn.addEventListener('click', function () { openDetail('task', e.task.id, e.task.title) })
+          btn.append(make('span', 't-dot t-dot--' + e.task.status))
+          btn.append(make('span', 't-id', e.task.id))
+          btn.append(make('span', 't-title', e.task.title))
+          row.append(btn)
+          tl.append(row)
+        })
+        if (entries.length > state.tlLimit) {
+          var mb2 = make('button', 'tl-more'); mb2.type = 'button'
+          mb2.textContent = '加载更多（余 ' + (entries.length - state.tlLimit) + '）'
+          mb2.addEventListener('click', function () { state.tlLimit += 20; render() })
+          tl.append(mb2)
+        }
+        body.append(tl)
+        if (p.decisions.length) {
+          var db = make('div', 'more-block'); db.append(make('span', 'more-label', '最近决策'))
+          p.decisions.forEach(function (d) { var r = make('div', 'trow'); r.append(make('span', 't-title', d.text)); r.append(make('span', 't-meta', d.by + ' · ' + d.at)); db.append(r) })
+          body.append(db)
+        }
+        var mb = make('div', 'more-block'); mb.append(make('span', 'more-label', '元信息'))
+        mb.append(make('div', 'more-note', '负责人 ' + (p.holder || '—') + ' · 分支 ' + (p.branch || '—') + ' · 更新 ' + p.updatedAt + ' · 项目标识 ' + p.id))
+        body.append(mb)
+        sec.append(body)
+        return sec
+      }
+      function renderDetail() {
+        var d = state.detail
+        var p = project()
+        var box = el('body'); box.replaceChildren()
+        var back = make('button', 'detail-back', '← 返回项目进度')
+        back.type = 'button'; back.addEventListener('click', closeDetail)
+        box.append(back)
+        var card = make('div', 'detail-card')
+        card.append(make('h2', 'detail-title', (d.kind === 'milestone' ? '里程碑 ' : '任务 ') + d.code + ' · ' + (d.name || '')))
+        var rows = [['类型', d.kind === 'milestone' ? '里程碑' : '任务'], ['编号', d.code]]
+        if (d.kind === 'milestone') {
+          var m = p.milestones.find(function (x) { return x.code === d.code })
+          var done = m ? m.tasks.filter(function (t) { return t.status === 'done' }).length : 0
+          rows.push(['状态', m ? (m.state === 'done' ? '已完成' : m.state === 'doing' ? '进行中' : '待开始') : '—'])
+          rows.push(['进度', (m ? done : 0) + '/' + (m ? m.tasks.length : 0) + ' 完成'])
+          rows.push(['说明', '正式实现跳转 /detail 展示阶段 / 进度 / 活跃与归档任务。'])
+        } else {
+          rows.push(['状态', '进行中 / 阻塞 / 待开始 / 已完成'])
+          rows.push(['说明', '正式实现跳转 /detail 展示结论 / 进展 / 验收证据 / 关联关系 / 历史。'])
+        }
+        rows.forEach(function (r) {
+          var row = make('div', 'detail-row'); row.append(make('span', 'detail-k', r[0])); row.append(make('span', 'detail-v', r[1])); card.append(row)
+        })
+        card.append(make('div', 'detail-note', '原型内整页切换示意（非弹框）；正式实现中点击将在新标签打开 /detail。'))
+        box.append(card)
+      }
+      function showError(title, text) { el('errorCard').hidden = false; el('errorTitle').textContent = title; el('errorText').textContent = text }
+      function hideError() { el('errorCard').hidden = true }
+      function renderSkeleton() {
+        var box = el('body'); box.replaceChildren()
+        var hero = make('section', 'hero'); hero.append(make('div', 'skel skel--bar')); hero.append(make('div', 'skel skel--big')); hero.append(make('div', 'skel skel--bar')); box.append(hero)
+        for (var i = 0; i < 3; i += 1) { var s = make('section', 'sec'); s.append(make('div', 'skel skel--bar')); s.append(make('div', 'skel')); box.append(s) }
+      }
+      function renderEmpty(title, hint) {
+        var box = el('body'); box.replaceChildren()
+        var e = make('div', 'empty'); e.append(make('strong', '', title)); e.append(make('div', '', hint)); box.append(e)
+      }
+      function render() {
+        hideError()
+        renderCtx()
+        var box = el('body'); box.replaceChildren()
+        if (state.detail) { renderDetail(); return }
+        if (state.current === 'loading') { renderSkeleton(); return }
+        if (state.current === 'empty-select') { renderMissingId(); return }
+        if (state.current === 'permission') { showError('本机只读服务不可用', '运行 ptask detail serve，或在项目目录执行任意 ptask 命令自动拉起只读服务；页面不会把旧数据当作最新进度。'); return }
+        if (state.current === 'error') { showError('暂时读不到最新进度', '读取失败（HTTP 500）；页面不会把旧数据当作最新进度，请重试或检查只读服务。'); return }
+        var p = project()
+        if (!p || !p.valid) { renderEmpty('该项目暂不可读', '登记路径失效或项目未知。'); return }
+        if (p.emptyTasks) { box.append(renderHero(p)); renderEmpty('这个项目还没有任务', '告诉 Agent 想做什么，或运行 ptask create …；进度会随真实写回更新。'); return }
+        box.append(renderHero(p)); box.append(renderConcl(p))
+        var blockers = renderBlockers(p)
+        box.append(renderMilestones(p, !!blockers))
+        if (blockers) box.append(blockers)
+      }
+      function renderMissingId() {
+        el('body').replaceChildren()
+        showError('缺少项目标识', '本页只展示当前项目，需通过 ptask progress link 生成的带 id 的链接打开；不提供项目切换。')
+      }
+      function renderBlockers(p) {
+        if (!p.blocked.length && !p.stale.length) return null
+        var rows = []
+        p.blocked.forEach(function (b) {
+          var row = make('a', 'block-row block-row--blocked')
+          row.href = '#detail/' + b.id; row.target = '_blank'; row.rel = 'noopener'
+          row.title = '打开任务详情'; row.setAttribute('aria-label', '打开阻塞任务 ' + b.id + ' 详情')
+          row.append(make('span', 'block-glyph', '⚠')); row.append(make('span', 'block-id', b.id))
+          row.append(make('span', 'block-text', b.text + ' · 等 ' + b.resolved)); if (b.age) row.append(make('span', 'block-age', b.age))
+          row.append(make('span', 'block-tag', '阻塞')); rows.push(row)
+        })
+        p.stale.forEach(function (s) {
+          var row = make('a', 'block-row block-row--stale')
+          row.href = '#detail/' + s.id; row.target = '_blank'; row.rel = 'noopener'
+          row.title = '打开任务详情'; row.setAttribute('aria-label', '打开待核对任务 ' + s.id + ' 详情')
+          row.append(make('span', 'block-glyph', '⚠')); row.append(make('span', 'block-id', s.id))
+          row.append(make('span', 'block-text', s.text)); row.append(make('span', 'block-tag', '待核对')); rows.push(row)
+        })
+        var sec = make('section', 'sec'); sec.append(make('h2', 'sec-title', '卡点'))
+        var list = make('div', 'block-list'); list.id = 'blockList'
+        var open = state.blockersOpen
+        ;(open ? rows : rows.slice(0, 1)).forEach(function (r) { list.append(r) })
+        sec.append(list)
+        if (rows.length > 1) {
+          var btn = make('button', 'block-more'); btn.type = 'button'
+          btn.setAttribute('aria-expanded', String(open)); btn.setAttribute('aria-controls', 'blockList')
+          btn.textContent = open ? '收起' : '其余 ' + (rows.length - 1) + ' 条'
+          btn.addEventListener('click', function () { state.blockersOpen = !open; render() })
+          sec.append(btn)
+        }
+        return sec
+      }
+      function syncToolbar() {
+        Array.prototype.forEach.call(document.querySelectorAll('.review-group button'), function (b) {
+          var on = b.dataset.state ? b.dataset.state === state.current : b.dataset.theme === document.documentElement.dataset.theme
+          b.setAttribute('aria-pressed', String(on))
+        })
+      }
+      function setState(next) { state.current = next; state.mOpen.clear(); state.detail = null; render() }
+      Array.prototype.forEach.call(document.querySelectorAll('.review-group button[data-state]'), function (b) { b.addEventListener('click', function () { setState(b.dataset.state) }) })
+      Array.prototype.forEach.call(document.querySelectorAll('.review-group button[data-theme]'), function (b) { b.addEventListener('click', function () { document.documentElement.dataset.theme = b.dataset.theme; syncToolbar() }) })
+      el('retryBtn').addEventListener('click', function () { setState('loading'); setTimeout(function () { setState('default') }, 600) })
+      var params = new URLSearchParams(location.search)
+      var s = params.get('state'); if (s && ['default', 'loading', 'empty-select', 'empty-data', 'error', 'permission'].indexOf(s) !== -1) state.current = s
+      var th = params.get('theme'); if (th && ['auto', 'light', 'dark'].indexOf(th) !== -1) document.documentElement.dataset.theme = th
+      if (params.get('plain') === '1') { el('reviewBar').remove(); document.body.classList.remove('has-review') }
+      if (params.get('more') === '1') state.moreOpen = true
+      render()
+    })()
+  </script>
+</body>
+</html>

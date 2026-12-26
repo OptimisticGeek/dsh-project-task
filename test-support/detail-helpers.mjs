@@ -43,14 +43,24 @@ export async function cleanupWorld(world) {
 }
 
 export function runCli(world, cwd, args, { timeout = 12_000 } = {}) {
-  return spawnSync(process.execPath, [BIN, ...args], {
+  const options = {
     cwd,
     env: worldEnv(world),
     encoding: 'utf8',
     windowsHide: true,
     timeout,
     maxBuffer: 8 * 1024 * 1024,
-  })
+  }
+  let result = spawnSync(process.execPath, [BIN, ...args], options)
+  // Under heavy parallel test load, Windows can fail to spawn at all (EAGAIN):
+  // status null with no signal and no output means the child never ran, so a
+  // retry is safe. A timeout/signal kill (signal or output present) is NOT
+  // retried — the command may have partially executed, and retrying could
+  // double-write (create duplicates, double claims).
+  for (let attempt = 0; attempt < 1 && result.status === null && !result.signal && result.error && !result.stdout && !result.stderr; attempt += 1) {
+    result = spawnSync(process.execPath, [BIN, ...args], options)
+  }
+  return result
 }
 
 export async function initProject(world, name) {

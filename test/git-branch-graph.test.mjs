@@ -9,8 +9,8 @@ import { cleanupWorld, initProject, makeWorld, runCli } from '../test-support/de
 
 const HAS_GIT = spawnSync('git', ['--version'], { windowsHide: true }).status === 0
 
-function git(root, args) {
-  return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+function git(root, args, extraEnv) {
+  return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: extraEnv ? { ...process.env, ...extraEnv } : undefined }).trim()
 }
 
 function commit(root, message) {
@@ -207,7 +207,13 @@ test('branch snapshots distinguish patch-equivalent (cherry-picked) content and 
     git(root, ['commit', '--quiet', '-m', 'base'])
     git(root, ['checkout', '--quiet', '-b', 'feature/equiv'])
     await writeFile(path.join(root, 'a.txt'), 'feature change\n')
-    git(root, ['commit', '--quiet', '-am', 'feature change'])
+    // Pin the committer date to the past: a cherry-pick stamps the CURRENT time
+    // as committer, so with a same-second original the two commit objects could
+    // be byte-identical (same tree/parent/author/message/committer-second) and
+    // the hashes would collide — making the "different commit id" assertion and
+    // the unmerged/patch-equivalent expectations below flaky (~40% on a fast
+    // machine). A pinned date makes the divergence deterministic.
+    git(root, ['commit', '--quiet', '-am', 'feature change'], { GIT_COMMITTER_DATE: '2020-01-01T00:00:00+08:00' })
     const originalTip = git(root, ['rev-parse', 'HEAD'])
     git(root, ['checkout', '--quiet', 'main'])
     git(root, ['cherry-pick', '--quiet', originalTip])

@@ -150,6 +150,20 @@ body { margin: 0; color: var(--text); background: var(--bg); font-size: var(--ty
 .block-age { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
 .block-tag { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--red); }
 .block-row--stale .block-tag { color: var(--amber); }
+.block-waiting { flex: none; font-size: var(--type-xs); font-weight: 650; color: var(--accent); }
+.block-review { flex: none; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
+.block-review--overdue { color: var(--red); font-weight: 650; }
+/* R1: boss instruction channel status (compact, read-only). */
+.sec-inbox { border-left: 3px solid var(--accent); }
+.inbox-line { font-size: var(--type-sm); color: var(--text); padding: 2px 0; }
+.inbox-warn { font-size: var(--type-xs); color: var(--amber); padding: 2px 0; }
+.inbox-items { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.inbox-item { font-size: var(--type-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-item--unread { color: var(--text); font-weight: 600; }
+.inbox-item--done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
+.inbox-task { color: var(--accent); text-decoration: none; font-variant-numeric: tabular-nums; }
+.inbox-task:hover { text-decoration: underline; }
+.inbox-item--done .inbox-task { text-decoration: none; }
 .block-more { margin-top: 6px; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: none; color: var(--muted); font: inherit; font-size: var(--type-xs); font-weight: 600; padding: 4px 10px; cursor: pointer; }
 .block-more:hover, .block-more:focus-visible { color: var(--text); border-color: var(--accent); }
 .tlrow { display: flex; gap: var(--space-2); align-items: baseline; padding: 4px 0; }
@@ -529,3 +543,30 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
   .done-sub { padding-left: 0; }
   .outcome-evidence { padding-left: 0; }
 }
+
+/* R16 route A: boss quick-write controls (restricted localhost writes). */
+.boss-write-overlay { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: grid; justify-items: end; gap: 8px; }
+.boss-write-fab { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel, #1e293b); color: var(--text); font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgb(0 0 0 / .35); }
+.boss-write-fab:hover { border-color: var(--accent); }
+.boss-write-panel { width: min(360px, 88vw); background: var(--panel, #1e293b); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / .45); }
+.boss-write-panel[hidden] { display: none; }
+.boss-write-select, .boss-write-text { width: 100%; box-sizing: border-box; background: var(--bg, #0f172a); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; }
+.boss-write-text { resize: vertical; }
+.boss-write-status { font-size: var(--type-xs); color: var(--muted); min-height: 1em; }
+.boss-write-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.boss-write-send, .boss-write-cancel { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; }
+.boss-write-send { background: var(--accent); border-color: var(--accent); color: #082f49; font-weight: 700; }
+.boss-write-cancel { background: transparent; color: var(--text); }
+.block-approve-wrap { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.block-approve { border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent); padding: 4px 10px; cursor: pointer; font: inherit; font-size: var(--type-xs); white-space: nowrap; }
+.block-approve:hover { background: var(--accent); color: #082f49; }
+.block-approve:disabled { opacity: .6; cursor: default; }
+
+/* R17: composer type/object rows, preset chips, in-panel authorize. */
+.boss-write-row { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+.boss-write-rowlabel { font-size: var(--type-xs); color: var(--muted); }
+.boss-write-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.boss-write-preset { border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); padding: 3px 10px; cursor: pointer; font: inherit; font-size: var(--type-xs); text-align: left; }
+.boss-write-preset:hover { border-color: var(--accent); color: var(--accent); }
+.boss-write-authorize { border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent); padding: 6px 12px; cursor: pointer; font: inherit; }
+.boss-write-authorize[hidden] { display: none; }

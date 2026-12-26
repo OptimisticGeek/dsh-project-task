@@ -70,7 +70,11 @@ test('detail service runs an immediate automatic refresh, repeats on schedule, s
     assert.equal(monitor.status().active, false)
     monitor.start()
     assert.equal(monitor.status().active, true)
-    const deadline = Date.now() + 25000
+    // A single pass can take many seconds on a loaded machine (git subprocess
+    // contention measured ~18s per pass under full-suite load), and the break
+    // condition needs an immediate pass plus one scheduled repeat. Keep a
+    // generous deadline so the assertion measures behaviour, not scheduling luck.
+    const deadline = Date.now() + 120000
     while (Date.now() < deadline) {
       const status = monitor.status()
       if (status.passes >= 2 && status.running === false && status.last) break
@@ -127,7 +131,9 @@ test('detail service runs an immediate automatic refresh, repeats on schedule, s
     const port = await freePort()
     server = await startDetailServer({ home: world.home, port, gitRefresh: true, gitRefreshOptions: { intervalMs: 60000, fetch: false } })
     assert.ok(server.gitMonitor)
-    const serverDeadline = Date.now() + 20000
+    // Same loaded-machine reasoning as above: one immediate pass can take
+    // ~18s under full-suite load; 20s was too tight.
+    const serverDeadline = Date.now() + 60000
     while (Date.now() < serverDeadline) {
       const s = server.gitMonitor.status()
       if (s.passes >= 1 && !s.running && s.last) break
