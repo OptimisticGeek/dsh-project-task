@@ -64,7 +64,8 @@ test('progress page splits 总览 (action) from 进度 (delivery): milestone sum
   assert.ok(coordinationBody.includes("renderNext(c, 'handoff')"), 'coordination frames ready tasks as work to pick up')
   assert.equal(coordinationBody.includes('renderBranchPanel'), false, 'branch status is not repeated in coordination')
   const viewsBody = js.match(/var VIEWS = \[([\s\S]*?)\n  \]/)?.[1] || ''
-  assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'progress', 'coordination', 'decision', 'branches'])
+  // T-0427: the charts view is additive; the five original perspectives keep their order.
+  assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'progress', 'coordination', 'decision', 'branches', 'charts'])
   assert.equal(/function render(?:Outcome|Delivery|Execution)\(/.test(js), false, 'overlapping perspective renderers were removed')
   assert.ok(/function mTaskRow\(task\)/.test(js) && /make\('div', 'mbody'\)/.test(js), 'milestone rows expand into task bodies (T-0367)')
   const milestonesBody = js.match(/function renderMilestones\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
