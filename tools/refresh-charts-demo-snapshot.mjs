@@ -19,8 +19,12 @@ const structureRes = await fetch(`${base}/api/structure?id=${encodeURIComponent(
 if (!structureRes.ok) throw new Error(`structure API ${structureRes.status}`)
 const structure = await structureRes.json()
 
-const taskFields = ['id', 'title', 'status', 'group', 'holder', 'milestoneName', 'stageName', 'priority', 'updatedAt', 'doneAt', 'lastActivityAt', 'stale', 'reason', 'reviewOn', 'reviewOverdue', 'waitingOn']
+const taskFields = ['id', 'title', 'status', 'group', 'holder', 'milestoneCode', 'milestoneName', 'stageName', 'priority', 'createdAt', 'updatedAt', 'doneAt', 'lastActivityAt', 'stale', 'reason', 'reviewOn', 'reviewOverdue', 'waitingOn']
 const pick = (obj, fields) => Object.fromEntries(fields.filter((f) => obj[f] !== undefined).map((f) => [f, obj[f]]))
+
+// The progress API's tasks carry no createdAt; the structure projection does.
+// Merge it per id so burn-up "committed" and milestone scope lines are real data.
+const createdAtById = new Map((structure.tasks || []).map((t) => [t.id, t.createdAt]))
 
 const snapshot = {
   fetchedAt: new Date().toISOString(),
@@ -34,7 +38,14 @@ const snapshot = {
       awaitingAcceptance: m.awaitingAcceptance, progress: m.progress, order: m.order,
       createdAt: m.createdAt, updatedAt: m.updatedAt,
     })),
-    tasks: (progress.tasks || []).map((t) => pick(t, taskFields)),
+    tasks: (progress.tasks || []).map((t) => {
+      const row = pick(t, taskFields)
+      if (row.createdAt === undefined) {
+        const merged = createdAtById.get(t.id)
+        if (merged !== undefined) row.createdAt = merged
+      }
+      return row
+    }),
     awaitingDecision: progress.awaitingDecision || [],
   },
   structure: {
