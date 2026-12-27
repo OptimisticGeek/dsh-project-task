@@ -4,7 +4,7 @@
  * Read-only view with two local surfaces:
  *   - 聚焦看板 / Focus board (default): recommends one task and at most two
  *     alternatives using task facts only; no command snippets or prompts.
- *   - 任务全景 / Task panorama (secondary): milestone → stage → parent task →
+ *   - 任务全景 / Task panorama (secondary): version → milestone → parent task →
  *     leaf task hierarchy. Only leaf tasks show a textual status; summaries
  *     show multi-segment progress bars in the shared status palette.
  * The legacy task board, filters, quick capture, mutation buttons, modal
@@ -186,16 +186,15 @@ window.__ModuleLoader__.load({
         viewFocus: '聚焦看板',
         viewPanorama: '任务全景',
         projectOverview: '项目总览',
-        overviewHint: '里程碑、阶段与全部任务',
+        overviewHint: '版本、里程碑与全部任务',
         openOverview: '打开项目总览',
         openMilestone: '打开里程碑详情',
-        openStage: '打开阶段详情',
         milestone: '里程碑',
-        stage: '阶段',
+        version: '版本',
         currentScope: '当前任务归属',
         overallProgress: '总体进度',
-        panoSubtitle: '里程碑包含阶段，阶段包含任务。',
-        panoStageTasks: '阶段内任务',
+        panoSubtitle: '版本包含里程碑，里程碑包含任务。',
+        panoMilestoneTasks: '里程碑内任务',
         panoOverall: '总体进度',
         progressTitle: '完成进度',
         statusFilterLabel: '状态',
@@ -304,7 +303,7 @@ window.__ModuleLoader__.load({
         filteredEmptyTitle: '没有符合条件的任务',
         filteredEmptyHint: '调整状态颜色或负责人筛选即可查看其他任务。',
         panoMilestone: '里程碑',
-        panoStage: '阶段',
+        panoVersion: '版本',
         panoParent: '父任务',
         panoReady: '可开始',
         panoDoing: '进行中',
@@ -323,10 +322,11 @@ window.__ModuleLoader__.load({
         updatedPrefix: '更新',
         exportDone: '已开始下载',
         versionLabel: '版本', versionMissing: '未记录版本',
+        versionPlanning: '规划中', versionActive: '进行中', versionReleased: '已发版', versionArchived: '已归档',
         doneVersionLabel: '完成版本',
         evidence: '验收证据', evidencePlaceholder: '可选：验证方式、命令或产物路径',
         /* v3 */
-        stage: '阶段', group: '分组', milestone: '里程碑', inbox: '收件箱',
+        version: '版本', group: '分组', milestone: '里程碑', inbox: '收件箱',
         graphExpand: '展开全部', graphCollapse: '收起',
         sectionGoal: '目标', sectionProgress: '进度', sectionDecisions: '决策',
         sectionResources: '资料', sectionOpenLoops: '未关闭事项',
@@ -374,16 +374,15 @@ window.__ModuleLoader__.load({
         viewFocus: 'Focus board',
         viewPanorama: 'Task panorama',
         projectOverview: 'Project overview',
-        overviewHint: 'Milestones, stages and all tasks',
+        overviewHint: 'Versions, milestones and all tasks',
         openOverview: 'Open project overview',
         openMilestone: 'Open milestone details',
-        openStage: 'Open stage details',
         milestone: 'Milestone',
-        stage: 'Stage',
+        version: 'Version',
         currentScope: 'Current task belongs to',
         overallProgress: 'Overall progress',
-        panoSubtitle: 'Milestones contain stages, and stages contain tasks.',
-        panoStageTasks: 'Tasks in this stage',
+        panoSubtitle: 'Versions contain milestones, and milestones contain tasks.',
+        panoMilestoneTasks: 'Tasks in this milestone',
         panoOverall: 'Overall progress',
         progressTitle: 'Completion progress',
         statusFilterLabel: 'Status',
@@ -492,7 +491,7 @@ window.__ModuleLoader__.load({
         filteredEmptyTitle: 'No tasks match these filters',
         filteredEmptyHint: 'Adjust the status colour or owner filter to see other tasks.',
         panoMilestone: 'Milestone',
-        panoStage: 'Stage',
+        panoVersion: 'Version',
         panoParent: 'Parent task',
         panoReady: 'Ready',
         panoDoing: 'In progress',
@@ -511,10 +510,11 @@ window.__ModuleLoader__.load({
         updatedPrefix: 'Updated',
         exportDone: 'Download started',
         versionLabel: 'Version', versionMissing: 'No version recorded',
+        versionPlanning: 'Planning', versionActive: 'In progress', versionReleased: 'Released', versionArchived: 'Archived',
         doneVersionLabel: 'Completion version',
         evidence: 'Acceptance evidence', evidencePlaceholder: 'Optional: how it was verified',
         /* v3 */
-        stage: 'Stage', group: 'Group', milestone: 'Milestone', inbox: 'Inbox',
+        version: 'Version', group: 'Group', milestone: 'Milestone', inbox: 'Inbox',
         graphExpand: 'Expand all', graphCollapse: 'Collapse',
         sectionGoal: 'Goal', sectionProgress: 'Progress', sectionDecisions: 'Decisions',
         sectionResources: 'Resources', sectionOpenLoops: 'Open loops',
@@ -683,17 +683,20 @@ window.__ModuleLoader__.load({
       '.dpt-pano-milestone-head:hover{background:var(--dsw-alias-bg-layer-2)}',
       '.dpt-pano-milestone-name{font-size:13.5px;font-weight:720;letter-spacing:-0.01em;line-height:1.35}',
       '.dpt-pano-kind{flex:none;padding:0 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:650;line-height:18px}',
-      '.dpt-pano-kind--stage{border-color:color-mix(in srgb,var(--dpt-tone-info) 30%,var(--dsw-alias-border-l1));color:var(--dpt-tone-info);background:color-mix(in srgb,var(--dpt-tone-info) 8%,transparent)}',
+      '.dpt-pano-kind--version{border-color:color-mix(in srgb,var(--dpt-tone-info) 30%,var(--dsw-alias-border-l1));color:var(--dpt-tone-info);background:color-mix(in srgb,var(--dpt-tone-info) 8%,transparent)}',
       '.dpt-pano-progress{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1 1 160px;min-width:130px;max-width:300px;margin-left:auto}',
       '.dpt-pano-progress .dpt-progress-track{flex:1;min-width:76px}',
       '.dpt-pano-progress-value{flex:none;min-width:34px;text-align:right;color:var(--dsw-alias-label-secondary);font-size:11px;font-variant-numeric:tabular-nums}',
       '.dpt-pano-body{display:flex;flex-direction:column;gap:8px;padding:8px 9px 9px}',
-      '.dpt-pano-stage{margin:0;padding:0;border:1px solid color-mix(in srgb,var(--dpt-tone-info) 26%,var(--dsw-alias-border-l1));border-radius:10px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
-      '.dpt-pano-stage-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;background:color-mix(in srgb,var(--dpt-tone-info) 7%,var(--dsw-alias-bg-layer-1));cursor:default}',
-      '.dpt-pano-stage-head:hover{background:color-mix(in srgb,var(--dpt-tone-info) 11%,var(--dsw-alias-bg-layer-1))}',
-      '.dpt-pano-stage-name{font-size:13px;font-weight:700;line-height:1.35;color:var(--dsw-alias-label-primary)}',
-      '.dpt-pano-stage-body{padding:8px 10px 10px;border-top:1px solid color-mix(in srgb,var(--dpt-tone-info) 20%,var(--dsw-alias-border-l1))}',
-      '.dpt-pano-stage-caption{display:flex;align-items:center;gap:5px;margin:0 0 6px 1px;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:650;letter-spacing:.02em}',
+      '.dpt-pano-versionbox{margin:0;padding:0;border:1px solid color-mix(in srgb,var(--dpt-tone-info) 26%,var(--dsw-alias-border-l1));border-radius:10px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
+      '.dpt-pano-versionbox--active{border-color:color-mix(in srgb,var(--dpt-tone-info) 55%,var(--dsw-alias-border-l1))}',
+      '.dpt-pano-versionbox-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;background:color-mix(in srgb,var(--dpt-tone-info) 7%,var(--dsw-alias-bg-layer-1));cursor:default}',
+      '.dpt-pano-versionbox-head:hover{background:color-mix(in srgb,var(--dpt-tone-info) 11%,var(--dsw-alias-bg-layer-1))}',
+      '.dpt-pano-versionbox-name{font-size:13px;font-weight:700;line-height:1.35;color:var(--dsw-alias-label-primary)}',
+      '.dpt-pano-versionbox-status{flex:none;padding:1px 7px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:10.5px;font-weight:650;line-height:1.5;white-space:nowrap}',
+      '.dpt-pano-versionbox--active .dpt-pano-versionbox-status{color:var(--dpt-tone-info);border-color:color-mix(in srgb,var(--dpt-tone-info) 40%,var(--dsw-alias-border-l1))}',
+      '.dpt-pano-versionbox-body{padding:8px 10px 10px;border-top:1px solid color-mix(in srgb,var(--dpt-tone-info) 20%,var(--dsw-alias-border-l1))}',
+      '.dpt-pano-caption{display:flex;align-items:center;gap:5px;margin:0 0 6px 1px;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:650;letter-spacing:.02em}',
       '.dpt-pano-tasks{display:flex;flex-direction:column;gap:3px;margin:0;padding-left:11px;border-left:1px solid color-mix(in srgb,var(--dpt-tone-info) 30%,var(--dsw-alias-border-l1))}',
       '.dpt-pano-task-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:27px;padding:3px 7px;border:1px solid transparent;border-left:2px solid var(--tone,var(--dsw-alias-border-l1));border-radius:5px;background:color-mix(in srgb,var(--tone,var(--dsw-alias-bg-layer-1)) 5%,var(--dsw-alias-bg-layer-1));cursor:pointer}',
       '.dpt-pano-task-row:hover{border-color:var(--dsw-alias-border-l2);border-left-color:var(--tone,var(--dsw-alias-border-l2));background:var(--dsw-alias-bg-layer-2)}',
@@ -843,7 +846,7 @@ window.__ModuleLoader__.load({
       '.dpt-pano-milestone-head .dpt-pano-kind{color:var(--dsw-alias-brand-primary);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 36%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,var(--dsw-alias-bg-base))}',
       '.dpt-pano-scope-link{padding:1px 2px;border-radius:5px;gap:6px}',
       '.dpt-pano-scope-link--static{cursor:default}',
-      '.dpt-pano-scope-link:not(.dpt-pano-scope-link--static):hover .dpt-pano-stage-name,.dpt-pano-scope-link:not(.dpt-pano-scope-link--static):hover .dpt-pano-milestone-name{color:var(--dsw-alias-brand-primary);text-decoration:underline;text-underline-offset:3px}',
+      '.dpt-pano-scope-link:not(.dpt-pano-scope-link--static):hover .dpt-pano-versionbox-name,.dpt-pano-scope-link:not(.dpt-pano-scope-link--static):hover .dpt-pano-milestone-name{color:var(--dsw-alias-brand-primary);text-decoration:underline;text-underline-offset:3px}',
       '@media (max-width:520px){.dpt-settings-row{align-items:stretch;gap:10px}.dpt-settings-control,.dpt-settings-form{width:100%}.dpt-settings-option{flex:1 1 auto}.dpt-settings-input,.dpt-settings-select{flex:1 1 160px;min-width:0}.dpt-settings-form{justify-content:flex-start}}',
       // ── Calm list redesign (T-0268) ─────────────────────────────────────
       // Hierarchy is carried by type, spacing and hairlines instead of nested
@@ -899,19 +902,19 @@ window.__ModuleLoader__.load({
       '.dpt-pano-milestone-head{gap:4px;padding:2px 2px 4px;border-bottom:0;border-radius:6px;background:transparent}',
       '.dpt-pano-milestone-head:hover,.dpt-pano-milestone--open .dpt-pano-milestone-head{border-bottom-color:transparent;background:transparent}',
       '.dpt-pano-body{gap:0;padding:0 0 2px 12px}',
-      '.dpt-pano-stage{margin:0;padding:0;border:0;border-radius:0;background:transparent;overflow:visible}',
-      '.dpt-pano-stage-head{gap:4px;padding:3px 4px 3px 2px;border-radius:6px;background:transparent}',
-      '.dpt-pano-stage-head:hover{background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-pano-stage-body{padding:0 0 4px 20px;border-top:0}',
-      '.dpt-pano-stage-caption{gap:0;margin:1px 0 3px 1px;color:var(--dsw-alias-label-secondary);font-size:10px;font-weight:550;letter-spacing:.04em;opacity:.72}',
-      '.dpt-pano-stage+.dpt-pano-stage .dpt-pano-stage-caption{display:none}',
+      '.dpt-pano-versionbox{margin:0;padding:0;border:0;border-radius:0;background:transparent;overflow:visible}',
+      '.dpt-pano-versionbox-head{gap:4px;padding:3px 4px 3px 2px;border-radius:6px;background:transparent}',
+      '.dpt-pano-versionbox-head:hover{background:var(--dsw-alias-bg-layer-1)}',
+      '.dpt-pano-versionbox-body{padding:0 0 4px 20px;border-top:0}',
+      '.dpt-pano-caption{gap:0;margin:1px 0 3px 1px;color:var(--dsw-alias-label-secondary);font-size:10px;font-weight:550;letter-spacing:.04em;opacity:.72}',
+      '.dpt-pano-versionbox+.dpt-pano-versionbox .dpt-pano-caption{display:none}',
       '.dpt-pano-tasks{gap:0;margin-left:2px;padding-left:10px;border-left:1px solid var(--dsw-alias-border-l1)}',
       '.dpt-pano-children{gap:0;margin:0 0 1px 10px;padding-left:10px;border-left:1px solid var(--dsw-alias-border-l1)}',
       '.dpt-pano-kind{padding:0;border:0;border-radius:0;background:transparent;color:var(--dsw-alias-label-secondary);font-size:9.5px;font-weight:650;line-height:1.4;letter-spacing:.08em;opacity:.78}',
       '.dpt-pano-milestone-head .dpt-pano-kind{border:0;background:transparent;color:var(--dsw-alias-label-secondary);opacity:.8}',
-      '.dpt-pano-kind--stage,.dpt-pano-stage-head .dpt-pano-kind{border:0;background:transparent;color:var(--dsw-alias-brand-primary);opacity:.92}',
+      '.dpt-pano-kind--versionbox,.dpt-pano-versionbox-head .dpt-pano-kind{border:0;background:transparent;color:var(--dsw-alias-brand-primary);opacity:.92}',
       '.dpt-pano-milestone-name{font-size:14px;font-weight:680;line-height:1.4;letter-spacing:-.012em}',
-      '.dpt-pano-stage-name{font-size:12.5px;font-weight:600;line-height:1.4}',
+      '.dpt-pano-versionbox-name{font-size:12.5px;font-weight:600;line-height:1.4}',
       '.dpt-pano-link{gap:6px}',
       '.dpt-pano-scope-link{padding:0;gap:6px}',
       '.dpt-pano-progress{flex:0 1 190px;gap:8px;min-width:118px;max-width:230px;margin-left:auto}',
@@ -995,7 +998,7 @@ window.__ModuleLoader__.load({
       '.dpt-focus-guide{margin-top:1px;padding:2px;border:0;border-radius:0;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.55;opacity:.86}',
       '.dpt-focus-readonly{min-width:0;flex:1 1 auto}',
       '.dpt-focus-empty{padding:26px 18px;border:1px dashed var(--dsw-alias-border-l1);border-radius:10px;background:transparent}',
-      '@media (max-width:640px){.dsh-project-task{padding:14px 14px 32px}.dpt-head{align-items:flex-start;gap:6px 8px}.dpt-actions{gap:1px}.dpt-pano-hero{align-items:stretch;gap:8px 12px}.dpt-pano-overall{flex:1 1 100%;max-width:none}.dpt-pano-toolbar{gap:6px}.dpt-status-btn{padding:0 6px;font-size:10.5px}.dpt-pano-prefs{margin-left:0}.dpt-pano-body{padding-left:6px}.dpt-pano-stage-body{padding-left:15px}.dpt-pano-progress{flex-basis:150px;max-width:190px}.dpt-pano-task-row:not(.dpt-pano-task-row--parent){grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"status id meta" "title title title";row-gap:2px;padding:6px 8px}.dpt-focus-stats{gap:10px}}',
+      '@media (max-width:640px){.dsh-project-task{padding:14px 14px 32px}.dpt-head{align-items:flex-start;gap:6px 8px}.dpt-actions{gap:1px}.dpt-pano-hero{align-items:stretch;gap:8px 12px}.dpt-pano-overall{flex:1 1 100%;max-width:none}.dpt-pano-toolbar{gap:6px}.dpt-status-btn{padding:0 6px;font-size:10.5px}.dpt-pano-prefs{margin-left:0}.dpt-pano-body{padding-left:6px}.dpt-pano-versionbox-body{padding-left:15px}.dpt-pano-progress{flex-basis:150px;max-width:190px}.dpt-pano-task-row:not(.dpt-pano-task-row--parent){grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"status id meta" "title title title";row-gap:2px;padding:6px 8px}.dpt-focus-stats{gap:10px}}',
       '@media (prefers-reduced-motion:reduce){.dsh-project-task *,.dsh-project-task *::before,.dsh-project-task *::after{transition:none!important}}',
       /* left-sidebar progress panel */
       '.dpt-dock-error{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2)}',
@@ -1015,6 +1018,9 @@ window.__ModuleLoader__.load({
         const zh = /^zh/i.test(active)
         const dict = zh ? DICT.zh : DICT.en
         const t = (key) => (dict[key] !== undefined ? dict[key] : DICT.en[key] !== undefined ? DICT.en[key] : key)
+        // org v2 version lifecycle labels (release train: planning → active → released → archived).
+        const versionStatusLabel = (status) =>
+          ({ planning: t('versionPlanning'), active: t('versionActive'), released: t('versionReleased'), archived: t('versionArchived') })[status] || status || ''
         /**
          * Hand an HTTP(S) task URL to DSH's native Browser tab. Destination
          * follows the same ui-chat linkOpening preference as message links;
@@ -1239,7 +1245,10 @@ window.__ModuleLoader__.load({
           const [board, setBoard] = useState(null)
           const [archived, setArchived] = useState([])
           const [milestones, setMilestones] = useState([])
-          const [stages, setStages] = useState([])
+          // org v2: versions group milestones (版本 → 里程碑 → 任务); the stage
+          // layer is retired (boss decision 2026-12-28).
+          const [versions, setVersions] = useState([])
+          const [currentVersion, setCurrentVersion] = useState(null)
           const [actor, setActor] = useState(null)
           const [error, setError] = useState('')
           const [notice, setNotice] = useState(null)
@@ -1264,7 +1273,8 @@ window.__ModuleLoader__.load({
               setBoard(data.board)
               setArchived(data.archived || [])
               setMilestones(data.milestones || [])
-              setStages(data.stages || [])
+              setVersions(data.versions || [])
+              setCurrentVersion(data.currentVersion || null)
               setActor(data.actor || null)
               setDetailInfo(data.detail || null)
               if (data.database && data.database.id) activeTaskProject = { id: data.database.id, name: data.board?.project || '' }
@@ -1326,15 +1336,16 @@ window.__ModuleLoader__.load({
           }
 
           const sortedMilestones = sortNodes((milestones || []).filter((entry) => entry && entry.code), 'default')
-          const sortedStages = sortNodes((stages || []).filter((entry) => entry && entry.code), 'default')
-          const stageByCode = new Map(sortedStages.map((entry) => [entry.code, entry]))
           const milestoneByCode = new Map(sortedMilestones.map((entry) => [entry.code, entry]))
-          const stageNodeOf = (task) => stageByCode.get(task.stageCode || 'default') || null
-          const milestoneCodeOf = (task) => {
-            const stage = stageNodeOf(task)
-            return task.milestoneCode || (stage && stage.milestoneCode) || 'default'
-          }
+          const sortedVersions = sortNodes((versions || []).filter((entry) => entry && entry.code), null)
+          const versionByCode = new Map(sortedVersions.map((entry) => [entry.code, entry]))
+          // A task hangs on its milestone directly; the version comes from it.
+          const milestoneCodeOf = (task) => task.milestoneCode || 'default'
           const milestoneNodeOf = (task) => milestoneByCode.get(milestoneCodeOf(task)) || null
+          const versionNodeOf = (task) => {
+            const milestone = milestoneNodeOf(task)
+            return (milestone && milestone.versionCode && versionByCode.get(milestone.versionCode)) || null
+          }
           const nodeName = (node) => (node && node.name) || (node && node.code === 'default' ? t('inbox') : (node && node.code) || '—')
           // Whole-project pulse for the focus board. Leaf tasks only, including
           // archived work, matching the panorama's 总体进度 calculation.
@@ -1454,11 +1465,12 @@ window.__ModuleLoader__.load({
           const renderFocus = () => {
             const primary = focusPrimary
             const isDoing = focusPrimaryDoing
-            const primaryStage = primary ? stageNodeOf(primary) : null
             const primaryMilestone = primary ? milestoneNodeOf(primary) : null
+            // org v2: the version chip is informational — versions have no
+            // own detail page, so it renders as a static chip.
+            const primaryVersion = primary ? versionNodeOf(primary) : null
             const overviewHref = detailHref('overview')
             const primaryMilestoneHref = primaryMilestone ? detailHref(primaryMilestone.code === 'default' ? 'M-default' : primaryMilestone.code) : null
-            const primaryStageHref = primaryStage ? detailHref(primaryStage.code === 'default' ? 'S-default' : primaryStage.code) : null
             const raw = primary ? String(primary.context?.goal || primary.notes || '').trim() : ''
             const description = raw.length > 160 ? `${raw.slice(0, 160)}…` : raw
             const reason = primary
@@ -1505,7 +1517,7 @@ window.__ModuleLoader__.load({
                   ),
                   overviewHref ? h('span', { className: 'dpt-focus-ctx-arrow', 'aria-hidden': 'true' }, '↗') : null,
                 ),
-                primaryStage && primaryMilestone
+                primaryMilestone && (primaryVersion || primaryMilestone.code !== 'default')
                   ? h(
                       'div',
                       { className: 'dpt-focus-scope' },
@@ -1513,6 +1525,18 @@ window.__ModuleLoader__.load({
                       h(
                         'div',
                         { className: 'dpt-focus-scope-links' },
+                        primaryVersion
+                          ? h(
+                              'span',
+                              {
+                                className: 'dpt-focus-scope-chip',
+                                'data-scope': 'version',
+                                title: primaryVersion.name && primaryVersion.name !== primaryVersion.code ? primaryVersion.name : undefined,
+                              },
+                              h('span', { className: 'dpt-focus-scope-kind' }, t('version')),
+                              h('span', { className: 'dpt-focus-scope-name' }, nodeName(primaryVersion)),
+                            )
+                          : null,
                         h(
                           primaryMilestoneHref ? 'a' : 'span',
                           {
@@ -1524,18 +1548,6 @@ window.__ModuleLoader__.load({
                           h('span', { className: 'dpt-focus-scope-kind' }, t('milestone')),
                           h('span', { className: 'dpt-focus-scope-name' }, nodeName(primaryMilestone)),
                           primaryMilestoneHref ? h('span', { className: 'dpt-focus-ctx-arrow', 'aria-hidden': 'true' }, '↗') : null,
-                        ),
-                        h(
-                          primaryStageHref ? 'a' : 'span',
-                          {
-                            className: 'dpt-focus-scope-chip' + (primaryStageHref ? ' dpt-focus-scope-chip--link' : ''),
-                            'data-scope': 'stage',
-                            title: primaryStageHref ? t('openStage') + ' · ' + primaryStage.code : undefined,
-                            ...(primaryStageHref ? taskLinkProps(primaryStageHref) : {}),
-                          },
-                          h('span', { className: 'dpt-focus-scope-kind' }, t('stage')),
-                          h('span', { className: 'dpt-focus-scope-name' }, nodeName(primaryStage)),
-                          primaryStageHref ? h('span', { className: 'dpt-focus-ctx-arrow', 'aria-hidden': 'true' }, '↗') : null,
                         ),
                       ),
                     )
@@ -1755,78 +1767,31 @@ window.__ModuleLoader__.load({
                 !isCollapsed ? h('div', { className: 'dpt-pano-children' }, children.map((child) => renderTaskNode(child)).filter(Boolean)) : null,
               )
             }
-            const viewStages = [...sortedStages]
-            for (const task of allTasks) {
-              const code = task.stageCode || 'default'
-              if (!viewStages.some((stage) => stage.code === code)) {
-                viewStages.push({ code, name: task.stageName || code, milestoneCode: milestoneCodeOf(task), order: 900 })
-              }
-            }
-            const viewStageOrder = sortNodes(viewStages, 'default')
+            // org v2 panorama: 版本 → 里程碑 → 任务. Legacy rows referencing a
+            // missing milestone get a synthetic node so no task disappears;
+            // milestones without a version render after the version groups.
             const viewMilestones = [...sortedMilestones]
             for (const task of allTasks) {
               const code = milestoneCodeOf(task)
               if (!viewMilestones.some((milestone) => milestone.code === code)) {
-                viewMilestones.push({ code, name: task.milestoneName || code, order: 999 })
+                viewMilestones.push({ code, name: task.milestoneName || code, versionCode: null, order: 999 })
               }
             }
             const viewMilestoneOrder = sortNodes(viewMilestones, 'default')
-            const renderStage = (stage, milestoneCode) => {
-              const tasksIn = allTasks.filter((task) => milestoneCodeOf(task) === milestoneCode && (task.stageCode || 'default') === stage.code)
+            const viewVersions = [...sortedVersions]
+            for (const milestone of viewMilestones) {
+              const code = milestone.versionCode
+              if (code && !viewVersions.some((version) => version.code === code)) {
+                viewVersions.push({ code, name: code, status: 'planning', order: 900 })
+              }
+            }
+            const viewVersionOrder = sortNodes(viewVersions, null)
+            const renderMilestone = (milestone) => {
+              const tasksIn = allTasks.filter((task) => milestoneCodeOf(task) === milestone.code)
               if (!tasksIn.length) return null
               const ids = new Set(tasksIn.map((task) => task.id))
               const roots = tasksIn.filter((task) => !task.parentId || !ids.has(task.parentId)).filter((task) => visibleLeavesOf(task).length > 0).sort(taskSort)
               if (!roots.length) return null
-              const key = 'stage:' + stage.code
-              const isCollapsed = treeCollapsed.has(key)
-              const stageHref = detailHref(stage.code === 'default' ? 'S-default' : stage.code)
-              return h(
-                'section',
-                {
-                  key: stage.code,
-                  className: 'dpt-pano-stage' + (isCollapsed ? '' : ' dpt-pano-stage--open'),
-                  'data-level': 'stage',
-                  'data-stage': stage.code,
-                  'aria-label': t('panoStage') + ' ' + nodeName(stage),
-                },
-                h(
-                  'div',
-                  { className: 'dpt-pano-stage-head', title: stage.code },
-                  toggleButton(key, isCollapsed),
-                  h(
-                    stageHref ? 'a' : 'div',
-                    {
-                      className: 'dpt-pano-link dpt-pano-scope-link' + (stageHref ? '' : ' dpt-pano-scope-link--static'),
-                      'data-scope': 'stage',
-                      title: stageHref ? t('openStage') + ' · ' + stage.code : undefined,
-                      ...(stageHref ? taskLinkProps(stageHref) : {}),
-                    },
-                    h('span', { className: 'dpt-pano-kind dpt-pano-kind--stage' }, t('panoStage')),
-                    h('span', { className: 'dpt-pano-stage-name' }, nodeName(stage)),
-                    summaryMeta(summarize(tasksIn.filter((task) => !isSummary(task)))),
-                    stageHref ? h('span', { className: 'dpt-pano-scope-open', 'aria-hidden': 'true', title: t('openStage') }, '↗') : null,
-                  ),
-                ),
-                !isCollapsed
-                  ? h(
-                      'div',
-                      { className: 'dpt-pano-stage-body' },
-                      h(
-                        'div',
-                        { className: 'dpt-pano-stage-caption' },
-                        h('span', { className: 'dpt-pano-stage-caption-text' }, t('panoStageTasks')),
-                      ),
-                      h('div', { className: 'dpt-pano-tasks' }, roots.map((task) => renderTaskNode(task)).filter(Boolean)),
-                    )
-                  : null,
-              )
-            }
-            const renderMilestone = (milestone) => {
-              const tasksIn = allTasks.filter((task) => milestoneCodeOf(task) === milestone.code)
-              if (!tasksIn.length) return null
-              const stagesIn = viewStageOrder.filter((stage) => tasksIn.some((task) => (task.stageCode || 'default') === stage.code))
-              const renderedStages = stagesIn.map((stage) => renderStage(stage, milestone.code)).filter(Boolean)
-              if (!renderedStages.length) return null
               const key = 'milestone:' + milestone.code
               const isCollapsed = treeCollapsed.has(key)
               const milestoneHref = detailHref(milestone.code === 'default' ? 'M-default' : milestone.code)
@@ -1841,7 +1806,7 @@ window.__ModuleLoader__.load({
                 },
                 h(
                   'div',
-                  { className: 'dpt-pano-milestone-head', title: milestone.code },
+                  { className: 'dpt-pano-milestone-head', title: milestone.milestoneLabel || milestone.code },
                   toggleButton(key, isCollapsed),
                   h(
                     milestoneHref ? 'a' : 'div',
@@ -1857,7 +1822,57 @@ window.__ModuleLoader__.load({
                     milestoneHref ? h('span', { className: 'dpt-pano-scope-open', 'aria-hidden': 'true', title: t('openMilestone') }, '↗') : null,
                   ),
                 ),
-                !isCollapsed ? h('div', { className: 'dpt-pano-body' }, renderedStages) : null,
+                !isCollapsed
+                  ? h(
+                      'div',
+                      { className: 'dpt-pano-body' },
+                      h(
+                        'div',
+                        { className: 'dpt-pano-caption' },
+                        h('span', { className: 'dpt-pano-caption-text' }, t('panoMilestoneTasks')),
+                      ),
+                      h('div', { className: 'dpt-pano-tasks' }, roots.map((task) => renderTaskNode(task)).filter(Boolean)),
+                    )
+                  : null,
+              )
+            }
+            const renderVersion = (version) => {
+              const tasksIn = allTasks.filter((task) => {
+                const milestone = milestoneNodeOf(task)
+                return Boolean(milestone && milestone.versionCode === version.code)
+              })
+              if (!tasksIn.length) return null
+              const milestonesIn = viewMilestoneOrder.filter((milestone) => milestone.versionCode === version.code)
+              const rendered = milestonesIn.map((milestone) => renderMilestone(milestone)).filter(Boolean)
+              if (!rendered.length) return null
+              const key = 'version:' + version.code
+              const isCollapsed = treeCollapsed.has(key)
+              const statusLabel = versionStatusLabel(version.status)
+              return h(
+                'section',
+                {
+                  key: version.code,
+                  className:
+                    'dpt-pano-versionbox' + (isCollapsed ? '' : ' dpt-pano-versionbox--open') +
+                    (version.status === 'active' ? ' dpt-pano-versionbox--active' : ''),
+                  'data-level': 'version',
+                  'data-version': version.code,
+                  'aria-label': t('panoVersion') + ' ' + nodeName(version),
+                },
+                h(
+                  'div',
+                  { className: 'dpt-pano-versionbox-head', title: version.code },
+                  toggleButton(key, isCollapsed),
+                  h(
+                    'div',
+                    { className: 'dpt-pano-link dpt-pano-scope-link dpt-pano-scope-link--static', 'data-scope': 'version' },
+                    h('span', { className: 'dpt-pano-kind dpt-pano-kind--versionbox' }, t('panoVersion')),
+                    h('span', { className: 'dpt-pano-versionbox-name' }, nodeName(version)),
+                    statusLabel ? h('span', { className: 'dpt-pano-versionbox-status' }, statusLabel) : null,
+                    summaryMeta(summarize(tasksIn.filter((task) => !isSummary(task)))),
+                  ),
+                ),
+                !isCollapsed ? h('div', { className: 'dpt-pano-body' }, rendered) : null,
               )
             }
 
@@ -1928,7 +1943,11 @@ window.__ModuleLoader__.load({
                 ),
               ),
             )
-            const renderedMilestones = viewMilestoneOrder.map((milestone) => renderMilestone(milestone)).filter(Boolean)
+            const renderedVersions = viewVersionOrder.map((version) => renderVersion(version)).filter(Boolean)
+            const renderedUnversioned = viewMilestoneOrder
+              .filter((milestone) => !milestone.versionCode)
+              .map((milestone) => renderMilestone(milestone))
+              .filter(Boolean)
             const overviewHref = detailHref('overview')
             return h(
               'section',
@@ -1960,8 +1979,8 @@ window.__ModuleLoader__.load({
                 ),
               ),
               toolbar,
-              renderedMilestones.length
-                ? h('div', { className: 'dpt-pano-list' }, renderedMilestones)
+              renderedVersions.length || renderedUnversioned.length
+                ? h('div', { className: 'dpt-pano-list' }, renderedVersions.concat(renderedUnversioned))
                 : h('div', { className: 'dpt-pano-empty' }, h('strong', null, t('filteredEmptyTitle')), h('span', null, t('filteredEmptyHint'))),
             )
           }

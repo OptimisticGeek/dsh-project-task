@@ -1,4 +1,4 @@
-/* 任务/里程碑/阶段/总览详情页（P1 框架对齐）：单列 820px、ctxbar/hero/chip/trow/
+/* 任务/里程碑/版本/总览详情页（P1 框架对齐；org v2 去阶段层）：单列 820px、ctxbar/hero/chip/trow/
    mlist/错误卡/骨架全部对齐 /progress 基线设计语言。
    令牌块与 templates/tokens.shared.css 同步（tools/sync-tokens.mjs）；标记外为本页样式。
    叙事正文 14px/1.6（G7-D2），UI chrome 11–13px。 */
@@ -371,7 +371,7 @@ h1#task-title, h1.scope-title {
 .relation-row__text { min-width: 0; color: var(--text); overflow-wrap: anywhere; }
 .relation-row__meta { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-/* 结构页（总览/里程碑/阶段） */
+/* 结构页（总览/里程碑/版本） */
 .scope-view { display: block; min-width: 0; }
 .scope-page { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .scope-head { padding-bottom: 0; }
@@ -429,32 +429,41 @@ h1#task-title, h1.scope-title {
 .scope-card__desc { margin: 4px 0 0; color: var(--muted); font-size: var(--type-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .scope-card__counts { color: var(--muted); font-size: var(--type-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
 .scope-inline-flag { color: var(--green); font-size: var(--type-xs); line-height: 1.5; font-weight: 650; }
-.scope-stage-metrics__percent { flex: none; color: var(--accent); font-size: var(--type-xs); line-height: 1.5; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* 版本分组（org v2：版本 → 里程碑 → 任务）：版本头＋里程碑行列表。
+   阶段层已退役（2026-12-28 拍板），相关样式随模板一并移除。 */
+.scope-version-groups { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.scope-version-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); }
+.scope-version-head--active { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+.scope-version-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.scope-version-code { flex: none; color: var(--text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--type-sm); font-weight: 700; letter-spacing: .02em; }
+.scope-version-name { min-width: 0; color: var(--text); font-size: var(--type-sm); font-weight: 650; overflow-wrap: anywhere; }
+.scope-version-fig { flex: none; margin-left: auto; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scope-version-desc { margin: 0; color: var(--muted); font-size: var(--type-xs); line-height: 1.55; overflow-wrap: anywhere; }
+.scope-version-more > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; list-style: none; cursor: pointer; color: var(--accent); font-size: var(--type-xs); font-weight: 650; border-radius: 5px; }
+.scope-version-more > summary::-webkit-details-marker { display: none; }
+.scope-version-more > summary::before { content: "▸"; }
+.scope-version-more[open] > summary::before { content: "▾"; }
 
-/* 阶段/里程碑容器行列表 */
-.scope-stage-list { display: flex; flex-direction: column; }
-.scope-stage-list--done { margin-top: 8px; }
-.scope-stage-card { min-width: 0; }
-.scope-stage-row { display: flex; align-items: baseline; gap: var(--space-2); padding: 5px 0; color: var(--text); text-decoration: none; border-radius: var(--radius-xs); min-width: 0; }
-.scope-stage-row + .scope-stage-row { border-top: 1px solid var(--line); }
-.scope-stage-row:hover { background: var(--surface-soft); }
-.scope-stage-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.scope-stage-row .mdot { margin-top: 0; align-self: center; width: 12px; height: 12px; box-shadow: none; }
-.scope-stage-row .status-badge { padding: 1px 8px; }
-.scope-stage-row__name { min-width: 0; color: var(--text); font-size: var(--type-sm); line-height: 1.5; font-weight: 650; overflow-wrap: anywhere; }
-.scope-stage-row:hover .scope-stage-row__name { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-.scope-stage-row__code { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--type-xs); line-height: 1.5; font-weight: 600; white-space: nowrap; }
-.scope-stage-row__meta { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 3px 10px; margin-left: auto; min-width: 0; }
-.scope-stage-row__percent { flex: none; color: var(--accent); font-size: var(--type-xs); line-height: 1.5; font-weight: 700; font-variant-numeric: tabular-nums; }
-.scope-stage-row__arrow { flex: none; color: var(--accent); font-size: var(--type-xs); line-height: 1.5; font-weight: 680; white-space: nowrap; }
-.scope-done-stages { margin-top: 2px; min-width: 0; }
-.scope-done-stages__summary { display: inline-flex; align-items: center; gap: 7px; min-height: 26px; padding: 3px var(--space-1); list-style: none; cursor: pointer; color: var(--muted); font-size: var(--type-xs); line-height: 1.5; font-weight: 650; border-radius: 5px; user-select: none; }
-.scope-done-stages__summary::-webkit-details-marker { display: none; }
-.scope-done-stages__summary::before { content: "▸"; font-size: var(--type-xs); }
-.scope-done-stages[open] .scope-done-stages__summary::before { content: "▾"; }
-.scope-done-stages__summary:hover { color: var(--accent); }
-.scope-done-stages__summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.scope-done-stages .count-pill { padding: 0 7px; }
+/* 里程碑容器行列表（里程碑页同版本兄弟行等） */
+.scope-milestone-row { display: flex; align-items: baseline; gap: var(--space-2); padding: 5px 0; color: var(--text); text-decoration: none; border-radius: var(--radius-xs); min-width: 0; }
+.scope-milestone-row + .scope-milestone-row { border-top: 1px solid var(--line); }
+.scope-milestone-row:hover { background: var(--surface-soft); }
+.scope-milestone-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scope-milestone-row .mdot { margin-top: 0; align-self: center; width: 12px; height: 12px; box-shadow: none; }
+.scope-milestone-row .status-badge { padding: 1px 8px; }
+.scope-milestone-row__name { min-width: 0; color: var(--text); font-size: var(--type-sm); line-height: 1.5; font-weight: 650; overflow-wrap: anywhere; }
+.scope-milestone-row:hover .scope-milestone-row__name { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.scope-milestone-row__meta { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 3px 10px; margin-left: auto; min-width: 0; }
+.scope-milestone-row__percent { flex: none; color: var(--accent); font-size: var(--type-xs); line-height: 1.5; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* 里程碑页版本归属区：版本 meta＋交付物＋验收口径（R21 字段）。 */
+.scope-version-box__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.scope-version-box__desc { margin: 0; max-width: 68ch; color: var(--muted); font-size: var(--type-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.scope-version-box__row { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.scope-version-box__label { flex: none; color: var(--muted); font-size: var(--type-xs); font-weight: 700; }
+.scope-version-box__text { min-width: 0; color: var(--text); font-size: var(--type-sm); line-height: 1.55; overflow-wrap: anywhere; }
+.scope-criteria { margin: 0; padding-left: 18px; min-width: 0; color: var(--text); font-size: var(--type-sm); line-height: 1.6; }
+.scope-criteria li { overflow-wrap: anywhere; }
 
 /* 依赖行：标签 muted 11px + 链接 accent */
 .scope-dependencies { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; margin: 4px 0 0; font-size: var(--type-xs); line-height: 1.55; }
@@ -463,19 +472,6 @@ h1#task-title, h1.scope-title {
 .scope-dependency--done { color: var(--green); }
 .scope-dependency:hover { text-decoration: underline; text-underline-offset: 3px; }
 .scope-dependency:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-/* 阶段芯片 */
-.scope-stage-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; margin-top: 6px; }
-.scope-stage-chips__label { color: var(--muted); font-size: var(--type-xs); line-height: 1.5; font-weight: 700; margin-right: 1px; }
-.scope-stage-chip {
-  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 24px; padding: 1px 8px;
-  border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); text-decoration: none;
-  font-size: var(--type-xs); line-height: 1.45;
-}
-.scope-stage-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
-.scope-stage-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.scope-stage-chip__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 620; }
-.scope-stage-chip__progress { flex: none; color: var(--muted); font-size: var(--type-xs); font-weight: 650; font-variant-numeric: tabular-nums; }
 
 /* 任务行：基线 .trow 形态（7px 状态点＋11px tabular 编号＋单行省略标题＋hover soft 底） */
 .scope-task-collection { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
@@ -518,7 +514,7 @@ h1#task-title, h1.scope-title {
 .scope-done-tasks .count-pill, .scope-archived .count-pill { padding: 0 7px; }
 .empty-note.scope-empty-card { padding: var(--space-8) var(--space-6); text-align: center; }
 
-/* 小进度条（阶段行内嵌指标；hero 用 .pbar） */
+/* 小进度条（容器行内嵌指标；hero 用 .pbar） */
 .scope-progress { display: flex; width: 100%; height: 5px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; margin-top: 6px; }
 .scope-progress__seg { display: block; height: 100%; min-width: 2px; }
 .scope-progress__seg--done, .scope-dot--done { background: var(--green); }
@@ -532,7 +528,7 @@ h1#task-title, h1.scope-title {
 .scope-dot--active { background: var(--accent); }
 .scope-dot--skipped { background: var(--muted); }
 
-/* P2 容器结论卡（阶段/里程碑/总览）：状态化问题＋短答＋风险行/脚。
+/* P2 容器结论卡（里程碑/总览）：状态化问题＋短答＋风险行/脚。
    结构页为 flex 列（gap），结论卡不再自带外边距。 */
 .scope-page .conclusion-card { margin-bottom: 0; }
 .scope-conclusion .conclusion { margin-bottom: 0; }
@@ -619,10 +615,10 @@ h1#task-title, h1.scope-title {
 .ms-tl-more > summary:hover { color: var(--accent); }
 .ms-tl-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* 兄弟阶段列表（阶段页 L3）：行＝mdot 环＋名称＋N/M＋%＋[当前]；当前高亮。 */
+/* 同版本兄弟里程碑列表（里程碑页 L3）：行＝mdot 环＋标签/名称＋N/M＋%＋[当前]；当前高亮。 */
 .scope-sibling-list { min-width: 0; }
 .scope-sibling-row--current { background: var(--accent-soft); border-radius: var(--radius-xs); }
-.scope-sibling-row--current .scope-stage-row__name { color: var(--accent); }
+.scope-sibling-row--current .scope-milestone-row__name { color: var(--accent); }
 .scope-sibling-row--current:hover { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 
 /* 骨架屏 / 错误卡 / 空态（基线形态） */
@@ -659,7 +655,7 @@ h1#task-title, h1.scope-title {
 }
 @media (max-width: 420px) {
   .hero-meta .meta-chip { font-size: var(--type-xs); padding-left: var(--space-2); padding-right: var(--space-2); }
-  .scope-stage-row__meta { margin-left: 0; flex-basis: 100%; }
+  .scope-milestone-row__meta { margin-left: 0; flex-basis: 100%; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .hero { padding-top: var(--space-4); padding-bottom: var(--space-4); }
@@ -686,7 +682,7 @@ h1#task-title, h1.scope-title {
   .g1, .g3 { display: none !important; }
   .g2-track { display: none !important; }
   a { color: inherit; text-decoration: none; }
-  .card, .conclusion-card, .fold-body, .decision-key-item, .empty-note, .mcard, .scope-task, .scope-stage-row, .risk-row, .ms-tl-node { break-inside: avoid; }
+  .card, .conclusion-card, .fold-body, .decision-key-item, .empty-note, .mcard, .scope-task, .scope-milestone-row, .scope-version-head, .risk-row, .ms-tl-node { break-inside: avoid; }
   h1, h2, h3 { break-after: avoid-page; }
   .fold summary { list-style: none; }
 }

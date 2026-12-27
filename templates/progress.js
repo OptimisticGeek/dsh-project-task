@@ -60,10 +60,10 @@
     '多仓库工作区：显示各主检出仓库的当前分支': 'Multi-repository workspace: current branch of each primary checkout', '分离 HEAD': 'Detached HEAD',
     '{repo} · 分支 {branch}': '{repo} · branch {branch}', '另有 {n} 个工作树': '{n} more worktrees',
     '链接工作树不逐一展开，仅计数；这里显示各仓库主检出的当前分支。': 'Linked worktrees are counted rather than listed; this shows the current branch of each repository\'s primary checkout.',
-    '打开里程碑详情': 'Open milestone details', '打开阶段详情': 'Open stage details', '打开任务详情': 'Open task details',
-    '打开里程碑 {code} 详情': 'Open milestone {code} details', '打开阶段 {code} 详情': 'Open stage {code} details', '打开任务 {id} 详情': 'Open task {id} details',
+    '打开里程碑详情': 'Open milestone details', '打开任务详情': 'Open task details',
+    '打开里程碑 {code} 详情': 'Open milestone {code} details', '打开任务 {id} 详情': 'Open task {id} details',
     '展开 {code} 详情': 'Expand {code} details', '收起 {code} 详情': 'Collapse {code} details',
-    '{done}/{total} 完成': '{done}/{total} done', '负责人 {h}': 'Owner {h}', '更新 {at}': 'Updated {at}',
+    '{done}/{total} 完成': '{done}/{total} done', '{done}/{total} 完成 · {p}%': '{done}/{total} done · {p}%', '负责人 {h}': 'Owner {h}', '更新 {at}': 'Updated {at}',
     '没有需要关注的项目': 'Nothing needs attention', '当前所有项目都没有阻塞或待核对事项。': 'No blocked or needs-review items right now.',
     '正在做': 'Doing now', '接下来': 'Up next', '最新进展': 'Latest progress', '尚无进展写回': 'No progress written yet',
     '暂无待开始任务。': 'No tasks ready to start.', '等 {n} 个进行中': '{n} in progress', '继续推进进行中的任务。': 'Keep working on the task in progress.',
@@ -92,9 +92,12 @@
     '另有 {n} 项近期完成，可切换交付或执行视角查看。': '{n} more completed recently; switch to Delivery or Execution to see them.',
     '里程碑达成': 'Milestone outcomes', '{done}/{total} 个里程碑已达成': '{done}/{total} milestones achieved',
     '待验收': 'Awaiting acceptance', '工作分组': 'Work group',
+    // org v2 version domain (版本 → 里程碑 → 任务; the stage layer is retired).
+    '版本': 'Version', '规划中': 'Planning', '已发版': 'Released', '已归档': 'Archived',
+    '未归版本': 'Unversioned', '查看版本说明': 'View version notes',
     '还差 {n} 项': '{n} left', '已达成': 'Achieved', '需要关注与拍板': 'Needs attention or a decision',
     '另有 {n} 项待关注，见执行或协作视角。': '{n} more need attention; see Execution or Coordination.',
-    '里程碑与阶段': 'Milestones & stages', '还没有里程碑；以下按任务队列交付。': 'No milestones yet; delivery is tracked by the task queue below.',
+    '还没有里程碑；以下按任务队列交付。': 'No milestones yet; delivery is tracked by the task queue below.',
     '近期完成 · 按里程碑': 'Recently completed by milestone',
     '另有 {n} 项近期完成，执行视角可查看完整列表。': '{n} more recent completions; switch to Execution for the full list.',
     '风险与待决': 'Risks & open decisions', '另有 {n} 项待关注，见执行视角。': '{n} more need attention; see Execution.',
@@ -463,6 +466,23 @@
     for (var i = 0; i < orderedStates.length; i += 1) {
       if (orderedStates[i].state !== 'done' && orderedStates[i].state !== 'archived') { frontier = orderedStates[i].milestone; break }
     }
+    // org v2: milestones group under versions (版本 → 里程碑 → 任务). The
+    // version list drives the two-level timeline; milestones without a
+    // version (legacy rows) fall into a trailing unversioned group.
+    var versions = (d.versions || []).slice().sort(function (a, b) {
+      return (Number(a.order) || 0) - (Number(b.order) || 0) || String(a.code || '').localeCompare(String(b.code || ''))
+    })
+    var versionGroups = versions.map(function (version) {
+      return {
+        version: version,
+        items: sortMilestones(msStates.filter(function (item) {
+          return item.milestone.versionCode === version.code && item.tasks.length > 0
+        })),
+      }
+    }).filter(function (group) { return group.items.length > 0 })
+    var unversionedItems = sortMilestones(msStates.filter(function (item) {
+      return !item.milestone.versionCode && item.tasks.length > 0
+    }))
     var lastAt = null
     leaves.forEach(function (x) {
       var at = x.lastActivityAt || x.updatedAt
@@ -501,7 +521,7 @@
       if (byTime !== 0) return byTime
       return String(a.id).localeCompare(String(b.id))
     })
-    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph, bossInbox: d.bossInbox || null, awaitingDecision: d.awaitingDecision || [], progressFeed: progressFeed }
+    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph, bossInbox: d.bossInbox || null, awaitingDecision: d.awaitingDecision || [], progressFeed: progressFeed, versions: versions, versionGroups: versionGroups, unversionedItems: unversionedItems, currentVersion: d.currentVersion || null }
   }
   function msState(m) {
     var s = m.effectiveStatus || m.status
@@ -991,23 +1011,6 @@
     })
     return btn
   }
-  // 每个视角独立记住里程碑展开状态；默认最多 5 个，更多时原地展开全部。
-  function milestoneListState(c) {
-    var items = milestoneItems(c)
-    var key = state.view + ':milestones'
-    var open = items.length > MILESTONE_PAGE_SIZE && state.moreOpen.has(key)
-    return {
-      items: items,
-      key: key,
-      open: open,
-      visible: open ? items : items.slice(0, MILESTONE_PAGE_SIZE),
-      hidden: Math.max(0, items.length - MILESTONE_PAGE_SIZE),
-    }
-  }
-  function milestoneMoreButton(page, controls) {
-    if (!page.hidden) return null
-    return moreButton(page.key, controls, t('更多里程碑（余 {n} 个）', { n: page.hidden }), t('收起里程碑'), 'ms-more')
-  }
   // 近期完成：按真实完成时间倒序，独立于里程碑/负责人；每项可直接下钻详情。
   function recentDoneRow(task, opts) {
     var a = make('a', 'done-row')
@@ -1127,95 +1130,150 @@
     a.append(rowTitle)
     return a
   }
-  // 里程碑区回答“有哪些里程碑、各自推进到哪里、里面有哪些任务”：一行里程碑摘要
+  // 版本头（org v2 两级时间轴的顶层）：code＋name＋状态徽标＋进度（done/total · %）
+  // ＋description（可折叠）；当前版本（唯一 active，发布火车）以 --active 视觉强调。
+  var VERSION_STATUS_TEXT = { planning: t('规划中'), active: t('进行中'), released: t('已发版'), archived: t('已归档') }
+  function versionHeader(version) {
+    var head = make('div', 'vhead' + (version && version.active ? ' vhead--active' : ''))
+    var top = make('div', 'vhead-top')
+    if (version && version.code) top.append(make('span', 'vhead-code', version.code))
+    top.append(make('span', 'vhead-name', (version && (version.name || version.code)) || ''))
+    if (version && version.status) {
+      top.append(make('span', 'vhead-status vhead-status--' + version.status, VERSION_STATUS_TEXT[version.status] || version.status))
+    }
+    var progress = (version && version.progress) || {}
+    var total = Number(progress.total) || 0
+    if (total > 0) {
+      top.append(make('span', 'vhead-fig', t('{done}/{total} 完成 · {p}%', { done: Number(progress.done) || 0, total: total, p: Number(progress.percent) || 0 })))
+    }
+    head.append(top)
+    var desc = String((version && version.description) || '').trim()
+    if (desc) {
+      var more = make('details', 'vhead-more')
+      more.append(make('summary', '', t('查看版本说明')))
+      more.append(make('p', 'vhead-desc', desc))
+      head.append(more)
+    }
+    return head
+  }
+  // 每个版本独立记住其里程碑展开状态；默认最多 5 个，更多时原地展开全部。
+  function versionPageState(version, items) {
+    var key = state.view + ':ms:' + version.code
+    var open = items.length > MILESTONE_PAGE_SIZE && state.moreOpen.has(key)
+    return {
+      key: key,
+      visible: open ? items : items.slice(0, MILESTONE_PAGE_SIZE),
+      hidden: Math.max(0, items.length - MILESTONE_PAGE_SIZE),
+    }
+  }
+  // 里程碑区回答“有哪些里程碑、各自推进到哪里、里面有哪些任务”：org v2 两级结构
+  // ——先按版本分组（版本头：code/name/状态徽标/进度/说明），版本内一行里程碑摘要
   // 加可展开任务清单（默认 5 条，按状态→最后更新时间排序）；里程碑详情页仍提供
-  // 完整视图与阶段导航，两个入口共用同一份推导口径。
+  // 完整视图，两个入口共用同一份推导口径。阶段层已退役（2026-12-28 拍板）。
   function renderMilestones(c) {
     var sec = make('section', 'sec sec-milestones')
     sec.append(make('h2', 'sec-title', t('里程碑')))
-    var list = make('div', 'mlist')
-    list.id = 'msList-' + state.view
-    var page = milestoneListState(c)
-    var shown = 0
-    page.visible.forEach(function (item) {
-      var m = item.milestone
-      var tasks = item.tasks
-      if (!tasks.length) return  // 空里程碑不渲染：无任务即无信息量，避免无意义占位
-      shown += 1
-      var st = item.state  // 由其下任务推导，而非台账手工状态
-      var isFrontier = c.frontier && m.code === c.frontier.code
-      var row = make('div', 'mrow mrow--' + st + (isFrontier ? ' mrow--frontier' : '') + (m.planned ? '' : ' mrow--group'))
-      var dot = make('span', 'mdot')
-      row.append(dot)
-      var card = make('div', 'mcard')
-      var head = make('div', 'mcard-head')
-      var mileName = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'mname')
-      mileName.title = m.code + ' ' + (m.name || m.code)
-      head.append(mileName)
-      // T-0388: acceptance gap vs. work-group distinction — planned checkpoints
-      // keep the normal look; groups recede; 待验收 flags the missing acceptance.
-      if (m.awaitingAcceptance) head.append(make('span', 'maccept', t('待验收')))
-      if (!m.planned) head.append(make('span', 'mgroup', t('工作分组')))
-      if (isFrontier) head.append(make('span', 'mnow', t('当前')))
-      head.append(make('span', 'mstate', msLabel(st)))
-      var open = state.mOpen.has(m.code) ? !!state.mOpen.get(m.code) : !!(st === 'doing' || st === 'blocked' || isFrontier)
-      var btn = make('button', 'mtoggle', open ? '▾' : '▸')
-      btn.type = 'button'
-      btn.setAttribute('aria-expanded', String(open))
-      btn.setAttribute('aria-controls', 'mb-' + m.code)
-      btn.setAttribute('aria-label', t(open ? '收起 {code} 详情' : '展开 {code} 详情', { code: m.code }))
-      btn.setAttribute('title', t(open ? '收起 {code} 详情' : '展开 {code} 详情', { code: m.code }))
-      btn.addEventListener('click', function () {
-        state.mOpen.set(m.code, !open)
-        render()
-      })
-      head.append(btn)
-      card.append(head)
-      var doneCount = tasks.filter(function (x) { return x.group === 'done' }).length
-      dot.style.background = statusPie(tasks)
-      var figBits = [t('{done}/{total} 完成', { done: doneCount, total: tasks.length })]
-      if (m.updatedAt) figBits.push(formatWhen(m.updatedAt))
-      card.append(make('div', 'mfig', figBits.join(' · ')))
-      // T-0409 (§14, boss-approved): in-progress milestone cards carry a
-      // 「最新动线」 line — the milestone's newest progress writeback with its
-      // source task, so "is this milestone still alive" reads without drilling.
-      var move = st === 'doing' && c.progressFeed && c.progressFeed.byMilestone ? c.progressFeed.byMilestone[m.code] : null
-      if (move) {
-        var moveRow = make('div', 'mmove')
-        var moveHead = make('div', 'mmove-head')
-        moveHead.append(make('span', 'mmove-label', t('最新动线')))
-        var moveWhen = make('time', 'mmove-when', formatWhen(move.at))
-        moveWhen.dateTime = move.at
-        moveWhen.title = dayTime(move.at)
-        moveHead.append(moveWhen)
-        moveHead.append(detailLink(move.taskId, move.taskId, t('打开任务 {id} 详情', { id: move.taskId }), 'mmove-task'))
-        moveRow.append(moveHead)
-        moveRow.append(make('p', 'pf-text mmove-text', move.text))
-        card.append(moveRow)
-      }
-      row.append(card)
-      list.append(row)
-      if (open) {
-        var body = make('div', 'mbody')
-        body.id = 'mb-' + m.code
-        var ordered = orderedMilestoneTasks(tasks)
-        var moreKey = 'tasks:' + m.code
-        var allOpen = state.moreOpen.has(moreKey)
-        var visibleTasks = allOpen ? ordered : ordered.slice(0, LIST_PAGE_SIZE)
-        var taskList = make('div', 'mtask-list')
-        taskList.id = 'mb-' + m.code + '-tasks'
-        visibleTasks.forEach(function (x) { taskList.append(mTaskRow(x)) })
-        body.append(taskList)
-        if (ordered.length > LIST_PAGE_SIZE) {
-          body.append(moreButton(moreKey, taskList.id, t('更多任务（余 {n} 条）', { n: ordered.length - LIST_PAGE_SIZE }), t('收起任务')))
+    var groups = c.versionGroups || []
+    var unversioned = c.unversionedItems || []
+    if (!groups.length && !unversioned.length) {
+      sec.append(make('div', 'mnote', t('暂无含任务的里程碑')))
+      return sec
+    }
+    var appendList = function (listId, items) {
+      var list = make('div', 'mlist')
+      list.id = listId
+      var shown = 0
+      items.forEach(function (item) {
+        var m = item.milestone
+        var tasks = item.tasks
+        if (!tasks.length) return  // 空里程碑不渲染：无任务即无信息量，避免无意义占位
+        shown += 1
+        var st = item.state  // 由其下任务推导，而非台账手工状态
+        var isFrontier = c.frontier && m.code === c.frontier.code
+        var row = make('div', 'mrow mrow--' + st + (isFrontier ? ' mrow--frontier' : '') + (m.planned ? '' : ' mrow--group'))
+        var dot = make('span', 'mdot')
+        row.append(dot)
+        var card = make('div', 'mcard')
+        var head = make('div', 'mcard-head')
+        var mileName = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'mname')
+        mileName.title = m.code + ' ' + (m.name || m.code)
+        head.append(mileName)
+        // T-0388: acceptance gap vs. work-group distinction — planned checkpoints
+        // keep the normal look; groups recede; 待验收 flags the missing acceptance.
+        if (m.awaitingAcceptance) head.append(make('span', 'maccept', t('待验收')))
+        if (!m.planned) head.append(make('span', 'mgroup', t('工作分组')))
+        if (isFrontier) head.append(make('span', 'mnow', t('当前')))
+        head.append(make('span', 'mstate', msLabel(st)))
+        var open = state.mOpen.has(m.code) ? !!state.mOpen.get(m.code) : !!(st === 'doing' || st === 'blocked' || isFrontier)
+        var btn = make('button', 'mtoggle', open ? '▾' : '▸')
+        btn.type = 'button'
+        btn.setAttribute('aria-expanded', String(open))
+        btn.setAttribute('aria-controls', 'mb-' + m.code)
+        btn.setAttribute('aria-label', t(open ? '收起 {code} 详情' : '展开 {code} 详情', { code: m.code }))
+        btn.setAttribute('title', t(open ? '收起 {code} 详情' : '展开 {code} 详情', { code: m.code }))
+        btn.addEventListener('click', function () {
+          state.mOpen.set(m.code, !open)
+          render()
+        })
+        head.append(btn)
+        card.append(head)
+        var doneCount = tasks.filter(function (x) { return x.group === 'done' }).length
+        dot.style.background = statusPie(tasks)
+        var figBits = [t('{done}/{total} 完成', { done: doneCount, total: tasks.length })]
+        if (m.updatedAt) figBits.push(formatWhen(m.updatedAt))
+        card.append(make('div', 'mfig', figBits.join(' · ')))
+        // T-0409 (§14, boss-approved): in-progress milestone cards carry a
+        // 「最新动线」 line — the milestone's newest progress writeback with its
+        // source task, so "is this milestone still alive" reads without drilling.
+        var move = st === 'doing' && c.progressFeed && c.progressFeed.byMilestone ? c.progressFeed.byMilestone[m.code] : null
+        if (move) {
+          var moveRow = make('div', 'mmove')
+          var moveHead = make('div', 'mmove-head')
+          moveHead.append(make('span', 'mmove-label', t('最新动线')))
+          var moveWhen = make('time', 'mmove-when', formatWhen(move.at))
+          moveWhen.dateTime = move.at
+          moveWhen.title = dayTime(move.at)
+          moveHead.append(moveWhen)
+          moveHead.append(detailLink(move.taskId, move.taskId, t('打开任务 {id} 详情', { id: move.taskId }), 'mmove-task'))
+          moveRow.append(moveHead)
+          moveRow.append(make('p', 'pf-text mmove-text', move.text))
+          card.append(moveRow)
         }
-        list.append(body)
-      }
+        row.append(card)
+        list.append(row)
+        if (open) {
+          var body = make('div', 'mbody')
+          body.id = 'mb-' + m.code
+          var ordered = orderedMilestoneTasks(tasks)
+          var moreKey = 'tasks:' + m.code
+          var allOpen = state.moreOpen.has(moreKey)
+          var visibleTasks = allOpen ? ordered : ordered.slice(0, LIST_PAGE_SIZE)
+          var taskList = make('div', 'mtask-list')
+          taskList.id = 'mb-' + m.code + '-tasks'
+          visibleTasks.forEach(function (x) { taskList.append(mTaskRow(x)) })
+          body.append(taskList)
+          if (ordered.length > LIST_PAGE_SIZE) {
+            body.append(moreButton(moreKey, taskList.id, t('更多任务（余 {n} 条）', { n: ordered.length - LIST_PAGE_SIZE }), t('收起任务')))
+          }
+          list.append(body)
+        }
+      })
+      sec.append(list)
+      return shown
+    }
+    var shownTotal = 0
+    groups.forEach(function (group) {
+      var listId = 'msList-' + state.view + '-' + group.version.code
+      sec.append(versionHeader(group.version))
+      var page = versionPageState(group.version, group.items)
+      shownTotal += appendList(listId, page.visible)
+      if (page.hidden) sec.append(moreButton(page.key, listId, t('更多里程碑（余 {n} 个）', { n: page.hidden }), t('收起里程碑'), 'ms-more'))
     })
-    if (!shown) sec.append(make('div', 'mnote', t('暂无含任务的里程碑')))
-    sec.append(list)
-    var more = milestoneMoreButton(page, list.id)
-    if (more) sec.append(more)
+    if (unversioned.length) {
+      sec.append(versionHeader({ code: null, name: t('未归版本'), status: null, progress: null, description: '', active: false }))
+      shownTotal += appendList('msList-' + state.view + '-unversioned', unversioned)
+    }
+    if (!shownTotal) sec.append(make('div', 'mnote', t('暂无含任务的里程碑')))
     return sec
   }
 
@@ -2051,12 +2109,6 @@
     })
 
     return bossWrite
-  }
-
-  function milestoneItems(c) {
-    // c.msStates is already ordered by state priority (doing → pending/open →
-    // blocked → done) and then latest update descending.
-    return c.msStates.filter(function (item) { return item.tasks.length > 0 })
   }
 
   // ===== 分支状态（以分支为主体，仅总览显示） =====

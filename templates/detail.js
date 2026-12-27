@@ -13,15 +13,14 @@
     '项目标识格式不正确': 'Invalid project id format', '查询参数 id 必须是一个有效的项目标识。': 'The id query parameter must be a valid project id.',
     '请使用 ptask 给出的完整链接，不要删改或重复项目标识。': 'Use the full link ptask provides; do not edit or duplicate the project id.',
     '缺少页面标识': 'Missing page id', '链接末尾缺少要查看的页面标识。': 'The link ends without the page id to view.',
-    '任务用 #T-2233，项目总览用 #overview，里程碑用 #M-0001，阶段用 #S-0001；页面不会猜测或补全。': 'Tasks use #T-2233, overview #overview, milestones #M-0001, stages #S-0001; the page never guesses or completes ids.',
+    '任务用 #T-2233，项目总览用 #overview，里程碑用 #M-0001；页面不会猜测或补全。': 'Tasks use #T-2233, overview #overview, milestones #M-0001; the page never guesses or completes ids.',
     '页面标识格式不正确': 'Invalid page id format', '“{raw}” 不是可识别的页面标识。': '“{raw}” is not a recognized page id.',
-    '支持 #T-编号、#overview、#M-里程碑编号（或 #M-default）、#S-阶段编号（或 #S-default）；页面不会自动转换大小写或补全编号。': 'Supports #T-number, #overview, #M-milestone (or #M-default), #S-stage (or #S-default); the page never changes case or completes numbers.',
+    '支持 #T-编号、#overview、#M-里程碑编号（或 #M-default）；页面不会自动转换大小写或补全编号。': 'Supports #T-number, #overview, #M-milestone (or #M-default); the page never changes case or completes numbers.',
     '详情服务暂时无法读取这个页面。': 'The detail service cannot read this page right now.',
     '未登记的项目': 'Unregistered project', '请确认完整链接，或在项目目录重新运行 ptask 以登记或更新路径。': 'Check the full link, or re-run ptask in the project directory to register or update the path.',
     '项目路径已失效': 'Project path is no longer valid', '移动或恢复项目后，请在项目目录重新运行 ptask 更新登记。': 'After moving or restoring the project, re-run ptask in the project directory to update the registration.',
     '没有找到这个任务': 'Task not found', '请确认完整任务编号。不存在的任务不会被其他记录替代。': 'Check the full task id; a missing task is never replaced by another record.',
     '没有找到这个里程碑': 'Milestone not found', '请从项目总览进入，或核对完整的 M- 编号。': 'Enter from the project overview, or check the full M- number.',
-    '没有找到这个阶段': 'Stage not found', '请从里程碑或项目总览进入，或核对完整的 S- 编号。': 'Enter from a milestone or the overview, or check the full S- number.',
     '项目标识无效': 'Invalid project id', '请使用 ptask 给出的完整链接，不要改写项目标识。': 'Use the full link ptask provides; do not rewrite the project id.',
     '任务编号格式不正确': 'Invalid task id format', '请使用完整任务编号，例如 T-2233；页面不会自动纠正。': 'Use the full task id, e.g. T-2233; the page never auto-corrects.',
     '页面目标无法识别': 'Page target not recognized', '请从项目总览或任务详情中的链接进入。': 'Enter from a link in the project overview or task detail.',
@@ -35,9 +34,9 @@
     '尚未记录验收证据。': 'No acceptance evidence recorded yet.', '展开其余 {n} 条验收结果': 'Expand the other {n} acceptance results',
     '未指派': 'Unassigned', '未归属': 'Unaffiliated', '{n} 条决策': '{n} decisions', '暂无补充备注。': 'No extra notes yet.',
     '暂无历史决策记录。': 'No historical decisions yet.', '最近 {n} 条': 'Latest {n} entries', '暂无历史记录。': 'No history yet.',
-    '里程碑 / 阶段': 'Milestone / stage', '标签': 'Tags', '创建人': 'Created by', '认领人': 'Claimed by', '完成人': 'Done by',
+    '里程碑 / 版本': 'Milestone / version', '标签': 'Tags', '创建人': 'Created by', '认领人': 'Claimed by', '完成人': 'Done by',
     '创建时间': 'Created at', '状态更新时间': 'Status updated at', '完成信息': 'Completion info', '版本 {version}': 'Version {version}', '归档信息': 'Archive info',
-    '里程碑': 'Milestone', '阶段': 'Stage', '父任务': 'Parent task', '上游依赖': 'Upstream dependencies', '软依赖': 'Soft dependency',
+    '里程碑': 'Milestone', '版本': 'Version', '父任务': 'Parent task', '上游依赖': 'Upstream dependencies', '软依赖': 'Soft dependency',
     '依赖': 'Dependency', '前置条件': 'Preconditions', '前置条件均已满足': 'All preconditions satisfied', '尚有未满足的前置条件': 'Some preconditions are not satisfied yet',
     '{a}/{b} 已满足': '{a}/{b} satisfied', '当前任务': 'Current task', '下游受阻': 'Blocking downstream', '下游': 'Downstream', '子任务': 'Child tasks',
     '{role}（{n} 项）': '{role} ({n})', '已收起，点击展开': 'Folded; click to expand', '查看任务 {id}：{title}': 'View task {id}: {title}',
@@ -50,19 +49,23 @@
     '整体完成情况': 'Overall completion', '完成进度': 'Completion progress', '还没有可统计的任务；创建任务后会实时更新进度。': 'No countable tasks yet; progress updates live once tasks are created.',
     '未知': 'Unknown', '已归档任务': 'Archived tasks', '当前没有活跃任务。': 'No active tasks right now.', '有任务进行中': 'Tasks in progress',
     '待启动': 'Pending', '已达成': 'Achieved', '等待前置': 'Waiting on upstream',
-    '打开阶段详情 · {code}': 'Open stage detail · {code}', '打开里程碑详情 · {code}': 'Open milestone detail · {code}',
-    '{n} 项活跃任务': '{n} active tasks', '{n} 项已归档': '{n} archived', '暂无任务': 'No tasks', '查看阶段 →': 'View stage →',
-    '打开阶段 {code}：{name}': 'Open stage {code}: {name}', '{n} 个阶段': '{n} stages', '查看里程碑 →': 'View milestone →',
+    '打开里程碑详情 · {code}': 'Open milestone detail · {code}',
+    '{n} 项活跃任务': '{n} active tasks', '{n} 项已归档': '{n} archived', '暂无任务': 'No tasks',
+    '{n} 个版本': '{n} versions', '查看里程碑 →': 'View milestone →',
     '打开里程碑 {code}：{name}': 'Open milestone {code}: {name}', '{label}关键状态': '{label} key status', '分支 {branch}': 'Branch {branch}',
     '没有找到这个页面': 'Page not found', '项目结构已发生变化，请从项目总览重新进入。': 'The project structure changed; re-enter from the project overview.',
-    '页面数据已重新读取，不会展示其他里程碑或阶段。': 'Page data was re-read; other milestones or stages are never shown.',
+    '页面数据已重新读取，不会展示其他里程碑。': 'Page data was re-read; other milestones are never shown.',
     '已登记项目': 'Registered project', '项目总览': 'Project overview', '项目': 'Project', '活跃任务': 'Active tasks', '{n} 个': '{n}',
-    '按阶段查看交付进度，点击进入里程碑或直接打开阶段': 'View delivery progress by stage; click to open a milestone or stage',
-    '还没有里程碑。创建里程碑和阶段后，这里会显示推进全貌。': 'No milestones yet; create milestones and stages to see the full picture here.',
-    '里程碑按阶段推进，点击阶段查看所属任务': 'Milestones advance by stage; click a stage to see its tasks', '这个里程碑还没有阶段。': 'This milestone has no stages yet.',
+    '按版本查看交付进度，点击进入里程碑': 'View delivery progress by version; click a milestone to open it',
+    '还没有里程碑。创建里程碑后，这里会显示推进全貌。': 'No milestones yet; create milestones to see the full picture here.',
+    '这个版本还没有里程碑。': 'No milestones in this version yet.',
+    // org v2 version domain (版本 → 里程碑 → 任务; the stage layer is retired).
+    '版本与里程碑': 'Versions & milestones',
+    '规划中': 'Planning', '已发版': 'Released', '未归版本': 'Unversioned',
+    '所属版本': 'Version', '验收口径': 'Acceptance criteria', '同版本里程碑': 'Milestones in this version',
     '里程碑任务': 'Milestone tasks', '{a} 项活跃 / 共 {b} 项': '{a} active / {b} total', '点击任务打开只读任务详情': 'Click a task to open its read-only detail',
     '这个里程碑还没有任务。': 'This milestone has no tasks yet.', '里程碑 · {name}': 'Milestone · {name}', '返回所属里程碑 {code}': 'Back to milestone {code}',
-    '阶段任务': 'Stage tasks', '这个阶段还没有任务。': 'This stage has no tasks yet.', '里程碑 · ': 'Milestone · ', '阶段 · ': 'Stage · ',
+    '里程碑 · ': 'Milestone · ',
     '任务': 'Task', '正在读取 — ptask': 'Reading — ptask', '详情服务返回了无法识别的响应（HTTP {status}）。': 'The detail service returned an unrecognized response (HTTP {status}).',
     '无法连接详情服务': 'Cannot connect to the detail service', '没有收到本机详情服务的响应。服务可能已经停止，或端口已改变。': 'No response from the local detail service; it may have stopped or the port changed.',
     '请确认 ptask detail status，然后重新打开完整链接。': 'Check ptask detail status, then reopen the full link.',
@@ -76,7 +79,6 @@
     '历史决策': 'Historical decisions', '历史记录': 'History', '技术与归档信息': 'Technical and archive info',
     '组织记录：{status}': 'Organizational record: {status}',
     '里程碑内任务已全部完成，可按组织流程收口或归档。': 'All tasks in this milestone are complete; close or archive it through your organizational process.',
-    '阶段内任务已全部完成，可按组织流程归档。': 'All tasks in this stage are complete; archive it through your organizational process.',
     '未归档任务': 'Unarchived tasks', '共 {total} 项 · 全部完成': 'All {total} tasks complete',
     '共 {total} 项 · {done} 项已完成': '{done} of {total} tasks complete', '当前没有未归档任务。': 'No unarchived tasks right now.',
     '该任务已取消，无交付物。': 'This task was cancelled and has no deliverable.',
@@ -85,7 +87,7 @@
     '历史记录 · 最后更新于 {date}': 'History · last updated {date}',
     '上游任务': 'Upstream task', '下游任务': 'Downstream task', '当前状态：{status}': 'Current status: {status}',
     '上游依赖 {id} 未找到': 'Upstream dependency {id} not found', '点击展开关系图': 'Expand relationship graph',
-    '查看完整说明': 'View full description', '已完成阶段': 'Completed stages',
+    '查看完整说明': 'View full description',
     '已结束任务': 'Finished tasks', '展开其余 {n} 项任务': 'Show {n} more tasks',
     '我 · {s}': 'Me · {s}', '我': 'Me', '分支': 'Branch', '← 项目进度': '← Project progress',
     '返回项目进度并保留当前会话与视角': 'Back to project progress with the current session and view preserved',
@@ -113,7 +115,7 @@
     '剩 {n} 项': '{n} left', '下一 {id}': 'Next {id}', '已全部完成，待收口': 'All complete; ready to close',
     '还没有任务': 'No tasks yet',
     '待验收': 'Awaiting acceptance', '打开任务 {id} 详情': 'Open task {id} details',
-    // P2 容器结论叙事 / 风险要点 / 图表 / 时间线 / 兄弟阶段 / 验收脚（§3.7/§4.2/§5.2/§6.2/§6.8）。
+    // P2 容器结论叙事 / 风险要点 / 图表 / 时间线 / 版本归组 / 验收脚（§3.7/§4.2/§5.2/§6.2/§6.8）。
     '现在怎么样？': 'How are things now?',
     '全部健康，无风险与延期项。': 'All healthy — no risks or overdue items.',
     '整体推进中，但 {n} 项需要关注。': 'Work is progressing, but {n} item(s) need attention.',
@@ -132,12 +134,9 @@
     '创建 {date}': 'Created {date}', '创建': 'Created', '完成': 'Done', '{code} 完成': '{code} done', '复核 {date}': 'Review {date}',
     '时间线': 'Timeline', '展开其余 {n} 个节点': 'Show {n} more nodes',
     '{n} 个节点': '{n} nodes',
-    '阶段列表与状态': 'Stage list and status', '当前': 'Current', '归属': 'Affiliation',
+    '当前': 'Current', '归属': 'Affiliation',
     '展开或收起 {code} 的任务': 'Expand or collapse {code} tasks',
     '展开其余 {n} 个里程碑': 'Show {n} more milestones',
-    '这个阶段还剩什么？': 'What is left in this stage?',
-    '这个阶段做完了什么？': 'What has this stage delivered?',
-    '这个阶段还没有任务。': 'This stage has no tasks yet.',
     '卡在哪里？': 'Where is it stuck?',
     '已完成全部 {n} 项任务。': 'All {n} tasks are complete.',
     '还剩 {n} 项，下一项 {id}（{status}）。': '{n} left; next up: {id} ({status}).',
@@ -166,12 +165,13 @@
 
   var TASK_ID = /^T-[0-9]+$/;
   var MILESTONE_TARGET = /^M-(?:[0-9]+|default)$/;
-  var STAGE_TARGET = /^S-(?:[0-9]+|default)$/;
   var STATUSES = { open: true, doing: true, blocked: true, done: true, cancelled: true };
   var STATUS_TEXT = { open: t('待开始'), doing: t('进行中'), blocked: t('阻塞'), done: t('已完成'), cancelled: t('已取消') };
   // Enum-keyed labels win over the server projection's statusLabel so an en
   // locale never mixes Chinese status chrome into otherwise English pages.
   var MILESTONE_TEXT = { active: t('进行中'), pending: t('待启动'), done: t('已达成'), archived: t('已归档'), blocked_by_upstream: t('等待前置') };
+  // org v2 version lifecycle (release train): planning → active → released → archived.
+  var VERSION_TEXT = { planning: t('规划中'), active: t('进行中'), released: t('已发版'), archived: t('已归档') };
   // zh keeps the server projection's label verbatim (page copy must not drift);
   // en prefers the client enum translation so English pages stay English.
   var ENUM_FIRST = LANG === 'en';
@@ -412,18 +412,17 @@
     }
     var hash = window.location.hash || '';
     if (!hash || hash === '#') {
-      return { error: [t('缺少页面标识'), t('链接末尾缺少要查看的页面标识。'), t('任务用 #T-2233，项目总览用 #overview，里程碑用 #M-0001，阶段用 #S-0001；页面不会猜测或补全。')] };
+      return { error: [t('缺少页面标识'), t('链接末尾缺少要查看的页面标识。'), t('任务用 #T-2233，项目总览用 #overview，里程碑用 #M-0001；页面不会猜测或补全。')] };
     }
     var raw = hash.slice(1);
     if (TASK_ID.test(raw)) return { projectId: ids[0], kind: 'task', taskId: raw, target: raw };
     if (raw === 'overview') return { projectId: ids[0], kind: 'overview', target: 'overview' };
     if (MILESTONE_TARGET.test(raw)) return { projectId: ids[0], kind: 'milestone', code: raw === 'M-default' ? 'default' : raw, target: raw };
-    if (STAGE_TARGET.test(raw)) return { projectId: ids[0], kind: 'stage', code: raw === 'S-default' ? 'default' : raw, target: raw };
     return {
       error: [
         t('页面标识格式不正确'),
         t('“{raw}” 不是可识别的页面标识。', { raw: shorten(raw, 64) }),
-        t('支持 #T-编号、#overview、#M-里程碑编号（或 #M-default）、#S-阶段编号（或 #S-default）；页面不会自动转换大小写或补全编号。'),
+        t('支持 #T-编号、#overview、#M-里程碑编号（或 #M-default）；页面不会自动转换大小写或补全编号。'),
       ],
     };
   }
@@ -435,7 +434,6 @@
     if (code === 'PROJECT_PATH_INVALID') return [t('项目路径已失效'), message, t('移动或恢复项目后，请在项目目录重新运行 ptask 更新登记。')];
     if (code === 'TASK_NOT_FOUND') return [t('没有找到这个任务'), message, t('请确认完整任务编号。不存在的任务不会被其他记录替代。')];
     if (code === 'MILESTONE_NOT_FOUND') return [t('没有找到这个里程碑'), message, t('请从项目总览进入，或核对完整的 M- 编号。')];
-    if (code === 'STAGE_NOT_FOUND') return [t('没有找到这个阶段'), message, t('请从里程碑或项目总览进入，或核对完整的 S- 编号。')];
     if (code === 'MISSING_PROJECT_ID' || code === 'INVALID_PROJECT_ID') return [t('项目标识无效'), message, t('请使用 ptask 给出的完整链接，不要改写项目标识。')];
     if (code === 'MISSING_TASK_ID' || code === 'INVALID_TASK_ID') return [t('任务编号格式不正确'), message, t('请使用完整任务编号，例如 T-2233；页面不会自动纠正。')];
     if (code === 'MISSING_TARGET' || code === 'INVALID_TARGET') return [t('页面目标无法识别'), message, t('请从项目总览或任务详情中的链接进入。')];
@@ -492,7 +490,7 @@
   }
 
   // hero meta 强调行（§3.3）：负责人（me 高亮按 §2.9①，仅 session 参数在场时）·
-  // 最后写回（>24h 加 amber stale 点＋title 说明文案）· 归属 chips（里程碑/阶段/父任务链接）。
+  // 最后写回（>24h 加 amber stale 点＋title 说明文案）· 归属 chips（里程碑/版本/父任务）。
   function renderHeroFacts(task) {
     var last = byId('hero-lastwrite');
     last.replaceChildren();
@@ -513,12 +511,9 @@
     var org = byId('hero-org');
     org.replaceChildren();
     var entries = [];
-    // default 里程碑/阶段是「未分类」占位，不构成归属信息，不渲染芯片（§2.9②）。
+    // default 里程碑是「收件箱」占位，不构成归属信息，不渲染芯片（§2.9②）。
     if (task.milestone && task.milestone.code && task.milestone.code !== 'default') {
       entries.push({ code: task.milestone.code, target: task.milestone.code === 'default' ? 'M-default' : task.milestone.code, title: t('打开里程碑详情 · {code}', { code: task.milestone.code }) });
-    }
-    if (task.stage && task.stage.code && task.stage.code !== 'default') {
-      entries.push({ code: task.stage.code, target: task.stage.code === 'default' ? 'S-default' : task.stage.code, title: t('打开阶段详情 · {code}', { code: task.stage.code }) });
     }
     var parent = (task.relations || {}).parent;
     if (parent && parent.id) {
@@ -531,7 +526,15 @@
       link.setAttribute('aria-label', entry.title);
       org.appendChild(link);
     });
-    org.hidden = entries.length === 0;
+    // org v2: the version chip is informational (versions have no own page);
+    // the milestone label like `v4.10-M1` already carries the version context.
+    var hasVersionChip = Boolean(task.version && task.version.code);
+    if (hasVersionChip) {
+      var versionChip = node('span', 'meta-chip', t('版本 {version}', { version: task.version.code }));
+      versionChip.title = task.version.name ? task.version.name : t('版本 {version}', { version: task.version.code });
+      org.appendChild(versionChip);
+    }
+    org.hidden = entries.length === 0 && !hasVersionChip;
   }
 
   // One partition feeds both the conclusion note and the acceptance list.
@@ -974,9 +977,10 @@
   function technicalRows(task) {
     var rows = [];
     var orgCodes = [];
-    if (task.milestone) orgCodes.push(task.milestone.code);
-    if (task.stage) orgCodes.push(task.stage.code);
-    if (orgCodes.length) rows.push([t('里程碑 / 阶段'), orgCodes.join(' / ')]);
+    // org v2: milestone label (v4.10-M1 / 收件箱) first, then the version code.
+    if (task.milestone) orgCodes.push(task.milestoneLabel || task.milestone.code);
+    if (task.version) orgCodes.push(task.version.code);
+    if (orgCodes.length) rows.push([t('里程碑 / 版本'), orgCodes.join(' / ')]);
     var tags = task.tags || [];
     if (tags.length) rows.push([t('标签'), tags.join('、')]);
     if (task.createdBy) rows.push([t('创建人'), displayActor(task, task.createdBy)]);
@@ -1010,7 +1014,7 @@
 
   // 「归属与依赖」（D4/T9）：SVG 泳道双渲染器已删除，折叠体改为基线
   // dependencyLine 式行列表——每行＝标签 muted 11px＋链接 accent。
-  // 纯组织归属（里程碑/阶段芯片）已由 hero meta 行承载，不单独挣得折叠
+  // 纯组织归属（里程碑/版本芯片）已由 hero meta 行承载，不单独挣得折叠
   // （§3.3「仅存在依赖时」）；无任何关联时整块隐藏（§2.9④）。
   function relationLink(href, text, title) {
     var link = node('a', 'relation-row__link', text);
@@ -1079,9 +1083,6 @@
     if (rel.milestone && rel.milestone.code && rel.milestone.code !== 'default') {
       affiliation.push({ href: '#' + rel.milestone.code, label: rel.milestone.code + (rel.milestone.name ? ' · ' + rel.milestone.name : ''), title: t('打开里程碑详情 · {code}', { code: rel.milestone.code }) });
     }
-    if (rel.stage && rel.stage.code && rel.stage.code !== 'default') {
-      affiliation.push({ href: '#' + rel.stage.code, label: rel.stage.code + (rel.stage.name ? ' · ' + rel.stage.name : ''), title: t('打开阶段详情 · {code}', { code: rel.stage.code }) });
-    }
     if (parent) {
       affiliation.push({ href: '#' + parent.id, label: parent.id + (parent.title ? ' · ' + parent.title : ''), title: t('打开任务 {id} 详情', { id: parent.id }) });
     }
@@ -1091,6 +1092,13 @@
         if (index) orgRow.appendChild(node('span', 'relation-row__sep', '·'));
         orgRow.appendChild(relationLink(entry.href, entry.label, entry.title));
       });
+      // org v2: version affiliation is a plain chip (no version page exists).
+      if (rel.version && rel.version.code) {
+        orgRow.appendChild(node('span', 'relation-row__sep', '·'));
+        var versionTag = node('span', 'relation-row__text', t('版本 {version}', { version: rel.version.code }));
+        versionTag.title = rel.version.name || rel.version.code;
+        orgRow.appendChild(versionTag);
+      }
       rows.appendChild(orgRow);
     }
     taskRelationRow(rows, t('上游依赖'), deps);
@@ -1297,6 +1305,7 @@
   function statusTone(value) {
     if (value === 'done') return 'done';
     if (value === 'archived') return 'archived';
+    if (value === 'released') return 'done';
     if (value === 'blocked' || value === 'blocked_by_upstream') return 'blocked';
     if (value === 'active' || value === 'doing') return 'doing';
     if (value === 'partial') return 'partial';
@@ -1455,14 +1464,9 @@
     });
   }
 
-  // 节点全部任务（里程碑取各阶段、阶段取自身；占位阶段不计）。
+  // 节点全部任务：org v2 里程碑直接持有任务（阶段层已退役，2026-12-28 拍板）。
   function collectNodeTasks(container) {
-    var tasks = Array.isArray(container.tasks) ? container.tasks.slice() : [];
-    (container.stages || []).forEach(function (stage) {
-      if (isPlaceholderStage(stage)) return;
-      tasks = tasks.concat(stage.tasks || []);
-    });
-    return tasks;
+    return Array.isArray(container.tasks) ? container.tasks.slice() : [];
   }
 
   // 剩余说明行（§4.2/§5.2 L1）：剩 N · 下一 T-xxxx（状态 · 负责人）；全完成＝「已全部完成，待收口」；
@@ -1503,17 +1507,6 @@
   function orgBookkeepingChip(item) {
     if (!item || !item.orgStatusLabel || item.orgStatusLabel === nodeDisplayLabel(item)) return null;
     return chip(t('组织记录：{status}', { status: item.orgStatusLabel }), 'scope-org-chip');
-  }
-
-  // Auto-created "Unclassified" placeholders can linger empty after work is
-  // assigned to real stages. They carry no task, status or action, so they are
-  // omitted from milestone chips/cards/counts instead of posing as a stage.
-  function isPlaceholderStage(stage) {
-    if (!stage) return true;
-    var total = Number(stage.progress && stage.progress.total) || 0;
-    if (total > 0) return false;
-    var name = String(stage.name || '').trim();
-    return stage.synthetic === true || stage.code === 'default' || name === '未分类' || /^(?:uncategorized|unclassified)$/i.test(name);
   }
 
   function scopeEyebrow(kindLabel, code) {
@@ -1670,71 +1663,14 @@
     line.appendChild(node('span', 'scope-dependencies__label', t('上游依赖')));
     dependencies.forEach(function (dep) {
       var anchor = node('a', 'scope-dependency' + (dep.done ? ' scope-dependency--done' : ''), dep.name + ' · ' + dep.statusLabel);
-      anchor.href = '#' + (dep.kind === 'stage' ? (dep.code === 'default' ? 'S-default' : dep.code) : (dep.code === 'default' ? 'M-default' : dep.code));
+      anchor.href = '#' + (dep.code === 'default' ? 'M-default' : dep.code);
       line.appendChild(anchor);
     });
     return line;
   }
 
-  // 阶段行（里程碑页）＝基线 .mlist/.mdot 行形态：conic 状态环＋mcard（名称链接＋
-  // 状态 chip＋计数行＋首句摘要＋内嵌小进度条）。导航行不是仪表盘：一个入口、一条事实行。
-  function stageRow(stage) {
-    var tone = statusTone(nodeDisplayState(stage));
-    var row = node('div', 'mrow mrow--' + tone);
-    row.dataset.stage = stage.code;
-    var dot = node('span', 'mdot');
-    dot.style.background = statusPie(stage.tasks || []);
-    row.appendChild(dot);
-    var card = node('div', 'mcard scope-stage-card');
-    card.dataset.stage = stage.code;
-    var head = node('div', 'mcard-head');
-    var title = node('a', 'mname scope-card__title', stage.name);
-    title.href = '#' + stage.target;
-    title.title = t('打开阶段详情 · {code}', { code: stage.code });
-    head.appendChild(title);
-    head.appendChild(orgBadge(nodeDisplayLabel(stage), tone));
-    head.appendChild(node('span', 'scope-card__code', stage.code));
-    card.appendChild(head);
-    var progress = stage.progress || {};
-    var total = Number(progress.total) || 0;
-    var fig = node('div', 'mfig');
-    fig.appendChild(node('span', 'scope-card__counts', taskCountsLabel(progress, stage.tasks)));
-    if (total > 0) fig.appendChild(node('span', 'scope-stage-metrics__percent', (Number(progress.percent) || 0) + '%'));
-    card.appendChild(fig);
-    var stageSummary = descriptionDigest(stage.description, 84);
-    if (stageSummary.summary) card.appendChild(node('p', 'scope-card__desc', stageSummary.summary));
-    if (total > 0) card.appendChild(progressBar(progress, false));
-    var deps = dependencyLine(stage.dependsOn);
-    if (deps) card.appendChild(deps);
-    row.appendChild(card);
-    return row;
-  }
-
-  // Finished stages collapse into one summary group. Each row itself is the
-  // single link into the full stage page; no nested buttons or duplicate CTA.
-  function doneStageRow(stage) {
-    var tone = statusTone(nodeDisplayState(stage));
-    var row = node('a', 'scope-stage-row scope-stage-card scope-stage-card--done');
-    row.href = '#' + stage.target;
-    row.dataset.stage = stage.code;
-    row.title = t('打开阶段详情 · {code}', { code: stage.code });
-    var dot = node('span', 'mdot');
-    dot.style.background = statusPie(stage.tasks || []);
-    dot.style.borderColor = toneVar(tone);
-    row.appendChild(dot);
-    row.appendChild(orgBadge(nodeDisplayLabel(stage), tone));
-    row.appendChild(node('span', 'scope-stage-row__name', stage.name));
-    row.appendChild(node('span', 'scope-stage-row__code', stage.code));
-    var meta = node('span', 'scope-stage-row__meta');
-    meta.appendChild(node('span', 'scope-card__counts', taskCountsLabel(stage.progress, stage.tasks)));
-    meta.appendChild(node('span', 'scope-stage-row__percent', (Number(stage.progress && stage.progress.percent) || 0) + '%'));
-    meta.appendChild(node('span', 'scope-stage-row__arrow', t('查看 ›')));
-    row.appendChild(meta);
-    return row;
-  }
-
   // 里程碑行（总览页）＝G2 完成度子弹条行（§6.8）：条长＝完成 %、填充色＝派生
-  // 状态、末端值标 N/M · % 常显；行保留名称链接/状态 chip/阶段芯片/展开（任务体
+  // 状态、末端值标 N/M · % 常显；行保留名称链接/状态 chip/展开（任务体
   // mbody，5 条阈值）。mdot conic 环与「N/M＋%」文本被子弹条替代（条色＋行内
   // 状态 chip 互补，避免双编码）。打印时轨道隐藏、值标即文字列表。
   var MILESTONE_PAGE_SIZE = 5;
@@ -1774,21 +1710,6 @@
       var desc = node('p', 'scope-card__desc', digest.summary);
       if (digest.hasMore) desc.title = digest.full;
       card.appendChild(desc);
-    }
-    var cardStages = (milestone.stages || []).filter(function (stage) { return !isPlaceholderStage(stage); });
-    if (cardStages.length) {
-      var stageBox = node('div', 'scope-stage-chips');
-      stageBox.appendChild(node('span', 'scope-stage-chips__label', t('阶段')));
-      cardStages.forEach(function (stage) {
-        var link = node('a', 'scope-stage-chip');
-        link.href = '#' + stage.target;
-        link.title = t('打开阶段 {code}：{name}', { code: stage.code, name: stage.name });
-        link.appendChild(node('span', 'scope-dot scope-dot--' + statusTone(nodeDisplayState(stage))));
-        link.appendChild(node('span', 'scope-stage-chip__name', stage.name));
-        link.appendChild(node('span', 'scope-stage-chip__progress', (Number(stage.progress.done) || 0) + '/' + (Number(stage.progress.total) || 0)));
-        stageBox.appendChild(link);
-      });
-      card.appendChild(stageBox);
     }
     row.appendChild(card);
     // 展开任务体（基线 mbody 形态）：行动序任务行＋5 条阈值＋已结束/已归档折叠。
@@ -1948,10 +1869,9 @@
   /* --------------------------------------------- milestone timeline / nodes */
 
   // 时间线事件源（§5.2/§5.3，默认口径记录在案）：创建＝里程碑 createdAt；
-  // 各阶段完成＝该阶段 displayStatus=done 且取其任务最大 updatedAt；下一节点＝
-  // 生命周期内最早未完成任务的 updatedAt 或今天及以后的复核日（早于创建的写回
-  // 与逾期复核属历史/风险行，不进时间线）。无阶段时节点行只显创建、时间线隐藏
-  // （§8.3）；数据不足（<2 事件）时时间线隐藏。
+  // 下一节点＝生命周期内最早未完成任务的 updatedAt 或今天及以后的复核日
+  // （早于创建的写回与逾期复核属历史/风险行，不进时间线）。org v2 里程碑不再
+  // 含阶段完成事件（阶段层已退役）；数据不足（<2 事件）时时间线隐藏（§8.3）。
   function byOldestWrite(a, b) {
     return String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')) || String(a.id || '').localeCompare(String(b.id || ''));
   }
@@ -1967,18 +1887,8 @@
   }
 
   function milestoneEvents(milestone) {
-    var stages = (milestone.stages || []).filter(function (stage) { return !isPlaceholderStage(stage); });
     var events = [];
     if (milestone.createdAt) events.push({ label: t('创建'), at: milestone.createdAt });
-    if (!stages.length) return events;
-    stages.forEach(function (stage) {
-      if (nodeDisplayState(stage) !== 'done') return;
-      var at = null;
-      (stage.tasks || []).forEach(function (task) {
-        if (task.updatedAt && (!at || task.updatedAt > at)) at = task.updatedAt;
-      });
-      if (at) events.push({ label: stage.code + ' ' + t('完成'), at: at });
-    });
     var live = collectNodeTasks(milestone).filter(function (task) {
       return !task.archived && task.segment !== 'done' && task.segment !== 'cancelled';
     });
@@ -2010,7 +1920,7 @@
     return events;
   }
 
-  // hero 节点行（§5.2 L1）：12px 单行「创建 → 各阶段完成 → 下一节点」，
+  // hero 节点行（§5.2 L1）：12px 单行「创建 → 下一节点」，
   // 单行省略＋title 全文；无 createdAt 不渲染（§2.9②）。
   function milestoneNodeRow(milestone) {
     var events = milestoneEvents(milestone);
@@ -2175,45 +2085,6 @@
     return scopeConclusion({ tone: tone, question: t('现在怎么样？'), answer: answer, rows: rowsNode, foot: foot });
   }
 
-  // 阶段结论卡（§4.2/§4.7）：状态化问题（还剩什么/做完了什么/卡在哪）＋短答；
-  // 全完成时 green-soft 收口行移入脚（唯一载体）。
-  function stageConclusion(milestone, stage) {
-    var tasks = stage.tasks || [];
-    var progress = stage.progress || {};
-    var total = Number(progress.total) || 0;
-    var done = Number(progress.done) || 0;
-    var state = nodeDisplayState(stage);
-    var blockedTasks = tasks.filter(function (task) { return !task.archived && task.segment === 'blocked'; });
-    var active = tasks.filter(function (task) { return !task.archived && task.segment !== 'done' && task.segment !== 'cancelled'; });
-    var question = t('这个阶段还剩什么？');
-    var answer = '';
-    var tone = 'doing';
-    var foot = null;
-    if (!total) {
-      answer = t('这个阶段还没有任务。');
-      tone = 'neutral';
-    } else if (state === 'blocked') {
-      question = t('卡在哪里？');
-      tone = 'blocked';
-      var firstBlocked = blockedTasks.slice().sort(byOldestWrite)[0];
-      answer = t('阻塞 {n} 项', { n: blockedTasks.length }) + (firstBlocked && firstBlocked.blockReason ? narrativeColon() + shorten(firstBlocked.blockReason, 64) : '') + narrativePeriod();
-    } else if (state === 'done') {
-      question = t('这个阶段做完了什么？');
-      tone = 'done';
-      answer = t('已完成全部 {n} 项任务。', { n: done });
-      foot = node('p', 'scope-done-note', t('阶段内任务已全部完成，可按组织流程归档。'));
-    } else if (!active.length) {
-      answer = t('已完成全部 {n} 项任务。', { n: done });
-      tone = 'done';
-    } else {
-      var next = active.slice().sort(compareActionableTasks)[0];
-      var hasLive = tasks.some(function (task) { return !task.archived && task.segment === 'doing'; });
-      if (!done && !hasLive) answer = t('还未开始，共 {n} 项任务。', { n: total });
-      else answer = t('还剩 {n} 项，下一项 {id}（{status}）。', { n: active.length, id: next.id, status: next.statusLabel || t('未知') });
-    }
-    return scopeConclusion({ tone: tone, question: question, answer: answer, foot: foot });
-  }
-
   // 里程碑结论卡（§5.2/§5.3/§5.5）：交付了什么/卡在哪/能否收口＋脚＝交付物
   // 版本 chip 行（done 任务 doneVersionLabel 去重）＋全完成 green-soft 收口行
   // （唯一载体）＋阻塞时 [去拍板 →]。
@@ -2279,32 +2150,99 @@
     return scopeConclusion({ tone: tone, question: question, answer: answer, foot: foot });
   }
 
-  // 兄弟阶段列表（§4.2 L3）：里程碑内全部阶段的行列表——mdot conic 环＋名称＋
-  // N/M＋%＋[当前] 标记；当前阶段高亮。空时整块隐藏（§8.3）。
-  function siblingStageSection(milestone, currentCode) {
-    var stages = (milestone.stages || []).filter(function (stage) { return !isPlaceholderStage(stage); });
-    if (!stages.length) return null;
+  // 版本头（总览/里程碑页共用）：code＋name＋状态徽标＋进度（done/total · %）
+  // ＋description（可折叠）。org v2 顶层分组；currentVersion（唯一 active）由
+  // --active 修饰符视觉强调。无版本对象（未归版本占位头）时仅渲染 name。
+  function versionHeader(version) {
+    var head = node('div', 'scope-version-head' + (version && version.active ? ' scope-version-head--active' : ''));
+    var top = node('div', 'scope-version-top');
+    if (version && version.code) top.appendChild(node('span', 'scope-version-code', version.code));
+    top.appendChild(node('span', 'scope-version-name', (version && (version.name || version.code)) || ''));
+    if (version && version.status) {
+      top.appendChild(orgBadge(labelFor(VERSION_TEXT[version.status], version.statusLabel), statusTone(version.status)));
+      if (version.active) top.appendChild(chip(t('进行中'), 'scope-active-chip'));
+    }
+    var progress = (version && version.progress) || {};
+    var total = Number(progress.total) || 0;
+    if (total > 0) {
+      top.appendChild(node('span', 'scope-version-fig', (Number(progress.done) || 0) + '/' + total + ' · ' + (Number(progress.percent) || 0) + '%'));
+    }
+    head.appendChild(top);
+    var digest = descriptionDigest((version && version.description) || '', 108);
+    if (digest.summary) {
+      head.appendChild(node('p', 'scope-version-desc', digest.summary));
+      if (digest.hasMore) {
+        var more = node('details', 'scope-version-more');
+        more.dataset.foldKey = 'version-desc-' + ((version && version.code) || 'unversioned');
+        more.appendChild(node('summary', '', t('查看完整说明')));
+        more.appendChild(node('p', 'scope-version-desc', digest.full));
+        head.appendChild(more);
+      }
+    }
+    return head;
+  }
+
+  // 里程碑页版本归属区（org v2）：版本 code＋name＋状态、description、交付物、
+  // 验收口径（R21 字段）。无归属版本时整块隐藏（§8.3）。
+  function versionMilestoneSection(milestone, version) {
+    if (!version) return null;
+    var section = node('section', 'scope-section scope-version-box');
+    section.appendChild(sectionHeading(t('所属版本'), version.code + (version.name && version.name !== version.code ? ' · ' + version.name : ''), null));
+    var meta = node('div', 'scope-version-box__meta');
+    if (version.status) meta.appendChild(orgBadge(labelFor(VERSION_TEXT[version.status], version.statusLabel), statusTone(version.status)));
+    if (version.active) meta.appendChild(chip(t('进行中'), 'scope-active-chip'));
+    if (meta.childNodes.length) section.appendChild(meta);
+    if (version.description) section.appendChild(node('p', 'scope-version-box__desc', version.description));
+    if (milestone.deliverable) {
+      var deliverable = node('div', 'scope-version-box__row');
+      deliverable.appendChild(node('span', 'scope-version-box__label', t('交付物')));
+      deliverable.appendChild(node('span', 'scope-version-box__text', milestone.deliverable));
+      section.appendChild(deliverable);
+    }
+    var criteria = Array.isArray(milestone.acceptanceCriteria) ? milestone.acceptanceCriteria : [];
+    if (criteria.length) {
+      var box = node('div', 'scope-version-box__row');
+      box.appendChild(node('span', 'scope-version-box__label', t('验收口径')));
+      var ul = node('ul', 'scope-criteria');
+      criteria.forEach(function (item) { ul.appendChild(node('li', '', item)); });
+      box.appendChild(ul);
+      section.appendChild(box);
+    }
+    return section;
+  }
+
+  // 兄弟里程碑列表（里程碑页 L3，org v2）：同版本内其余里程碑的行列表——
+  // mdot conic 环＋标签/名称＋N/M＋%＋[当前] 标记；当前里程碑高亮。无版本或
+  // 无兄弟时整块隐藏（§8.3）。
+  function siblingMilestoneSection(current, versions) {
+    if (!current || !current.versionCode) return null;
+    var version = (versions || []).filter(function (item) { return item.code === current.versionCode; })[0];
+    if (!version) return null;
+    var siblings = (version.milestones || []).filter(function (item) {
+      return item.code !== current.code && item.code !== 'default';
+    });
+    if (!siblings.length) return null;
     var section = node('section', 'scope-section');
-    section.appendChild(sectionHeading(t('阶段列表与状态'), t('{n} 个', { n: stages.length }), null));
+    section.appendChild(sectionHeading(t('同版本里程碑'), t('{n} 个', { n: siblings.length + 1 }), null));
     var list = node('div', 'mlist scope-sibling-list');
-    stages.forEach(function (stage) {
-      var tone = statusTone(nodeDisplayState(stage));
-      var isCurrent = stage.code === currentCode;
-      var row = node('a', 'scope-stage-row scope-sibling-row' + (isCurrent ? ' scope-sibling-row--current' : ''));
-      row.href = '#' + stage.target;
-      row.dataset.stage = stage.code;
-      row.title = t('打开阶段详情 · {code}', { code: stage.code });
+    [current].concat(siblings).forEach(function (milestone) {
+      var tone = statusTone(nodeDisplayState(milestone));
+      var isCurrent = milestone.code === current.code;
+      var row = node('a', 'scope-milestone-row scope-sibling-row' + (isCurrent ? ' scope-sibling-row--current' : ''));
+      row.href = '#' + milestone.target;
+      row.dataset.milestone = milestone.code;
+      row.title = t('打开里程碑详情 · {code}', { code: milestone.code });
       if (isCurrent) row.setAttribute('aria-current', 'page');
       var dot = node('span', 'mdot');
-      dot.style.background = statusPie(stage.tasks || []);
+      dot.style.background = statusPie(milestone.tasks || []);
       dot.style.borderColor = toneVar(tone);
       row.appendChild(dot);
-      row.appendChild(node('span', 'scope-stage-row__name', stage.name));
+      row.appendChild(node('span', 'scope-milestone-row__name', milestone.milestoneLabel || milestone.name));
       if (isCurrent) row.appendChild(node('span', 'mnow', t('当前')));
-      var progress = stage.progress || {};
-      var meta = node('span', 'scope-stage-row__meta');
+      var progress = milestone.progress || {};
+      var meta = node('span', 'scope-milestone-row__meta');
       meta.appendChild(node('span', 'scope-card__counts', (Number(progress.done) || 0) + '/' + (Number(progress.total) || 0)));
-      meta.appendChild(node('span', 'scope-stage-row__percent', (Number(progress.percent) || 0) + '%'));
+      meta.appendChild(node('span', 'scope-milestone-row__percent', (Number(progress.percent) || 0) + '%'));
       row.appendChild(meta);
       list.appendChild(row);
     });
@@ -2435,36 +2373,21 @@
     var target = data.target || {};
     var kind = target.kind;
     var milestones = data.milestones || [];
+    var versions = data.versions || [];
     var currentMilestone = null;
-    var currentStage = null;
     if (kind === 'milestone') currentMilestone = milestones.filter(function (item) { return item.code === target.code; })[0] || null;
-    if (kind === 'stage') {
-      milestones.forEach(function (item) {
-        (item.stages || []).forEach(function (stage) {
-          if (stage.code === target.code) { currentMilestone = item; currentStage = stage; }
-        });
-      });
-    }
-    if (kind !== 'overview' && (!currentMilestone || (kind === 'stage' && !currentStage))) {
-      showError(t('没有找到这个页面'), t('项目结构已发生变化，请从项目总览重新进入。'), t('页面数据已重新读取，不会展示其他里程碑或阶段。'));
+    if (kind !== 'overview' && !currentMilestone) {
+      showError(t('没有找到这个页面'), t('项目结构已发生变化，请从项目总览重新进入。'), t('页面数据已重新读取，不会展示其他里程碑。'));
       return null;
     }
 
     var projectCrumb = { label: project.name || t('已登记项目'), target: kind === 'overview' ? null : 'overview', title: t('项目总览'), current: kind === 'overview' };
     var crumbs = [projectCrumb];
-    if (kind === 'milestone') crumbs.push({ label: currentMilestone.name, target: null, current: true });
-    if (kind === 'stage') {
-      crumbs.push({ label: currentMilestone.name, target: currentMilestone.target, title: t('里程碑') });
-      crumbs.push({ label: currentStage.name, target: null, current: true });
-    }
+    if (kind === 'milestone') crumbs.push({ label: currentMilestone.milestoneLabel || currentMilestone.name, target: null, current: true });
     // ctxbar meta：仓库·分支芯片＋最近写回（结构页取全部任务的最新写回，缺省用 generatedAt）。
     var lastWriteAt = null;
-    milestones.forEach(function (milestone) {
-      (milestone.stages || []).forEach(function (stage) {
-        (stage.tasks || []).forEach(function (task) {
-          if (task.updatedAt && (!lastWriteAt || task.updatedAt > lastWriteAt)) lastWriteAt = task.updatedAt;
-        });
-      });
+    (data.tasks || []).forEach(function (task) {
+      if (task.updatedAt && (!lastWriteAt || task.updatedAt > lastWriteAt)) lastWriteAt = task.updatedAt;
     });
     renderContextNav(project, crumbs, {
       branch: data.branch || null,
@@ -2490,52 +2413,75 @@
       }));
       // L2 模块①：结论卡「现在怎么样」＋风险要点行＋条件拍板行（§6.2/§6.7）。
       page.appendChild(overviewConclusion(data));
-      // L2 模块②：进度图表＝G2 里程碑完成度子弹条（5 条＋展开）＋G3 完成趋势。
-      var visibleMilestones = milestones.filter(function (item) { return item.code !== 'default' || item.progress.total > 0 || item.active; });
-      var chartSection = node('section', 'scope-section');
-      if (visibleMilestones.length) {
-        chartSection.appendChild(sectionHeading(t('进度图表'), t('{n} 个', { n: visibleMilestones.length }), t('按里程碑对比完成度，趋势看完成节奏')));
+      // L2 模块②：org v2 版本→里程碑两级结构——每个版本一个分组（版本头＋
+      // G2 里程碑子弹条行，5 条＋展开）；阶段层已退役（2026-12-28 拍板）。
+      var visibleOf = function (items) {
+        return (items || []).filter(function (item) {
+          return item.code !== 'default' || (item.progress && item.progress.total > 0) || item.active;
+        });
+      };
+      var appendRow = function (list, item) {
+        var pair = milestoneRow(item);
+        list.appendChild(pair.row);
+        list.appendChild(pair.body);
+      };
+      var groups = node('div', 'scope-version-groups');
+      var anyContent = false;
+      versions.forEach(function (version) {
+        var items = visibleOf(version.milestones);
+        if (!items.length) return;
+        anyContent = true;
+        groups.appendChild(versionHeader(version));
         var list = node('div', 'mlist');
-        var appendRow = function (target, item) {
-          var pair = milestoneRow(item);
-          target.appendChild(pair.row);
-          target.appendChild(pair.body);
-        };
-        visibleMilestones.slice(0, MILESTONE_PAGE_SIZE).forEach(function (item) { appendRow(list, item); });
-        chartSection.appendChild(list);
-        var restMilestones = visibleMilestones.slice(MILESTONE_PAGE_SIZE);
-        if (restMilestones.length) {
+        items.slice(0, MILESTONE_PAGE_SIZE).forEach(function (item) { appendRow(list, item); });
+        groups.appendChild(list);
+        var rest = items.slice(MILESTONE_PAGE_SIZE);
+        if (rest.length) {
           var moreMilestones = node('details', 'scope-task-more g2-more');
-          moreMilestones.dataset.foldKey = 'more-milestones';
-          moreMilestones.appendChild(node('summary', '', t('展开其余 {n} 个里程碑', { n: restMilestones.length })));
+          moreMilestones.dataset.foldKey = 'more-milestones-' + version.code;
+          moreMilestones.appendChild(node('summary', '', t('展开其余 {n} 个里程碑', { n: rest.length })));
           var moreList = node('div', 'mlist');
-          restMilestones.forEach(function (item) { appendRow(moreList, item); });
+          rest.forEach(function (item) { appendRow(moreList, item); });
           moreMilestones.appendChild(moreList);
-          chartSection.appendChild(moreMilestones);
+          groups.appendChild(moreMilestones);
         }
-        var trend = renderTrend(data.tasks || []);
-        if (trend) {
-          var trendBlock = node('div', 'g3-block');
-          var trendHead = node('div', 'scope-subhead');
-          trendHead.appendChild(node('h3', 'scope-subhead__title', t('完成趋势')));
-          trendHead.appendChild(node('span', 'scope-subhead__hint', t('累计完成节奏；平段表示停滞')));
-          trendBlock.appendChild(trendHead);
-          trendBlock.appendChild(trend);
-          chartSection.appendChild(trendBlock);
-        }
-      } else {
-        // 无里程碑：图表模块隐藏，.empty 占 L2 槽（§6.8/§8.3）。
-        chartSection.appendChild(node('p', 'empty-note scope-empty-card', t('还没有里程碑。创建里程碑和阶段后，这里会显示推进全貌。')));
+      });
+      // 未归版本的里程碑（默认收件箱／历史遗留）置尾，单独成组。
+      var unversioned = visibleOf(milestones.filter(function (item) { return !item.versionCode; }));
+      if (unversioned.length) {
+        anyContent = true;
+        groups.appendChild(versionHeader({ code: null, name: t('未归版本'), status: null, progress: null, description: '', active: false }));
+        var unversionedList = node('div', 'mlist');
+        unversioned.forEach(function (item) { appendRow(unversionedList, item); });
+        groups.appendChild(unversionedList);
       }
-      page.appendChild(chartSection);
-      // L3 关键指标行（D7 inline 非瓷贴）：置于里程碑列表之后（§6.2）。
+      if (anyContent) {
+        var groupsSection = node('section', 'scope-section');
+        groupsSection.appendChild(sectionHeading(t('版本与里程碑'), t('{n} 个版本', { n: versions.length }), t('按版本查看交付进度，点击进入里程碑')));
+        groupsSection.appendChild(groups);
+        page.appendChild(groupsSection);
+      } else {
+        // 无里程碑：分组模块隐藏，.empty 占 L2 槽（§6.8/§8.3）。
+        var emptySection = node('section', 'scope-section');
+        emptySection.appendChild(node('p', 'empty-note scope-empty-card', t('还没有里程碑。创建里程碑后，这里会显示推进全貌。')));
+        page.appendChild(emptySection);
+      }
+      // G3 完成趋势：独立块（tasks[].doneAt 分桶）。
+      var trend = renderTrend(data.tasks || []);
+      if (trend) {
+        var trendBlock = node('div', 'g3-block scope-section');
+        var trendHead = node('div', 'scope-subhead');
+        trendHead.appendChild(node('h3', 'scope-subhead__title', t('完成趋势')));
+        trendHead.appendChild(node('span', 'scope-subhead__hint', t('累计完成节奏；平段表示停滞')));
+        trendBlock.appendChild(trendHead);
+        trendBlock.appendChild(trend);
+        page.appendChild(trendBlock);
+      }
+      // L3 关键指标行（D7 inline 非瓷贴）：置于版本分组之后（§6.2）。
       var stats = node('div', 'scope-stats');
-      var visibleStagesCount = milestones.reduce(function (total, milestone) {
-        return total + ((milestone.stages || []).filter(function (stage) { return !isPlaceholderStage(stage); }).length);
-      }, 0);
       [
         [t('里程碑'), String((data.summary && data.summary.milestones) || 0)],
-        [t('阶段'), String(visibleStagesCount)],
+        [t('版本'), String((data.summary && data.summary.versions) || 0)],
         [t('未归档任务'), String((data.summary && (data.summary.unarchived ?? data.summary.active)) || 0)],
         [t('已归档'), String((data.summary && data.summary.archived) || 0)],
       ].forEach(function (entry) {
@@ -2547,11 +2493,14 @@
       page.appendChild(stats);
     } else if (kind === 'milestone') {
       titleText = currentMilestone.name;
+      var versionInfo = currentMilestone.versionCode
+        ? versions.filter(function (item) { return item.code === currentMilestone.versionCode; })[0] || null
+        : null;
       var milestoneHero = scopeHero({
         kindLabel: t('里程碑'),
-        code: currentMilestone.code,
+        code: currentMilestone.milestoneLabel || currentMilestone.code,
         title: titleText,
-        badges: [orgBadge(nodeDisplayLabel(currentMilestone), statusTone(nodeDisplayState(currentMilestone))), chip(currentMilestone.code), orgBookkeepingChip(currentMilestone)].filter(Boolean),
+        badges: [orgBadge(nodeDisplayLabel(currentMilestone), statusTone(nodeDisplayState(currentMilestone))), chip(currentMilestone.code), versionInfo ? chip(t('版本 {version}', { version: versionInfo.code })) : null, orgBookkeepingChip(currentMilestone)].filter(Boolean),
         description: currentMilestone.description || null,
         progress: currentMilestone.progress,
         nodes: milestoneNodeRow(currentMilestone),
@@ -2565,68 +2514,17 @@
       // L2 模块②：时间线（紧凑单轴 ≤4 节点＋展开；数据不足隐藏，§8.3）。
       var timeline = milestoneTimeline(currentMilestone);
       if (timeline) page.appendChild(timeline);
+      // org v2：版本归属区（版本 code/name/状态＋description＋交付物＋验收口径）。
+      var versionSection = versionMilestoneSection(currentMilestone, versionInfo);
+      if (versionSection) page.appendChild(versionSection);
 
-      var stages = (currentMilestone.stages || []).filter(function (stage) { return !isPlaceholderStage(stage); });
-      var stagesSection = node('section', 'scope-section');
-      stagesSection.appendChild(sectionHeading(t('阶段'), t('{n} 个', { n: stages.length }), t('里程碑按阶段推进，点击阶段查看所属任务')));
-      if (stages.length) {
-        var openStages = stages.filter(function (stage) { return nodeDisplayState(stage) !== 'done'; });
-        var finishedStages = stages.filter(function (stage) { return nodeDisplayState(stage) === 'done'; });
-        if (openStages.length) {
-          var stageList = node('div', 'scope-stage-list');
-          openStages.forEach(function (stage) { stageList.appendChild(stageRow(stage)); });
-          stagesSection.appendChild(stageList);
-        }
-        if (finishedStages.length) {
-          var doneFold = node('details', 'scope-done-stages');
-          doneFold.dataset.foldKey = 'done-stages';
-          var doneSummary = node('summary', 'scope-done-stages__summary');
-          doneSummary.appendChild(node('span', '', t('已完成阶段')));
-          doneSummary.appendChild(node('span', 'count-pill', String(finishedStages.length)));
-          doneFold.appendChild(doneSummary);
-          var doneList = node('div', 'scope-stage-list scope-stage-list--done');
-          finishedStages.forEach(function (stage) { doneList.appendChild(doneStageRow(stage)); });
-          doneFold.appendChild(doneList);
-          stagesSection.appendChild(doneFold);
-        }
-      } else {
-        stagesSection.appendChild(node('p', 'empty-note scope-empty-card', t('这个里程碑还没有阶段。')));
-      }
-      page.appendChild(stagesSection);
-
-      var milestoneTasks = [];
-      stages.forEach(function (stage) { milestoneTasks = milestoneTasks.concat(stage.tasks || []); });
+      var milestoneTasks = currentMilestone.tasks || [];
       var mTasksSection = node('section', 'scope-section');
       mTasksSection.appendChild(sectionHeading(t('里程碑任务'), taskCountsLabel(currentMilestone.progress, milestoneTasks), t('点击任务打开只读任务详情')));
       mTasksSection.appendChild(taskCollection(milestoneTasks, t('这个里程碑还没有任务。')));
       page.appendChild(mTasksSection);
-    } else {
-      titleText = currentStage.name;
-      var parentLink = node('a', 'meta-chip scope-parent-link', t('里程碑 · {name}', { name: currentMilestone.name }));
-      parentLink.href = '#' + currentMilestone.target;
-      parentLink.title = t('返回所属里程碑 {code}', { code: currentMilestone.code });
-      var stageHero = scopeHero({
-        kindLabel: t('阶段'),
-        code: currentStage.code,
-        title: titleText,
-        badges: [orgBadge(nodeDisplayLabel(currentStage), statusTone(nodeDisplayState(currentStage))), parentLink, orgBookkeepingChip(currentStage)].filter(Boolean),
-        description: currentStage.description || null,
-        progress: currentStage.progress,
-        remain: remainLine(currentStage),
-      });
-      page.appendChild(stageHero);
-      // L2 模块①：结论叙事（还剩什么/做完了什么/卡在哪；全完成收口行入脚）。
-      page.appendChild(stageConclusion(currentMilestone, currentStage));
-      var sDeps = dependencyLine(currentStage.dependsOn);
-      if (sDeps) page.appendChild(sDeps);
-
-      var stageTasks = currentStage.tasks || [];
-      var sTasksSection = node('section', 'scope-section');
-      sTasksSection.appendChild(sectionHeading(t('阶段任务'), taskCountsLabel(currentStage.progress, stageTasks), t('点击任务打开只读任务详情')));
-      sTasksSection.appendChild(taskCollection(stageTasks, t('这个阶段还没有任务。')));
-      page.appendChild(sTasksSection);
-      // L3：兄弟阶段列表（里程碑内全部阶段；当前高亮；空时隐藏，§8.3）。
-      var siblings = siblingStageSection(currentMilestone, currentStage.code);
+      // L3：同版本兄弟里程碑列表（当前高亮；无兄弟时隐藏，§8.3）。
+      var siblings = siblingMilestoneSection(currentMilestone, versions);
       if (siblings) page.appendChild(siblings);
     }
 
@@ -2639,7 +2537,7 @@
     errorBox.hidden = true;
     detailBox.hidden = true;
     scopeBox.hidden = false;
-    document.title = (kind === 'overview' ? titleText + ' · ' + (project.name || '') : (kind === 'milestone' ? t('里程碑 · ') : t('阶段 · ')) + titleText) + ' — ptask';
+    document.title = (kind === 'overview' ? titleText + ' · ' + (project.name || '') : t('里程碑 · ') + titleText) + ' — ptask';
     return data.target.target;
   }
 
@@ -2651,10 +2549,9 @@
     if (activeTaskId !== task.id) acceptanceExpanded = false;
     var crumbs = [{ label: project.name || t('已登记项目'), target: 'overview', title: t('项目总览') }];
     if (rel.milestone && rel.milestone.code) {
-      crumbs.push({ label: rel.milestone.name || rel.milestone.code, target: rel.milestone.code === 'default' ? 'M-default' : rel.milestone.code, title: t('里程碑') });
-    }
-    if (rel.stage && rel.stage.code) {
-      crumbs.push({ label: rel.stage.name || rel.stage.code, target: rel.stage.code === 'default' ? 'S-default' : rel.stage.code, title: t('阶段') });
+      // org v2: the milestone label (v4.10-M1 / 收件箱) carries the version
+      // context; the version itself has no own page.
+      crumbs.push({ label: task.milestoneLabel || rel.milestone.name || rel.milestone.code, target: rel.milestone.code === 'default' ? 'M-default' : rel.milestone.code, title: t('里程碑') });
     }
     crumbs.push({ label: task.id || t('任务'), target: null, current: true });
     renderContextNav(project, crumbs, { lastWrite: { at: task.updatedAt || null } });
@@ -2722,9 +2619,13 @@
       ];
     };
     var milestones = payload.milestones || [];
+    var versions = payload.versions || [];
     return JSON.stringify([
       payload.branch, (payload.repositories || []).length,
-      milestones.map(function (milestone) { return [nodeSignal(milestone), (milestone.stages || []).map(nodeSignal)]; }),
+      versions.map(function (version) {
+        return [version && version.code, version && version.status, version && version.progress && version.progress.done, version && version.progress && version.progress.total];
+      }),
+      milestones.map(nodeSignal),
       payload.summary,
       Math.floor(Date.now() / 60000),
     ]);

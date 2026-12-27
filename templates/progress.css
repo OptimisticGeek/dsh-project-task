@@ -551,7 +551,8 @@ a.outcome-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .mpbar-fill { display: block; height: 100%; border-radius: inherit; background: var(--green); }
 .omile-note { margin-top: 5px; color: var(--muted); font-size: var(--type-xs); }
 
-/* Delivery lens: milestone/stage progress and completions grouped by milestone. */
+/* Delivery lens: milestone progress and completions grouped by milestone
+   (org v2: versions group milestones; the stage layer is retired). */
 .dmiles { display: flex; flex-direction: column; gap: 10px; }
 .dmile { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); padding: 10px 12px; }
 .dmile-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
@@ -562,15 +563,28 @@ a.outcome-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .dstate--blocked { color: var(--red); }
 .dmile-fig { margin-left: auto; color: var(--muted); font-size: var(--type-xs); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dmile-meta { margin-top: 6px; color: var(--muted); font-size: var(--type-xs); line-height: 1.5; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.dstages { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
-.dstage { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--type-xs); }
-.dstage-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dstage-fig { flex: none; margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.dstage-bar { flex: none; width: 64px; height: 4px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
-.dstage-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-.dstage-fill--done { background: var(--green); }
 .dgroup + .dgroup { margin-top: 8px; }
 .dgroup-title { margin: 0 0 4px 2px; color: var(--muted); font-size: var(--type-xs); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 版本头（org v2 两级时间轴顶层）：code＋name＋状态徽标＋进度＋可折叠说明。
+   当前版本（唯一 active）accent 左边条强调。 */
+.vhead { display: flex; flex-direction: column; gap: 3px; margin: 14px 0 6px; padding: 9px 12px; border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); min-width: 0; }
+.vhead:first-child { margin-top: 0; }
+.vhead--active { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.vhead-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+.vhead-code { flex: none; color: var(--text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--type-sm); font-weight: 700; letter-spacing: .02em; }
+.vhead-name { min-width: 0; color: var(--text); font-size: var(--type-sm); font-weight: 650; overflow-wrap: anywhere; }
+.vhead-status { flex: none; padding: 1px 8px; border-radius: var(--radius-pill); font-size: var(--type-xs); font-weight: 650; white-space: nowrap; color: var(--muted); background: var(--surface); border: 1px solid var(--line); }
+.vhead-status--active { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.vhead-status--released { color: var(--green); background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 35%, var(--line)); }
+.vhead-status--archived { color: var(--muted); opacity: .8; }
+.vhead-fig { flex: none; margin-left: auto; color: var(--muted); font-size: var(--type-xs); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vhead-more { min-width: 0; }
+.vhead-more > summary { display: inline-flex; align-items: center; gap: 5px; min-height: 22px; list-style: none; cursor: pointer; color: var(--accent); font-size: var(--type-xs); font-weight: 650; border-radius: 5px; }
+.vhead-more > summary::-webkit-details-marker { display: none; }
+.vhead-more > summary::before { content: "▸"; font-size: var(--type-xs); }
+.vhead-more[open] > summary::before { content: "▾"; }
+.vhead-desc { margin: 4px 0 0; color: var(--muted); font-size: var(--type-xs); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; }
 
 /* Coordination lens: owner/session load and write-back freshness. */
 .owner-list { display: flex; flex-direction: column; gap: 8px; }
@@ -596,7 +610,6 @@ a.owner-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 @media (max-width: 380px) {
   .view-tab { padding: 7px 9px 8px; }
   .now-side { gap: 6px; }
-  .dstage-bar { width: 46px; }
   .done-sub { padding-left: 0; }
   .outcome-evidence { padding-left: 0; }
 }

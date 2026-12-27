@@ -24,15 +24,16 @@
     statuses  [{key,label,count}]
     priorities[{key,label,count}]
     tags      [{code,name,count}]
-    groups    [{code,name,status,total,done,percent,
-                stages:[{code,name,status,total,done,percent,tasks:[task]}]}]
+    groups    [{code,name,description,status,statusLabel,active,releasedAt,
+                total,done,percent,
+                milestones:[{code,name,milestoneLabel,status,versionCode,total,done,percent,tasks:[task]}]}]
     blocked   [task + {reason}]
     tasks     [task]  ← 扁平全量，写自定义模板时用这个最省事
-    labels    {status:{...},priority:{...},scope:{...}}
+    labels    {status:{...},priority:{...},scope:{...},version:{...}}
 
   task = {id,title,status,statusLabel,effectiveStatus,priority,priorityLabel,
-          urgency,tags:[{code,name}],stageCode,stageName,milestoneCode,
-          milestoneName,parentId,holder,notes,dependsOnIds,blockers,doneAt,
+          urgency,tags:[{code,name}],milestoneCode,milestoneName,milestoneLabel,
+          versionCode,versionName,parentId,holder,notes,dependsOnIds,blockers,doneAt,
           doneVersion,doneEvidence,createdAt,updatedAt,isContainer,
           childrenCount,lastOpenLoop,archived}
 
@@ -97,10 +98,10 @@
   .bar{height:8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden;display:flex}
   .bar > i{display:block;height:100%;background:var(--done)}
   .bar > i.rest{background:var(--brand);opacity:.16}
-  .ms .stages{margin-top:13px;display:grid;gap:6px}
-  .stage-row{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--ink-2)}
-  .stage-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .stage-row .num{font-variant-numeric:tabular-nums;color:var(--ink-3)}
+  .ms .mlist{margin-top:13px;display:grid;gap:6px}
+  .ms-row{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--ink-2)}
+  .ms-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ms-row .num{font-variant-numeric:tabular-nums;color:var(--ink-3)}
 
   .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   .pad{padding:20px}
@@ -136,9 +137,9 @@
   .badge{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-3)}
   .mini-bar{width:110px;height:6px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden;margin-left:auto}
   .mini-bar > i{display:block;height:100%;background:var(--done)}
-  .stage-head{padding:9px 16px 9px 34px;background:var(--surface-2);border-top:1px solid var(--line);
+  .ms-head{padding:9px 16px 9px 34px;background:var(--surface-2);border-top:1px solid var(--line);
     font-size:12px;color:var(--ink-2);display:flex;gap:8px;align-items:center}
-  .stage-head .code{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--ink-3)}
+  .ms-head .code{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--ink-3)}
   .task{display:flex;gap:10px;align-items:flex-start;padding:11px 16px 11px 34px;border-top:1px solid var(--line)}
   .task:hover{background:#fbfcff}
   .task .id{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--ink-3);width:66px;flex:none;padding-top:2px}
@@ -167,7 +168,7 @@
     body{background:#fff} .topbar{position:static} nav,.toolbar{display:none}
     .card,.kpi,.ms{box-shadow:none;break-inside:avoid} details{display:block}
     details > summary{background:#fff} section{break-inside:avoid}
-    .group > .stage-head,.task{display:flex}
+    .group > .ms-head,.task{display:flex}
   }
 </style>
 </head>
@@ -177,7 +178,7 @@
   <span class="meta-chip">{{ptask_PROJECT}} · {{ptask_SCOPE}} · {{ptask_TASK_COUNT}} 项</span>
   <span class="spacer"></span>
   <nav>
-    <a href="#overview">概览</a><a href="#milestones">里程碑</a><a href="#distribution">分布</a>
+    <a href="#overview">概览</a><a href="#milestones">版本</a><a href="#distribution">分布</a>
     <a href="#blocked">阻塞</a><a href="#detail">明细</a><a href="#notes">口径</a>
   </nav>
 </div></div>
@@ -191,7 +192,7 @@
   </div>
 
   <section id="milestones">
-    <div class="sec-head"><h2>里程碑全景</h2><span class="sub">按里程碑 → 阶段两级汇总；进度条为「已完成 / 在册任务」</span></div>
+    <div class="sec-head"><h2>版本与里程碑全景</h2><span class="sub">按版本 → 里程碑两级汇总；进度条为「已完成 / 在册任务」</span></div>
     <div class="ms-grid" id="ms-grid"></div>
   </section>
 
@@ -211,7 +212,7 @@
   </section>
 
   <section id="detail">
-    <div class="sec-head"><h2>任务明细</h2><span class="sub">支持搜索、状态/优先级筛选；点击里程碑行可折叠</span></div>
+    <div class="sec-head"><h2>任务明细</h2><span class="sub">支持搜索、状态/优先级筛选；点击版本行可折叠</span></div>
     <div class="card">
       <div class="toolbar">
         <input id="q" type="search" placeholder="搜索编号 / 标题 / 标签 / 备注" autocomplete="off">
@@ -270,7 +271,7 @@
     add(card, 'div', 's', row[3]);
   });
 
-  // 里程碑
+  // 版本（org v2：版本 → 里程碑两级全景）
   var msGrid = document.getElementById('ms-grid');
   if (!D.groups.length) {
     var emptyMs = add(msGrid, 'div', 'card pad');
@@ -280,18 +281,18 @@
     var card = add(msGrid, 'div', 'card ms');
     var top = add(card, 'div', 'top');
     add(top, 'span', 'code', g.code);
-    add(top, 'span', 'badge', g.status === 'done' ? '已完成' : g.status === 'archived' ? '已归档' : '进行中');
+    add(top, 'span', 'badge', (D.labels.version && D.labels.version[g.status]) || g.statusLabel || g.status);
     add(card, 'h3', null, g.name);
     var bar = add(card, 'div', 'bar');
     var fill = add(bar, 'i'); fill.style.width = g.percent + '%';
     var rate = add(card, 'div', 'rate-line');
     add(rate, 'span', null, '已完成 ' + g.done + ' / ' + g.total);
     add(rate, 'span', null, g.percent + '%');
-    var stages = add(card, 'div', 'stages');
-    g.stages.forEach(function (s) {
-      var row = add(stages, 'div', 'stage-row');
-      add(row, 'span', 'nm', s.name);
-      add(row, 'span', 'num', s.done + '/' + s.total);
+    var mlist = add(card, 'div', 'mlist');
+    g.milestones.forEach(function (m) {
+      var row = add(mlist, 'div', 'ms-row');
+      add(row, 'span', 'nm', (m.milestoneLabel || m.code) + ' ' + m.name);
+      add(row, 'span', 'num', m.done + '/' + m.total);
     });
   });
 
@@ -323,15 +324,15 @@
     var table = add(bcard, 'table');
     var thead = add(table, 'thead');
     var hrow = add(thead, 'tr');
-    ['任务', '优先级', '所属阶段', '阻塞原因'].forEach(function (h) { add(hrow, 'th', null, h); });
+    ['任务', '优先级', '所属版本', '阻塞原因'].forEach(function (h) { add(hrow, 'th', null, h); });
     var tbody = add(table, 'tbody');
     D.blocked.forEach(function (t) {
       var tr = add(tbody, 'tr');
       var td = add(tr, 'td');
       add(td, 'div', null, t.id + '  ' + t.title);
-      add(td, 'div', 'mono', t.milestoneName + ' / ' + t.stageName);
+      add(td, 'div', 'mono', (t.milestoneLabel || t.milestoneName) + (t.versionCode ? ' · ' + t.versionCode : ''));
       add(tr, 'td', t.priority === 'P0' ? 'p0 mono' : 'mono', t.priority);
-      add(tr, 'td', 'mono', t.stageName);
+      add(tr, 'td', 'mono', t.versionName || t.versionCode || '—');
       add(tr, 'td', null, t.reason);
     });
   }
@@ -351,7 +352,7 @@
   var groupsHost = document.getElementById('groups');
   function taskRow(t) {
     var row = el('div', 'task');
-    row.dataset.search = [t.id, t.title, t.notes, t.stageName, t.milestoneName]
+    row.dataset.search = [t.id, t.title, t.notes, t.milestoneLabel, t.milestoneName, t.versionCode, t.versionName]
       .concat(t.tags.map(function (x) { return x.name; })).join(' ').toLowerCase();
     row.dataset.status = t.status;
     row.dataset.priority = t.priority;
@@ -363,7 +364,7 @@
       badge.style.marginLeft = '8px';
     }
     var sub = add(body, 'div', 'sub');
-    add(sub, 'span', null, t.milestoneName + ' / ' + t.stageName);
+    add(sub, 'span', null, (t.milestoneLabel || t.milestoneName) + (t.versionCode ? ' · ' + t.versionCode : ''));
     if (t.holder) add(sub, 'span', null, '持有 ' + t.holder);
     if (t.doneVersion) add(sub, 'span', null, '版本 ' + t.doneVersion);
     if (t.dependsOnIds.length) add(sub, 'span', null, '依赖 ' + t.dependsOnIds.join('、'));
@@ -383,12 +384,12 @@
     add(summary, 'span', 'badge', g.total + ' 项 · 完成 ' + g.percent + '%');
     var mini = add(summary, 'span', 'mini-bar');
     var fill = add(mini, 'i'); fill.style.width = g.percent + '%';
-    g.stages.forEach(function (s) {
-      var head = add(details, 'div', 'stage-head');
-      add(head, 'span', 'code', s.code);
-      add(head, 'span', null, s.name);
-      add(head, 'span', 'badge', s.done + '/' + s.total);
-      s.tasks.forEach(function (t) { details.appendChild(taskRow(t)); });
+    g.milestones.forEach(function (m) {
+      var head = add(details, 'div', 'ms-head');
+      add(head, 'span', 'code', m.code);
+      add(head, 'span', null, (m.milestoneLabel || m.code) + ' ' + m.name);
+      add(head, 'span', 'badge', m.done + '/' + m.total);
+      m.tasks.forEach(function (t) { details.appendChild(taskRow(t)); });
     });
     groupsHost.appendChild(details);
   });
@@ -404,14 +405,14 @@
       row.style.display = ok ? '' : 'none';
       if (ok) visible += 1;
     });
-    // 隐藏空阶段表头，避免筛选后出现孤零零的分组标题。
+    // 隐藏空里程碑表头，避免筛选后出现孤零零的分组标题。
     groupsHost.querySelectorAll('.group').forEach(function (group) {
-      var heads = group.querySelectorAll('.stage-head');
+      var heads = group.querySelectorAll('.ms-head');
       var shown = group.querySelectorAll('.task:not([style*="display: none"])').length;
       heads.forEach(function (head) {
         var n = head.nextElementSibling;
         var any = false;
-        while (n && !n.classList.contains('stage-head')) {
+        while (n && !n.classList.contains('ms-head')) {
           if (n.classList.contains('task') && n.style.display !== 'none') { any = true; break; }
           n = n.nextElementSibling;
         }
