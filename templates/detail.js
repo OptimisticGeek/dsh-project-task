@@ -100,6 +100,55 @@
     '尚未进入主分支，仍被活跃分支包含：{branches}。': 'Not in main yet; still contained by active branches: {branches}.', '有活跃分支': 'an active branch',
     '既未进入主分支，也未被任何活跃分支包含。': 'Not contained by main or any active branch.',
     '当前尚无足够信息核验该提交的合并去向。': 'Not enough information to verify where this commit has been merged yet.',
+    // P1 框架对齐新增 chrome（ctxbar / hero meta 行 / 折叠堆 / 骨架 / 轮询）。
+    '重试': 'Retry', '最近写回': 'Last write-back', '最近写回 {at}': 'Last write-back {at}',
+    '读取失败': 'Read failed', '暂时读不到最新进度': 'Cannot read the latest progress',
+    '本机只读服务不可用': 'The local read-only service is unavailable',
+    '；页面不会把旧数据当作最新进度。': ' The page never presents stale data as the latest progress.',
+    '刚刚': 'just now', '{n} 分钟前': '{n} min ago', '{n} 小时前': '{n} h ago', '{n} 天前': '{n} d ago',
+    '昨天 {t}': 'yesterday {t}', '前天 {t}': 'the day before yesterday {t}',
+    '{n} 小时无写回': 'No write-back for {n} h', '{n} 天无写回': 'No write-back for {n} d',
+    '最后写回 {at}': 'Last write-back {at}', '归属与依赖': 'Affiliation & dependencies',
+    '任务关键信息': 'Task key information', '{done}/{total} 完成': '{done}/{total} done',
+    '剩 {n} 项': '{n} left', '下一 {id}': 'Next {id}', '已全部完成，待收口': 'All complete; ready to close',
+    '还没有任务': 'No tasks yet',
+    '待验收': 'Awaiting acceptance', '打开任务 {id} 详情': 'Open task {id} details',
+    // P2 容器结论叙事 / 风险要点 / 图表 / 时间线 / 兄弟阶段 / 验收脚（§3.7/§4.2/§5.2/§6.2/§6.8）。
+    '现在怎么样？': 'How are things now?',
+    '全部健康，无风险与延期项。': 'All healthy — no risks or overdue items.',
+    '整体推进中，但 {n} 项需要关注。': 'Work is progressing, but {n} item(s) need attention.',
+    '项目还没有任务或里程碑。': 'No tasks or milestones yet.',
+    '里程碑已建好，还没有可统计的任务。': 'Milestones are set up; no countable tasks yet.',
+    '待拍板逾期': 'Review overdue', '无写回': 'No write-back',
+    '复核 {date} · 已逾期': 'Review {date} · overdue',
+    '待拍板 {n}': '{n} awaiting decision',
+    '去拍板 →': 'Decide →', '查看 →': 'View →',
+    '另有 {n} 项风险未列出，详见进度页。': '{n} more risk item(s) not listed; see the progress page.',
+    '状态分布：已完成 {done}、进行中 {doing}、阻塞 {blocked}、待开始 {open}、已取消 {cancelled}': 'Status distribution: done {done}, doing {doing}, blocked {blocked}, not started {open}, cancelled {cancelled}',
+    '里程碑 {name}：{done}/{total} 完成，{percent}%': 'Milestone {name}: {done}/{total} done, {percent}%',
+    '进度图表': 'Progress charts', '按里程碑对比完成度，趋势看完成节奏': 'Completion per milestone; the trend shows the completion pace',
+    '完成趋势': 'Completion trend', '累计完成节奏；平段表示停滞': 'Cumulative completion pace; flat stretches mean stagnation',
+    '累计完成从 {a} 到 {b}，末桶 {c} 项': 'Cumulative completion from {a} to {b}; last bucket {c}',
+    '创建 {date}': 'Created {date}', '创建': 'Created', '完成': 'Done', '{code} 完成': '{code} done', '复核 {date}': 'Review {date}',
+    '时间线': 'Timeline', '展开其余 {n} 个节点': 'Show {n} more nodes',
+    '{n} 个节点': '{n} nodes',
+    '阶段列表与状态': 'Stage list and status', '当前': 'Current', '归属': 'Affiliation',
+    '展开或收起 {code} 的任务': 'Expand or collapse {code} tasks',
+    '展开其余 {n} 个里程碑': 'Show {n} more milestones',
+    '这个阶段还剩什么？': 'What is left in this stage?',
+    '这个阶段做完了什么？': 'What has this stage delivered?',
+    '这个阶段还没有任务。': 'This stage has no tasks yet.',
+    '卡在哪里？': 'Where is it stuck?',
+    '已完成全部 {n} 项任务。': 'All {n} tasks are complete.',
+    '还剩 {n} 项，下一项 {id}（{status}）。': '{n} left; next up: {id} ({status}).',
+    '还未开始，共 {n} 项任务。': 'Not started yet; {n} task(s) queued.',
+    '这个里程碑交付了什么？': 'What has this milestone delivered?',
+    '能否收口？': 'Can this milestone be closed?',
+    '推进得怎么样？': 'How is delivery going?',
+    '这个里程碑还没有任务。': 'This milestone has no tasks yet.',
+    '已交付，待验收。': 'Delivered; awaiting acceptance.',
+    '已交付 {done}/{total} 项，还剩 {n} 项。': 'Delivered {done}/{total}; {n} left.',
+    '阻塞 {n} 项': '{n} blocked',
   };
   function t(text, subs) {
     var out = LANG === 'en' && STR[text] ? STR[text] : text;
@@ -185,22 +234,22 @@
     { key: 'open', label: t('待开始') },
     { key: 'cancelled', label: t('已取消') },
   ];
-  var PREVIEW_EVIDENCE = 4;
   var DELIVERY_PREVIEW = 4;
-  var WIDE_GRAPH_MIN = 600;
   var loading = byId('loading');
   var errorBox = byId('error');
   var detailBox = byId('detail');
   var scopeBox = byId('scope-view');
   var contextNav = byId('context-nav');
-  var graphRoot = byId('graph-root');
   var sequence = 0;
   var activeDetail = null;
   var activeTaskId = null;
   var activeScope = null;
-  var graphFolded = Object.create(null);
-  var graphObserver = null;
-  var graphWidthSeen = 0;
+  // 首屏是否已成功渲染过：轮询失败时据此决定「保留旧数据＋顶部错误卡」还是维持错误卡。
+  var pageRendered = false;
+  // 结论卡脚验收列表的原地展开状态（L3）：切换任务即收起，轮询重渲染保留。
+  var acceptanceExpanded = false;
+  // 总览 G2 里程碑行的任务展开状态（键＝里程碑编号），轮询重渲染后保持。
+  var milestoneTasksOpen = Object.create(null);
   // Per-tab navigation trail for the explicit 返回 / 前进 controls. Native
   // browser history remains authoritative for hash changes and reloads.
   var trail = [];
@@ -246,26 +295,110 @@
     element.textContent = formatDate(iso);
   }
 
-  function showLoading() {
+  function dayTime(value) {
+    if (!value) return '';
+    var date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return formatDate(value);
+  }
+
+  // 相对新近度（基线 formatWhen 思路）：今天→刚刚/N 分钟前/N 小时前/HH:mm；
+  // 昨天/前天→昨天/前天 + HH:mm；更早→完整日期。ctxbar「最近写回」与 hero「最后写回」共用。
+  function formatWhen(value) {
+    var date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    var now = new Date();
+    var hm = pad(date.getHours()) + ':' + pad(date.getMinutes());
+    var sameDay = function (a, b) {
+      return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    };
+    if (sameDay(date, now)) {
+      var diff = Math.max(0, now - date);
+      if (diff < 60000) return t('刚刚');
+      if (diff < 3600000) return t('{n} 分钟前', { n: Math.floor(diff / 60000) });
+      if (diff < 6 * 3600000) return t('{n} 小时前', { n: Math.floor(diff / 3600000) });
+      return hm;
+    }
+    var yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+    var before = new Date(now);
+    before.setDate(before.getDate() - 2);
+    if (sameDay(date, yesterday)) return t('昨天 {t}', { t: hm });
+    if (sameDay(date, before)) return t('前天 {t}', { t: hm });
+    return dayTime(value);
+  }
+
+  function ageHours(value) {
+    var date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    return (Date.now() - date.getTime()) / 3600000;
+  }
+
+  function showLoading(kind) {
+    pageRendered = false;
     loading.hidden = false;
     errorBox.hidden = true;
     detailBox.hidden = true;
     scopeBox.hidden = true;
     contextNav.hidden = true;
+    renderSkeleton(kind);
+  }
+
+  // 首屏静态骨架（基线 .skel 规格）：无 shimmer、无假数字；轮询刷新不经过这里。
+  // 任务页＝hero 3 条（含 meta 行）＋结论 2 条；结构页＝hero 3–5 条＋结论 2 条＋列表 3 行（§8.1）。
+  function renderSkeleton(kind) {
+    loading.replaceChildren();
+    var hero = node('div', 'hero');
+    hero.appendChild(node('div', 'skel skel--bar'));
+    hero.appendChild(node('div', 'skel skel--bar'));
+    if (kind === 'task') {
+      hero.appendChild(node('div', 'skel skel--bar'));
+    } else {
+      hero.appendChild(node('div', 'skel skel--big'));
+      hero.appendChild(node('div', 'skel skel--bar'));
+      if (kind === 'milestone') hero.appendChild(node('div', 'skel skel--bar'));
+    }
+    loading.appendChild(hero);
+    var concl = node('section', 'skel-block');
+    concl.appendChild(node('div', 'skel skel--bar'));
+    concl.appendChild(node('div', 'skel'));
+    loading.appendChild(concl);
+    if (kind !== 'task') {
+      var list = node('section', 'skel-block');
+      for (var i = 0; i < 3; i += 1) list.appendChild(node('div', 'skel skel--bar'));
+      loading.appendChild(list);
+    }
   }
 
   function showError(title, message, hint) {
     activeDetail = null;
     activeScope = null;
+    pageRendered = false;
     loading.hidden = true;
     detailBox.hidden = true;
     scopeBox.hidden = true;
-    contextNav.hidden = true;
     errorBox.hidden = false;
     byId('error-title').textContent = title;
     byId('error-message').textContent = message;
     byId('error-hint').textContent = hint || '';
     byId('error-hint').hidden = !hint;
+    // 错误卡接管内容层，但 ctxbar 保留：「最近写回」显示读取失败态文案。
+    var projectId = '';
+    try { projectId = String(new URLSearchParams(window.location.search).get('id') || '').trim(); } catch (_) { projectId = ''; }
+    renderContextNav({ id: projectId || null, name: null }, [], { lastWrite: { failed: true } });
+  }
+
+  // 轮询失败但页面已有数据：保留旧数据＋顶部追加错误卡（基线口径），不清空内容。
+  function showStaleError(message) {
+    errorBox.hidden = false;
+    byId('error-title').textContent = t('暂时读不到最新进度');
+    byId('error-message').textContent = message + t('；页面不会把旧数据当作最新进度。');
+    byId('error-hint').textContent = '';
+    byId('error-hint').hidden = true;
+  }
+
+  function hideStaleError() {
+    errorBox.hidden = true;
   }
 
   function parseLink() {
@@ -353,6 +486,52 @@
     } else {
       archivedChip.hidden = true;
     }
+    // H1 两行 clamp 时悬浮可见全文；meta 强调行承载负责人/最后写回/归属。
+    byId('task-title').title = task.title || '';
+    renderHeroFacts(task);
+  }
+
+  // hero meta 强调行（§3.3）：负责人（me 高亮按 §2.9①，仅 session 参数在场时）·
+  // 最后写回（>24h 加 amber stale 点＋title 说明文案）· 归属 chips（里程碑/阶段/父任务链接）。
+  function renderHeroFacts(task) {
+    var last = byId('hero-lastwrite');
+    last.replaceChildren();
+    var at = task.updatedAt;
+    var hours = at ? ageHours(at) : null;
+    if (at && hours !== null) {
+      var stale = hours > 24;
+      if (stale) last.appendChild(node('span', 'fact-dot fact-dot--stale'));
+      last.appendChild(node('span', '', t('最后写回 {at}', { at: formatWhen(at) })));
+      last.title = stale
+        ? (hours >= 48 ? t('{n} 天无写回', { n: Math.floor(hours / 24) }) : t('{n} 小时无写回', { n: Math.floor(hours) }))
+        : formatDate(at);
+      last.hidden = false;
+    } else {
+      last.textContent = '';
+      last.hidden = true;
+    }
+    var org = byId('hero-org');
+    org.replaceChildren();
+    var entries = [];
+    // default 里程碑/阶段是「未分类」占位，不构成归属信息，不渲染芯片（§2.9②）。
+    if (task.milestone && task.milestone.code && task.milestone.code !== 'default') {
+      entries.push({ code: task.milestone.code, target: task.milestone.code === 'default' ? 'M-default' : task.milestone.code, title: t('打开里程碑详情 · {code}', { code: task.milestone.code }) });
+    }
+    if (task.stage && task.stage.code && task.stage.code !== 'default') {
+      entries.push({ code: task.stage.code, target: task.stage.code === 'default' ? 'S-default' : task.stage.code, title: t('打开阶段详情 · {code}', { code: task.stage.code }) });
+    }
+    var parent = (task.relations || {}).parent;
+    if (parent && parent.id) {
+      entries.push({ code: parent.id, target: parent.id, title: t('打开任务 {id} 详情', { id: parent.id }) });
+    }
+    entries.forEach(function (entry) {
+      var link = node('a', 'meta-chip', entry.code);
+      link.href = '#' + entry.target;
+      link.title = entry.title;
+      link.setAttribute('aria-label', entry.title);
+      org.appendChild(link);
+    });
+    org.hidden = entries.length === 0;
   }
 
   // One partition feeds both the conclusion note and the acceptance list.
@@ -372,6 +551,13 @@
   }
 
   function renderConclusion(task) {
+    // 左 3px 语义边表健康度（§3.3）：doing/open=accent、blocked=red、done/archived=green、cancelled=muted。
+    var conclusionState = taskStateOf(task);
+    var edgeClass = conclusionState === 'blocked' || conclusionState === 'done' || conclusionState === 'archived' || conclusionState === 'cancelled'
+      ? conclusionState
+      : 'doing';
+    var card = document.querySelector('.conclusion-card');
+    if (card) card.className = 'conclusion-card conclusion-card--' + edgeClass;
     var brief = task.brief || {};
     var points = Array.isArray(brief.points) ? brief.points.filter(Boolean) : [];
     var heading = brief.question ? brief.question : t('当前结论');
@@ -383,19 +569,11 @@
     conclusion.className = 'conclusion' + (points.length ? ' conclusion--lead' : '');
     var list = byId('delivery-points');
     list.replaceChildren();
-    var note = byId('delivery-more-note');
-    note.textContent = '';
-    note.hidden = true;
     if (points.length) {
       var split = evidenceSplit(task);
       var shown = split.shown;
       shown.forEach(function (point) { list.appendChild(node('li', '', point)); });
       list.hidden = false;
-      var remaining = split.remaining.length;
-      if (remaining > 0) {
-        note.textContent = t('另有 {n} 项交付与验证结果，详见下方验收记录。', { n: remaining });
-        note.hidden = false;
-      }
       detailBox.dataset.deliveryShown = String(shown.length);
       detailBox.dataset.deliveryTotal = String(split.total);
     } else {
@@ -403,6 +581,9 @@
       delete detailBox.dataset.deliveryShown;
       delete detailBox.dataset.deliveryTotal;
     }
+    // 验收并入结论卡脚（§3.7）：「剩余验收记录 N [展开]」，展开＝L3 原地列表；
+    // evidenceSplit 口径不变（卡内要点与剩余项出自同一分区）。
+    renderAcceptanceFoot(task);
     var strip = byId('completion-strip');
     var versionLabel = task.doneVersionLabel !== undefined ? task.doneVersionLabel : task.doneVersion;
     var hasVersion = Boolean(versionLabel);
@@ -423,7 +604,36 @@
       byId('done-at').removeAttribute('datetime');
       byId('done-at').title = '';
     }
-    renderGitDelivery(task);
+  }
+
+  // 结论卡脚验收区：剩余项计数 + 原地展开（L3）。git 去向已移入「技术与归档信息」折叠。
+  function renderAcceptanceFoot(task) {
+    var foot = byId('acceptance-foot');
+    var list = byId('evidence-list');
+    list.replaceChildren();
+    var split = evidenceSplit(task);
+    var remaining = split.remaining;
+    if (!remaining.length) {
+      foot.hidden = true;
+      delete foot.dataset.count;
+      return;
+    }
+    foot.hidden = false;
+    foot.dataset.count = String(remaining.length);
+    byId('acceptance-count').textContent = t('{n} 项', { n: remaining.length });
+    remaining.forEach(function (point) { list.appendChild(node('li', '', point)); });
+    applyAcceptanceExpanded();
+  }
+
+  function applyAcceptanceExpanded() {
+    var foot = byId('acceptance-foot');
+    var list = byId('evidence-list');
+    var toggle = byId('acceptance-toggle');
+    var has = Boolean(foot) && !foot.hidden;
+    var expanded = acceptanceExpanded && has;
+    list.hidden = !expanded;
+    toggle.setAttribute('aria-expanded', String(expanded));
+    byId('acceptance-action').textContent = expanded ? t('收起') : t('展开');
   }
 
   function gitStateCopy(snap, git, task) {
@@ -553,13 +763,16 @@
   // historical background rather than current status, so they stay complete
   // but move into a closed, timestamped fold.
   var BACKGROUND_SECTION_IDS = ['goal-section', 'progress-section', 'notes-section'];
+  // 主列内容序（L2/L3）；关键决策/归属与依赖/过程背景/补充备注/历史/技术与归档
+  // 统一沉入主列底部折叠堆（fold-stack），不再参与主列排序（§3.2 L4、§3.7）。
+  // 验收卡已并入结论卡脚（§3.7），不再参与主列排序。
   var TASK_SECTION_ORDER = {
-    archived: ['evidence-section', 'decision-section', 'graph-section', 'context-history'],
-    done: ['evidence-section', 'decision-section', 'graph-section', 'context-history'],
-    cancelled: ['decision-section', 'evidence-section', 'graph-section', 'context-history'],
-    blocked: ['attention-section', 'progress-section', 'decision-section', 'goal-section', 'notes-section', 'evidence-section', 'graph-section', 'context-history'],
-    doing: ['progress-section', 'attention-section', 'decision-section', 'goal-section', 'notes-section', 'evidence-section', 'graph-section', 'context-history'],
-    open: ['goal-section', 'attention-section', 'notes-section', 'decision-section', 'progress-section', 'evidence-section', 'graph-section', 'context-history'],
+    archived: [],
+    done: [],
+    cancelled: [],
+    blocked: ['attention-section', 'progress-section', 'goal-section', 'notes-section'],
+    doing: ['progress-section', 'attention-section', 'goal-section', 'notes-section'],
+    open: ['goal-section', 'attention-section', 'notes-section', 'progress-section'],
   };
 
   function taskStateOf(task) {
@@ -570,15 +783,15 @@
   }
 
   function arrangeTaskSections(task, state, visibleBackground) {
-    var main = document.querySelector('.layout-grid .main-column');
+    var main = byId('task-sections');
+    var stack = byId('fold-stack');
     var history = byId('context-history');
     var historyBody = byId('context-history-body');
-    if (!main || !history || !historyBody) return;
+    if (!main || !stack || !history || !historyBody) return;
     var terminal = state === 'done' || state === 'archived' || state === 'cancelled';
     // Start from the known baseline so a status change between refreshes can
     // move sections both into and back out of the background fold.
     BACKGROUND_SECTION_IDS.forEach(function (id) { main.appendChild(byId(id)); });
-    main.appendChild(history);
     if (terminal) {
       BACKGROUND_SECTION_IDS.forEach(function (id) { historyBody.appendChild(byId(id)); });
     }
@@ -593,6 +806,8 @@
     }
     var order = TASK_SECTION_ORDER[state] || TASK_SECTION_ORDER.open;
     order.forEach(function (id) { main.appendChild(byId(id)); });
+    // 折叠堆恒为主列末尾：关键决策/归属与依赖/过程背景/补充备注/历史/技术与归档。
+    main.appendChild(stack);
   }
 
   function renderNarrative(task) {
@@ -621,6 +836,7 @@
 
   function renderAttention(task) {
     var list = byId('attention-list');
+    var section = byId('attention-section');
     list.replaceChildren();
     var items = [];
     var rel = task.relations || {};
@@ -638,7 +854,7 @@
         linkedUpstream[up.id] = true;
         link = { id: up.id, title: up.title, role: t('上游任务') };
       }
-      items.push({ kind: t('阻塞'), text: blocker.text, note: '', link: link });
+      items.push({ kind: t('阻塞'), severity: 'blocked', text: blocker.text, note: '', link: link });
     });
     var terminal = ['done', 'archived', 'cancelled'].indexOf(taskStateOf(task)) >= 0;
     var byPriorityThenId = function (a, b) {
@@ -655,6 +871,7 @@
         if (entry.type === 'soft') note += ' · ' + t('软依赖');
         items.push({
           kind: t('下游受阻'),
+          severity: 'info',
           text: '',
           link: { id: entry.id, title: entry.title || entry.id, role: t('下游任务') },
           note: note,
@@ -672,6 +889,7 @@
         if (entry.type === 'soft') note += ' · ' + t('软依赖');
         items.push({
           kind: t('上游依赖'),
+          severity: 'info',
           text: '',
           link: { id: entry.id, title: entry.title || entry.id, role: t('上游任务') },
           note: note,
@@ -682,10 +900,16 @@
       var parts = [];
       if (item.by) parts.push(displayActor(task, item.by));
       if (item.at) parts.push(formatDate(item.at));
-      items.push({ kind: t('待决定'), text: item.text, note: parts.join(' · ') });
+      items.push({ kind: t('待决定'), severity: 'pending', text: item.text, note: parts.join(' · ') });
     });
     showSection('attention-section', items.length > 0);
-    if (!items.length) return;
+    if (!items.length) {
+      section.classList.remove('attention-section--pending');
+      return;
+    }
+    // 左语义边（§3.5 理想态）：本任务自身被阻塞＝red；仅待决/关联信息＝amber。
+    var hasBlocker = items.some(function (item) { return item.severity === 'blocked'; });
+    section.classList.toggle('attention-section--pending', !hasBlocker);
     byId('attention-count').textContent = t('{n} 项', { n: items.length });
     items.forEach(function (item) {
       var li = node('li', 'attention-item');
@@ -709,55 +933,6 @@
       li.appendChild(content);
       list.appendChild(li);
     });
-  }
-
-  function renderEvidence(task) {
-    var split = evidenceSplit(task);
-    var shownInCard = split.shown;
-    var points = split.remaining;
-    // Done tasks already show the first few result points inside the conclusion
-    // card. Keep this section as the remaining/full receipt list so the same
-    // facts are not repeated twice on one screen.
-    byId('evidence-heading').textContent = shownInCard.length ? t('剩余验收记录') : t('验收结果');
-    var list = byId('evidence-list');
-    list.replaceChildren();
-    var more = byId('evidence-more');
-    var moreList = byId('evidence-more-list');
-    moreList.replaceChildren();
-    if (!points.length) {
-      if (shownInCard.length) {
-        showSection('evidence-section', false);
-        return;
-      }
-      var hasOutcome = task.status === 'done' || task.archived;
-      showSection('evidence-section', hasOutcome);
-      if (!hasOutcome) return;
-      byId('evidence-count').textContent = '';
-      byId('evidence-count').hidden = true;
-      more.hidden = true;
-      byId('evidence-empty').hidden = false;
-      byId('evidence-empty').textContent = t('尚未记录验收证据。');
-      return;
-    }
-    showSection('evidence-section', true);
-    byId('evidence-empty').hidden = true;
-    byId('evidence-count').hidden = false;
-    byId('evidence-count').textContent = t('{n} 项', { n: points.length });
-    points.slice(0, PREVIEW_EVIDENCE).forEach(function (point) { list.appendChild(node('li', '', point)); });
-    var extra = points.slice(PREVIEW_EVIDENCE);
-    more.hidden = extra.length === 0;
-    if (extra.length) {
-      byId('evidence-more-summary').textContent = t('展开其余 {n} 条验收结果', { n: extra.length });
-      extra.forEach(function (point) { moreList.appendChild(node('li', '', point)); });
-    }
-  }
-
-  function renderOverview(task) {
-    var org = [];
-    if (task.milestone) org.push(task.milestone.name || task.milestone.code);
-    if (task.stage) org.push(task.stage.name || task.stage.code);
-    byId('fact-org').textContent = org.join(' / ') || t('未归属');
-    setTime(byId('fact-updated'), task.updatedAt);
   }
 
   function renderLog(listId, items, emptyText, kind, task) {
@@ -784,6 +959,8 @@
     var history = task.history || [];
     byId('history-count').textContent = history.length ? t('最近 {n} 条', { n: history.length }) : '';
     renderLog('history-list', history, t('暂无历史记录。'), 'history', task);
+    // git 交付去向沉入「技术与归档信息」折叠（§3.7：结论卡脚不再放 git 块）。
+    renderGitDelivery(task);
     var technical = byId('technical-list');
     technical.replaceChildren();
     technicalRows(task).forEach(function (row) {
@@ -829,363 +1006,110 @@
     return rows;
   }
 
-  /* --------------------------------------------------------- relation graph */
+  /* ------------------------------------------------- affiliation & relations */
 
-  function toneFor(status) {
-    if (status === 'done') return 'var(--ok)'
-    if (status === 'doing') return 'var(--accent)'
-    if (status === 'blocked') return 'var(--warn)'
-    if (status === 'cancelled') return 'var(--muted)'
-    return 'var(--muted)'
+  // 「归属与依赖」（D4/T9）：SVG 泳道双渲染器已删除，折叠体改为基线
+  // dependencyLine 式行列表——每行＝标签 muted 11px＋链接 accent。
+  // 纯组织归属（里程碑/阶段芯片）已由 hero meta 行承载，不单独挣得折叠
+  // （§3.3「仅存在依赖时」）；无任何关联时整块隐藏（§2.9④）。
+  function relationLink(href, text, title) {
+    var link = node('a', 'relation-row__link', text);
+    link.href = href;
+    if (title) {
+      link.title = title;
+      link.setAttribute('aria-label', title);
+    }
+    return link;
   }
 
-  function buildGraphModel(task) {
+  function relationRow(labelText) {
+    var row = node('p', 'relation-row');
+    row.appendChild(node('span', 'relation-row__label', labelText));
+    return row;
+  }
+
+  function relationEntries(entries) {
+    return (entries || []).filter(function (entry) { return entry && entry.id; });
+  }
+
+  function taskRelationRow(rows, labelText, entries) {
+    if (!entries.length) return;
+    var row = relationRow(labelText);
+    // 任务行复用全局行动序（§1.4「同一列表处处同序」）：状态秩→优先级→编号。
+    // 上游可能含已完成项，先显式给非行动态一个末秩，避免 compareActionableTasks
+    // 的秩缺失 NaN 分支打乱顺序。
+    var relationRank = { blocked: 0, doing: 1, open: 2 };
+    entries.slice().sort(function (a, b) {
+      var rankA = relationRank[taskActionState(a)];
+      var rankB = relationRank[taskActionState(b)];
+      return (rankA === undefined ? 3 : rankA) - (rankB === undefined ? 3 : rankB) || compareActionableTasks(a, b);
+    }).forEach(function (entry, index) {
+      if (index) row.appendChild(node('span', 'relation-row__sep', '·'));
+      var note = entry.statusLabel || '';
+      if (entry.type === 'soft') note = (note ? note + ' · ' : '') + t('软依赖');
+      var title = note
+        ? t('当前状态：{status}', { status: note })
+        : t('查看任务 {id}：{title}', { id: entry.id, title: entry.title || entry.id });
+      row.appendChild(relationLink('#' + entry.id, entry.id + (entry.title ? ' · ' + entry.title : ''), title));
+    });
+    rows.appendChild(row);
+  }
+
+  function renderRelations(task) {
+    var section = byId('relations-section');
+    var rows = byId('relations-rows');
+    rows.replaceChildren();
     var rel = task.relations || {};
-    var lanes = [];
-    var pushLane = function (key, role, title, tone, items, options) {
-      var extra = options || {};
-      lanes.push({ key: key, role: role, title: title || '', tone: tone, items: items, hierarchy: extra.hierarchy === true, current: extra.current === true });
-    };
+    var deps = relationEntries(rel.dependencies);
+    var blocks = relationEntries(rel.blocking);
+    var children = relationEntries(rel.children);
+    var preList = Array.isArray(rel.preconditions) ? rel.preconditions : [];
+    var parent = rel.parent && rel.parent.id ? rel.parent : null;
+    // 关联计数沿用旧图谱口径：父子/上下游/前置都计入，纯组织归属不计入。
+    var related = (parent ? 1 : 0) + deps.length + blocks.length + children.length + preList.length;
+    if (!related) {
+      section.hidden = true;
+      section.open = false;
+      byId('relations-count').textContent = '';
+      return;
+    }
+    section.hidden = false;
+    byId('relations-count').textContent = t('{n} 项关联', { n: related });
+    var affiliation = [];
     if (rel.milestone && rel.milestone.code && rel.milestone.code !== 'default') {
-      pushLane('milestone', t('里程碑'), rel.milestone.name, 'var(--accent)', [{ kind: 'org', id: rel.milestone.code, target: rel.milestone.code === 'default' ? 'M-default' : rel.milestone.code, title: rel.milestone.name, statusLabel: rel.milestone.statusLabel || rel.milestone.status || '', tone: 'var(--accent)' }], { hierarchy: true });
+      affiliation.push({ href: '#' + rel.milestone.code, label: rel.milestone.code + (rel.milestone.name ? ' · ' + rel.milestone.name : ''), title: t('打开里程碑详情 · {code}', { code: rel.milestone.code }) });
     }
     if (rel.stage && rel.stage.code && rel.stage.code !== 'default') {
-      pushLane('stage', t('阶段'), rel.stage.name, 'var(--accent)', [{ kind: 'org', id: rel.stage.code, target: rel.stage.code === 'default' ? 'S-default' : rel.stage.code, title: rel.stage.name, statusLabel: rel.stage.statusLabel || rel.stage.status || '', tone: 'var(--accent)' }], { hierarchy: true });
+      affiliation.push({ href: '#' + rel.stage.code, label: rel.stage.code + (rel.stage.name ? ' · ' + rel.stage.name : ''), title: t('打开阶段详情 · {code}', { code: rel.stage.code }) });
     }
-    var taskItem = function (entry, note, role) {
-      var meta = [entry.statusLabel || '', note || ''].filter(Boolean).join(' · ');
-      return { kind: 'task', id: entry.id, title: entry.title || entry.id, statusLabel: entry.statusLabel || '', meta: meta, tone: toneFor(entry.status), missing: entry.missing === true, role: role || '' };
-    };
-    if (rel.parent) pushLane('parent', t('父任务'), '', toneFor(rel.parent.status), [taskItem(rel.parent, '', t('父任务'))]);
-    if ((rel.dependencies || []).length) {
-      var depsDone = (rel.dependencies || []).every(function (item) { return item.status === 'done'; });
-      pushLane('deps', t('上游依赖'), '', depsDone ? 'var(--ok)' : 'var(--warn)', (rel.dependencies || []).map(function (item) { return taskItem(item, item.type === 'soft' ? t('软依赖') : item.note, t('依赖')); }));
+    if (parent) {
+      affiliation.push({ href: '#' + parent.id, label: parent.id + (parent.title ? ' · ' + parent.title : ''), title: t('打开任务 {id} 详情', { id: parent.id }) });
     }
-    if ((rel.preconditions || []).length) {
-      var preList = rel.preconditions || [];
-      var preOk = preList.filter(function (item) { return item.satisfied === true; }).length;
-      var firstOpen = preList.filter(function (item) { return item.satisfied !== true; })[0];
-      pushLane('pre', t('前置条件'), '', preOk === preList.length ? 'var(--ok)' : 'var(--warn)', [{ kind: 'pre', id: '', title: preOk === preList.length ? t('前置条件均已满足') : firstOpen ? firstOpen.text : t('尚有未满足的前置条件'), statusLabel: t('{a}/{b} 已满足', { a: preOk, b: preList.length }), meta: '', tone: preOk === preList.length ? 'var(--ok)' : 'var(--warn)' }]);
-    }
-    var currentTone = task.archived ? 'var(--ok)' : toneFor(task.status);
-    pushLane('current', t('当前任务'), '', currentTone, [{ kind: 'current', id: task.id, title: task.title, statusLabel: task.statusLabel || task.status, tone: currentTone }], { current: true });
-    if ((rel.blocking || []).length) {
-      pushLane('blocks', t('下游受阻'), '', 'var(--warn)', (rel.blocking || []).map(function (item) { return taskItem(item, item.note, t('下游')); }));
-    }
-    if ((rel.children || []).length) {
-      pushLane('children', t('子任务'), '', 'var(--muted)', (rel.children || []).map(function (item) { return taskItem(item, '', t('子任务')); }));
-    }
-    var related = 0;
-    lanes.forEach(function (lane) {
-      if (['parent', 'deps', 'pre', 'blocks', 'children'].indexOf(lane.key) >= 0) related += lane.items.length;
-      lane.total = lane.items.length;
-      lane.foldable = lane.total > 3 && !lane.current && !lane.hierarchy;
-      lane.folded = lane.foldable && graphFolded[lane.key] === true;
-      if (lane.folded) {
-        lane.items = [{ kind: 'fold', count: lane.total, title: t('{role}（{n} 项）', { role: lane.role, n: lane.total }), tone: lane.tone, meta: t('已收起，点击展开') }];
-      }
-    });
-    var onlyHierarchy = lanes.some(function (lane) { return lane.hierarchy; });
-    return { lanes: lanes, related: related, empty: related === 0 && !onlyHierarchy };
-  }
-
-  function attachGraphNodeBehaviour(element, item, lane, clickable) {
-    if (clickable) {
-      element.dataset.focus = 'node-' + lane.key + '-' + item.id;
-      element.title = item.id + ' · ' + item.title;
-      element.setAttribute('aria-label', t('查看任务 {id}：{title}', { id: item.id, title: item.title }));
-      element.addEventListener('click', function () { navigateTo(item.id); });
-    } else if (item.kind === 'org' && item.target) {
-      element.dataset.focus = 'node-' + lane.key + '-' + item.id;
-      element.title = t('打开{role}详情 · {id}', { role: lane.role, id: item.id });
-      element.setAttribute('aria-label', t('打开{role} {id}：{title}', { role: lane.role, id: item.id, title: item.title }));
-      element.addEventListener('click', function () { navigateTo(item.target); });
-    }
-    if (item.kind === 'fold') {
-      element.dataset.focus = 'node-fold-' + lane.key;
-      element.title = t('展开该分组');
-      element.setAttribute('aria-label', t('展开 {role}，共 {n} 项', { role: lane.role, n: item.count }));
-      element.addEventListener('click', function () { toggleGraphLane(lane.key); });
-    }
-  }
-
-  function fillGraphNode(element, item, lane, clickable) {
-    var top = node('div', 'graph-node__top');
-    if (item.kind === 'current') {
-      top.appendChild(node('span', 'graph-node__role', t('当前任务')));
-      top.appendChild(node('span', 'graph-node__id', item.id));
-    } else if (item.kind === 'fold') {
-      top.appendChild(node('span', 'graph-node__role', t('汇总')));
-      top.appendChild(node('span', 'graph-node__action', t('展开')));
-    } else if (item.kind === 'org') {
-      top.appendChild(node('span', 'graph-node__role', lane.role));
-      if (item.target) top.appendChild(node('span', 'graph-node__action', t('查看 ›')));
-      else top.appendChild(node('span', 'graph-node__dot'));
-    } else if (item.kind === 'pre') {
-      top.appendChild(node('span', 'graph-node__role', t('前置条件')));
-      top.appendChild(node('span', 'graph-node__dot'));
-    } else {
-      top.appendChild(node('span', 'graph-node__id', item.id || ''));
-      if (clickable) top.appendChild(node('span', 'graph-node__action', t('查看 ›')));
-      else top.appendChild(node('span', 'graph-node__dot'));
-    }
-    element.appendChild(top);
-    element.appendChild(node('div', 'graph-node__title', item.title || '—'));
-    if (item.kind === 'current') {
-      element.appendChild(node('div', 'graph-node__status', item.statusLabel || ''));
-    } else if (item.kind === 'fold') {
-      element.appendChild(node('div', 'graph-node__meta', item.meta || t('点击展开')));
-    } else if (item.kind === 'org') {
-      element.appendChild(node('div', 'graph-node__meta', item.statusLabel || ''));
-    } else if (item.kind === 'pre') {
-      element.appendChild(node('div', 'graph-node__meta', item.statusLabel || ''));
-    } else {
-      element.appendChild(node('div', 'graph-node__meta', item.meta || item.statusLabel || ''));
-    }
-  }
-
-  function createGraphNode(item, lane, absolute) {
-    var clickable = item.kind === 'task' && Boolean(item.id) && !item.missing;
-    var orgClickable = item.kind === 'org' && Boolean(item.target);
-    var actionable = clickable || item.kind === 'fold' || orgClickable;
-    var element = node(actionable ? 'button' : 'div');
-    if (actionable) element.type = 'button';
-    var classes = 'graph-node';
-    if (item.kind === 'current') classes += ' graph-node--current';
-    else if (item.kind === 'org') classes += ' graph-node--org' + (orgClickable ? ' graph-node--link' : '');
-    else if (item.kind === 'fold') classes += ' graph-node--fold graph-node--link';
-    else if (item.kind === 'pre') classes += ' graph-node--pre';
-    else classes += clickable ? ' graph-node--link' : ' graph-node--static';
-    if (item.missing) classes += ' graph-node--missing';
-    element.className = classes;
-    element.style.setProperty('--tone', item.tone || 'var(--muted)');
-    if (absolute) {
-      element.style.left = item.x + 'px';
-      element.style.top = item.cy + 'px';
-      element.style.width = item.w + 'px';
-      element.style.height = item.h + 'px';
-    }
-    fillGraphNode(element, item, lane, clickable);
-    attachGraphNodeBehaviour(element, item, lane, clickable);
-    return element;
-  }
-
-  function makeLaneHeader(lane, compact) {
-    var cap = node('div', 'graph-lane__cap');
-    cap.appendChild(node('span', 'graph-lane__role', lane.role));
-    if (lane.title && lane.title !== lane.role) cap.appendChild(node('span', 'graph-lane__title', lane.title));
-    if (lane.total !== undefined && !lane.current) cap.appendChild(node('span', 'graph-lane__count', String(lane.total)));
-    if (lane.foldable) {
-      var toggle = node('button', 'graph-lane__toggle', lane.folded ? t('展开全部') : t('收起'));
-      toggle.type = 'button';
-      toggle.setAttribute('aria-expanded', String(!lane.folded));
-      toggle.dataset.focus = 'fold-' + lane.key;
-      toggle.title = lane.folded ? t('展开 {role}', { role: lane.role }) : t('收起 {role}', { role: lane.role });
-      toggle.addEventListener('click', function () { toggleGraphLane(lane.key); });
-      cap.appendChild(toggle);
-    }
-    return cap;
-  }
-
-  function toggleGraphLane(key) {
-    if (graphFolded[key] === true) delete graphFolded[key];
-    else graphFolded[key] = true;
-    if (activeDetail) renderGraph(activeDetail.task);
-    var focus = graphRoot.querySelector('[data-focus="fold-' + key + '"]');
-    if (focus && typeof focus.focus === 'function') focus.focus();
-  }
-
-  function svgNode(tag, attrs) {
-    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); });
-    return el;
-  }
-
-  function renderFlowGraph(model) {
-    var flow = node('div', 'graph-flow');
-    model.lanes.forEach(function (lane, index) {
-      if (index > 0) flow.appendChild(node('div', 'graph-flow__connector'));
-      var section = node('section', 'graph-flow__lane' + (lane.current ? ' graph-flow__lane--current' : ''));
-      section.style.setProperty('--tone', lane.tone);
-      var head = makeLaneHeader(lane, true);
-      head.classList.add('graph-flow__head');
-      section.appendChild(head);
-      var items = node('div', 'graph-flow__items');
-      lane.items.forEach(function (item) { items.appendChild(createGraphNode(item, lane, false)); });
-      section.appendChild(items);
-      flow.appendChild(section);
-    });
-    graphRoot.replaceChildren(flow);
-  }
-
-  function renderWideGraph(model, width) {
-    var W = Math.max(600, Math.round(width));
-    var LANE_X = 12, LANE_W = W - LANE_X * 2, HEAD_H = 30, TOP = 8, ROW_PAD = 8, ROW_GAP = 12, GAP = 10;
-    var NODE_W = W < 720 ? 148 : 158, NODE_GAP = W < 720 ? 14 : 18, STEP = NODE_W + NODE_GAP;
-    var MAX_PER_ROW = Math.max(1, Math.min(5, Math.floor((LANE_W - 16 + NODE_GAP) / STEP)));
-    var CENTER_X = W / 2;
-    model.lanes.forEach(function (lane) {
-      lane.itemH = lane.current ? 104 : 84;
-      lane.rows = Math.max(1, Math.ceil(lane.items.length / MAX_PER_ROW));
-      lane.rowH = lane.itemH + ROW_GAP;
-      lane.h = HEAD_H + ROW_PAD * 2 + lane.rows * lane.itemH + (lane.rows - 1) * ROW_GAP;
-    });
-    var cursorY = TOP, byKey = {};
-    model.lanes.forEach(function (lane) {
-      lane.top = cursorY; lane.bottom = lane.top + lane.h;
-      cursorY = lane.bottom + GAP; byKey[lane.key] = lane;
-      lane.items.forEach(function (item, index) {
-        var row = Math.floor(index / MAX_PER_ROW);
-        var rowStart = row * MAX_PER_ROW;
-        var rowCount = Math.min(MAX_PER_ROW, lane.items.length - rowStart);
-        var column = index - rowStart;
-        item.w = lane.current ? 196 : lane.key === 'pre' ? 184 : NODE_W;
-        item.h = lane.itemH;
-        item.x = CENTER_X - (rowCount - 1) * STEP / 2 + column * STEP;
-        item.cy = lane.top + HEAD_H + ROW_PAD + item.h / 2 + row * lane.rowH;
+    if (affiliation.length) {
+      var orgRow = relationRow(t('归属'));
+      affiliation.forEach(function (entry, index) {
+        if (index) orgRow.appendChild(node('span', 'relation-row__sep', '·'));
+        orgRow.appendChild(relationLink(entry.href, entry.label, entry.title));
       });
-    });
-    var H = cursorY - GAP + TOP;
-    var canvas = node('div', 'graph-canvas');
-    canvas.style.width = W + 'px';
-    canvas.style.height = H + 'px';
-    var edges = [];
-    var cur = byKey.current;
-    var curNode = cur && cur.items[0];
-    if (curNode) {
-      var curTop = curNode.cy - curNode.h / 2, curBottom = curNode.cy + curNode.h / 2;
-      var curLeft = curNode.x - curNode.w / 2, curRight = curNode.x + curNode.w / 2;
-      var connectAbove = function (key, dashed, arrow) {
-        var lane = byKey[key]; if (!lane) return;
-        lane.items.forEach(function (item) {
-          var x1 = item.x, y1 = item.cy + item.h / 2;
-          var x2 = CENTER_X + (item.x - CENTER_X) * 0.55;
-          var mid = (y1 + curTop - 4) / 2;
-          edges.push({ d: 'M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + mid + ',' + x2 + ' ' + mid + ',' + x2 + ' ' + (curTop - 4), tone: item.tone || lane.tone, arrow: arrow !== false, dashed: dashed === true });
+      rows.appendChild(orgRow);
+    }
+    taskRelationRow(rows, t('上游依赖'), deps);
+    taskRelationRow(rows, t('下游'), blocks);
+    taskRelationRow(rows, t('子任务'), children);
+    if (preList.length) {
+      var preRow = relationRow(t('前置条件'));
+      var okCount = preList.filter(function (item) { return item && item.satisfied === true; }).length;
+      if (okCount === preList.length) {
+        preRow.appendChild(node('span', 'relation-row__meta', t('前置条件均已满足')));
+      } else {
+        preList.forEach(function (item) {
+          if (!item || item.satisfied === true) return;
+          preRow.appendChild(node('span', 'relation-row__text', item.text || t('前置条件')));
         });
-      };
-      var connectBelow = function (key) {
-        var lane = byKey[key]; if (!lane) return;
-        lane.items.forEach(function (item) {
-          var y2 = item.cy - item.h / 2;
-          var x1 = CENTER_X + (item.x - CENTER_X) * 0.55;
-          var mid = (curBottom + 4 + y2) / 2;
-          edges.push({ d: 'M' + x1 + ' ' + (curBottom + 4) + ' C' + x1 + ' ' + mid + ',' + item.x + ' ' + mid + ',' + item.x + ' ' + y2, tone: item.tone || lane.tone, arrow: true, dashed: false });
-        });
-      };
-      connectAbove('deps');
-      var preLane = byKey.pre;
-      if (preLane && preLane.items[0]) {
-        var p = preLane.items[0];
-        var px = p.x + p.w / 2, py = p.cy, tx = curLeft - 5, ty = curNode.cy;
-        edges.push({ d: 'M' + px + ' ' + py + ' C' + (px + 34) + ' ' + py + ',' + (tx - 34) + ' ' + ty + ',' + tx + ' ' + ty, tone: p.tone || preLane.tone, arrow: true, dashed: false });
+        preRow.appendChild(node('span', 'relation-row__meta', t('{a}/{b} 已满足', { a: okCount, b: preList.length })));
       }
-      connectBelow('blocks');
-      connectBelow('children');
-      var busX = W - 4;
-      var parentLane = byKey.parent;
-      if (parentLane && parentLane.items[0]) {
-        var pa = parentLane.items[0];
-        edges.push({ d: 'M' + (pa.x + pa.w / 2) + ' ' + pa.cy + ' H' + busX + ' V' + curNode.cy + ' H' + (curRight + 2), tone: 'var(--muted)', arrow: true, dashed: false });
-      }
-      var childLane = byKey.children;
-      if (childLane) {
-        childLane.items.forEach(function (item) {
-          edges.push({ d: 'M' + (curRight + 2) + ' ' + curNode.cy + ' H' + busX + ' V' + item.cy + ' H' + (item.x + item.w / 2), tone: 'var(--muted)', arrow: true, dashed: false });
-        });
-      }
-      var chain = ['milestone', 'stage', 'current'].map(function (key) { return byKey[key]; }).filter(Boolean);
-      for (var i = 0; i < chain.length - 1; i += 1) {
-        var from = chain[i].items[0], to = chain[i + 1].items[0];
-        if (!from || !to) continue;
-        var railX = 4;
-        edges.push({ d: 'M' + (from.x - from.w / 2) + ' ' + from.cy + ' H' + railX + ' V' + to.cy + ' H' + (to.x - to.w / 2), tone: 'var(--accent)', arrow: true, dashed: true });
-      }
+      rows.appendChild(preRow);
     }
-    var svg = svgNode('svg', { class: 'graph-edges', width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' });
-    var defs = svgNode('defs');
-    var marker = svgNode('marker', { id: 'detail-graph-arrow', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto-start-reverse' });
-    marker.appendChild(svgNode('path', { d: 'M0 0 L10 5 L0 10 z', fill: 'context-stroke' }));
-    defs.appendChild(marker); svg.appendChild(defs);
-    edges.forEach(function (edge) {
-      var path = svgNode('path', { d: edge.d, fill: 'none', 'stroke-width': '1.6', 'stroke-opacity': '0.82' });
-      if (edge.dashed) path.setAttribute('stroke-dasharray', '4 4');
-      if (edge.arrow) path.setAttribute('marker-end', 'url(#detail-graph-arrow)');
-      path.style.stroke = edge.tone || 'var(--muted)';
-      svg.appendChild(path);
-    });
-    model.lanes.forEach(function (lane) {
-      var box = node('div', 'graph-lane');
-      box.style.left = LANE_X + 'px'; box.style.top = lane.top + 'px'; box.style.width = LANE_W + 'px'; box.style.height = lane.h + 'px';
-      box.style.setProperty('--tone', lane.tone);
-      canvas.appendChild(box);
-      var cap = makeLaneHeader(lane, false);
-      cap.style.left = (LANE_X + 10) + 'px'; cap.style.top = (lane.top + 7) + 'px'; cap.style.width = Math.max(80, LANE_W - 20) + 'px';
-      canvas.appendChild(cap);
-    });
-    canvas.appendChild(svg);
-    model.lanes.forEach(function (lane) {
-      lane.items.forEach(function (item) { canvas.appendChild(createGraphNode(item, lane, true)); });
-    });
-    graphRoot.replaceChildren(canvas);
-  }
-
-  function renderGraph(task) {
-    if (!task || detailBox.hidden) return;
-    var graphSection = byId('graph-section');
-    var model = buildGraphModel(task);
-    // Milestone/stage/self alone are already shown by the header, breadcrumb
-    // and overview. Only a real cross-task or precondition relationship earns
-    // the secondary graph; an org-only or empty graph is removed entirely.
-    if (!model.related) {
-      showSection('graph-section', false);
-      graphSection.open = false;
-      byId('graph-summary').textContent = '';
-      graphRoot.replaceChildren();
-      graphWidthSeen = 0;
-      return;
-    }
-    showSection('graph-section', true);
-    byId('graph-summary').textContent = t('{n} 项关联', { n: model.related });
-    // The full diagram is secondary detail. Draw it only after the reader opens
-    // it, so the closed state stays one compact row on every viewport.
-    if (!graphSection.open) {
-      graphRoot.replaceChildren();
-      graphWidthSeen = 0;
-      return;
-    }
-    var width = Math.max(0, Math.floor(graphRoot.clientWidth || 0));
-    if (!width) {
-      graphWidthSeen = 0;
-      return;
-    }
-    graphWidthSeen = width;
-    if (model.empty) {
-      var solo = node('div', 'graph-solo');
-      var lane = { role: t('当前任务'), key: 'current', tone: 'var(--accent)' };
-      var current = model.lanes.filter(function (item) { return item.current; })[0];
-      if (current) solo.appendChild(createGraphNode(current.items[0], lane, false));
-      solo.appendChild(node('p', 'graph-solo__note', t('当前任务暂无上下游、父子、依赖或前置条件关系。')));
-      graphRoot.replaceChildren(solo);
-      return;
-    }
-    if (width < WIDE_GRAPH_MIN) renderFlowGraph(model);
-    else renderWideGraph(model, width);
-  }
-
-  function observeGraph() {
-    if (graphObserver || typeof ResizeObserver === 'undefined' || typeof requestAnimationFrame !== 'function') return;
-    var scheduled = 0;
-    graphObserver = new ResizeObserver(function () {
-      if (scheduled) cancelAnimationFrame(scheduled);
-      scheduled = requestAnimationFrame(function () {
-        scheduled = 0;
-        if (!activeDetail || detailBox.hidden) return;
-        var width = Math.floor(graphRoot.clientWidth || 0);
-        if (width && Math.abs(width - graphWidthSeen) > 1) renderGraph(activeDetail.task);
-      });
-    });
-    graphObserver.observe(graphRoot);
   }
 
   /* ------------------------------------------------------- shared navigation */
@@ -1275,15 +1199,19 @@
     return '/progress' + (query ? '?' + query : '');
   }
 
-  function renderContextNav(project, crumbs) {
+  // ctxbar（基线形态）：左＝[← 项目进度] 返回链＋面包屑芯片；右＝仓库·分支芯片＋
+  // 最近写回（相对时间）＋「仅本机·只读」徽章＋返回/前进 trail。
+  function renderContextNav(project, crumbs, meta) {
+    var info = meta || {};
     contextNav.replaceChildren();
-    var progressLink = node('a', 'context-progress-link', t('← 项目进度'));
+    var left = node('div', 'ctx-left');
+    var progressLink = node('a', 'context-progress-link ctx-link', t('← 项目进度'));
     progressLink.href = progressReturnUrl(project);
     progressLink.title = t('返回项目进度并保留当前会话与视角');
     progressLink.dataset.navProgress = 'true';
-    contextNav.appendChild(progressLink);
-    var crumbsEl = node('div', 'context-crumbs');
-    crumbs.forEach(function (crumb, index) {
+    left.appendChild(progressLink);
+    var crumbsEl = node('div', 'ctx-crumbs');
+    (crumbs || []).forEach(function (crumb, index) {
       if (index > 0) crumbsEl.appendChild(node('span', 'context-sep', '/'));
       if (crumb.target) {
         var anchor = node('a', 'context-crumb context-crumb--link', crumb.label);
@@ -1297,7 +1225,48 @@
         crumbsEl.appendChild(current);
       }
     });
-    contextNav.appendChild(crumbsEl);
+    left.appendChild(crumbsEl);
+    contextNav.appendChild(left);
+
+    var tools = node('div', 'ctx-tools');
+    var metaBox = node('span', 'ctx-meta');
+    var repositories = Array.isArray(info.repositories) ? info.repositories : [];
+    if (repositories.length) {
+      var branches = node('span', 'ctx-branches');
+      branches.title = t('多仓库工作区：显示各主检出仓库的当前分支');
+      var worktrees = 0;
+      repositories.forEach(function (repo) {
+        var name = String(repo.name || '');
+        var branchName = String(repo.branch || '');
+        var chip = node('span', 'ctx-branch');
+        chip.title = t('{repo} · 分支 {branch}', { repo: name, branch: branchName || t('分离 HEAD') });
+        chip.appendChild(node('span', 'ctx-branch__repo', name));
+        chip.appendChild(node('span', 'ctx-branch__sep', '·'));
+        chip.appendChild(node('span', 'ctx-branch__name', branchName || t('分离 HEAD')));
+        branches.appendChild(chip);
+        worktrees += Number(repo.worktreeCount) || 0;
+      });
+      if (worktrees > 0) {
+        var more = node('span', 'ctx-worktrees', t('另有 {n} 个工作树', { n: worktrees }));
+        more.title = t('链接工作树不逐一展开，仅计数；这里显示各仓库主检出的当前分支。');
+        branches.appendChild(more);
+      }
+      metaBox.appendChild(branches);
+    } else if (info.branch) {
+      metaBox.appendChild(node('span', '', t('分支 {branch}', { branch: info.branch })));
+    }
+    var lastWrite = info.lastWrite;
+    if (lastWrite && lastWrite.failed) {
+      var failed = node('span', 'ctx-last ctx-last--failed', t('最近写回') + ' · ' + t('读取失败'));
+      failed.title = t('读取失败');
+      metaBox.appendChild(failed);
+    } else if (lastWrite && lastWrite.at) {
+      var writeAt = node('span', 'ctx-last', t('最近写回 {at}', { at: formatWhen(lastWrite.at) }));
+      writeAt.title = dayTime(lastWrite.at);
+      metaBox.appendChild(writeAt);
+    }
+    if (metaBox.childNodes.length) tools.appendChild(metaBox);
+    tools.appendChild(node('span', 'ctx-badge', t('仅本机 · 只读')));
     var actions = node('div', 'context-actions');
     if (trailIndex > 0) {
       var back = node('button', 'context-history-btn', t('← 返回'));
@@ -1317,7 +1286,8 @@
       forward.addEventListener('click', function () { rememberScroll(); navigating = true; window.history.forward(); });
       actions.appendChild(forward);
     }
-    if (actions.childNodes.length) contextNav.appendChild(actions);
+    if (actions.childNodes.length) tools.appendChild(actions);
+    contextNav.appendChild(tools);
     contextNav.setAttribute('aria-label', (project && project.name ? project.name + ' · ' : '') + t('页面层级与返回导航'));
     contextNav.hidden = false;
   }
@@ -1378,29 +1348,187 @@
     return bar;
   }
 
-  function progressBlock(progress, large) {
+  // 派生状态 → 语义色变量（mdot 边框 / 任务行状态点共用）。
+  function toneVar(tone) {
+    if (tone === 'done' || tone === 'archived') return 'var(--green)';
+    if (tone === 'doing') return 'var(--accent)';
+    if (tone === 'blocked') return 'var(--red)';
+    if (tone === 'partial') return 'var(--amber)';
+    return 'var(--muted)';
+  }
+
+  // 容器行 mdot ＝ 多色状态占比环（基线 statusPie）：切片按各状态实际任务数划分，
+  // 颜色与行内任务点一致，边框色跟随派生状态。
+  var STATUS_PIE_ORDER = ['doing', 'blocked', 'open', 'done', 'cancelled'];
+  var STATUS_PIE_COLORS = { doing: 'accent', blocked: 'red', open: 'muted', done: 'green', cancelled: 'line' };
+  function statusPie(tasks) {
+    var list = tasks || [];
+    var counts = {};
+    list.forEach(function (task) {
+      var segment = task.segment || taskActionState(task);
+      counts[segment] = (counts[segment] || 0) + 1;
+    });
+    var total = list.length;
+    if (!total) return 'conic-gradient(var(--surface) 0 100%)';
+    var stops = [];
+    var acc = 0;
+    STATUS_PIE_ORDER.forEach(function (segment) {
+      var count = counts[segment] || 0;
+      if (!count) return;
+      var from = (acc / total) * 100;
+      acc += count;
+      var to = (acc / total) * 100;
+      stops.push('var(--' + STATUS_PIE_COLORS[segment] + ') ' + from.toFixed(2) + '% ' + to.toFixed(2) + '%');
+    });
+    return 'conic-gradient(' + (stops.join(', ') || 'var(--surface) 0 100%') + ')';
+  }
+
+  var SEGMENT_LABELS = { done: t('已完成'), doing: t('进行中'), blocked: t('阻塞'), open: t('待开始'), cancelled: t('已取消') };
+
+  // 结构页 hero 数字区（基线 hero-fig/pbar/counts）：唯一大数字＋分段条＋计数行。
+  // 数字口径用服务端 progress 字段（cancelled 不计分母已由 P0 保证）。
+  function heroFig(progress) {
+    var value = progress || {};
+    var total = Number(value.total) || 0;
+    var done = Number(value.done) || 0;
+    var fig = node('div', 'hero-fig');
+    if (total > 0) {
+      fig.appendChild(node('span', 'bignum', (Number(value.percent) || 0) + '%'));
+      fig.appendChild(node('span', 'of', done + '/' + total + ' ' + t('已完成')));
+    } else {
+      fig.appendChild(node('span', 'of', '0/0 · ' + t('还没有可统计的任务；创建任务后会实时更新进度。')));
+    }
+    return fig;
+  }
+
+  function heroProgress(progress) {
     var value = progress || {};
     var segments = value.segments || {};
-    var wrap = node('div', 'scope-progress-block' + (large ? ' scope-progress-block--lg' : ''));
-    var head = node('div', 'scope-progress-head');
-    head.appendChild(node('span', 'scope-progress-label', large ? t('整体完成情况') : t('完成进度')));
-    var valueBox = node('span', 'scope-progress-value');
-    valueBox.appendChild(node('strong', '', (Number(value.done) || 0) + ' / ' + (Number(value.total) || 0)));
-    valueBox.appendChild(node('span', '', (Number(value.percent) || 0) + '%'));
-    head.appendChild(valueBox);
-    wrap.appendChild(head);
-    wrap.appendChild(progressBar(value, large));
-    var legend = node('div', 'scope-legend');
-    SEGMENTS.forEach(function (item) {
-      var entry = node('span', 'scope-legend__item');
-      entry.appendChild(node('span', 'scope-dot scope-dot--' + item.key));
-      entry.appendChild(node('span', 'scope-legend__label', item.label));
-      entry.appendChild(node('strong', '', String(Number(segments[item.key]) || 0)));
-      legend.appendChild(entry);
+    var total = Number(value.total) || 0;
+    var wrap = node('div', 'hero-progress');
+    wrap.appendChild(heroFig(progress));
+    var bar = node('div', 'pbar');
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', t('已完成') + ' ' + (Number(segments.done) || 0) + '，' + t('进行中') + ' ' + (Number(segments.doing) || 0) + '，' + t('阻塞') + ' ' + (Number(segments.blocked) || 0) + '，' + t('待开始') + ' ' + (Number(segments.open) || 0) + '，' + t('已取消') + ' ' + (Number(segments.cancelled) || 0));
+    if (total > 0) {
+      ['done', 'doing', 'blocked', 'open'].forEach(function (key) {
+        var count = Number(segments[key]) || 0;
+        if (!count) return;
+        var segment = node('span', 'pseg');
+        segment.style.width = ((count * 100) / total) + '%';
+        segment.style.background = toneVar(key);
+        segment.title = t('{label} {n} 项', { label: SEGMENT_LABELS[key] || key, n: count });
+        bar.appendChild(segment);
+      });
+    }
+    wrap.appendChild(bar);
+    var counts = node('div', 'counts');
+    ['doing', 'open', 'blocked', 'done', 'cancelled'].forEach(function (key) {
+      var count = Number(segments[key]) || 0;
+      var entry = node('span', 'c-' + key);
+      entry.appendChild(node('b', '', count + ' '));
+      entry.appendChild(node('span', '', SEGMENT_LABELS[key] || key));
+      counts.appendChild(entry);
+    });
+    wrap.appendChild(counts);
+    return wrap;
+  }
+
+  // G1 状态分布环圈（§6.8，总览 hero）：替代 pbar 分段轨＋counts 行；大 % 保留，
+  // 环圈空心不载数字（避免三重重复）。图例＝色点＋标签＋计数，只读不可点
+  // （点击跳契约仅归进度页基线）。total=0 → 单 muted 环＋图例零。无绘制动画。
+  var RING_COLORS = { done: 'var(--green)', doing: 'var(--accent)', blocked: 'var(--red)', open: 'var(--muted)', cancelled: 'var(--line)' };
+  var RING_ORDER = ['done', 'doing', 'blocked', 'open', 'cancelled'];
+
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); });
+    return el;
+  }
+
+  function statusRing(progress) {
+    var value = progress || {};
+    var segments = value.segments || {};
+    var counts = {};
+    var sum = 0;
+    RING_ORDER.forEach(function (key) {
+      counts[key] = Number(segments[key]) || 0;
+      sum += counts[key];
+    });
+    var wrap = node('div', 'g1');
+    wrap.setAttribute('role', 'img');
+    wrap.setAttribute('aria-label', t('状态分布：已完成 {done}、进行中 {doing}、阻塞 {blocked}、待开始 {open}、已取消 {cancelled}', {
+      done: counts.done, doing: counts.doing, blocked: counts.blocked, open: counts.open, cancelled: counts.cancelled,
+    }));
+    var svg = svgEl('svg', { class: 'g1-ring', viewBox: '0 0 42 42', 'aria-hidden': 'true', focusable: 'false' });
+    if (!sum) {
+      svg.appendChild(svgEl('circle', { cx: '21', cy: '21', r: '15.9155', fill: 'none', stroke: 'var(--line)', 'stroke-width': '5' }));
+    } else {
+      var start = 0;
+      RING_ORDER.forEach(function (key) {
+        if (!counts[key]) return;
+        var pct = (counts[key] * 100) / sum;
+        var circle = svgEl('circle', { cx: '21', cy: '21', r: '15.9155', fill: 'none', stroke: RING_COLORS[key], 'stroke-width': '5', transform: 'rotate(-90 21 21)' });
+        circle.style.strokeDasharray = pct.toFixed(3) + ' ' + (100 - pct).toFixed(3);
+        circle.style.strokeDashoffset = (-start).toFixed(3);
+        svg.appendChild(circle);
+        start += pct;
+      });
+    }
+    wrap.appendChild(svg);
+    var legend = node('ul', 'g1-legend');
+    RING_ORDER.forEach(function (key) {
+      var item = node('li', 'g1-legend__item');
+      var dot = node('span', 'g1-legend__dot');
+      dot.style.background = RING_COLORS[key];
+      item.appendChild(dot);
+      item.appendChild(node('span', 'g1-legend__label', SEGMENT_LABELS[key] || key));
+      item.appendChild(node('b', 'g1-legend__count', String(counts[key])));
+      legend.appendChild(item);
     });
     wrap.appendChild(legend);
-    if (!(Number(value.total) > 0)) wrap.appendChild(node('p', 'empty-note scope-progress-empty', t('还没有可统计的任务；创建任务后会实时更新进度。')));
     return wrap;
+  }
+
+  // 节点全部任务（里程碑取各阶段、阶段取自身；占位阶段不计）。
+  function collectNodeTasks(container) {
+    var tasks = Array.isArray(container.tasks) ? container.tasks.slice() : [];
+    (container.stages || []).forEach(function (stage) {
+      if (isPlaceholderStage(stage)) return;
+      tasks = tasks.concat(stage.tasks || []);
+    });
+    return tasks;
+  }
+
+  // 剩余说明行（§4.2/§5.2 L1）：剩 N · 下一 T-xxxx（状态 · 负责人）；全完成＝「已全部完成，待收口」；
+  // 无任务退化为「还没有任务」（§8.3），不留空行。
+  function remainLine(container) {
+    var tasks = collectNodeTasks(container);
+    var line = node('p', 'hero-remain');
+    if (!tasks.length) {
+      line.appendChild(node('strong', '', t('还没有任务')));
+      return line;
+    }
+    var active = tasks.filter(function (task) { return !task.archived && ['done', 'cancelled'].indexOf(taskActionState(task)) < 0; });
+    if (!active.length) {
+      line.appendChild(node('strong', '', t('已全部完成，待收口')));
+      return line;
+    }
+    var next = active.slice().sort(compareActionableTasks)[0];
+    line.appendChild(node('span', '', t('剩 {n} 项', { n: active.length })));
+    line.appendChild(node('span', '', ' · 下一 '));
+    var nextLink = node('a', '', next.id);
+    nextLink.href = '#' + next.id;
+    nextLink.title = t('查看任务 {id}：{title}', { id: next.id, title: next.title });
+    line.appendChild(nextLink);
+    line.appendChild(node('span', '', ' ' + (next.statusLabel || t('未知'))));
+    if (next.holder) {
+      line.appendChild(node('span', '', ' · '));
+      var owner = node('span', '', next.holderLabel || next.holder);
+      stylePersonTag(owner, next.holder || next.holderLabel, next.holderSessionShort || '', viewerIsHolder(next), next.holderLabel || next.holder);
+      line.appendChild(owner);
+    }
+    return line;
   }
 
   function chip(textValue, className) {
@@ -1434,7 +1562,8 @@
   }
 
   function scopeTaskRow(task) {
-    var anchor = node('a', 'scope-task' + (task.archived ? ' scope-task--archived' : ''));
+    // 基线 .trow 形态：7px 状态点（scope-task--{tone}::before）＋编号＋单行省略标题。
+    var anchor = node('a', 'scope-task scope-task--' + taskTone(task));
     anchor.href = '#' + task.id;
     anchor.title = t('查看任务 {id}：{title}', { id: task.id, title: task.title });
     anchor.dataset.task = task.id;
@@ -1523,6 +1652,7 @@
       wrap.appendChild(activeList);
       if (remaining.length) {
         var more = node('details', 'scope-task-more');
+        more.dataset.foldKey = 'task-more';
         more.appendChild(node('summary', 'scope-task-more__summary', t('展开其余 {n} 项任务', { n: remaining.length })));
         var moreList = node('div', 'scope-task-list scope-task-list--more');
         remaining.forEach(function (task) { moreList.appendChild(scopeTaskRow(task)); });
@@ -1534,6 +1664,7 @@
     }
     if (finished.length) {
       var doneFold = node('details', 'scope-done-tasks');
+      doneFold.dataset.foldKey = 'done-tasks';
       var doneSummary = node('summary', 'scope-done-tasks__summary');
       doneSummary.appendChild(node('span', '', t('已结束任务')));
       doneSummary.appendChild(node('span', 'count-pill', String(finished.length)));
@@ -1545,6 +1676,7 @@
     }
     if (archived.length) {
       var fold = node('details', 'scope-archived');
+      fold.dataset.foldKey = 'archived';
       var summary = node('summary', 'scope-archived__summary');
       summary.appendChild(node('span', '', t('已归档任务')));
       summary.appendChild(node('span', 'count-pill', String(archived.length)));
@@ -1579,39 +1711,38 @@
     return line;
   }
 
-  // Stage cards on the milestone page are navigation rows, not another full
-  // dashboard: derived state, one factual count line, one bar, one entrance.
-  // The stage page keeps the richer breakdown and dependencies.
-  function stageMetrics(stage) {
-    var progress = stage.progress || {};
-    var total = Number(progress.total) || 0;
-    var wrap = node('div', 'scope-stage-metrics');
-    var head = node('div', 'scope-stage-metrics__head');
-    head.appendChild(node('span', 'scope-card__counts', taskCountsLabel(progress, stage.tasks)));
-    if (total > 0) head.appendChild(node('span', 'scope-stage-metrics__percent', (Number(progress.percent) || 0) + '%'));
-    wrap.appendChild(head);
-    if (total > 0) wrap.appendChild(progressBar(progress, false));
-    return wrap;
-  }
-
-  function stageCard(stage) {
+  // 阶段行（里程碑页）＝基线 .mlist/.mdot 行形态：conic 状态环＋mcard（名称链接＋
+  // 状态 chip＋计数行＋首句摘要＋内嵌小进度条）。导航行不是仪表盘：一个入口、一条事实行。
+  function stageRow(stage) {
     var tone = statusTone(nodeDisplayState(stage));
-    var card = node('article', 'scope-card scope-stage-card');
+    var row = node('div', 'mrow mrow--' + tone);
+    row.dataset.stage = stage.code;
+    var dot = node('span', 'mdot');
+    dot.style.background = statusPie(stage.tasks || []);
+    row.appendChild(dot);
+    var card = node('div', 'mcard scope-stage-card');
     card.dataset.stage = stage.code;
-    var top = node('div', 'scope-card__top');
-    top.appendChild(orgBadge(nodeDisplayLabel(stage), tone));
-    top.appendChild(node('span', 'scope-card__code', stage.code));
-    card.appendChild(top);
-    var title = node('a', 'scope-card__title', stage.name);
+    var head = node('div', 'mcard-head');
+    var title = node('a', 'mname scope-card__title', stage.name);
     title.href = '#' + stage.target;
     title.title = t('打开阶段详情 · {code}', { code: stage.code });
-    card.appendChild(title);
+    head.appendChild(title);
+    head.appendChild(orgBadge(nodeDisplayLabel(stage), tone));
+    head.appendChild(node('span', 'scope-card__code', stage.code));
+    card.appendChild(head);
+    var progress = stage.progress || {};
+    var total = Number(progress.total) || 0;
+    var fig = node('div', 'mfig');
+    fig.appendChild(node('span', 'scope-card__counts', taskCountsLabel(progress, stage.tasks)));
+    if (total > 0) fig.appendChild(node('span', 'scope-stage-metrics__percent', (Number(progress.percent) || 0) + '%'));
+    card.appendChild(fig);
     var stageSummary = descriptionDigest(stage.description, 84);
     if (stageSummary.summary) card.appendChild(node('p', 'scope-card__desc', stageSummary.summary));
-    card.appendChild(stageMetrics(stage));
+    if (total > 0) card.appendChild(progressBar(progress, false));
     var deps = dependencyLine(stage.dependsOn);
     if (deps) card.appendChild(deps);
-    return card;
+    row.appendChild(card);
+    return row;
   }
 
   // Finished stages collapse into one summary group. Each row itself is the
@@ -1622,6 +1753,10 @@
     row.href = '#' + stage.target;
     row.dataset.stage = stage.code;
     row.title = t('打开阶段详情 · {code}', { code: stage.code });
+    var dot = node('span', 'mdot');
+    dot.style.background = statusPie(stage.tasks || []);
+    dot.style.borderColor = toneVar(tone);
+    row.appendChild(dot);
     row.appendChild(orgBadge(nodeDisplayLabel(stage), tone));
     row.appendChild(node('span', 'scope-stage-row__name', stage.name));
     row.appendChild(node('span', 'scope-stage-row__code', stage.code));
@@ -1633,45 +1768,583 @@
     return row;
   }
 
-  function milestoneCard(milestone) {
+  // 里程碑行（总览页）＝G2 完成度子弹条行（§6.8）：条长＝完成 %、填充色＝派生
+  // 状态、末端值标 N/M · % 常显；行保留名称链接/状态 chip/阶段芯片/展开（任务体
+  // mbody，5 条阈值）。mdot conic 环与「N/M＋%」文本被子弹条替代（条色＋行内
+  // 状态 chip 互补，避免双编码）。打印时轨道隐藏、值标即文字列表。
+  var MILESTONE_PAGE_SIZE = 5;
+
+  function milestoneRow(milestone) {
     var tone = statusTone(nodeDisplayState(milestone));
-    var card = node('article', 'scope-card scope-milestone-card');
+    var row = node('div', 'mrow mrow--' + tone + ' g2-row');
+    row.dataset.milestone = milestone.code;
+    var card = node('div', 'mcard scope-milestone-card');
     card.dataset.milestone = milestone.code;
-    var top = node('div', 'scope-card__top');
-    top.appendChild(orgBadge(nodeDisplayLabel(milestone), tone));
-    top.appendChild(node('span', 'scope-card__code', milestone.code));
-    card.appendChild(top);
-    var title = node('a', 'scope-card__title', milestone.name);
+    var head = node('div', 'mcard-head');
+    var title = node('a', 'mname scope-card__title', milestone.name);
     title.href = '#' + milestone.target;
     title.title = t('打开里程碑详情 · {code}', { code: milestone.code });
-    card.appendChild(title);
-    if (milestone.description) card.appendChild(node('p', 'scope-card__desc', milestone.description));
-    card.appendChild(progressBlock(milestone.progress, false));
-    var deps = dependencyLine(milestone.dependsOn);
-    if (deps) card.appendChild(deps);
+    head.appendChild(title);
+    head.appendChild(orgBadge(nodeDisplayLabel(milestone), tone));
+    if (milestone.awaitingAcceptance) head.appendChild(node('span', 'maccept', t('待验收')));
+    head.appendChild(node('span', 'scope-card__code', milestone.code));
+    card.appendChild(head);
+    var progress = milestone.progress || {};
+    var total = Number(progress.total) || 0;
+    var done = Number(progress.done) || 0;
+    var percent = Number(progress.percent) || 0;
+    var bar = node('div', 'g2-bar');
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', t('里程碑 {name}：{done}/{total} 完成，{percent}%', { name: milestone.name, done: done, total: total, percent: percent }));
+    var track = node('span', 'g2-track');
+    var fill = node('span', 'g2-fill');
+    fill.style.width = (total > 0 ? Math.max(0, Math.min(100, percent)) : 0) + '%';
+    fill.style.background = toneVar(tone);
+    track.appendChild(fill);
+    bar.appendChild(track);
+    bar.appendChild(node('span', 'g2-value', done + '/' + total + ' · ' + percent + '%'));
+    card.appendChild(bar);
+    var digest = descriptionDigest(milestone.description, 92);
+    if (digest.summary) {
+      var desc = node('p', 'scope-card__desc', digest.summary);
+      if (digest.hasMore) desc.title = digest.full;
+      card.appendChild(desc);
+    }
     var cardStages = (milestone.stages || []).filter(function (stage) { return !isPlaceholderStage(stage); });
     if (cardStages.length) {
       var stageBox = node('div', 'scope-stage-chips');
       stageBox.appendChild(node('span', 'scope-stage-chips__label', t('阶段')));
       cardStages.forEach(function (stage) {
-      var link = node('a', 'scope-stage-chip');
-      link.href = '#' + stage.target;
-      link.title = t('打开阶段 {code}：{name}', { code: stage.code, name: stage.name });
-      link.appendChild(node('span', 'scope-dot scope-dot--' + statusTone(nodeDisplayState(stage))));
-      link.appendChild(node('span', 'scope-stage-chip__name', stage.name));
-      link.appendChild(node('span', 'scope-stage-chip__progress', (Number(stage.progress.done) || 0) + '/' + (Number(stage.progress.total) || 0)));
-      stageBox.appendChild(link);
+        var link = node('a', 'scope-stage-chip');
+        link.href = '#' + stage.target;
+        link.title = t('打开阶段 {code}：{name}', { code: stage.code, name: stage.name });
+        link.appendChild(node('span', 'scope-dot scope-dot--' + statusTone(nodeDisplayState(stage))));
+        link.appendChild(node('span', 'scope-stage-chip__name', stage.name));
+        link.appendChild(node('span', 'scope-stage-chip__progress', (Number(stage.progress.done) || 0) + '/' + (Number(stage.progress.total) || 0)));
+        stageBox.appendChild(link);
       });
       card.appendChild(stageBox);
     }
-    var foot = node('div', 'scope-card__foot');
-    foot.appendChild(node('span', 'scope-card__counts', t('{n} 个阶段', { n: cardStages.length })));
-    var cta = node('a', 'scope-card__cta', t('查看里程碑 →'));
-    cta.href = '#' + milestone.target;
-    cta.title = t('打开里程碑 {code}：{name}', { code: milestone.code, name: milestone.name });
-    foot.appendChild(cta);
-    card.appendChild(foot);
+    row.appendChild(card);
+    // 展开任务体（基线 mbody 形态）：行动序任务行＋5 条阈值＋已结束/已归档折叠。
+    var bodyId = 'mbody-' + milestone.code;
+    var toggle = node('button', 'mtoggle');
+    toggle.type = 'button';
+    toggle.dataset.milestoneToggle = milestone.code;
+    toggle.setAttribute('aria-controls', bodyId);
+    var open = milestoneTasksOpen[milestone.code] === true;
+    toggle.setAttribute('aria-expanded', String(open));
+    var toggleLabel = t('展开或收起 {code} 的任务', { code: milestone.code });
+    toggle.setAttribute('aria-label', toggleLabel);
+    toggle.title = toggleLabel;
+    toggle.textContent = open ? '▾' : '▸';
+    var body = node('div', 'mbody');
+    body.id = bodyId;
+    body.hidden = !open;
+    body.appendChild(taskCollection(collectNodeTasks(milestone), t('这个里程碑还没有任务。')));
+    toggle.addEventListener('click', function () {
+      var next = milestoneTasksOpen[milestone.code] !== true;
+      if (next) milestoneTasksOpen[milestone.code] = true;
+      else delete milestoneTasksOpen[milestone.code];
+      body.hidden = !next;
+      toggle.setAttribute('aria-expanded', String(next));
+      toggle.textContent = next ? '▾' : '▸';
+    });
+    row.appendChild(toggle);
+    return { row: row, body: body };
+  }
+
+  /* ------------------------------------------------- overview charts G2/G3 */
+
+  // G3 完成趋势线（§6.8）：tasks[].doneAt 分桶——近 30 天日桶，稀疏时近 8 周
+  // 周桶；cancelled 不计；基线（x 轴起点）不早于最早 createdAt 桶；<2 个有数据
+  // 的桶隐藏。y 3 刻度（0/中/max）＋x 首/中/末桶标签＋末点值标与端点；
+  // 线 accent、面积 accent@12%。role=img＋aria-label 全量计数；无绘制动画。
+  var TREND_DAILY_DAYS = 30;
+  var TREND_WEEKLY_WEEKS = 8;
+  var TIMELINE_PREVIEW = 4;
+
+  function startOfDay(date) {
+    var d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+
+  function dayKey(date) {
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+
+  function shortDate(value) {
+    var d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    return pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function buildTrendBuckets(tasks) {
+    var doneTasks = (tasks || []).filter(function (task) {
+      return task.doneAt && task.segment !== 'cancelled' && task.status !== 'cancelled';
+    });
+    if (!doneTasks.length) return null;
+    var byDay = {};
+    var earliestCreated = null;
+    doneTasks.forEach(function (task) {
+      var doneDate = new Date(task.doneAt);
+      if (Number.isNaN(doneDate.getTime())) return;
+      var key = dayKey(startOfDay(doneDate));
+      byDay[key] = (byDay[key] || 0) + 1;
+      var created = task.createdAt ? new Date(task.createdAt) : null;
+      if (created && !Number.isNaN(created.getTime()) && (!earliestCreated || created < earliestCreated)) earliestCreated = created;
+    });
+    var today = startOfDay(new Date());
+    var build = function (bucketCount, daysPerBucket) {
+      var windowStart = new Date(today);
+      windowStart.setDate(windowStart.getDate() - (bucketCount * daysPerBucket - 1));
+      if (earliestCreated) {
+        var anchored = startOfDay(earliestCreated);
+        if (anchored > windowStart) windowStart = anchored;
+      }
+      var buckets = [];
+      var cursor = new Date(windowStart);
+      while (cursor <= today) {
+        var bucketEnd = new Date(cursor);
+        bucketEnd.setDate(bucketEnd.getDate() + daysPerBucket - 1);
+        var count = 0;
+        var scan = new Date(cursor);
+        while (scan <= bucketEnd && scan <= today) {
+          count += byDay[dayKey(scan)] || 0;
+          scan.setDate(scan.getDate() + 1);
+        }
+        buckets.push({ label: pad(cursor.getMonth() + 1) + '-' + pad(cursor.getDate()), count: count });
+        cursor.setDate(cursor.getDate() + daysPerBucket);
+      }
+      return buckets;
+    };
+    var buckets = build(TREND_DAILY_DAYS, 1);
+    if (buckets.filter(function (bucket) { return bucket.count > 0; }).length < 2) {
+      buckets = build(TREND_WEEKLY_WEEKS, 7);
+      if (buckets.filter(function (bucket) { return bucket.count > 0; }).length < 2) return null;
+    }
+    var cum = 0;
+    buckets.forEach(function (bucket) {
+      cum += bucket.count;
+      bucket.cum = cum;
+    });
+    return buckets;
+  }
+
+  function renderTrend(tasks) {
+    var buckets = buildTrendBuckets(tasks);
+    if (!buckets || buckets.length < 2) return null;
+    var max = buckets[buckets.length - 1].cum;
+    if (max <= 0) return null;
+    var last = buckets[buckets.length - 1];
+    var wrap = node('div', 'g3');
+    wrap.setAttribute('role', 'img');
+    wrap.setAttribute('aria-label', t('累计完成从 {a} 到 {b}，末桶 {c} 项', { a: buckets[0].cum, b: last.cum, c: last.count }));
+    var body = node('div', 'g3-body');
+    var yAxis = node('div', 'g3-yaxis');
+    [max, Math.round(max / 2), 0].forEach(function (tick) {
+      yAxis.appendChild(node('span', '', String(tick)));
+    });
+    var plot = node('div', 'g3-plot');
+    var svg = svgEl('svg', { class: 'g3-svg', viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' });
+    var points = buckets.map(function (bucket, index) {
+      var x = buckets.length > 1 ? (index * 100) / (buckets.length - 1) : 0;
+      var y = 100 - (bucket.cum * 100) / max;
+      return x.toFixed(2) + ',' + y.toFixed(2);
+    });
+    var area = svgEl('polygon', { class: 'g3-area', points: '0,100 ' + points.join(' ') + ' 100,100' });
+    var line = svgEl('polyline', { class: 'g3-line', points: points.join(' ') });
+    line.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.appendChild(area);
+    svg.appendChild(line);
+    plot.appendChild(svg);
+    var endY = 100 - (last.cum * 100) / max;
+    var endpoint = node('span', 'g3-endpoint');
+    endpoint.style.top = endY.toFixed(2) + '%';
+    plot.appendChild(endpoint);
+    var endValue = node('span', 'g3-endvalue', String(last.cum));
+    endValue.style.top = endY.toFixed(2) + '%';
+    plot.appendChild(endValue);
+    var xAxis = node('div', 'g3-xaxis');
+    var midIndex = Math.floor((buckets.length - 1) / 2);
+    [buckets[0], buckets[midIndex], buckets[buckets.length - 1]].forEach(function (bucket, index) {
+      xAxis.appendChild(node('span', index === 1 ? 'g3-xaxis__mid' : '', bucket.label));
+    });
+    var plotCol = node('div', 'g3-plotcol');
+    plotCol.appendChild(plot);
+    plotCol.appendChild(xAxis);
+    body.appendChild(yAxis);
+    body.appendChild(plotCol);
+    wrap.appendChild(body);
+    return wrap;
+  }
+
+  /* --------------------------------------------- milestone timeline / nodes */
+
+  // 时间线事件源（§5.2/§5.3，默认口径记录在案）：创建＝里程碑 createdAt；
+  // 各阶段完成＝该阶段 displayStatus=done 且取其任务最大 updatedAt；下一节点＝
+  // 生命周期内最早未完成任务的 updatedAt 或今天及以后的复核日（早于创建的写回
+  // 与逾期复核属历史/风险行，不进时间线）。无阶段时节点行只显创建、时间线隐藏
+  // （§8.3）；数据不足（<2 事件）时时间线隐藏。
+  function byOldestWrite(a, b) {
+    return String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')) || String(a.id || '').localeCompare(String(b.id || ''));
+  }
+
+  // 叙事连接符随语言：zh 全角冒号、en 半角冒号。
+  function narrativeColon() {
+    return LANG === 'en' ? ': ' : '：';
+  }
+
+  // 叙事句末标点随语言：zh 全角句号、en 半角句点。
+  function narrativePeriod() {
+    return LANG === 'en' ? '.' : '。';
+  }
+
+  function milestoneEvents(milestone) {
+    var stages = (milestone.stages || []).filter(function (stage) { return !isPlaceholderStage(stage); });
+    var events = [];
+    if (milestone.createdAt) events.push({ label: t('创建'), at: milestone.createdAt });
+    if (!stages.length) return events;
+    stages.forEach(function (stage) {
+      if (nodeDisplayState(stage) !== 'done') return;
+      var at = null;
+      (stage.tasks || []).forEach(function (task) {
+        if (task.updatedAt && (!at || task.updatedAt > at)) at = task.updatedAt;
+      });
+      if (at) events.push({ label: stage.code + ' ' + t('完成'), at: at });
+    });
+    var live = collectNodeTasks(milestone).filter(function (task) {
+      return !task.archived && task.segment !== 'done' && task.segment !== 'cancelled';
+    });
+    var candidates = [];
+    if (live.length) {
+      // 下一节点只取里程碑生命周期内的未来锚点：早于创建时点的写回属于历史
+      // （且会让时间线倒序），复核日只取今天及以后的（逾期复核归总览风险行）。
+      var createdKey = String(milestone.createdAt || '');
+      var earliest = live.slice().sort(function (a, b) {
+        return String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')) || compareActionableTasks(a, b);
+      }).filter(function (task) {
+        return Boolean(task.updatedAt) && (!createdKey || task.updatedAt >= createdKey);
+      })[0];
+      if (earliest) {
+        candidates.push({ label: t('下一 {id}', { id: earliest.id }), at: earliest.updatedAt });
+      }
+      var todayKey = new Date().toISOString().slice(0, 10);
+      live.forEach(function (task) {
+        if (task.segment === 'blocked' && task.reviewOn && task.reviewOn >= todayKey) {
+          candidates.push({ label: t('复核 {date}', { date: task.reviewOn }), at: task.reviewOn + 'T00:00:00' });
+        }
+      });
+    }
+    if (candidates.length) {
+      candidates.sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); });
+      events.push(candidates[0]);
+    }
+    events.sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); });
+    return events;
+  }
+
+  // hero 节点行（§5.2 L1）：12px 单行「创建 → 各阶段完成 → 下一节点」，
+  // 单行省略＋title 全文；无 createdAt 不渲染（§2.9②）。
+  function milestoneNodeRow(milestone) {
+    var events = milestoneEvents(milestone);
+    if (!events.length) return null;
+    var line = node('p', 'hero-nodes');
+    events.forEach(function (event, index) {
+      if (index) line.appendChild(node('span', 'hero-nodes__sep', '→'));
+      var piece = node('span', 'hero-node');
+      piece.appendChild(document.createTextNode(event.label + ' '));
+      var time = node('time', '', shortDate(event.at));
+      time.dateTime = event.at;
+      time.title = formatDate(event.at);
+      piece.appendChild(time);
+      line.appendChild(piece);
+    });
+    line.title = events.map(function (event) { return event.label + ' ' + shortDate(event.at); }).join(' → ');
+    return line;
+  }
+
+  // L2 时间线（§5.2/§5.3）：紧凑单轴 ≤4 节点＋展开；<2 事件隐藏（§8.3）。
+  function milestoneTimeline(milestone) {
+    var events = milestoneEvents(milestone);
+    if (events.length < 2) return null;
+    var section = node('section', 'scope-section ms-timeline-section');
+    section.appendChild(sectionHeading(t('时间线'), t('{n} 个节点', { n: events.length }), null));
+    var buildList = function (list) {
+      var ol = node('ol', 'ms-timeline');
+      list.forEach(function (event) {
+        var li = node('li', 'ms-tl-node');
+        li.appendChild(node('span', 'ms-tl-dot'));
+        var text = node('span', 'ms-tl-text');
+        text.appendChild(document.createTextNode(event.label + ' '));
+        var time = node('time', '', shortDate(event.at));
+        time.dateTime = event.at;
+        time.title = formatDate(event.at);
+        text.appendChild(time);
+        li.appendChild(text);
+        ol.appendChild(li);
+      });
+      return ol;
+    };
+    section.appendChild(buildList(events.slice(0, TIMELINE_PREVIEW)));
+    var rest = events.slice(TIMELINE_PREVIEW);
+    if (rest.length) {
+      var more = node('details', 'ms-tl-more');
+      more.dataset.foldKey = 'ms-timeline';
+      more.appendChild(node('summary', '', t('展开其余 {n} 个节点', { n: rest.length })));
+      more.appendChild(buildList(rest));
+      section.appendChild(more);
+    }
+    return section;
+  }
+
+  /* ------------------------------------------------ container conclusions */
+
+  // 拍板跳转（G5）：四页唯一写路径入口是跳转、不是页内写；携带会话与筛选上下文。
+  function decisionUrl() {
+    var params = new URLSearchParams(window.location.search);
+    params.set('view', 'decision');
+    return '/progress?' + params.toString();
+  }
+
+  // 容器结论卡（§4.2/§5.2/§6.2）：状态化问题＋短答＋可选风险行/脚。
+  // 左 3px 语义边：需关注=amber、健康=green、阻塞=red、无数据=muted。
+  function scopeConclusion(options) {
+    var card = node('section', 'conclusion-card scope-conclusion conclusion-card--' + (options.tone || 'doing'));
+    var heading = node('h2', 'conclusion-label', options.question);
+    heading.id = 'scope-conclusion-heading';
+    card.setAttribute('aria-labelledby', 'scope-conclusion-heading');
+    card.appendChild(heading);
+    card.appendChild(node('p', 'conclusion', options.answer));
+    if (options.rows) card.appendChild(options.rows);
+    if (options.foot) card.appendChild(options.foot);
     return card;
+  }
+
+  var RISK_PAGE_SIZE = 5;
+
+  function riskRowFor(task, category) {
+    var li = node('li', 'risk-row risk-row--' + category.kind);
+    li.appendChild(node('span', 'risk-kind', category.label));
+    var link = node('a', 'risk-task', task.id);
+    link.href = '#' + task.id;
+    var viewTitle = t('查看任务 {id}：{title}', { id: task.id, title: task.title });
+    link.title = viewTitle;
+    link.setAttribute('aria-label', viewTitle);
+    li.appendChild(link);
+    if (category.text) {
+      var text = node('span', 'risk-text', category.text);
+      if (category.fullText) text.title = category.fullText;
+      li.appendChild(text);
+    }
+    var action = node('a', 'risk-action', category.actionLabel);
+    action.href = category.actionHref;
+    if (category.actionTitle) action.title = category.actionTitle;
+    li.appendChild(action);
+    return li;
+  }
+
+  // 总览结论卡（§6.2/§6.7/拍板①）：「现在怎么样」＋风险要点行＋条件拍板行。
+  // 口径取舍（默认口径，记录在案）：风险要点覆盖结构投影可得字段
+  // （blocked/复核逾期/stale）；「交付去向未推送」留在进度页分支 tab，
+  // 不在总览重复实现。每任务只出现一次（逾期 > 阻塞 > stale 去重）。
+  function overviewConclusion(data) {
+    var tasks = data.tasks || [];
+    var progress = data.progress || {};
+    var total = Number(progress.total) || 0;
+    var milestoneCount = Number((data.summary || {}).milestones) || 0;
+    var live = tasks.filter(function (task) { return !task.archived && task.segment !== 'done' && task.segment !== 'cancelled'; });
+    var blockedTasks = live.filter(function (task) { return task.segment === 'blocked'; });
+    var overdueTasks = blockedTasks.filter(function (task) { return task.reviewOverdue; });
+    var stuckTasks = blockedTasks.filter(function (task) { return !task.reviewOverdue; });
+    var staleTasks = live.filter(function (task) { return task.segment !== 'blocked' && task.stale; });
+    stuckTasks.sort(byOldestWrite);
+    overdueTasks.sort(function (a, b) { return String(a.reviewOn || '').localeCompare(String(b.reviewOn || '')) || byOldestWrite(a, b); });
+    staleTasks.sort(byOldestWrite);
+    var riskTotal = stuckTasks.length + overdueTasks.length + staleTasks.length;
+    var tone = 'neutral';
+    var answer = '';
+    var rowsNode = null;
+    if (!total) {
+      answer = milestoneCount ? t('里程碑已建好，还没有可统计的任务。') : t('项目还没有任务或里程碑。');
+    } else if (riskTotal) {
+      tone = 'amber';
+      answer = t('整体推进中，但 {n} 项需要关注。', { n: riskTotal });
+      var list = node('ul', 'risk-list');
+      var shown = 0;
+      var pushRisk = function (task, kind, label, text, fullText, actionLabel, actionHref, actionTitle) {
+        if (shown >= RISK_PAGE_SIZE) return;
+        shown += 1;
+        list.appendChild(riskRowFor(task, { kind: kind, label: label, text: text, fullText: fullText, actionLabel: actionLabel, actionHref: actionHref, actionTitle: actionTitle }));
+      };
+      stuckTasks.forEach(function (task) {
+        var reason = task.blockReason || task.title;
+        pushRisk(task, 'blocked', t('阻塞'), shorten(reason, 92), reason.length > 92 ? reason : '', t('去拍板 →'), decisionUrl(), t('去拍板 →'));
+      });
+      overdueTasks.forEach(function (task) {
+        pushRisk(task, 'overdue', t('待拍板逾期'), t('复核 {date} · 已逾期', { date: task.reviewOn }), '', t('查看 →'), '#' + task.id, t('打开任务 {id} 详情', { id: task.id }));
+      });
+      staleTasks.forEach(function (task) {
+        var hours = ageHours(task.updatedAt);
+        var ageText = hours === null ? t('无写回') : hours >= 48 ? t('{n} 天无写回', { n: Math.floor(hours / 24) }) : t('{n} 小时无写回', { n: Math.floor(hours) });
+        pushRisk(task, 'stale', t('无写回'), ageText, '', t('查看 →'), '#' + task.id, t('打开任务 {id} 详情', { id: task.id }));
+      });
+      if (riskTotal > shown) {
+        list.appendChild(node('li', 'risk-row risk-row--more muted', t('另有 {n} 项风险未列出，详见进度页。', { n: riskTotal - shown })));
+      }
+      rowsNode = list;
+    } else {
+      tone = 'green';
+      answer = t('全部健康，无风险与延期项。');
+    }
+    // 脚条件行（拍板①）：仅 N>0 渲染；N＝全部阻塞任务（与进度页拍板 tab 同口径）。
+    var foot = null;
+    if (blockedTasks.length) {
+      foot = node('div', 'concl-foot');
+      foot.appendChild(node('span', 'concl-foot__text', t('待拍板 {n}', { n: blockedTasks.length })));
+      var decide = node('a', 'concl-decide-link', t('去拍板 →'));
+      decide.href = decisionUrl();
+      foot.appendChild(decide);
+    }
+    return scopeConclusion({ tone: tone, question: t('现在怎么样？'), answer: answer, rows: rowsNode, foot: foot });
+  }
+
+  // 阶段结论卡（§4.2/§4.7）：状态化问题（还剩什么/做完了什么/卡在哪）＋短答；
+  // 全完成时 green-soft 收口行移入脚（唯一载体）。
+  function stageConclusion(milestone, stage) {
+    var tasks = stage.tasks || [];
+    var progress = stage.progress || {};
+    var total = Number(progress.total) || 0;
+    var done = Number(progress.done) || 0;
+    var state = nodeDisplayState(stage);
+    var blockedTasks = tasks.filter(function (task) { return !task.archived && task.segment === 'blocked'; });
+    var active = tasks.filter(function (task) { return !task.archived && task.segment !== 'done' && task.segment !== 'cancelled'; });
+    var question = t('这个阶段还剩什么？');
+    var answer = '';
+    var tone = 'doing';
+    var foot = null;
+    if (!total) {
+      answer = t('这个阶段还没有任务。');
+      tone = 'neutral';
+    } else if (state === 'blocked') {
+      question = t('卡在哪里？');
+      tone = 'blocked';
+      var firstBlocked = blockedTasks.slice().sort(byOldestWrite)[0];
+      answer = t('阻塞 {n} 项', { n: blockedTasks.length }) + (firstBlocked && firstBlocked.blockReason ? narrativeColon() + shorten(firstBlocked.blockReason, 64) : '') + narrativePeriod();
+    } else if (state === 'done') {
+      question = t('这个阶段做完了什么？');
+      tone = 'done';
+      answer = t('已完成全部 {n} 项任务。', { n: done });
+      foot = node('p', 'scope-done-note', t('阶段内任务已全部完成，可按组织流程归档。'));
+    } else if (!active.length) {
+      answer = t('已完成全部 {n} 项任务。', { n: done });
+      tone = 'done';
+    } else {
+      var next = active.slice().sort(compareActionableTasks)[0];
+      var hasLive = tasks.some(function (task) { return !task.archived && task.segment === 'doing'; });
+      if (!done && !hasLive) answer = t('还未开始，共 {n} 项任务。', { n: total });
+      else answer = t('还剩 {n} 项，下一项 {id}（{status}）。', { n: active.length, id: next.id, status: next.statusLabel || t('未知') });
+    }
+    return scopeConclusion({ tone: tone, question: question, answer: answer, foot: foot });
+  }
+
+  // 里程碑结论卡（§5.2/§5.3/§5.5）：交付了什么/卡在哪/能否收口＋脚＝交付物
+  // 版本 chip 行（done 任务 doneVersionLabel 去重）＋全完成 green-soft 收口行
+  // （唯一载体）＋阻塞时 [去拍板 →]。
+  function milestoneConclusion(milestone) {
+    var tasks = collectNodeTasks(milestone);
+    var progress = milestone.progress || {};
+    var total = Number(progress.total) || 0;
+    var done = Number(progress.done) || 0;
+    var state = nodeDisplayState(milestone);
+    var blockedTasks = tasks.filter(function (task) { return !task.archived && task.segment === 'blocked'; });
+    var active = tasks.filter(function (task) { return !task.archived && task.segment !== 'done' && task.segment !== 'cancelled'; });
+    var question = t('推进得怎么样？');
+    var answer = '';
+    var tone = 'doing';
+    var footChildren = [];
+    var versions = [];
+    var seenVersions = {};
+    tasks.forEach(function (task) {
+      if (task.segment !== 'done') return;
+      var label = task.doneVersionLabel;
+      if (!label || seenVersions[label]) return;
+      seenVersions[label] = true;
+      versions.push(label);
+    });
+    if (versions.length) {
+      var chipRow = node('div', 'scope-concl-versions');
+      chipRow.appendChild(node('span', 'scope-concl-versions__label', t('交付物')));
+      versions.forEach(function (label) {
+        var versionChip = node('span', 'meta-chip scope-version-chip', label);
+        versionChip.title = t('交付版本 {version}', { version: label });
+        chipRow.appendChild(versionChip);
+      });
+      footChildren.push(chipRow);
+    }
+    if (!total) {
+      answer = t('这个里程碑还没有任务。');
+      tone = 'neutral';
+    } else if (state === 'blocked') {
+      question = t('卡在哪里？');
+      tone = 'blocked';
+      var firstBlocked = blockedTasks.slice().sort(byOldestWrite)[0];
+      answer = t('阻塞 {n} 项', { n: blockedTasks.length }) + (firstBlocked && firstBlocked.blockReason ? narrativeColon() + shorten(firstBlocked.blockReason, 64) : '') + narrativePeriod();
+    } else if (state === 'done') {
+      question = t('能否收口？');
+      tone = 'done';
+      answer = milestone.awaitingAcceptance ? t('已交付，待验收。') : t('已完成全部 {n} 项任务。', { n: done });
+    } else if (milestone.awaitingAcceptance) {
+      question = t('能否收口？');
+      answer = t('已交付，待验收。');
+    } else if (done > 0 || !active.length) {
+      answer = t('已交付 {done}/{total} 项，还剩 {n} 项。', { done: done, total: total, n: active.length });
+    } else {
+      answer = t('还未开始，共 {n} 项任务。', { n: total });
+    }
+    if (state === 'done') footChildren.push(node('p', 'scope-done-note', t('里程碑内任务已全部完成，可按组织流程收口或归档。')));
+    if (blockedTasks.length) {
+      var decide = node('a', 'concl-decide-link', t('去拍板 →'));
+      decide.href = decisionUrl();
+      footChildren.push(decide);
+    }
+    var foot = footChildren.length ? node('div', 'concl-foot concl-foot--stack') : null;
+    if (foot) footChildren.forEach(function (child) { foot.appendChild(child); });
+    return scopeConclusion({ tone: tone, question: question, answer: answer, foot: foot });
+  }
+
+  // 兄弟阶段列表（§4.2 L3）：里程碑内全部阶段的行列表——mdot conic 环＋名称＋
+  // N/M＋%＋[当前] 标记；当前阶段高亮。空时整块隐藏（§8.3）。
+  function siblingStageSection(milestone, currentCode) {
+    var stages = (milestone.stages || []).filter(function (stage) { return !isPlaceholderStage(stage); });
+    if (!stages.length) return null;
+    var section = node('section', 'scope-section');
+    section.appendChild(sectionHeading(t('阶段列表与状态'), t('{n} 个', { n: stages.length }), null));
+    var list = node('div', 'mlist scope-sibling-list');
+    stages.forEach(function (stage) {
+      var tone = statusTone(nodeDisplayState(stage));
+      var isCurrent = stage.code === currentCode;
+      var row = node('a', 'scope-stage-row scope-sibling-row' + (isCurrent ? ' scope-sibling-row--current' : ''));
+      row.href = '#' + stage.target;
+      row.dataset.stage = stage.code;
+      row.title = t('打开阶段详情 · {code}', { code: stage.code });
+      if (isCurrent) row.setAttribute('aria-current', 'page');
+      var dot = node('span', 'mdot');
+      dot.style.background = statusPie(stage.tasks || []);
+      dot.style.borderColor = toneVar(tone);
+      row.appendChild(dot);
+      row.appendChild(node('span', 'scope-stage-row__name', stage.name));
+      if (isCurrent) row.appendChild(node('span', 'mnow', t('当前')));
+      var progress = stage.progress || {};
+      var meta = node('span', 'scope-stage-row__meta');
+      meta.appendChild(node('span', 'scope-card__counts', (Number(progress.done) || 0) + '/' + (Number(progress.total) || 0)));
+      meta.appendChild(node('span', 'scope-stage-row__percent', (Number(progress.percent) || 0) + '%'));
+      row.appendChild(meta);
+      list.appendChild(row);
+    });
+    section.appendChild(list);
+    return section;
   }
 
   var DESCRIPTION_SUMMARY_MAX = 108;
@@ -1747,35 +2420,33 @@
     if (last < raw.length) parent.appendChild(document.createTextNode(raw.slice(last)));
   }
 
+  // 结构页 hero（基线形态）：eyebrow＋H1＋chip 行＋bignum/pbar/counts＋剩余行＋描述。
+  // 仓库·分支芯片已移入 ctxbar（P1 §1），hero 不再重复。总览页 ring=true 时
+  // G1 环圈替代 pbar＋counts 行（§6.8）；nodes＝里程碑节点行（§5.2）。
   function scopeHero(options) {
-    var head = node('header', 'task-head scope-head');
+    var head = node('header', 'hero scope-head');
     head.appendChild(scopeEyebrow(options.kindLabel, options.code || null));
+    var top = node('div', 'hero-top');
     var title = node('h1', 'scope-title', options.title || '');
     title.id = 'scope-title';
-    head.appendChild(title);
+    title.title = options.title || '';
+    top.appendChild(title);
     var meta = node('div', 'hero-meta');
     meta.setAttribute('aria-label', t('{label}关键状态', { label: options.kindLabel }));
     (options.badges || []).forEach(function (entry) { meta.appendChild(entry); });
     if (options.activeFlag) meta.appendChild(chip(t('有任务进行中'), 'scope-active-chip'));
-    var repositories = Array.isArray(options.repositories) ? options.repositories : [];
-    if (repositories.length) {
-      var worktreeCount = 0;
-      repositories.forEach(function (repo) {
-        var branchName = repo.branch || t('分离 HEAD');
-        var repoChip = chip(t('{repo} · 分支 {branch}', { repo: repo.name, branch: branchName }), 'scope-branch-chip scope-branch-chip--repo');
-        repoChip.title = t('多仓库工作区：显示各主检出仓库的当前分支');
-        meta.appendChild(repoChip);
-        worktreeCount += Number(repo.worktreeCount) || 0;
-      });
-      if (worktreeCount > 0) {
-        var worktreeChip = chip(t('另有 {n} 个工作树', { n: worktreeCount }), 'scope-branch-chip scope-worktree-chip');
-        worktreeChip.title = t('链接工作树不逐一展开，仅计数；这里显示各仓库主检出的当前分支。');
-        meta.appendChild(worktreeChip);
+    top.appendChild(meta);
+    head.appendChild(top);
+    if (options.progress) {
+      if (options.ring) {
+        head.appendChild(heroFig(options.progress));
+        head.appendChild(statusRing(options.progress));
+      } else {
+        head.appendChild(heroProgress(options.progress));
       }
-    } else if (options.branch) {
-      meta.appendChild(chip(t('分支 {branch}', { branch: options.branch }), 'scope-branch-chip'));
     }
-    head.appendChild(meta);
+    if (options.nodes) head.appendChild(options.nodes);
+    if (options.remain) head.appendChild(options.remain);
     var description = descriptionDigest(options.description);
     if (description.summary) {
       var summary = node('p', 'scope-desc scope-desc--summary');
@@ -1783,6 +2454,7 @@
       head.appendChild(summary);
       if (description.hasMore) {
         var more = node('details', 'scope-desc-more');
+        more.dataset.foldKey = 'desc';
         more.appendChild(node('summary', '', t('查看完整说明')));
         var full = node('div', 'scope-desc scope-desc--full');
         appendLinkedText(full, description.full);
@@ -1820,7 +2492,20 @@
       crumbs.push({ label: currentMilestone.name, target: currentMilestone.target, title: t('里程碑') });
       crumbs.push({ label: currentStage.name, target: null, current: true });
     }
-    renderContextNav(project, crumbs);
+    // ctxbar meta：仓库·分支芯片＋最近写回（结构页取全部任务的最新写回，缺省用 generatedAt）。
+    var lastWriteAt = null;
+    milestones.forEach(function (milestone) {
+      (milestone.stages || []).forEach(function (stage) {
+        (stage.tasks || []).forEach(function (task) {
+          if (task.updatedAt && (!lastWriteAt || task.updatedAt > lastWriteAt)) lastWriteAt = task.updatedAt;
+        });
+      });
+    });
+    renderContextNav(project, crumbs, {
+      branch: data.branch || null,
+      repositories: Array.isArray(data.repositories) ? data.repositories : [],
+      lastWrite: { at: lastWriteAt || data.generatedAt || null },
+    });
 
     scopeBox.replaceChildren();
     var page = node('div', 'scope-page scope-page--' + kind);
@@ -1835,11 +2520,50 @@
         code: null,
         title: titleText,
         badges: [node('span', 'meta-chip scope-project-chip', project.name || t('已登记项目'))],
-        branch: data.branch || null,
-        repositories: Array.isArray(data.repositories) ? data.repositories : [],
+        progress: data.progress || {},
+        ring: true,
       }));
-      var heroCard = node('section', 'scope-hero-card card');
-      heroCard.appendChild(progressBlock(data.progress || {}, true));
+      // L2 模块①：结论卡「现在怎么样」＋风险要点行＋条件拍板行（§6.2/§6.7）。
+      page.appendChild(overviewConclusion(data));
+      // L2 模块②：进度图表＝G2 里程碑完成度子弹条（5 条＋展开）＋G3 完成趋势。
+      var visibleMilestones = milestones.filter(function (item) { return item.code !== 'default' || item.progress.total > 0 || item.active; });
+      var chartSection = node('section', 'scope-section');
+      if (visibleMilestones.length) {
+        chartSection.appendChild(sectionHeading(t('进度图表'), t('{n} 个', { n: visibleMilestones.length }), t('按里程碑对比完成度，趋势看完成节奏')));
+        var list = node('div', 'mlist');
+        var appendRow = function (target, item) {
+          var pair = milestoneRow(item);
+          target.appendChild(pair.row);
+          target.appendChild(pair.body);
+        };
+        visibleMilestones.slice(0, MILESTONE_PAGE_SIZE).forEach(function (item) { appendRow(list, item); });
+        chartSection.appendChild(list);
+        var restMilestones = visibleMilestones.slice(MILESTONE_PAGE_SIZE);
+        if (restMilestones.length) {
+          var moreMilestones = node('details', 'scope-task-more g2-more');
+          moreMilestones.dataset.foldKey = 'more-milestones';
+          moreMilestones.appendChild(node('summary', '', t('展开其余 {n} 个里程碑', { n: restMilestones.length })));
+          var moreList = node('div', 'mlist');
+          restMilestones.forEach(function (item) { appendRow(moreList, item); });
+          moreMilestones.appendChild(moreList);
+          chartSection.appendChild(moreMilestones);
+        }
+        var trend = renderTrend(data.tasks || []);
+        if (trend) {
+          var trendBlock = node('div', 'g3-block');
+          var trendHead = node('div', 'scope-subhead');
+          trendHead.appendChild(node('h3', 'scope-subhead__title', t('完成趋势')));
+          trendHead.appendChild(node('span', 'scope-subhead__hint', t('累计完成节奏；平段表示停滞')));
+          trendBlock.appendChild(trendHead);
+          trendBlock.appendChild(trend);
+          chartSection.appendChild(trendBlock);
+        }
+      } else {
+        // 无里程碑：图表模块隐藏，.empty 占 L2 槽（§6.8/§8.3）。
+        chartSection.appendChild(node('p', 'empty-note scope-empty-card', t('还没有里程碑。创建里程碑和阶段后，这里会显示推进全貌。')));
+      }
+      page.appendChild(chartSection);
+      // L3 关键指标行（D7 inline 非瓷贴）：置于里程碑列表之后（§6.2）。
       var stats = node('div', 'scope-stats');
       var visibleStagesCount = milestones.reduce(function (total, milestone) {
         return total + ((milestone.stages || []).filter(function (stage) { return !isPlaceholderStage(stage); }).length);
@@ -1855,20 +2579,7 @@
         stat.appendChild(node('span', '', entry[0]));
         stats.appendChild(stat);
       });
-      heroCard.appendChild(stats);
-      page.appendChild(heroCard);
-
-      var visibleMilestones = milestones.filter(function (item) { return item.code !== 'default' || item.progress.total > 0 || item.active; });
-      var msSection = node('section', 'scope-section');
-      msSection.appendChild(sectionHeading(t('里程碑'), t('{n} 个', { n: visibleMilestones.length }), t('按阶段查看交付进度，点击进入里程碑或直接打开阶段')));
-      if (visibleMilestones.length) {
-        var grid = node('div', 'scope-milestone-grid');
-        visibleMilestones.forEach(function (item) { grid.appendChild(milestoneCard(item)); });
-        msSection.appendChild(grid);
-      } else {
-        msSection.appendChild(node('p', 'empty-note scope-empty-card', t('还没有里程碑。创建里程碑和阶段后，这里会显示推进全貌。')));
-      }
-      page.appendChild(msSection);
+      page.appendChild(stats);
     } else if (kind === 'milestone') {
       titleText = currentMilestone.name;
       var milestoneHero = scopeHero({
@@ -1877,14 +2588,18 @@
         title: titleText,
         badges: [orgBadge(nodeDisplayLabel(currentMilestone), statusTone(nodeDisplayState(currentMilestone))), chip(currentMilestone.code), orgBookkeepingChip(currentMilestone)].filter(Boolean),
         description: currentMilestone.description || null,
+        progress: currentMilestone.progress,
+        nodes: milestoneNodeRow(currentMilestone),
+        remain: remainLine(currentMilestone),
       });
       page.appendChild(milestoneHero);
-      var mHeroCard = node('section', 'scope-hero-card card');
-      mHeroCard.appendChild(progressBlock(currentMilestone.progress, true));
-      if (nodeDisplayState(currentMilestone) === 'done') mHeroCard.appendChild(node('p', 'scope-done-note', t('里程碑内任务已全部完成，可按组织流程收口或归档。')));
+      // L2 模块①：结论卡（交付了什么/卡在哪/能否收口）＋脚（版本 chip 行/收口行/去拍板）。
+      page.appendChild(milestoneConclusion(currentMilestone));
       var mDeps = dependencyLine(currentMilestone.dependsOn);
-      if (mDeps) mHeroCard.appendChild(mDeps);
-      page.appendChild(mHeroCard);
+      if (mDeps) page.appendChild(mDeps);
+      // L2 模块②：时间线（紧凑单轴 ≤4 节点＋展开；数据不足隐藏，§8.3）。
+      var timeline = milestoneTimeline(currentMilestone);
+      if (timeline) page.appendChild(timeline);
 
       var stages = (currentMilestone.stages || []).filter(function (stage) { return !isPlaceholderStage(stage); });
       var stagesSection = node('section', 'scope-section');
@@ -1894,11 +2609,12 @@
         var finishedStages = stages.filter(function (stage) { return nodeDisplayState(stage) === 'done'; });
         if (openStages.length) {
           var stageList = node('div', 'scope-stage-list');
-          openStages.forEach(function (stage) { stageList.appendChild(stageCard(stage)); });
+          openStages.forEach(function (stage) { stageList.appendChild(stageRow(stage)); });
           stagesSection.appendChild(stageList);
         }
         if (finishedStages.length) {
           var doneFold = node('details', 'scope-done-stages');
+          doneFold.dataset.foldKey = 'done-stages';
           var doneSummary = node('summary', 'scope-done-stages__summary');
           doneSummary.appendChild(node('span', '', t('已完成阶段')));
           doneSummary.appendChild(node('span', 'count-pill', String(finishedStages.length)));
@@ -1930,25 +2646,29 @@
         title: titleText,
         badges: [orgBadge(nodeDisplayLabel(currentStage), statusTone(nodeDisplayState(currentStage))), parentLink, orgBookkeepingChip(currentStage)].filter(Boolean),
         description: currentStage.description || null,
+        progress: currentStage.progress,
+        remain: remainLine(currentStage),
       });
       page.appendChild(stageHero);
-      var sHeroCard = node('section', 'scope-hero-card card');
-      sHeroCard.appendChild(progressBlock(currentStage.progress, true));
-      if (nodeDisplayState(currentStage) === 'done') sHeroCard.appendChild(node('p', 'scope-done-note', t('阶段内任务已全部完成，可按组织流程归档。')));
+      // L2 模块①：结论叙事（还剩什么/做完了什么/卡在哪；全完成收口行入脚）。
+      page.appendChild(stageConclusion(currentMilestone, currentStage));
       var sDeps = dependencyLine(currentStage.dependsOn);
-      if (sDeps) sHeroCard.appendChild(sDeps);
-      page.appendChild(sHeroCard);
+      if (sDeps) page.appendChild(sDeps);
 
       var stageTasks = currentStage.tasks || [];
       var sTasksSection = node('section', 'scope-section');
       sTasksSection.appendChild(sectionHeading(t('阶段任务'), taskCountsLabel(currentStage.progress, stageTasks), t('点击任务打开只读任务详情')));
       sTasksSection.appendChild(taskCollection(stageTasks, t('这个阶段还没有任务。')));
       page.appendChild(sTasksSection);
+      // L3：兄弟阶段列表（里程碑内全部阶段；当前高亮；空时隐藏，§8.3）。
+      var siblings = siblingStageSection(currentMilestone, currentStage.code);
+      if (siblings) page.appendChild(siblings);
     }
 
     activeDetail = null;
     activeScope = data;
     activeTaskId = null;
+    pageRendered = true;
     scopeBox.appendChild(page);
     loading.hidden = true;
     errorBox.hidden = true;
@@ -1962,6 +2682,8 @@
     var project = data.project || {};
     var task = data.task || {};
     var rel = task.relations || {};
+    // 切换任务先收起验收脚，再渲染结论卡：避免上一个任务的展开状态泄漏到新任务。
+    if (activeTaskId !== task.id) acceptanceExpanded = false;
     var crumbs = [{ label: project.name || t('已登记项目'), target: 'overview', title: t('项目总览') }];
     if (rel.milestone && rel.milestone.code) {
       crumbs.push({ label: rel.milestone.name || rel.milestone.code, target: rel.milestone.code === 'default' ? 'M-default' : rel.milestone.code, title: t('里程碑') });
@@ -1970,16 +2692,15 @@
       crumbs.push({ label: rel.stage.name || rel.stage.code, target: rel.stage.code === 'default' ? 'S-default' : rel.stage.code, title: t('阶段') });
     }
     crumbs.push({ label: task.id || t('任务'), target: null, current: true });
-    renderContextNav(project, crumbs);
+    renderContextNav(project, crumbs, { lastWrite: { at: task.updatedAt || null } });
     activeScope = null;
     renderHero(task);
     renderConclusion(task);
     renderDecisionKey(task);
     renderNarrative(task);
     renderAttention(task);
-    renderEvidence(task);
-    renderOverview(task);
     renderDetails(task);
+    pageRendered = true;
     loading.hidden = true;
     errorBox.hidden = true;
     scopeBox.hidden = true;
@@ -1990,14 +2711,127 @@
         var openDetails = document.querySelectorAll('details');
         for (var detailIndex = 0; detailIndex < openDetails.length; detailIndex += 1) openDetails[detailIndex].open = false;
       }
-      graphFolded = Object.create(null);
       activeTaskId = task.id;
     }
     activeDetail = data;
-    renderGraph(task);
-    observeGraph();
+    renderRelations(task);
     return data.task.id;
   }
+
+  /* ---------------------------------------------------- 静默轮询（基线契约） */
+  // 可见 3000ms／隐藏 10000ms；visibilitychange/online 立即补拉；
+  // 指纹（updatedAt/状态集合/任务计数/分钟桶）变化才重渲染；不闪骨架、
+  // 保留折叠 open 状态与滚动；错误时保留旧数据＋顶部追加错误卡。
+  var POLL_VISIBLE = 3000;
+  var POLL_HIDDEN = 10000;
+  var pollTimer = null;
+  var pollInFlight = false;
+  var lastFingerprint = '';
+
+  function schedulePoll(delay) {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(pollOnce, delay);
+  }
+
+  function startPolling() {
+    schedulePoll(document.hidden ? POLL_HIDDEN : POLL_VISIBLE);
+  }
+
+  // 指纹：任务页用 updatedAt/状态/计数集合；结构页用分支/节点状态与任务集合。
+  // 分钟桶保证相对时间标签与新鲜度窗口随时间移动（无新写回也会刷新）。
+  function fingerprintOf(payload, isTask) {
+    if (isTask) {
+      var task = payload.task || {};
+      return JSON.stringify([
+        task.id, task.status, task.workflowStatus, task.updatedAt, task.archived === true,
+        (task.history || []).length, (task.pending || []).length, (task.decisions || []).length,
+        task.doneVersionLabel || null, task.statusLabel || '',
+        Math.floor(Date.now() / 60000),
+      ]);
+    }
+    var nodeSignal = function (entry) {
+      return [
+        entry && entry.code, entry && entry.displayStatus,
+        entry && entry.progress && entry.progress.done, entry && entry.progress && entry.progress.total,
+        ((entry && entry.tasks) || []).map(function (task) { return [task.id, task.status, task.segment, task.archived === true, task.updatedAt]; }),
+      ];
+    };
+    var milestones = payload.milestones || [];
+    return JSON.stringify([
+      payload.branch, (payload.repositories || []).length,
+      milestones.map(function (milestone) { return [nodeSignal(milestone), (milestone.stages || []).map(nodeSignal)]; }),
+      payload.summary,
+      Math.floor(Date.now() / 60000),
+    ]);
+  }
+
+  function captureFoldState() {
+    var state = [];
+    Array.prototype.forEach.call(document.querySelectorAll('details[data-fold-key]'), function (element) {
+      state.push([element.getAttribute('data-fold-key'), element.open === true]);
+    });
+    return state;
+  }
+
+  function restoreFoldState(state) {
+    state.forEach(function (entry) {
+      var element = document.querySelector('details[data-fold-key="' + entry[0] + '"]');
+      if (element) element.open = entry[1];
+    });
+  }
+
+  // 轮询重渲染：不闪骨架、保留折叠 open 状态与滚动位置（scrollMemory 的页内等价物）。
+  function rerenderSilent(payload, isTask) {
+    var scrollY = typeof window.scrollY === 'number' ? window.scrollY : 0;
+    var folds = captureFoldState();
+    if (isTask) render(payload);
+    else renderScope(payload);
+    restoreFoldState(folds);
+    if (typeof window.scrollTo === 'function') window.scrollTo(0, scrollY);
+  }
+
+  async function pollOnce() {
+    if (pollInFlight) return;
+    var parsed = parseLink();
+    if (parsed.error) { schedulePoll(POLL_HIDDEN); return; }
+    var isTask = parsed.kind === 'task';
+    var routeKey = parsed.projectId + '|' + parsed.target;
+    var url = isTask
+      ? '/api/detail?id=' + encodeURIComponent(parsed.projectId) + '&task=' + encodeURIComponent(parsed.taskId)
+      : '/api/structure?id=' + encodeURIComponent(parsed.projectId) + '&target=' + encodeURIComponent(parsed.target);
+    pollInFlight = true;
+    try {
+      var response = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json', 'Accept-Language': String((navigator && navigator.language) || 'zh') } });
+      var payload = null;
+      try { payload = await response.json(); } catch (_) { payload = null; }
+      var now = parseLink();
+      // 导航已切换：新页面的 load() 负责渲染，本次轮询作废。
+      if (now.error || now.projectId + '|' + now.target !== routeKey) return;
+      if (!response.ok || !payload || payload.ok !== true) {
+        var message = payload && payload.message ? payload.message : t('详情服务返回了无法识别的响应（HTTP {status}）。', { status: response.status });
+        if (pageRendered) showStaleError(message);
+        return;
+      }
+      var fingerprint = fingerprintOf(payload, isTask);
+      if (fingerprint !== lastFingerprint || !pageRendered) {
+        lastFingerprint = fingerprint;
+        pageRendered = true;
+        rerenderSilent(payload, isTask);
+      }
+      hideStaleError();
+    } catch (_) {
+      if (pageRendered) showStaleError(t('本机只读服务不可用'));
+    } finally {
+      pollInFlight = false;
+      schedulePoll(document.hidden ? POLL_HIDDEN : POLL_VISIBLE);
+    }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { clearTimeout(pollTimer); pollOnce(); }
+    else schedulePoll(POLL_HIDDEN);
+  });
+  window.addEventListener('online', function () { clearTimeout(pollTimer); pollOnce(); });
 
   async function load() {
     var request = ++sequence;
@@ -2007,7 +2841,7 @@
     activeScope = null;
     var parsed = parseLink();
     if (parsed.error) { showError(parsed.error[0], parsed.error[1], parsed.error[2]); return; }
-    showLoading();
+    showLoading(parsed.kind);
     document.title = t('正在读取 — ptask');
     var isTask = parsed.kind === 'task';
     var url = isTask
@@ -2022,6 +2856,7 @@
         var message = payload && payload.message ? payload.message : t('详情服务返回了无法识别的响应（HTTP {status}）。', { status: response.status });
         var error = serverError(payload || { message: message });
         showError(error[0], error[1], error[2]);
+        startPolling();
         return;
       }
       // Commit the navigation trail before rendering so the contextual
@@ -2031,9 +2866,12 @@
       if (isTask) render(payload);
       else renderScope(payload);
       finishNavigationRestore();
+      lastFingerprint = fingerprintOf(payload, isTask);
+      startPolling();
     } catch (_) {
       if (request !== sequence) return;
       showError(t('无法连接详情服务'), t('没有收到本机详情服务的响应。服务可能已经停止，或端口已改变。'), t('请确认 ptask detail status，然后重新打开完整链接。'));
+      startPolling();
     }
   }
 
@@ -2072,11 +2910,18 @@
     navigating = true;
     load();
   });
-  var graphSectionToggle = byId('graph-section');
-  if (graphSectionToggle) {
-    graphSectionToggle.addEventListener('toggle', function () {
-      if (activeDetail && !detailBox.hidden) renderGraph(activeDetail.task);
+  // 结论卡脚验收列表原地展开（L3）：按钮即时切换，不整页重渲染。
+  var acceptanceToggle = byId('acceptance-toggle');
+  if (acceptanceToggle) {
+    acceptanceToggle.addEventListener('click', function () {
+      acceptanceExpanded = !acceptanceExpanded;
+      applyAcceptanceExpanded();
     });
+  }
+  // 错误卡重试：重新走完整 load()（重新解析链接、重拉数据、恢复骨架/内容）。
+  var errorRetry = byId('error-retry');
+  if (errorRetry) {
+    errorRetry.addEventListener('click', function () { load(); });
   }
   applyStaticI18n();
   document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-CN';

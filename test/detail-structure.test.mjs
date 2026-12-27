@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { startDetailServer } from '../lib/detail-server.js'
 import { cleanupWorld, fetchJson, freePort, initProject, makeWorld, readRegistry, registryPath, request, runCli } from '../test-support/detail-helpers.mjs'
 
@@ -159,6 +160,146 @@ test('structure API projects project overview, milestones, stages and archived w
     ok(runCli(world, root, ['update', active.id, '--title', '实时刷新后的标题', '--by', 'tester']), 'update title')
     const live = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=${develop.code}`)
     assert.equal(live.body.milestones.find((item) => item.code === milestoneCode).stages.find((stage) => stage.code === develop.code).tasks.find((item) => item.id === active.id).title, '实时刷新后的标题')
+  } finally {
+    if (started) await started.close()
+    delete process.env.PTASK_DB_PATH
+    await cleanupWorld(world)
+  }
+})
+
+test('structure projection carries the P2 risk-row and timeline fields: reviewOn/reviewOverdue/blockReason/stale/createdAt on tasks, createdAt on milestones', async () => {
+  const world = await makeWorld()
+  let started = null
+  try {
+    const root = await initProject(world, 'risk-fields-alpha')
+    const created = json(runCli(world, root, ['milestone', 'create', '--name', '风险字段', '--stages', '开发', '--by', 'tester', '--json']), 'milestone create')
+    const milestoneCode = created.milestone.code
+    const listed = json(runCli(world, root, ['milestone', 'list', '--json']), 'milestone list')
+    const [develop] = listed.stages.filter((stage) => stage.milestoneCode === milestoneCode)
+    assert.ok(develop?.code, 'stage projected')
+    const create = (title) => json(runCli(world, root, ['create', '--title', title, '--stage', develop.code, '--by', 'tester', '--json']), `create ${title}`).task
+    const doneTask = create('已交付任务')
+    const overdueTask = create('逾期待拍板任务')
+    const futureBlocked = create('未到期复核任务')
+    const staleTask = create('长期无写回任务')
+    const freshDoing = create('正在推进任务')
+    for (const args of [
+      ['start', doneTask.id, '--by', 'tester'],
+      ['done', doneTask.id, '--version', 'v1.0.0', '--evidence', '已验证交付。', '--by', 'tester'],
+      ['start', overdueTask.id, '--by', 'tester'],
+      ['block', overdueTask.id, '--reason', '等老板拍板：是否更换供应商', '--review-on', '2020-01-02', '--by', 'tester'],
+      ['start', futureBlocked.id, '--by', 'tester'],
+      ['block', futureBlocked.id, '--reason', '等 GPU 到货', '--review-on', '2099-12-31', '--by', 'tester'],
+      ['start', staleTask.id, '--by', 'tester'],
+      ['note', 'progress', staleTask.id, '早期进展已记录。', '--by', 'tester'],
+      ['start', freshDoing.id, '--by', 'tester'],
+    ]) ok(runCli(world, root, args), args.join(' '))
+
+    // Backdate the stale task past the 24h window directly in the primary
+    // store; the CLI never fabricates old timestamps on its own.
+    const dbPath = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    const db = new DatabaseSync(dbPath)
+    try {
+      const row = db.prepare('SELECT task_json FROM tasks WHERE task_id = ? AND archived = 0').get(staleTask.id)
+      assert.ok(row, 'stale task row present')
+      const raw = JSON.parse(row.task_json)
+      const old = new Date(Date.now() - 25 * 3600 * 1000).toISOString()
+      raw.updatedAt = old
+      db.prepare('UPDATE tasks SET task_json = ?, updated_at = ? WHERE task_id = ?').run(JSON.stringify(raw), old, staleTask.id)
+    } finally {
+      db.close()
+    }
+
+    const config = await readRegistry(world)
+    const [projectId] = Object.keys(config.projects)
+    process.env.PTASK_DB_PATH = dbPath
+    const port = await freePort()
+    started = await startDetailServer({ home: world.home, port })
+
+    const overview = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=overview`)
+    assert.equal(overview.status, 200, overview.text)
+    const tasks = new Map(overview.body.tasks.map((item) => [item.id, item]))
+
+    const overdue = tasks.get(overdueTask.id)
+    assert.equal(overdue.segment, 'blocked')
+    assert.equal(overdue.reviewOn, '2020-01-02')
+    assert.equal(overdue.reviewOverdue, true, 'a review date before today is overdue')
+    assert.equal(overdue.blockReason, '等老板拍板：是否更换供应商', 'the block reason rides the last open loop')
+    assert.equal(overdue.stale, false, 'a just-written block is not stale')
+
+    const future = tasks.get(futureBlocked.id)
+    assert.equal(future.segment, 'blocked')
+    assert.equal(future.reviewOn, '2099-12-31')
+    assert.equal(future.reviewOverdue, false, 'a future review date is not overdue')
+    assert.equal(future.blockReason, '等 GPU 到货')
+    assert.equal(future.stale, false, 'a fresh write-back never reads stale')
+
+    const stale = tasks.get(staleTask.id)
+    assert.equal(stale.segment, 'doing')
+    assert.equal(stale.reviewOn, null)
+    assert.equal(stale.reviewOverdue, false)
+    assert.equal(stale.blockReason, null)
+    assert.equal(stale.stale, true, '25h without write-back on live work is stale')
+
+    const fresh = tasks.get(freshDoing.id)
+    assert.equal(fresh.stale, false)
+
+    const done = tasks.get(doneTask.id)
+    assert.equal(done.segment, 'done')
+    assert.equal(done.doneVersionLabel, 'v1.0.0', 'the deliverable chip label uses the same meaningful-version caliber')
+    assert.equal(done.stale, false, 'terminal work never reads stale')
+    assert.ok(done.doneAt, 'completion timestamp stays available for the G3 trend buckets')
+    assert.ok(done.createdAt, 'task creation timestamp is projected')
+
+    const milestone = overview.body.milestones.find((item) => item.code === milestoneCode)
+    assert.ok(milestone.createdAt, 'milestone creation instant feeds the hero node row and timeline')
+    assert.ok(!Number.isNaN(Date.parse(milestone.createdAt)))
+    assert.ok(milestone.updatedAt, 'milestone update instant stays available')
+  } finally {
+    if (started) await started.close()
+    delete process.env.PTASK_DB_PATH
+    await cleanupWorld(world)
+  }
+})
+
+test('structure progress excludes cancelled tasks from the completion denominator (single caliber of DETAIL.md / lib/derive.js)', async () => {
+  const world = await makeWorld()
+  let started = null
+  try {
+    const root = await initProject(world, 'caliber-alpha')
+    const created = json(runCli(world, root, ['milestone', 'create', '--name', '口径', '--stages', '开发', '--by', 'tester', '--json']), 'milestone create')
+    const milestoneCode = created.milestone.code
+    const listed = json(runCli(world, root, ['milestone', 'list', '--json']), 'milestone list')
+    const [develop] = listed.stages.filter((stage) => stage.milestoneCode === milestoneCode)
+    assert.ok(develop?.code, 'stage projected')
+    const create = (title) => json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--stage', develop.code, '--by', 'tester', '--json']), `create ${title}`).task
+    const doneTask = create('已交付')
+    const cancelledTask = create('已取消不计分母')
+    for (const args of [
+      ['start', doneTask.id, '--by', 'tester'],
+      ['done', doneTask.id, '--version', 'v1.0.0', '--evidence', '已验证', '--by', 'tester'],
+    ]) ok(runCli(world, root, args), args.join(' '))
+    ok(runCli(world, root, ['admin', 'delete', cancelledTask.id]), 'admin delete soft-cancels')
+
+    const config = await readRegistry(world)
+    const [projectId] = Object.keys(config.projects)
+    const port = await freePort()
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    started = await startDetailServer({ home: world.home, port })
+
+    const stage = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=${develop.code}`)
+    assert.equal(stage.status, 200, stage.text)
+    const projected = stage.body.milestones.find((item) => item.code === milestoneCode).stages.find((item) => item.code === develop.code)
+    assert.deepEqual(
+      projected.progress,
+      { done: 1, total: 1, percent: 100, segments: { done: 1, doing: 0, blocked: 0, open: 0, cancelled: 1 } },
+      'cancelled leaf stays out of the denominator; count kept for legend',
+    )
+    const overview = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=overview`)
+    assert.equal(overview.status, 200, overview.text)
+    assert.equal(overview.body.progress.total, 1, 'overview denominator excludes cancelled too')
+    assert.equal(overview.body.progress.percent, 100)
+    assert.equal(overview.body.progress.segments.cancelled, 1, 'cancelled count kept for legend display')
   } finally {
     if (started) await started.close()
     delete process.env.PTASK_DB_PATH

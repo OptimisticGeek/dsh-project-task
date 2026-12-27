@@ -1392,7 +1392,11 @@
       link.target = '_blank'
       link.rel = 'noopener'
       head.append(link)
-      if (item.title) head.append(make('span', 'adec-title', item.title))
+      if (item.title) {
+        var titleEl = make('span', 'adec-title', item.title)
+        titleEl.title = item.title
+        head.append(titleEl)
+      }
       var age = awaitingAgeLabel(item.askedAt)
       if (age) head.append(make('span', 'adec-age', age))
       // T-0406: review date + overdue mark survive the move to the card.
@@ -1404,20 +1408,8 @@
         var waitingLabel = { client: t('客户'), boss: t('老板/决策'), tech: t('技术/依赖'), other: t('其他') }[item.waitingOn] || item.waitingOn
         head.append(make('span', 'adec-waiting', t('等待：{who}', { who: waitingLabel })))
       }
-      row.append(head)
-      if (item.question) row.append(make('div', 'adec-question', item.question))
-      // T-0395: the whole card toggles the options; clicks on links/buttons
-      // (task id, option rows, the toggle itself) keep their native behavior.
-      row.addEventListener('click', function (event) {
-        if (event.target.closest('a, button')) return
-        if (state.adecOpen.has(item.id)) state.adecOpen.delete(item.id)
-        else state.adecOpen.add(item.id)
-        render()
-      })
       // T-0391: card options win; then best-effort parsed options from the
       // reason text; then generic action chips — the panel is always actionable.
-      // T-0393: options render as full-width rows (complete label, inline why,
-      // recommended mark) instead of cramped chips — nothing truncates or hides.
       var chips = item.options && item.options.length
         ? item.options
         : item.derivedOptions && item.derivedOptions.length
@@ -1426,11 +1418,14 @@
       // T-0405: no recommended option anywhere → the first option becomes the
       // default (marked 默认), so the panel always shows which one to pick.
       var hasRec = chips.some(function (option) { return option.recommended === true })
+      // T-0404: read-first single line — the read cluster (id/title/age/review/
+      // waiting) stays on one nowrap line and the only action control (the
+      // options toggle) joins it as the right-hand cluster instead of owning a
+      // line of its own below the question.
+      var adegOpen = state.adecOpen.has(item.id)
+      var toggle = null
       if (chips.length) {
-        // T-0394: options collapsed by default (boss); per-row open state,
-        // re-rendered on toggle like the milestone/task lists.
-        var adegOpen = state.adecOpen.has(item.id)
-        var toggle = make('button', 'adec-toggle')
+        toggle = make('button', 'adec-toggle')
         toggle.type = 'button'
         toggle.setAttribute('aria-expanded', String(adegOpen))
         toggle.textContent = (adegOpen ? '▾ ' : '▸ ') + t('选项 ({n})', { n: chips.length })
@@ -1439,7 +1434,29 @@
           else state.adecOpen.add(item.id)
           render()
         })
-        row.append(toggle)
+        head.append(toggle)
+      }
+      row.append(head)
+      // T-0404: the question stays visible for triage but clamps to one line
+      // with the full text on hover (baseline truncation contract).
+      if (item.question) {
+        var question = make('div', 'adec-question', item.question)
+        question.title = item.question
+        row.append(question)
+      }
+      // T-0395: the whole card toggles the options; clicks on links/buttons
+      // (task id, option rows, the toggle itself) keep their native behavior.
+      row.addEventListener('click', function (event) {
+        if (event.target.closest('a, button')) return
+        if (state.adecOpen.has(item.id)) state.adecOpen.delete(item.id)
+        else state.adecOpen.add(item.id)
+        render()
+      })
+      // T-0393: options render as full-width rows (complete label, inline why,
+      // recommended mark) instead of cramped chips — nothing truncates or hides.
+      // T-0394: options collapsed by default (boss); per-row open state,
+      // re-rendered on toggle like the milestone/task lists.
+      if (chips.length && toggle) {
         var opts = make('div', 'adec-opts')
         if (!adegOpen) opts.hidden = true
         chips.forEach(function (option, index) {

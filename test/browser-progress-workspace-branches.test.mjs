@@ -110,20 +110,30 @@ test('real browser: a workspace without its own .git shows each nested primary r
     assert.equal(structure.branch, null)
     assert.deepEqual(structure.repositories, api.repositories)
     await page.goto(`${origin}/detail?id=${encodeURIComponent(projectId)}#overview`)
-    await page.waitFor("document.querySelector('.scope-page')?.dataset.view === 'overview' && document.querySelectorAll('.scope-head .scope-branch-chip').length === 3", { label: 'overview workspace branches rendered', timeout: 9000 })
-    const overview = await page.evaluate(`({
-      chips: [...document.querySelectorAll('.scope-head .scope-branch-chip')].map((chip) => ({ text: chip.textContent, title: chip.title, right: Math.round(chip.getBoundingClientRect().right) })),
-      overflow: document.documentElement.scrollWidth - window.innerWidth,
-      viewport: window.innerWidth,
-      rawPath: document.querySelector('.scope-head')?.innerHTML.includes(${JSON.stringify(root)}) || false,
-    })`)
-    assert.deepEqual(overview.chips.map((chip) => chip.text), [
-      `api · 分支 ${apiBranch}`,
-      `worker · 分支 ${workerBranch}`,
-      '另有 1 个工作树',
-    ])
-    assert.match(overview.chips[0].title, /多仓库工作区/)
-    assert.match(overview.chips[2].title, /主检出/)
+    // P1：仓库·分支芯片从结构页 hero 移入 ctxbar（与进度页 #ctxMeta 同一形态）。
+    await page.waitFor("document.querySelector('.scope-page')?.dataset.view === 'overview' && document.querySelectorAll('#context-nav .ctx-branch').length === 2", { label: 'overview workspace branches rendered', timeout: 9000 })
+    const overview = await page.evaluate(`(() => {
+      const nav = document.getElementById('context-nav')
+      const chips = [...nav.querySelectorAll('.ctx-branch')].map((chip) => {
+        const name = chip.querySelector('.ctx-branch__name')
+        const css = name ? getComputedStyle(name) : null
+        return { repo: chip.querySelector('.ctx-branch__repo')?.textContent || '', branch: name?.textContent || '', title: chip.title, overflow: css?.textOverflow || '', whiteSpace: css?.whiteSpace || '', right: Math.round(chip.getBoundingClientRect().right) }
+      })
+      return {
+        chips,
+        groupTitle: nav.querySelector('.ctx-branches')?.title || '',
+        worktrees: nav.querySelector('.ctx-worktrees')?.textContent || '',
+        worktreesTitle: nav.querySelector('.ctx-worktrees')?.title || '',
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        viewport: window.innerWidth,
+        rawPath: nav.innerHTML.includes(${JSON.stringify(root)}) || false,
+      };
+    })()`)
+    assert.deepEqual(overview.chips.map((chip) => [chip.repo, chip.branch]), [['api', apiBranch], ['worker', workerBranch]], 'the detail ctxbar carries one chip per primary checkout')
+    assert.match(overview.groupTitle, /多仓库工作区/)
+    assert.equal(overview.worktrees, '另有 1 个工作树')
+    assert.match(overview.worktreesTitle, /主检出/)
+    assert.equal(overview.chips.every((chip) => chip.whiteSpace === 'nowrap' && chip.overflow === 'ellipsis'), true, 'long branch names ellipsize in the chip instead of breaking or overflowing')
     assert.equal(overview.rawPath, false)
     assert.equal(overview.chips.every((chip) => chip.right <= overview.viewport), true, 'overview branch chips fit the phone viewport')
     assert.ok(overview.overflow <= 0, `overview branch header has no horizontal overflow at 390px: ${overview.overflow}`)

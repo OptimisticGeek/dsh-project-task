@@ -65,8 +65,8 @@ test('P0 detail views: milestone, stage and task-graph states are derived from r
     cli(['start', ids.blocked], 'start blocked')
     cli(['block', ids.blocked, '--reason', '等待外部环境确认'], 'block')
     cli(['start', ids.doing], 'start doing')
-    // Give the finished task one real downstream relation so its secondary
-    // graph still renders the derived parent-milestone state.
+    // Give the finished task one real downstream relation so its
+    // 「归属与依赖」fold still carries a real cross-task row.
     const downstream = cli(['create', '--title', '等待交付结果的下游任务'], 'downstream task').task.id
     cli(['task', 'dep', 'add', downstream, '--blocked-by', ids.done], 'downstream dependency')
     return { ...ids, groups: { done: doneGroup, blocked: blockedGroup, doing: doingGroup, open: openGroup } }
@@ -88,7 +88,8 @@ test('P0 detail views: milestone, stage and task-graph states are derived from r
       orgChip: document.querySelector('.scope-head .scope-org-chip')?.textContent || '',
       stageBadge: document.querySelector('.scope-stage-card .status-badge')?.textContent,
       doneNote: document.querySelector('.scope-done-note')?.textContent || '',
-      progress: document.querySelector('.scope-progress-value')?.innerText.replace(/\\s+/g, ' '),
+      // P1：结构页 hero 数字区改为基线 hero-fig（bignum＋of）。
+      progress: document.querySelector('.scope-head .hero-fig')?.innerText.replace(/\\s+/g, ' '),
       stageCounts: document.querySelector('.scope-stage-card .scope-card__counts')?.textContent || '',
       taskCounts: [...document.querySelectorAll('.scope-page--milestone .scope-section__head .count-pill')].pop()?.textContent || '',
       body: document.body.innerText,
@@ -98,7 +99,7 @@ test('P0 detail views: milestone, stage and task-graph states are derived from r
     assert.match(donePage.orgChip, /组织记录：进行中/)
     assert.equal(donePage.stageBadge, '已完成')
     assert.match(donePage.doneNote, /全部完成.*收口或归档/)
-    assert.match(donePage.progress, /1 \/ 1\s*100%/)
+    assert.match(donePage.progress, /100% 1\/1/)
     assert.equal(donePage.stageCounts, '共 1 项 · 全部完成')
     assert.equal(donePage.taskCounts, '共 1 项 · 全部完成')
     assert.equal(donePage.body.includes('项活跃'), false, 'completed tasks are never labelled as active')
@@ -121,22 +122,29 @@ test('P0 detail views: milestone, stage and task-graph states are derived from r
     const overviewStats = await page.evaluate("document.querySelector('.scope-stats')?.innerText.replace(/\\s+/g, ' ') || ''")
     assert.match(overviewStats, /未归档任务/)
     assert.equal(overviewStats.includes('活跃任务'), false, 'overview stat uses factual unarchived wording')
+    // P2：SVG 图谱已删除（D4/T9）；真实下游关系挣得「归属与依赖」折叠，
+    // 折叠体是 dependencyLine 式行列表，默认收起、无 SVG 残留。
     await openDetail(page, origin, projectId, done)
-    const collapsedGraph = await page.evaluate(`({
-      hidden: document.getElementById('graph-section').hidden,
-      open: document.getElementById('graph-section').open,
-      summary: document.getElementById('graph-summary').textContent,
-      nodes: document.querySelectorAll('#graph-root .graph-node').length,
+    const relationsFold = await page.evaluate(`({
+      hidden: document.getElementById('relations-section').hidden,
+      open: document.getElementById('relations-section').open,
+      summary: document.getElementById('relations-count').textContent,
+      // 折叠未展开时 innerText 不可靠（跳过渲染子树），行内容用 textContent 读取。
+      rows: [...document.querySelectorAll('#relations-rows .relation-row')].map((row) => row.textContent.replace(/\\s+/g, ' ').trim()),
+      svg: document.querySelectorAll('#relations-section svg').length,
+      legacy: document.querySelectorAll('.relation-graph').length,
     })`)
-    assert.equal(collapsedGraph.hidden, false, 'a real downstream relation keeps the secondary graph available')
-    assert.equal(collapsedGraph.open, false, 'the secondary graph starts folded')
-    assert.equal(collapsedGraph.summary, '1 项关联')
-    assert.equal(collapsedGraph.nodes, 0, 'the diagram is drawn only after expansion')
-    await page.click('#graph-section > summary')
-    await page.waitFor("document.getElementById('graph-section').open === true && document.querySelectorAll('#graph-root .graph-node--org').length > 0", { label: 'real-relation graph expands', timeout: 9000 })
-    const graph = await page.evaluate(`[...document.querySelectorAll('.graph-node--org')].map((node) => node.innerText.replace(/\\s+/g, ' ').trim())`)
-    assert.ok(graph.some((text) => text.includes('已经全部交付的里程碑') && text.includes('已完成')), `task graph derives parent milestone as done: ${JSON.stringify(graph)}`)
-    assert.ok(graph.every((text) => !text.includes('进行中')), 'graph no longer echoes stale active org state')
+    assert.equal(relationsFold.hidden, false, 'a real downstream relation keeps the affiliation & dependencies fold available')
+    assert.equal(relationsFold.open, false, 'the fold starts folded')
+    assert.equal(relationsFold.summary, '1 项关联')
+    assert.equal(relationsFold.svg, 0, 'no SVG graph is drawn')
+    assert.equal(relationsFold.legacy, 0, 'the old .relation-graph container is gone')
+    assert.ok(relationsFold.rows.some((row) => row.includes('下游') && row.includes('等待交付结果的下游任务')), `the downstream row names the blocked-by task: ${JSON.stringify(relationsFold.rows)}`)
+    assert.ok(relationsFold.rows.some((row) => row.includes('归属') && row.includes('已经全部交付的里程碑')), `the affiliation row links the milestone: ${JSON.stringify(relationsFold.rows)}`)
+    await page.click('#relations-section > summary')
+    await page.waitFor("document.getElementById('relations-section').open === true", { label: 'relations fold expands' })
+    const expandedRows = await page.evaluate(`[...document.querySelectorAll('#relations-rows .relation-row')].filter((row) => row.offsetParent !== null).map((row) => row.textContent.replace(/\\s+/g, ' ').trim())`)
+    assert.ok(expandedRows.length >= 2, `expanding shows the affiliation and downstream rows: ${JSON.stringify(expandedRows)}`)
   })
 })
 
@@ -164,7 +172,8 @@ test('P0 terminal task: a recorded cancellation/defer decision leads the conclus
       basis: document.getElementById('detail')?.dataset.conclusionBasis,
       attentionHidden: document.getElementById('attention-section')?.hidden,
       attentionText: document.getElementById('attention-section')?.innerText || '',
-      decisions: document.getElementById('decision-key-list')?.innerText || '',
+      // P1：关键决策为 L4 折叠（默认关），全文用 textContent 读取。
+      decisions: document.getElementById('decision-key-list')?.textContent || '',
       hasDuplicateDelivery: Boolean(document.getElementById('decision-delivery')),
       bodyText: document.body.innerText,
     })`)
@@ -202,9 +211,12 @@ test('P1 task dedup: conclusion no longer repeats the H1 title, empty decisions 
       points: [...document.querySelectorAll('#delivery-points li')].map((n) => n.textContent),
       decisionHidden: document.getElementById('decision-section')?.hidden,
       hasDecisionDelivery: Boolean(document.getElementById('decision-delivery')),
-      text: document.getElementById('detail')?.innerText || '',
-      facts: document.getElementById('overview-heading')?.closest('section')?.innerText || '',
-      summaryLabels: [...document.querySelectorAll('.details-panel details > summary')].map((n) => n.innerText.replace(/\\s+/g, ' ').trim()),
+      // P1：侧栏「任务概览」已删除，事实行并入 hero meta 强调行；重复度用 textContent 判定。
+      text: document.getElementById('detail')?.textContent || '',
+      facts: document.querySelector('.hero-facts')?.innerText || '',
+      chipRow: document.querySelector('.hero-meta')?.innerText || '',
+      singleColumn: !document.querySelector('.side-column') && !document.querySelector('.layout-grid'),
+      summaryLabels: [...document.querySelectorAll('.fold-stack details > summary')].map((n) => n.innerText.replace(/\\s+/g, ' ').trim()),
       bodyText: document.getElementById('detail')?.innerText || '',
       versionInLeadStrip: document.getElementById('done-version')?.textContent,
     })`)
@@ -213,28 +225,28 @@ test('P1 task dedup: conclusion no longer repeats the H1 title, empty decisions 
     assert.equal(view.lead, '已完成交付。')
     assert.equal(view.lead.includes(view.title), false, 'conclusion lead does not repeat the H1')
     assert.ok(view.points.length >= 1, 'scannable outcome points remain')
-    assert.equal(view.decisionHidden, true, 'empty key-decisions card is hidden')
+    assert.equal(view.decisionHidden, true, 'empty key-decisions fold is hidden')
     assert.equal(view.hasDecisionDelivery, false)
     assert.equal(view.text.includes('暂无决策记录'), false)
     assert.equal(view.text.includes('ptask note decision'), false, 'write-side CLI guidance is not shown to read-only users')
-    assert.equal(view.facts.includes('状态'), false, 'overview no longer repeats status')
-    assert.equal(view.facts.includes('负责人'), false, 'overview no longer repeats owner')
-    assert.equal(view.facts.includes('优先级'), false, 'overview no longer repeats priority')
-    assert.ok(view.facts.includes('里程碑 / 阶段') && view.facts.includes('更新时间'), 'overview keeps only facts not already shown elsewhere')
+    assert.equal(view.facts.includes('优先级'), false, 'priority lives only in the hero chip row')
+    assert.ok(view.facts.includes('负责人') && view.facts.includes('最后写回'), 'hero facts row carries owner and last write-back')
+    assert.ok(view.chipRow.includes('已完成'), 'status stays in the hero chip row')
+    assert.ok(view.singleColumn, 'the side column is gone: single-column layout')
     assert.equal(view.versionInLeadStrip, 'v-dedup')
     assert.equal(view.bodyText.split('v-dedup').length - 1, 1, 'delivered version is emphasized only once in completion strip')
-    assert.equal(view.summaryLabels.some((label) => label.includes('历史决策')), false, 'aside no longer repeats decisions already shown above')
+    assert.equal(view.summaryLabels.some((label) => label.includes('历史决策')), false, 'the fold stack has no duplicate decisions panel')
     assert.ok(view.summaryLabels.some((label) => label.startsWith('补充备注')), 'notes fold stays available')
 
     await openDetail(page, origin, projectId, withDecision)
     view = await page.evaluate(`({
       decisionHidden: document.getElementById('decision-section')?.hidden,
       decisions: [...document.querySelectorAll('#decision-key-list .decision-key-text')].map((n) => n.textContent),
-      aside: document.querySelector('.details-panel')?.innerText || '',
+      pageText: document.getElementById('detail')?.textContent || '',
     })`)
     assert.equal(view.decisionHidden, false)
     assert.deepEqual(view.decisions, ['采用先结论后证据的阅读顺序，避免重复。'])
-    assert.equal(view.aside.includes('采用先结论后证据的阅读顺序，避免重复。'), false, 'the same decision is not repeated in the aside')
+    assert.equal(view.pageText.split('采用先结论后证据的阅读顺序，避免重复。').length - 1, 1, 'the decision appears exactly once on the page')
   })
 })
 
@@ -248,29 +260,47 @@ test('P1 evidence accounting: the conclusion remainder note and the remaining ac
     const api = await (await fetch(`${origin}/api/detail?id=${encodeURIComponent(projectId)}&task=${id}`)).json()
     assert.equal(api.task.evidencePoints.length, 6, 'raw evidence has one metadata point plus five result points')
     assert.equal(api.task.brief.points.length, 5, 'the conclusion filters commit metadata and keeps five result points')
+    // P2：验收并入结论卡脚（§3.7）——「剩余验收记录 N [展开]」＋L3 原地列表；
+    // evidenceSplit 口径不变：卡内要点与剩余项出自同一分区。
     await openDetail(page, origin, projectId, id)
     const view = await page.evaluate(`({
       shown: [...document.querySelectorAll('#delivery-points li')].map((n) => n.textContent),
-      note: document.getElementById('delivery-more-note')?.textContent || '',
-      noteHidden: document.getElementById('delivery-more-note')?.hidden,
+      footHidden: document.getElementById('acceptance-foot')?.hidden,
+      footCount: document.getElementById('acceptance-count')?.textContent || '',
+      toggleText: document.getElementById('acceptance-toggle')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+      toggleExpanded: document.getElementById('acceptance-toggle')?.getAttribute('aria-expanded'),
+      listHidden: document.getElementById('evidence-list')?.hidden,
       dataShown: document.getElementById('detail')?.dataset.deliveryShown,
       dataTotal: document.getElementById('detail')?.dataset.deliveryTotal,
-      heading: document.getElementById('evidence-heading')?.textContent,
-      count: document.getElementById('evidence-count')?.textContent,
       remaining: [...document.querySelectorAll('#evidence-list li')].map((n) => n.textContent),
-      extraHidden: document.getElementById('evidence-more')?.hidden,
+      evidenceCardExists: Boolean(document.getElementById('evidence-section')),
+      noteGone: Boolean(document.getElementById('delivery-more-note')),
     })`)
     assert.equal(view.shown.length, 4)
-    assert.equal(view.noteHidden, false)
-    assert.equal(view.note, '另有 2 项交付与验证结果，详见下方验收记录。')
+    assert.equal(view.footHidden, false)
+    assert.equal(view.footCount, '2 项')
+    assert.match(view.toggleText, /剩余验收记录/)
+    assert.match(view.toggleText, /展开/)
+    assert.equal(view.toggleExpanded, 'false', 'the remaining acceptance list starts folded')
+    assert.equal(view.listHidden, true, 'the remaining list is hidden until expanded')
     assert.equal(view.dataShown, '4')
     assert.equal(view.dataTotal, '6', 'total unique points include metadata plus results')
-    assert.equal(Number(view.dataShown) + Number(view.note.match(/\d+/)[0]), Number(view.dataTotal), 'shown + stated remainder equals total')
-    assert.equal(view.heading, '剩余验收记录')
-    assert.equal(view.count, '2 项')
+    assert.equal(Number(view.dataShown) + Number(view.footCount.match(/\d+/)[0]), Number(view.dataTotal), 'shown + stated remainder equals total')
     assert.deepEqual(view.remaining, ['提交 abc1234', '文档：说明已同步'], 'remaining list is exactly the complement of the four points shown above')
-    assert.equal(view.extraHidden, true, 'two remaining items fit in the visible remainder list with no extra disclosure')
-    assert.equal(view.note.includes('10 项'), false)
+    assert.equal(view.evidenceCardExists, false, 'the standalone acceptance card is gone')
+    assert.equal(view.noteGone, false, 'the old remainder note is replaced by the fold toggle')
+    await page.click('#acceptance-toggle')
+    await page.waitFor("document.getElementById('evidence-list')?.hidden === false", { label: 'acceptance foot expands in place' })
+    const expanded = await page.evaluate(`({
+      listHidden: document.getElementById('evidence-list')?.hidden,
+      toggleExpanded: document.getElementById('acceptance-toggle')?.getAttribute('aria-expanded'),
+      action: document.getElementById('acceptance-action')?.textContent,
+      visible: [...document.querySelectorAll('#evidence-list li')].filter((n) => n.offsetParent !== null).length,
+    })`)
+    assert.equal(expanded.listHidden, false)
+    assert.equal(expanded.toggleExpanded, 'true')
+    assert.equal(expanded.action, '收起')
+    assert.equal(expanded.visible, 2, 'both remaining points render in place after one expand')
   })
 })
 
@@ -307,9 +337,10 @@ test('P1 state-led first screen: active states put action before reference, fini
   }, async ({ origin, projectId, page, done, cancelled, blocked, doing, pendingOpen }) => {
     const inspect = `(() => {
       const detail = document.getElementById('detail');
-      const main = document.querySelector('.layout-grid .main-column');
+      // P1：单列布局——主列不再嵌在 .layout-grid 双列里；折叠堆在主列底部。
+      const main = document.querySelector('.main-column');
       const history = document.getElementById('context-history');
-      const overview = document.querySelector('.overview-card');
+      const stack = document.getElementById('fold-stack');
       const visible = [...main.children].filter((el) => !el.hidden && el.offsetParent !== null).map((el) => el.id);
       return {
         state: detail?.dataset.taskState,
@@ -319,13 +350,15 @@ test('P1 state-led first screen: active states put action before reference, fini
         historyOpen: history?.open,
         hint: document.getElementById('context-history-hint')?.textContent || '',
         hintTitle: document.getElementById('context-history-hint')?.title || '',
-        graphHidden: document.getElementById('graph-section')?.hidden,
+        // P2：SVG 图谱已删除；「归属与依赖」折叠取代（org-only 不挣得折叠）。
+        relationsHidden: document.getElementById('relations-section')?.hidden,
         historyHasProgress: Boolean(history?.contains(document.getElementById('progress-section'))),
         historyHasGoal: Boolean(history?.contains(document.getElementById('goal-section'))),
         historyHasNotes: Boolean(history?.contains(document.getElementById('notes-section'))),
         progressHidden: document.getElementById('progress-section')?.hidden,
         mainTop: Math.round(main.getBoundingClientRect().top),
-        overviewTop: Math.round(overview.getBoundingClientRect().top),
+        stackTop: stack ? Math.round(stack.getBoundingClientRect().top) : null,
+        sideColumnGone: !document.querySelector('.side-column') && !document.querySelector('.layout-grid'),
         text: detail?.innerText || '',
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
@@ -336,8 +369,9 @@ test('P1 state-led first screen: active states put action before reference, fini
     await openDetail(page, origin, projectId, done)
     let view = await page.evaluate(inspect)
     assert.equal(view.state, 'done')
-    assert.deepEqual(view.visible, ['evidence-section', 'decision-section', 'context-history'])
-    assert.equal(view.graphHidden, true, 'an org-only task no longer renders a large self-referential graph')
+    // P2：验收卡并入结论卡脚后，终态任务主列只剩折叠堆。
+    assert.deepEqual(view.visible, ['fold-stack'])
+    assert.equal(view.relationsHidden, true, 'an org-only task earns no relations fold')
     assert.equal(view.historyHidden, false, 'old progress is available as background, not removed')
     assert.equal(view.historyOpen, false, 'history starts closed so it never competes with the outcome')
     assert.match(view.hint, /^历史记录 · 最后更新于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
@@ -345,6 +379,10 @@ test('P1 state-led first screen: active states put action before reference, fini
     assert.equal(view.historyHasProgress, true)
     assert.equal(view.historyHasGoal, true, 'goal context moves with the background group')
     assert.equal(view.historyHasNotes, true)
+    // P2：剩余验收项住在结论卡脚（L3 原地展开）；展开后全文可读。
+    await page.click('#acceptance-toggle')
+    await page.waitFor("document.getElementById('evidence-list')?.hidden === false", { label: 'done acceptance foot expands' })
+    view = await page.evaluate(inspect)
     assert.match(view.text, /验证五：键盘可以展开背景/)
     assert.equal(view.text.includes('实现阶段记录：先完成核心输出'), false, 'stale progress is not part of the visible first screen')
 
@@ -360,8 +398,8 @@ test('P1 state-led first screen: active states put action before reference, fini
     view = await page.evaluate(inspect)
     assert.equal(view.state, 'cancelled')
     assert.equal(view.heading, '为什么取消或暂缓？')
-    assert.deepEqual(view.visible, ['decision-section', 'context-history'])
-    assert.equal(view.graphHidden, true)
+    assert.deepEqual(view.visible, ['fold-stack'])
+    assert.equal(view.relationsHidden, true)
     assert.equal(view.historyHidden, false)
     assert.equal(view.historyOpen, false, 'a fresh terminal view never opens old progress by default')
     assert.equal(view.historyHasProgress, true)
@@ -378,8 +416,8 @@ test('P1 state-led first screen: active states put action before reference, fini
     await openDetail(page, origin, projectId, blocked)
     view = await page.evaluate(inspect)
     assert.equal(view.state, 'blocked')
-    assert.deepEqual(view.visible, ['attention-section', 'progress-section', 'decision-section', 'notes-section'])
-    assert.equal(view.graphHidden, true)
+    assert.deepEqual(view.visible, ['attention-section', 'progress-section', 'notes-section', 'fold-stack'])
+    assert.equal(view.relationsHidden, true)
     assert.equal(view.historyHidden, true, 'live blocked work never folds its current context away')
     assert.equal(view.historyHasProgress, false, 'progress is restored out of the history fold when work is not terminal')
     assert.ok(view.visible.indexOf('attention-section') < view.visible.indexOf('progress-section'))
@@ -388,10 +426,11 @@ test('P1 state-led first screen: active states put action before reference, fini
     assert.match(view.text, /接口对接已记录：本地适配完成/)
     assert.match(view.text, /原定说明：接入供应商接口并完成联调/)
 
-    // Narrow screens follow the same order: work modules before the factual overview.
+    // Narrow screens follow the same order: work modules before the bottom fold stack.
     await page.setViewport(880, 1000)
     const narrow = await page.evaluate(inspect)
-    assert.ok(narrow.mainTop < narrow.overviewTop, 'on one column the prioritized work modules precede the overview')
+    assert.ok(narrow.sideColumnGone, 'narrow screens stay single-column: the side column is gone')
+    assert.ok(narrow.mainTop < narrow.stackTop, 'work modules render above the bottom fold stack')
     assert.ok(narrow.overflow <= 0, `no horizontal overflow at 880px: ${narrow.overflow}`)
 
     // Doing: a pending decision and current progress lead; raw notes follow, and
@@ -399,8 +438,8 @@ test('P1 state-led first screen: active states put action before reference, fini
     await openDetail(page, origin, projectId, doing)
     view = await page.evaluate(inspect)
     assert.equal(view.state, 'doing')
-    assert.deepEqual(view.visible, ['attention-section', 'decision-section', 'notes-section'])
-    assert.equal(view.graphHidden, true)
+    assert.deepEqual(view.visible, ['attention-section', 'notes-section', 'fold-stack'])
+    assert.equal(view.relationsHidden, true)
     assert.equal(view.progressHidden, true, 'the conclusion already carries live progress; no duplicate progress card')
     assert.equal(view.historyHidden, true)
     assert.match(view.text, /当前进展：界面结构已完成，正在核对状态切换/)
@@ -445,9 +484,11 @@ test('P1 action relations: dependencies become direct task jumps ranked by urgen
     assert.equal(blockedApi.task.blockers[0].kind, 'dependency')
     assert.equal(blockedApi.task.blockers[0].ref, up)
 
+    // P2：SVG 图谱删除后，「归属与依赖」折叠体＝行列表；真实上下游关系
+    // 仍挣得折叠（默认收起），行内链接保持任务跳转能力。
     const inspect = `(() => {
       const detail = document.getElementById('detail');
-      const graph = document.getElementById('graph-section');
+      const relations = document.getElementById('relations-section');
       const links = [...document.querySelectorAll('#attention-list a.attention-link')];
       return {
         title: document.getElementById('task-title')?.textContent,
@@ -457,10 +498,12 @@ test('P1 action relations: dependencies become direct task jumps ranked by urgen
         texts: [...document.querySelectorAll('#attention-list .attention-text')].map((n) => n.textContent),
         targets: links.map((a) => a.dataset.relationTarget),
         links: links.map((a) => ({ href: a.getAttribute('href'), text: a.innerText.replace(/\\s+/g, ' ').trim(), width: Math.round(a.getBoundingClientRect().width), right: Math.round(a.getBoundingClientRect().right) })),
-        graphHidden: graph?.hidden,
-        graphOpen: graph?.open,
-        graphSummary: document.getElementById('graph-summary')?.textContent,
-        graphNodes: document.querySelectorAll('#graph-root .graph-node').length,
+        relationsHidden: relations?.hidden,
+        relationsOpen: relations?.open,
+        relationsSummary: document.getElementById('relations-count')?.textContent,
+        relationRows: [...document.querySelectorAll('#relations-rows .relation-row')].map((row) => row.textContent.replace(/\\s+/g, ' ').trim()),
+        relationLinks: [...document.querySelectorAll('#relations-rows a.relation-row__link')].map((a) => ({ href: a.getAttribute('href'), text: a.textContent })),
+        svgCount: document.querySelectorAll('#relations-section svg').length,
         text: detail?.innerText || '',
         overflow: document.documentElement.scrollWidth - window.innerWidth,
         viewport: window.innerWidth,
@@ -481,17 +524,20 @@ test('P1 action relations: dependencies become direct task jumps ranked by urgen
     assert.match(view.text, /迁移脚本主体已完成，正在验证回滚步骤。/)
     assert.match(view.text, /当前状态：阻塞/)
 
-    assert.equal(view.graphHidden, false, 'real cross-task relations keep the secondary graph available')
-    assert.equal(view.graphOpen, false, 'the graph starts folded and does not dominate the action layer')
-    assert.equal(view.graphSummary, '2 项关联')
-    assert.equal(view.graphNodes, 0, 'closed graph has no rendered canvas or nodes')
+    assert.equal(view.relationsHidden, false, 'real cross-task relations keep the affiliation & dependencies fold available')
+    assert.equal(view.relationsOpen, false, 'the fold starts folded and does not dominate the action layer')
+    assert.equal(view.relationsSummary, '2 项关联')
+    assert.equal(view.svgCount, 0, 'no SVG canvas is drawn')
+    const downRow = view.relationRows.find((row) => row.includes('下游'))
+    assert.ok(downRow && downRow.indexOf('下游支付接口联调') < downRow.indexOf('下游报表接入'), `downstream rows stay ranked by urgency: ${JSON.stringify(view.relationRows)}`)
+    assert.ok(view.relationLinks.some((link) => link.href === `#${high}` && link.text.includes('下游支付接口联调')))
 
-    await page.click('#graph-section > summary')
-    await page.waitFor("document.getElementById('graph-section')?.open === true && document.querySelectorAll('#graph-root .graph-node').length > 0", { label: 'real-relation graph draws on demand', timeout: 9000 })
+    await page.click('#relations-section > summary')
+    await page.waitFor("document.getElementById('relations-section')?.open === true", { label: 'relations fold expands', timeout: 9000 })
     view = await page.evaluate(inspect)
-    assert.ok(view.graphNodes >= 3, 'opened graph contains the current task and its two downstream tasks')
+    assert.equal(view.relationsOpen, true)
     assert.match(view.text, /下游支付接口联调/)
-    assert.ok(view.overflow <= 0, 'opened relation graph fits desktop width')
+    assert.ok(view.overflow <= 0, 'the opened relation rows fit desktop width')
 
     // Jump directly from the attention list to the urgent blocked downstream task.
     await page.click(`#attention-list a.attention-link[data-relation-target="${high}"]`)
@@ -503,9 +549,10 @@ test('P1 action relations: dependencies become direct task jumps ranked by urgen
     assert.match(view.texts[0], new RegExp(`等待依赖 ${up} 完成`))
     assert.equal(view.links[0].href, `#${up}`)
     assert.ok(view.links[0].text.includes('上游任务') && view.links[0].text.includes('上游数据库迁移'))
-    assert.equal(view.graphHidden, false, 'a real upstream relation keeps the secondary graph')
-    assert.equal(view.graphOpen, false, 'switching tasks returns the graph to its compact closed state')
-    assert.equal(view.graphSummary, '1 项关联')
+    assert.equal(view.relationsHidden, false, 'a real upstream relation keeps the fold available')
+    assert.equal(view.relationsOpen, false, 'switching tasks returns the fold to its compact closed state')
+    assert.equal(view.relationsSummary, '1 项关联')
+    assert.ok(view.relationRows.some((row) => row.includes('上游依赖') && row.includes('上游数据库迁移')), `the upstream row links the blocking task: ${JSON.stringify(view.relationRows)}`)
     assert.match(view.text, /支付接口骨架已就绪，等待上游数据库迁移完成/)
 
     // Jump back via the upstream link. This is same-document navigation, so it
@@ -757,12 +804,15 @@ test('P1 compact stage cards: active stages keep state, factual progress, one ba
     await page.waitFor(`document.getElementById('scope-title')?.textContent === '已完成甲' && document.querySelector('.scope-page')?.dataset.view === 'stage'`, { label: 'finished row opens stage detail', timeout: 9000 })
     const rich = await page.evaluate(`({
       badge: document.querySelector('.scope-hero-card')?.parentElement?.querySelector('.scope-head .status-badge')?.textContent || document.querySelector('.scope-head .status-badge')?.textContent,
-      largeProgress: Boolean(document.querySelector('.scope-hero-card .scope-progress-block--lg')),
-      legendItems: document.querySelectorAll('.scope-hero-card .scope-legend__item').length,
+      // P1：结构页 hero 统一为 bignum＋pbar＋counts（含阶段页），不再有 lg 进度块与图例。
+      bignum: Boolean(document.querySelector('.scope-head .bignum')),
+      bar: Boolean(document.querySelector('.scope-head .pbar')),
+      countItems: document.querySelectorAll('.scope-head .counts > *').length,
     })`)
     assert.equal(rich.badge, '已完成')
-    assert.equal(rich.largeProgress, true, 'the stage page keeps the richer full progress context')
-    assert.equal(rich.legendItems, 5)
+    assert.equal(rich.bignum, true, 'the stage page hero carries the single big number')
+    assert.equal(rich.bar, true, 'the stage page hero keeps the segmented bar')
+    assert.equal(rich.countItems, 5, 'the stage page hero keeps the full five-state count row')
 
     // Overview uses the same filter: no empty placeholder chip or extra stage count.
     await openDetail(page, origin, projectId, 'overview')
@@ -770,13 +820,18 @@ test('P1 compact stage cards: active stages keep state, factual progress, one ba
       const card = document.querySelector('.scope-milestone-card[data-milestone="${milestone.code}"]')
       return {
         chips: [...(card?.querySelectorAll('.scope-stage-chip') || [])].map((chip) => chip.textContent.replace(/\\s+/g, ' ').trim()),
-        counts: card?.querySelector('.scope-card__counts')?.textContent || '',
+        // P2：G2 子弹条行取代「N/M＋%」文本与 mdot 环；末端值标常显。
+        barValue: card?.querySelector('.g2-value')?.textContent || '',
+        barAria: card?.querySelector('.g2-bar')?.getAttribute('aria-label') || '',
+        hasMdot: Boolean(card?.closest('.mrow')?.querySelector('.mdot')),
         stats: document.querySelector('.scope-stats')?.innerText.replace(/\\s+/g, ' ').trim() || '',
       }
     })()`)
     assert.equal(overview.chips.length, 5, 'milestone overview keeps real stage chips and drops only the empty placeholder')
     assert.equal(overview.chips.some((chip) => chip.includes('未分类')), false)
-    assert.equal(overview.counts, '5 个阶段')
+    assert.equal(overview.barValue, '3/6 · 50%', 'the bullet bar carries the always-visible N/M · % value label')
+    assert.match(overview.barAria, /阶段紧凑验收：3\/6 完成，50%/)
+    assert.equal(overview.hasMdot, false, 'the mdot conic ring is replaced by the bullet bar')
     assert.match(overview.stats, /5 阶段/)
 
     await page.setViewport(390, 900)
@@ -1030,7 +1085,7 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     // Open my own task from that contextual link.
     await page.goto(origin + links.aliceHref)
     await page.waitFor("document.getElementById('detail')?.hidden === false && document.getElementById('task-title')?.textContent === '我负责的交付任务'", { label: 'personal task detail loaded', timeout: 9000 })
-    await page.evaluate(`(() => { for (const fold of document.querySelectorAll('.details-panel details')) { const label = fold.querySelector('summary')?.textContent || ''; if (label.includes('历史记录') || label.includes('技术与归档信息')) fold.open = true } })()`)
+    await page.evaluate(`(() => { for (const fold of document.querySelectorAll('.fold-stack details')) { const label = fold.querySelector('summary')?.textContent || ''; if (label.includes('关键决策') || label.includes('历史记录') || label.includes('技术与归档信息')) fold.open = true } })()`)
     await new Promise((resolve) => setTimeout(resolve, 120))
     let view = await page.evaluate(`(() => {
       const owner = document.getElementById('hero-owner')
@@ -1048,7 +1103,8 @@ test('P2 personal context: progress links carry session/view/filter state, detai
         historyMetas: [...document.querySelectorAll('#history-list .log-meta')].map((n) => text(n)),
         technical: text(document.getElementById('technical-list')),
         technicalRaw: document.getElementById('technical-list')?.innerText || '',
-        brand: document.querySelector('.brand-sub')?.textContent || '',
+        // P1：品牌头已删除；只读徽章成为 ctxbar 上的恒定页面 chrome。
+        ctxBadge: document.querySelector('#context-nav .ctx-badge')?.textContent || '',
         backHref: back?.getAttribute('href') || '',
         backText: text(back),
         backTitle: back?.getAttribute('title') || '',
@@ -1072,7 +1128,7 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     assert.equal(view.technicalRaw.includes(ALICE_NAME), false)
     assert.equal(view.pageText.includes(ALICE_NAME), false, 'my real name does not appear in the visible task detail')
     assert.equal(view.rawNameInTitles, 0, 'no task-detail title attribute leaks my real name')
-    assert.equal(view.brand, '项目详情', 'the site subtitle covers tasks, stages, milestones and overview consistently')
+    assert.equal(view.ctxBadge, '仅本机 · 只读', 'the read-only badge is persistent ctxbar chrome across views')
     assert.equal(view.backText, '← 项目进度')
     assert.equal(view.backTitle, '返回项目进度并保留当前会话与视角')
     assert.equal(view.backHref, expectedProgress, 'back link preserves session, perspective and both filter states')
@@ -1260,38 +1316,37 @@ test('P2 delivery evidence: human outcomes lead the conclusion, raw technical no
         heading: text(document.getElementById('conclusion-heading')),
         lead: text(document.getElementById('conclusion')),
         points: [...document.querySelectorAll('#delivery-points li')].map((n) => n.textContent),
-        note: text(document.getElementById('delivery-more-note')),
-        noteHidden: document.getElementById('delivery-more-note')?.hidden,
+        // P2：验收并入结论卡脚——计数进 toggle，剩余项原地收起（L3）。
+        headlineText: text(document.getElementById('conclusion')) + ' ' + [...document.querySelectorAll('#delivery-points li')].map((n) => n.textContent).join(' '),
+        footCount: text(document.getElementById('acceptance-count')),
+        footHidden: document.getElementById('acceptance-foot')?.hidden,
+        listHidden: document.getElementById('evidence-list')?.hidden,
         shown: document.getElementById('detail')?.dataset.deliveryShown,
         total: document.getElementById('detail')?.dataset.deliveryTotal,
-        evidenceHeading: text(document.getElementById('evidence-heading')),
-        evidenceCount: text(document.getElementById('evidence-count')),
         remaining: [...document.querySelectorAll('#evidence-list li')].map((n) => n.textContent),
-        extraHidden: document.getElementById('evidence-more')?.hidden,
+        evidenceCardExists: Boolean(document.getElementById('evidence-section')),
         versionItemHidden: document.getElementById('completion-version-item')?.hidden,
         timeItemHidden: document.getElementById('completion-done-at-item')?.hidden,
         version: text(document.getElementById('done-version')),
         doneAt: text(document.getElementById('done-at')),
         stripText: text(strip),
         stripHidden: strip?.hidden,
-        cardText: text(document.querySelector('.conclusion-card')),
         pageText: document.getElementById('detail')?.innerText || '',
       }
     })()`)
     assert.equal(view.heading, '这项任务交付了什么？')
     assert.equal(view.lead, '已完成交付。')
     assert.deepEqual(view.points, [outcome, docs, command], 'the conclusion card starts with what changed for the reader')
-    assert.equal(view.cardText.includes(libNote), false, 'source-file details do not compete with the headline')
-    assert.equal(view.cardText.includes('deadbeef'), false)
-    assert.equal(view.noteHidden, false)
-    assert.equal(view.note, '另有 3 项交付与验证结果，详见下方验收记录。')
+    assert.equal(view.headlineText.includes(libNote), false, 'source-file details do not compete with the headline')
+    assert.equal(view.headlineText.includes('deadbeef'), false)
+    assert.equal(view.footHidden, false)
+    assert.equal(view.footCount, '3 项')
+    assert.equal(view.listHidden, true, 'the remaining acceptance list stays folded until opened')
     assert.equal(view.shown, '3')
     assert.equal(view.total, '6', 'raw total still includes one commit reference plus five written points')
-    assert.equal(Number(view.shown) + Number(view.note.match(/\d+/)[0]), Number(view.total), 'the displayed headline plus the stated remainder equals the raw total')
-    assert.equal(view.evidenceHeading, '剩余验收记录')
-    assert.equal(view.evidenceCount, '3 项')
+    assert.equal(Number(view.shown) + Number(view.footCount.match(/\d+/)[0]), Number(view.total), 'the displayed headline plus the stated remainder equals the raw total')
     assert.deepEqual(view.remaining, ['提交 deadbeef', libNote, cssNote], 'technical notes and hashes remain available as traceable acceptance records')
-    assert.equal(view.extraHidden, true)
+    assert.equal(view.evidenceCardExists, false, 'the standalone acceptance card is gone')
     assert.equal(view.stripHidden, false)
     assert.equal(view.versionItemHidden, false)
     assert.equal(view.timeItemHidden, false)
@@ -1309,12 +1364,13 @@ test('P2 delivery evidence: human outcomes lead the conclusion, raw technical no
     await openDetail(page, origin, projectId, placeholder)
     view = await page.evaluate(`(() => {
       const text = (el) => (el?.innerText || '').replace(/\\s+/g, ' ').trim()
-      for (const fold of document.querySelectorAll('.details-panel details')) {
+      for (const fold of document.querySelectorAll('.fold-stack details')) {
         if ((fold.querySelector('summary')?.textContent || '').includes('技术与归档信息')) fold.open = true
       }
       return {
         points: [...document.querySelectorAll('#delivery-points li')].map((n) => n.textContent),
-        evidenceHidden: document.getElementById('evidence-section')?.hidden,
+        // P2：全部要点已在结论卡内时，验收脚整体隐藏（无剩余项）。
+        acceptanceFootHidden: document.getElementById('acceptance-foot')?.hidden,
         stripHidden: document.getElementById('completion-strip')?.hidden,
         versionItemHidden: document.getElementById('completion-version-item')?.hidden,
         timeItemHidden: document.getElementById('completion-done-at-item')?.hidden,
@@ -1327,7 +1383,7 @@ test('P2 delivery evidence: human outcomes lead the conclusion, raw technical no
       }
     })()`)
     assert.deepEqual(view.points, ['用户可以一眼看到交付结果，不再被占位版本干扰', '真实浏览器验收通过'])
-    assert.equal(view.evidenceHidden, true, 'all readable points are already shown in the conclusion, so no duplicate evidence section')
+    assert.equal(view.acceptanceFootHidden, true, 'all readable points are already shown in the conclusion, so no duplicate acceptance foot')
     assert.equal(view.stripHidden, false, 'completion time still gives the finished task its receipt even without a meaningful version')
     assert.equal(view.versionItemHidden, true, 'the version slot is removed rather than printing HEAD')
     assert.equal(view.timeItemHidden, false)
