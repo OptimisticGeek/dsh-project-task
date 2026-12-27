@@ -11,6 +11,12 @@ import path from 'node:path'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** fetch with a hard timeout: an unresponsive headless browser must never
+ *  hang a test worker forever (observed with 32-way parallel runs). */
+function fetchTimed(url, init = {}, timeoutMs = 10_000) {
+  return fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })
+}
+
 function freePort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer()
@@ -60,11 +66,26 @@ class Page {
     })
   }
 
-  send(method, params = {}) {
+  send(method, params = {}, { timeoutMs = 45000 } = {}) {
     const id = ++this.nextId
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject, method })
-      try { this.socket.send(JSON.stringify({ id, method, params })) } catch (error) { this.pending.delete(id); reject(error) }
+      // A CDP call without a response can hang a whole test worker forever
+      // (observed with 32-way parallel browser tests); settle loudly instead.
+      const timer = setTimeout(() => {
+        if (this.pending.delete(id)) reject(new Error(`CDP timeout: ${method} exceeded ${timeoutMs}ms`))
+      }, timeoutMs)
+      const settle = (settleFn, value) => {
+        clearTimeout(timer)
+        settleFn(value)
+      }
+      this.pending.set(id, { resolve: (value) => settle(resolve, value), reject: (error) => settle(reject, error), method })
+      try {
+        this.socket.send(JSON.stringify({ id, method, params }))
+      } catch (error) {
+        clearTimeout(timer)
+        this.pending.delete(id)
+        reject(error)
+      }
     })
   }
 
@@ -155,7 +176,7 @@ export async function launchBrowser({ width = 760, height = 1000, language = 'zh
   while (Date.now() < deadline) {
     if (exited) break
     try {
-      const response = await fetch(`${endpoint}/json/version`)
+      const response = await fetchTimed(`${endpoint}/json/version`)
       if (response.ok) { ready = true; break }
     } catch { /* still starting */ }
     await sleep(80)
@@ -170,13 +191,14 @@ export async function launchBrowser({ width = 760, height = 1000, language = 'zh
     executable,
     port,
     async newPage() {
-      const response = await fetch(`${endpoint}/json/new?about:blank`, { method: 'PUT' })
+      const response = await fetchTimed(`${endpoint}/json/new?about:blank`, { method: 'PUT' })
       if (!response.ok) throw new Error(`cannot create browser target: HTTP ${response.status}`)
       const target = await response.json()
       const socket = new WebSocket(target.webSocketDebuggerUrl)
       await new Promise((resolve, reject) => {
-        socket.addEventListener('open', resolve, { once: true })
-        socket.addEventListener('error', () => reject(new Error('cannot connect to browser target')), { once: true })
+        const timer = setTimeout(() => reject(new Error('cannot connect to browser target (timeout)')), 10_000)
+        socket.addEventListener('open', () => { clearTimeout(timer); resolve() }, { once: true })
+        socket.addEventListener('error', () => { clearTimeout(timer); reject(new Error('cannot connect to browser target')) }, { once: true })
       })
       const page = new Page(socket)
       pages.push({ page, targetId: target.id })
@@ -194,7 +216,7 @@ export async function launchBrowser({ width = 760, height = 1000, language = 'zh
     async close() {
       for (const entry of pages) {
         await entry.page.close()
-        try { await fetch(`${endpoint}/json/close/${entry.targetId}`) } catch { /* browser may be gone */ }
+        try { await fetchTimed(`${endpoint}/json/close/${entry.targetId}`, {}, 5_000) } catch { /* browser may be gone */ }
       }
       try { child.kill() } catch { /* already exited */ }
       for (let attempt = 0; attempt < 20; attempt += 1) {
