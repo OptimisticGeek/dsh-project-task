@@ -169,6 +169,27 @@ test('version flow enforces a single active release train', async () => {
   validateOrg(final)
 })
 
+test('moving a milestone between versions renumbers it without counting its own old seq', async () => {
+  const root = path.join(process.env.TEST_HOME_ROOT || process.env.USERPROFILE, 'org-v2-move')
+  const store = orgStoreFor(root, {})
+  await store.mutate('seed', 'test', (org) => { org.versions = []; org.milestones = [org.milestones.find((entry) => entry.code === DEFAULT_MILESTONE)] })
+  await store.createVersion({ code: 'v1.0', name: '一' }, 'test')
+  const moved = await store.createMilestone({ name: '将被移动', versionCode: 'v1.0', description: '目标', deliverable: '交付物' }, 'test')
+  assert.equal(moved.result.milestone.versionSeq, 2)
+  await store.createVersion({ code: 'v1.1', name: '二' }, 'test')
+  // v1.1's auto milestone holds seq 1; the moved milestone must become seq 2,
+  // not 3 — its old v1.0 seq must not inflate the target version.
+  const after = await store.updateMilestone(moved.result.milestone.code, { versionCode: 'v1.1' }, 'test')
+  assert.equal(after.result.milestone.versionCode, 'v1.1')
+  assert.equal(after.result.milestone.versionSeq, 2)
+  const org = await store.read()
+  validateOrg(org)
+  const v11 = org.versions.find((entry) => entry.code === 'v1.1')
+  assert.equal(v11 !== null, true)
+  const seqs = org.milestones.filter((entry) => entry.versionCode === 'v1.1').map((entry) => entry.versionSeq).sort()
+  assert.deepEqual(seqs, [1, 2])
+})
+
 test('normalizeOrg upgrades a v1 org in memory: stages dropped, baseline v0.0 assigned', () => {
   const upgraded = upgradeV1ToV2({ org: v1Fixture(), board: { tasks: v1Tasks() } })
   assert.equal(upgraded.stats.stagesDropped, 3)
