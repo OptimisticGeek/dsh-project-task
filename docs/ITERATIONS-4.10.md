@@ -228,3 +228,22 @@
 - **验证**：`node --test` **331/331** exit 0；截图 `docs/assets/iteration/single-board-overview-659.png`／`single-board-decision-659.png`。
 - **是否新建分支**：是 —— `feat/single-board`（合入 main；不推送，推送留老板）。
 - **下一步**：无新增诉求；DSH 重启后生效。
+
+### R35 · 层级模型重构：引入版本层、弃用阶段层（org v2，T-0431~T-0436） · 2026-12-28
+
+- **本轮要改进的问题**：老板提出四项重构要求——①「版本」作为顶层目标单位（独立规划、任务以当前版本清空为目标、发版号以版本为准、收敛编号规则）；②层级由「里程碑-阶段-任务-子任务」改为「版本-里程碑-任务-子任务(可选)」，阶段层完全弃用；③版本与里程碑支持说明字段（目标/范围/验收口径）；④引入敏捷机制并给出建议。配套：已有数据迁移方案（阶段层处理经老板拍板）、文档/命令/模板同步、走通「新建版本→里程碑→任务」全流程、全部 URL 页面适配新版与默认/加载/空/异常状态、提示词/skills/页面/CLI 四处一致。
+- **老板拍板**（2026-12-28，T-0431 决策注记）：迁移=一次性完成（先全量备份作回退点）；阶段实体完全丢弃（不转标签、不留迁移日志）；既有 21 里程碑归入归档基线版本 v0.0；编号规则=版本 `v<主>.<次>`（版本号即发版号，仅版本递增=发版）、里程碑标签 `<版本号>-M<序>`（内部 M-xxxx 与任务 T-xxxx 不变）、单 active 发布火车；敏捷=版本即迭代/发布火车＋状态流转＋每周轻回顾/版本收尾回顾＋WIP 限制。
+- **改动内容**（按提交）：
+  - `abe8781` 核心层：org v2（`versions[]`、`milestone.versionCode/versionSeq`、`task.milestoneCode` 直连）；model/org/derive/database/snapshot 全链路；`ptask migrate org-v2 [--dry-run]`（全量备份→单事务改写→幂等）；v1 库 `SCHEMA_OUTDATED` 守卫；`upgradeV1ToV2` 读时内存升级与显式迁移同构。
+  - `712cd75` CLI/service：`ptask version` 命令族（create 自动编号/--activate/list/get/update/activate/release/archive/delete）；里程碑硬门槛（--description 目标＋--deliverable 交付物必填，缺 criteria 软警告）；单 active CONFLICT；`--stage`/`ptask stage` 全族退役报错；status 当前版本行；doctor org v2 体检＋v1 库迁移指引。
+  - `d1b4dd7` UI/导出：进度页/详情页/看板客户端去阶段增版本（版本分组、状态徽标、M-default 收件箱目标）；xlsx 16 列（阶段→版本、新增里程碑标签）；JSON schema 1→2（旧格式导入忽略阶段列并警告）。
+  - `d1b5381` 迁移执行修复：apply 返回值补 `exists`（修复误报「数据库不存在」）＋迁移期守卫标志 `PTASK_MIGRATING`。
+  - `a59fbae` detectCycle 回归修复（T-0435 发现：重写丢失完全探索标记，任何依赖边误报成环）。
+  - `b080cab` 测试与文档：33 文件测试去阶段化重写＋新增 version-domain 域测试；手册 §2 生命周期按版本重写＋新增 §3.5 编号规则＋§3.6 敏捷机制＋迁移决策附录；SPEC §4/§5/§8/§12/§13/§16/§19；README/HELP/DETAIL/DETAIL-UX/PROJECT-LEADER/INTRO/STANDALONE；skill 4.3.0→4.4.0；presets/task-mode＋cordis.patch.yml persona 版本纪律；三模板改造。
+  - `f9625ed` T-0436 收口：`--stages` 退役拒绝；`task create/update --milestone` 编码/标签/名称三形态解析（写操作不猜测）；`version create --activate` 返回激活后快照；schema 补 migrate org-v2 文档；浏览器测试 CDP/fetch/WS 超时护栏。
+  - `09609df` detail-server：close 前释放空闲 keep-alive 连接（关停不再被存活页面挂起）。
+- **改动前后对比**：层级 里程碑-阶段-任务 → 版本-里程碑-任务-子任务；任务归属 stage_code 间接 → milestone_code 直连；编号 M-xxxx/S-xxxx/T-xxxx → 版本 v<major>.<minor>＋里程碑标签 v4.10-M1＋T-xxxx 不变；命令 stage 族 → version 族＋里程碑门槛；UI 阶段分组 → 版本分组；导出 阶段列 → 版本列＋里程碑标签；存储 user_version 1→2、org v1→v2、快照/JSON schema →2。
+- **迁移执行**（T-0434）：15 项目/476 任务重写/82 阶段丢弃/20+7 里程碑归入 v0.0/备份 `ptask.sqlite.pre-org-v2-2026-12-27T18-16-41-857Z.bak`（含 wal/shm）；副本演练＋实跑＋二次幂等 no-op；dogfood：真实台账创建并激活 v4.10「层级模型重构」＋M-0030「重构交付」＋T-0431~0435 归入（status 当前版本行 5/5）。
+- **是否新建分支**：否 —— 直接提交 main；上一会话 WIP 分支 `ptask/version-hierarchy-refactor` 已清理，提案文档保留为 `docs/VERSION-REFACTOR-PLAN.md`（设计史＋实施状态横幅）。
+- **验证**：`node --test --test-concurrency=8` **370/370** exit 0（223s）；`test/org-v2-core.test.mjs` 11/11；CLI 全流程冒烟（version create --activate→milestone 门槛→task create --milestone→start→done→version list）；41739 服务以新代码重启后页面/API 实测（/progress、/detail、/api/progress|structure|detail|projects|health、M-default 200、S-0001 400、空态投影 versions=[]/currentVersion=null）；doctor 全绿；closeout 对账清零。已知限制：裸 `node --test`（本机 32 路并行）在 browser-detail-states 处资源竞争挂起（三次复现、单跑通过、concurrency=8 稳定），已加超时护栏并记录此环境限制。
+- **下一步**：DSH 重启后插件进程与 GUI 客户端加载新代码（留老板）；发版决策留老板（package.json 未 bump，发版号以 v4.10 版本单位为准）；基线版本为 v0.0（老板消息口述 v0.1，如需改名一条命令可换）；裸并行挂起可另立任务排查 node --test worker 池与 CDP 饱和。
