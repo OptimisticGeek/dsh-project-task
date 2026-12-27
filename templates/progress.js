@@ -35,32 +35,6 @@
   var BRANCH_LIST_PAGE_SIZE = 5
   var LANG = /^en/i.test(String((navigator && navigator.language) || 'zh')) ? 'en' : 'zh'
   var STR = {
-    '燃起：承诺 vs 完成 vs 剩余': 'Burn-up: committed vs done vs remaining',
-    '回答：跟得上承诺吗？剩余在收敛吗？': 'Answers: keeping pace with commitments? Is the remainder converging?',
-    '数据：createdAt/doneAt 全历史累计、窗口切 x 范围': 'Data: createdAt/doneAt cumulative over full history; the window slices the x range',
-    '承诺窗交付摘要': 'Commitment-window delivery summary',
-    '回答：最近窗内交付节奏？': 'Answers: delivery rhythm in the recent window?',
-    '数据：doneAt/createdAt 7/14/30 天窗': 'Data: doneAt/createdAt over 7/14/30-day windows',
-    '模块 WIP／残留分布': 'Module WIP / residual distribution',
-    '回答：在制品与残留集中在哪个模块？': 'Answers: which module concentrates WIP and residual work?',
-    '数据：tasks×milestoneName×状态 segment；WIP＝doing＋blocked': 'Data: tasks × milestoneName × status segment; WIP = doing + blocked',
-    '里程碑燃尽（迭代代理）': 'Milestone burn-down (iteration proxy)',
-    '回答：这个迭代窗内剩余在收敛吗？': 'Answers: is the remainder converging inside this iteration window?',
-    '数据：该里程碑任务窗内累计 · 无计划完工期 → 理想燃尽线缺失': 'Data: this milestone\'s tasks accumulated in-window · no planned end date → ideal burndown line missing',
-    '承诺进入': 'Committed',
-    '剩余': 'Remaining',
-    '范围进入': 'Scope in',
-    '天': 'd',
-    '窗 {days} 天': 'Window {days} d',
-    '完成 {done} · 新增 {created} · 净 {net}': 'Done {done} · new {created} · net {net}',
-    '消化≥承诺': 'Digestion ≥ commitment',
-    '承诺超出消化': 'Commitment exceeds digestion',
-    '没有残留任务——全部完成或已取消。': 'No residual tasks — all done or cancelled.',
-    '选择里程碑': 'Select milestone',
-    '残留 {n} / {total}': '{n} residual / {total}',
-    '未归属': 'Unaffiliated',
-    '燃起：承诺进入 {a}、完成 {b}、剩余 {c}': 'Burn-up: committed {a}, done {b}, remaining {c}',
-    '里程碑燃尽：范围进入 {a}、完成 {b}、剩余 {c}': 'Milestone burn-down: scope {a}, done {b}, remaining {c}',
     '未分组': 'Ungrouped',
     '项目': 'Project', '进行中': 'In progress', '待开始': 'Ready', '阻塞': 'Blocked', '已完成': 'Done', '部分完成': 'Partially complete',
     '已取消': 'Cancelled', '待核对': 'Needs review', '当前': 'Current', '现在怎么样？': 'How is it going?',
@@ -315,7 +289,6 @@
     { key: 'coordination', label: '协作', title: '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验' },
     { key: 'decision', label: '拍板', title: '拍板：等你裁决的事项与推荐选项；仅在有非健康条目时显示角标' },
     { key: 'branches', label: '分支', title: '分支：交付去向与活跃状态；仅在有非健康条目时显示角标' },
-    { key: 'charts', label: '图表', title: '图表：多角度看进度——燃起、承诺窗、模块残留、里程碑燃尽（最小集；只增不改现有视角）' },
   ]
 
   var state = {
@@ -2688,156 +2661,6 @@
     }
     return null
   }
-  // ---- 图表视角（additive：只新增本视角渲染，不触碰其余视角与既有函数） ----
-  // 最小集（2026-12-27 老板反馈后的取舍）：燃起、承诺窗摘要、模块残留、里程碑燃尽。
-  // 环圈/热力/周吞吐/阶段/里程碑条/负责人/风险/账龄等因与基线既有模块重复、历史无行动
-  // 信号或维度退化而删减，理由见 docs/PROGRESS-CHARTS.md。
-  function chartSday(iso) { var d = new Date(iso); d.setHours(0, 0, 0, 0); return d }
-  function chartCard(titleText, questionText, headExtra) {
-    var card = make('section', 'chart-card')
-    var head = make('h3', '', titleText)
-    if (headExtra) head.appendChild(headExtra)
-    card.append(head, make('p', 'chart-question', questionText))
-    var body = make('div', 'chart-body')
-    card.append(body)
-    return { card: card, body: body }
-  }
-
-  function renderCharts(c) {
-    // compute() exposes leaf tasks as `leaves` and milestone projections as `ms`.
-    var tasks = c.leaves || []
-    var milestones = c.ms || []
-    var wrap = make('div', 'chart-grid')
-
-    // 卡 1 · 燃起：承诺 vs 完成 vs 剩余（全历史累计，窗口切 x）
-    var burnDays = 30
-    var burnRange = make('span', 'chart-range')
-    var burnLegend = make('div', 'chart-legend')
-    var burnCard = chartCard(t('燃起：承诺 vs 完成 vs 剩余'), t('回答：跟得上承诺吗？剩余在收敛吗？') + ' · ' + t('数据：createdAt/doneAt 全历史累计、窗口切 x 范围'), burnRange)
-    ;[7, 30, 90].forEach(function (d) {
-      var b = make('button', null, d + ' ' + t('天'))
-      b.type = 'button'
-      b.setAttribute('aria-pressed', String(d === burnDays))
-      b.addEventListener('click', function () {
-        burnDays = d
-        Array.prototype.forEach.call(burnRange.children, function (x) { x.setAttribute('aria-pressed', String(x === b)) })
-        drawBurn()
-      })
-      burnRange.append(b)
-    })
-    function drawBurn() {
-      var today = chartSday(new Date().toISOString())
-      var start = new Date(today)
-      start.setDate(start.getDate() - (burnDays - 1))
-      var createdAll = tasks.filter(function (x) { return x.createdAt }).map(function (x) { return chartSday(x.createdAt) }).sort(function (a, b) { return a - b })
-      var doneAll = tasks.filter(function (x) { return x.doneAt }).map(function (x) { return chartSday(x.doneAt) }).sort(function (a, b) { return a - b })
-      var scope = [], doneC = [], remain = [], dates = []
-      for (var i = 0; i < burnDays; i++) {
-        var d = new Date(start)
-        d.setDate(d.getDate() + i)
-        dates.push(d)
-        scope.push(createdAll.filter(function (x) { return x <= d }).length)
-        doneC.push(doneAll.filter(function (x) { return x <= d }).length)
-        remain.push(scope[i] - doneC[i])
-      }
-      PtaskCharts.lineChart(burnCard.body, [
-        { name: t('承诺进入'), points: scope, color: 'var(--violet)' },
-        { name: t('已完成'), points: doneC, color: 'var(--green)' },
-        { name: t('剩余'), points: remain, color: 'var(--red)', area: true },
-      ], { legend: burnLegend, dates: dates, aria: t('燃起：承诺进入 {a}、完成 {b}、剩余 {c}', { a: scope[scope.length - 1], b: doneC[doneC.length - 1], c: remain[remain.length - 1] }) })
-    }
-    drawBurn()
-    burnCard.card.appendChild(burnLegend)
-
-    // 卡 2 · 承诺窗交付摘要
-    var commitCard = chartCard(t('承诺窗交付摘要'), t('回答：最近窗内交付节奏？') + ' · ' + t('数据：doneAt/createdAt 7/14/30 天窗'))
-    ;[7, 14, 30].forEach(function (days) {
-      var start = chartSday(new Date().toISOString())
-      start.setDate(start.getDate() - (days - 1))
-      var done = tasks.filter(function (x) { return x.doneAt && chartSday(x.doneAt) >= start }).length
-      var created = tasks.filter(function (x) { return x.createdAt && chartSday(x.createdAt) >= start }).length
-      var line = make('div', 'chart-rowline')
-      line.append(make('span', 'chip chip--doing', t('窗 {days} 天', { days: days })))
-      line.append(make('span', '', t('完成 {done} · 新增 {created} · 净 {net}', { done: done, created: created, net: done - created })))
-      line.append(make('span', 'chart-age', done >= created ? t('消化≥承诺') : t('承诺超出消化')))
-      commitCard.body.append(line)
-    })
-
-    // 卡 3 · 模块 WIP／残留分布（对齐条形：固定标签列）
-    var byModule = {}
-    tasks.forEach(function (x) {
-      if (x.status === 'cancelled') return
-      var key = x.milestoneName || t('未归属')
-      byModule[key] = byModule[key] || { doing: 0, blocked: 0, open: 0 }
-      if (x.status === 'doing' || x.status === 'blocked' || x.status === 'open') byModule[key][x.status] += 1
-    })
-    var moduleRows = Object.keys(byModule).map(function (name) {
-      var seg = byModule[name]
-      return { name: name, seg: seg, residual: seg.doing + seg.blocked + seg.open }
-    }).filter(function (r) { return r.residual > 0 }).sort(function (a, b) { return b.residual - a.residual })
-    var maxResidual = moduleRows.length ? moduleRows[0].residual : 1
-    var wip = tasks.filter(function (x) { return x.status === 'doing' || x.status === 'blocked' }).length
-    var moduleCard = chartCard(t('模块 WIP／残留分布'), t('回答：在制品与残留集中在哪个模块？') + ' · ' + t('数据：tasks×milestoneName×状态 segment；WIP＝doing＋blocked'), make('span', 'chip chip--doing', 'WIP ' + wip))
-    PtaskCharts.barRows(moduleCard.body, moduleRows.slice(0, 8).map(function (r) {
-      return {
-        label: r.name,
-        valueText: t('残留 {n} / {total}', { n: r.residual, total: r.residual + (byModule[r.name].done || 0) }),
-        segments: ['doing', 'blocked', 'open'].map(function (k) {
-          return { pct: (r.seg[k] / maxResidual) * 100, color: PtaskCharts.RING_COLORS[k] }
-        }).filter(function (s) { return s.pct > 0 }),
-      }
-    }), t('没有残留任务——全部完成或已取消。'))
-
-    // 卡 4 · 里程碑燃尽（迭代代理；无计划完工期 → 理想燃尽线缺失，标注）
-    var msList = milestones.filter(function (m) { return tasks.some(function (x) { return x.milestoneCode === m.code }) })
-    var msSelect = make('select')
-    msSelect.setAttribute('aria-label', t('选择里程碑'))
-    msList.forEach(function (m, idx) {
-      var opt = make('option', null, m.name + '（' + m.code + '）')
-      opt.value = m.code
-      if (idx === 0) opt.selected = true
-      msSelect.append(opt)
-    })
-    var msLegend = make('div', 'chart-legend')
-    var msCard = chartCard(t('里程碑燃尽（迭代代理）'), t('回答：这个迭代窗内剩余在收敛吗？') + ' · ' + t('数据：该里程碑任务窗内累计 · 无计划完工期 → 理想燃尽线缺失'), msSelect)
-    function drawMsBurn() {
-      var ms = msList.filter(function (m) { return m.code === msSelect.value })[0] || msList[0]
-      if (!ms) return
-      var inMs = tasks.filter(function (x) { return x.milestoneCode === ms.code })
-      var times = []
-      inMs.forEach(function (x) {
-        if (x.createdAt) times.push(chartSday(x.createdAt))
-        if (x.doneAt) times.push(chartSday(x.doneAt))
-        if (x.lastActivityAt) times.push(chartSday(x.lastActivityAt))
-      })
-      var start = ms.createdAt ? chartSday(ms.createdAt) : (times.length ? times[0] : chartSday(new Date().toISOString()))
-      times.forEach(function (d) { if (d < start) start = d })
-      var end = chartSday(new Date().toISOString())
-      times.forEach(function (d) { if (d > end) end = d })
-      var days = Math.max(2, Math.round((end - start) / 86400000) + 1)
-      var scope = [], doneC = [], remain = [], dates = []
-      for (var i = 0; i < days; i++) {
-        var d = new Date(start)
-        d.setDate(d.getDate() + i)
-        dates.push(d)
-        scope.push(inMs.filter(function (x) { return x.createdAt && chartSday(x.createdAt) <= d }).length)
-        doneC.push(inMs.filter(function (x) { return x.doneAt && chartSday(x.doneAt) <= d }).length)
-        remain.push(scope[i] - doneC[i])
-      }
-      PtaskCharts.lineChart(msCard.body, [
-        { name: t('范围进入'), points: scope, color: 'var(--violet)' },
-        { name: t('已完成'), points: doneC, color: 'var(--green)' },
-        { name: t('剩余'), points: remain, color: 'var(--red)', area: true },
-      ], { legend: msLegend, dates: dates, aria: t('里程碑燃尽：范围进入 {a}、完成 {b}、剩余 {c}', { a: scope[scope.length - 1], b: doneC[doneC.length - 1], c: remain[remain.length - 1] }) })
-    }
-    msSelect.addEventListener('change', drawMsBurn)
-    drawMsBurn()
-    msCard.card.appendChild(msLegend)
-
-    wrap.append(burnCard.card, commitCard.card, moduleCard.card, msCard.card)
-    return wrap
-  }
-
   function renderActiveView(c) {
     var panel = make('div', 'view-panel')
     panel.id = 'viewPanel'
@@ -2847,7 +2670,6 @@
     else if (state.view === 'progress') panel.append(renderProgress(c))
     else if (state.view === 'decision') panel.append(renderDecision(c))
     else if (state.view === 'branches') panel.append(renderBranches(c))
-    else if (state.view === 'charts') panel.append(renderCharts(c))
     else panel.append(renderOverview(c))
     return panel
   }
