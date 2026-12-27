@@ -28,9 +28,11 @@ test('real browser: milestone bodies list tasks by status then last-update desc 
       assert.equal(result.status, 0, `${label || args.join(' ')}: ${result.stderr || result.stdout}`)
       return JSON.parse(result.stdout)
     }
-    const first = run(['milestone', 'create', '--name', '任务清单验收', '--stages', '阶段A'], 'milestone 1').milestone
-    const listed = run(['milestone', 'list'], 'milestone list')
-    const stage = listed.stages.find((item) => item.milestoneCode === first.code && item.name === '阶段A').code
+    // org v2: milestones hang on a version (creation hard-gates on
+    // --description 目标 + --deliverable 交付物); tasks attach directly to
+    // milestones — the stage layer is retired (2026-12-28).
+    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
+    const first = run(['milestone', 'create', '--name', '任务清单验收', '--description', '验证里程碑任务清单排序与限量', '--deliverable', '可验收交付物'], 'milestone 1').milestone
     const ids = {}
     for (const [key, title] of [
       ['openOld', '较早的未开始任务'],
@@ -41,13 +43,11 @@ test('real browser: milestone bodies list tasks by status then last-update desc 
       ['doneMid', '中间完成的任务'],
       ['doneNew', '最近完成的任务'],
     ]) {
-      ids[key] = run(['create', '--title', title, '--stage', stage], `create ${key}`).task.id
+      ids[key] = run(['create', '--title', title, '--milestone', first.code], `create ${key}`).task.id
     }
     // 第二个里程碑全完成：排序垫底且默认收起，用来验证“非前沿非活跃不展开”。
-    const second = run(['milestone', 'create', '--name', '收起里程碑', '--stages', '收起阶段'], 'milestone 2').milestone
-    const listed2 = run(['milestone', 'list'], 'milestone list 2')
-    const stage2 = listed2.stages.find((item) => item.milestoneCode === second.code).code
-    const collapseTask = run(['create', '--title', '收起里程碑里的任务', '--stage', stage2], 'create collapseOnly').task.id
+    const second = run(['milestone', 'create', '--name', '收起里程碑', '--description', '验证非活跃里程碑默认收起', '--deliverable', '可验收交付物'], 'milestone 2').milestone
+    const collapseTask = run(['create', '--title', '收起里程碑里的任务', '--milestone', second.code], 'create collapseOnly').task.id
 
     run(['start', ids.doing], 'start doing')
     run(['start', ids.blocked], 'start blocked')

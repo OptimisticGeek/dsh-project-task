@@ -43,7 +43,6 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
     const run = (args, label) => json(runCli(world, root, [...args, '--by', 'tester', '--json']), label || args.join(' '))
     const token = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_'.repeat(2)
     const longMilestone = '多视角响应式与超长文本截断里程碑_' + '超长里程碑名称'.repeat(10) + '_' + token
-    const longStage = '实现超长阶段名称展示与多断点布局验收_' + '超长阶段名称'.repeat(10) + '_' + token
     const longActiveTitle = '修复超长文本溢出：正在做卡片标题不应挤成竖排或遮挡相邻信息_' + '多断点响应式验收'.repeat(8) + '_' + token
     const longReadyTitle = '补齐优先队列的超长标题省略号与悬浮全文验收_' + '接下来任务标题'.repeat(12) + '_' + token
     const longDoneTitle = '完成后仍需完整记录的超长交付标题_' + '已交付成果验收'.repeat(12) + '_' + token
@@ -52,11 +51,13 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
     const longReason = '待老板拍板：是否将超长阻塞原因完整展示并在任务完成后主动询问推进方式；' + '原因详情需要保留以便悬浮查看'.repeat(8) + ' https://example.com/' + 'blocked-reason'.repeat(3)
     const longOwner = '超长负责人名称_' + '超长负责人及会话'.repeat(10)
 
-    const activeMilestone = run(['milestone', 'create', '--name', longMilestone, '--stages', longStage], 'create active milestone').milestone
-    const doneMilestone = run(['milestone', 'create', '--name', '已交付里程碑_' + '历史成果'.repeat(8), '--stages', '已交付阶段_' + '归档验证'.repeat(6)], 'create done milestone').milestone
-    const listed = run(['milestone', 'list'], 'list milestones')
-    const stageOf = (milestone) => listed.stages.find((item) => item.milestoneCode === milestone.code).code
-    const create = (milestone, title, priority = 'P1') => run(['create', '--title', title, '--priority', priority, '--stage', stageOf(milestone)], `create ${title.slice(0, 16)}`).task.id
+    // org v2: milestones hang on a version (creation hard-gates on
+    // --description 目标 + --deliverable 交付物); tasks attach directly to
+    // milestones — the stage layer is retired (2026-12-28).
+    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    const activeMilestone = run(['milestone', 'create', '--name', longMilestone, '--description', '超长里程碑名称的响应式截断验收', '--deliverable', '可验收交付物'], 'create active milestone').milestone
+    const doneMilestone = run(['milestone', 'create', '--name', '已交付里程碑_' + '历史成果'.repeat(8), '--description', '已交付里程碑的响应式截断验收', '--deliverable', '可验收交付物'], 'create done milestone').milestone
+    const create = (milestone, title, priority = 'P1') => run(['create', '--title', title, '--priority', priority, '--milestone', milestone.code], `create ${title.slice(0, 16)}`).task.id
     const ids = {
       active: create(activeMilestone, longActiveTitle, 'P0'),
       ready: create(activeMilestone, longReadyTitle, 'P1'),

@@ -1,13 +1,16 @@
 /**
  * T-0422 (P3): state & acceptance verification for the v3 aligned detail pages.
- * Produces the five-state screenshot matrix under docs/assets/v3-impl/ and
- * asserts the acceptance clauses that are machine-checkable: first-view block
- * budget (§2.8), contrast ratios (§9), chart print degradation (§6.8), and the
- * state matrix feedback forms (§3.6/§4.6/§5.6/§6.6/§8.1/§8.3).
+ * Produces the state screenshot matrix under a temp directory (docs/assets/** is
+ * frozen) and asserts the acceptance clauses that are machine-checkable:
+ * first-view block budget (§2.8), contrast ratios (§9), chart print degradation
+ * (§6.8), and the state matrix feedback forms (§3.6/§4.6/§5.6/§6.6/§8.1/§8.3).
+ * org v2: the stage layer is retired — the matrix covers overview, milestone
+ * and task pages only (no stage pages exist anymore).
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdtempSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
@@ -15,7 +18,8 @@ import { startDetailServer } from '../lib/detail-server.js'
 import { findBrowser, launchBrowser } from '../test-support/browser.mjs'
 import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } from '../test-support/detail-helpers.mjs'
 
-const SHOT_DIR = path.join(process.cwd(), 'docs', 'assets', 'v3-impl')
+// Screenshots stay debuggable but never touch the frozen docs/assets tree.
+const SHOT_DIR = mkdtempSync(path.join(os.tmpdir(), 'ptask-shots-'))
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 function ok(result, label) {
@@ -65,23 +69,23 @@ const RICH = 'v3-states-rich'
 
 async function buildRichWorld(world) {
   const root = await initProject(world, RICH)
-  const created = json(runCli(world, root, ['milestone', 'create', '--name', '验收闭环', '--stages', '开发,质检,收口', '--by', 'tester', '--json']), 'milestone create')
+  // org v2 fixture: one active version; tasks attach directly to the milestone.
+  json(runCli(world, root, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
+  const created = json(runCli(world, root, ['milestone', 'create', '--name', '验收闭环', '--description', '验收闭环的目标与范围', '--deliverable', '可验收的闭环交付', '--by', 'tester', '--json']), 'milestone create')
   const milestoneCode = created.milestone.code
-  const listed = json(runCli(world, root, ['milestone', 'list', '--json']), 'milestone list')
-  const stages = Object.fromEntries(listed.stages.filter((stage) => stage.milestoneCode === milestoneCode).map((stage) => [stage.name, stage.code]))
-  const create = (title, stageName) => json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--stage', stages[stageName], '--by', 'tester', '--json']), `create ${title}`).task.id
+  const create = (title) => json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--milestone', milestoneCode, '--by', 'tester', '--json']), `create ${title}`).task.id
   const done = (id, version, evidence) => {
     for (const args of [
       ['start', id, '--by', 'tester'],
       ['done', id, '--version', version, '--evidence', evidence, '--by', 'tester'],
     ]) ok(runCli(world, root, args), args.join(' '))
   }
-  const tDone = create('已交付任务', '开发')
-  const tDoing = create('推进中任务', '开发')
-  const tBlocked = create('阻塞待拍板', '质检')
-  const tStale = create('长期无写回', '质检')
-  const tDone2 = create('今日交付', '质检')
-  const tWrap = create('收口交付', '收口')
+  const tDone = create('已交付任务')
+  const tDoing = create('推进中任务')
+  const tBlocked = create('阻塞待拍板')
+  const tStale = create('长期无写回')
+  const tDone2 = create('今日交付')
+  const tWrap = create('收口交付')
   ok(runCli(world, root, ['start', tDoing, '--by', 'tester']), 'start doing')
   ok(runCli(world, root, ['start', tBlocked, '--by', 'tester']), 'start blocked')
   ok(runCli(world, root, ['block', tBlocked, '--reason', '等上游收口【决策点：是否降级】【候选：降级｜继续】', '--waiting-on', 'boss', '--review-on', '2020-01-01', '--by', 'tester']), 'block')
@@ -95,11 +99,10 @@ async function buildRichWorld(world) {
   backdateTask(world, tDone, { done: day(3), updated: day(3), created: day(4) })
   backdateTask(world, tWrap, { done: day(2), updated: day(2), created: day(3) })
   backdateTask(world, tStale, { updated: day(1.1) })
-  return { root, milestoneCode, stages, tasks: { tDone, tDoing, tBlocked, tStale, tDone2, tWrap } }
+  return { root, milestoneCode, tasks: { tDone, tDoing, tBlocked, tStale, tDone2, tWrap } }
 }
 
-test('P3 state matrix: five-state screenshots, first-view budget, contrast, print degradation', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
-  await mkdir(SHOT_DIR, { recursive: true })
+test('P3 state matrix: state screenshots, first-view budget, contrast, print degradation', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -125,7 +128,8 @@ test('P3 state matrix: five-state screenshots, first-view budget, contrast, prin
       const all = (selector) => Array.from(document.querySelectorAll(selector)).filter(inFirstView)
       const conclusion = all('.conclusion-card')
       const sections = all('.scope-section')
-      const accent = all('*').filter((el) => getComputedStyle(el).borderLeftWidth === '3px')
+      // §2.8 预算只数内容卡：org v2 版本分组头自带 3px 结构边，不计入。
+      const accent = all('*').filter((el) => getComputedStyle(el).borderLeftWidth === '3px' && !el.classList.contains('scope-version-head'))
       return {
         conclusion: conclusion.length,
         sections: sections.length,
@@ -170,10 +174,8 @@ test('P3 state matrix: five-state screenshots, first-view budget, contrast, prin
       assert.ok(contrastRatio(pair.color, pair.bg) >= 4.5, `${name} contrast >= 4.5:1, got ${contrastRatio(pair.color, pair.bg).toFixed(2)} (${pair.color} on ${pair.bg})`)
     }
 
-    await page.goto(url(`M-${String(rich.milestoneCode).replace(/^M-/, '')}`))
+    await page.goto(url(rich.milestoneCode))
     await page.screenshot(path.join(SHOT_DIR, 'milestone-default.png'))
-    await page.goto(url(`S-${String(rich.stages['质检']).replace(/^S-/, '')}`))
-    await page.screenshot(path.join(SHOT_DIR, 'stage-default.png'))
     await page.goto(url(`${rich.tasks.tDone}`))
     await page.screenshot(path.join(SHOT_DIR, 'task-done-default.png'))
     await page.goto(url(`${rich.tasks.tBlocked}`))
@@ -245,8 +247,7 @@ test('P3 state matrix: five-state screenshots, first-view budget, contrast, prin
   }
 })
 
-test('P3 empty-data state: overview without milestones and stage without tasks degrade per §8.3', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
-  await mkdir(SHOT_DIR, { recursive: true })
+test('P3 empty-data state: overview without milestones and a milestone without tasks degrade per §8.3', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -268,24 +269,99 @@ test('P3 empty-data state: overview without milestones and stage without tasks d
       const text = document.body.innerText
       return {
         neutral: text.includes('还没有') || text.includes('还没有里程碑'),
+        milestoneCopy: text.includes('还没有里程碑'),
+        stageResidue: text.includes('阶段'),
         mutedRing: Boolean(document.querySelector('.g1-ring')),
         g3: Boolean(document.querySelector('.g3-svg')),
       }
     })()`)
     assert.ok(emptyOverview.neutral, 'empty overview uses the neutral narrative, not the green healthy copy (§8.3)')
+    assert.equal(emptyOverview.milestoneCopy, true, 'the empty overview speaks in org v2 milestone terms')
+    assert.equal(emptyOverview.stageResidue, false, 'no stage-layer wording survives in the empty state (org v2)')
+    assert.equal(emptyOverview.mutedRing, true, 'the empty overview keeps a single muted G1 ring')
     assert.equal(emptyOverview.g3, false, 'trend hidden without data (§8.3)')
 
-    // stage without tasks: sibling list + empty slot
-    const created = json(runCli(world, root, ['milestone', 'create', '--name', '空阶段', '--stages', '空', '--by', 'tester', '--json']), 'milestone create')
-    const stageCode = json(runCli(world, root, ['milestone', 'list', '--json']), 'milestone list').stages.find((stage) => stage.milestoneCode === created.milestone.code).code
-    await page.goto(`http://127.0.0.1:${port}/detail?id=${encodeURIComponent(projectId)}#S-${stageCode.replace(/^S-/, '')}`)
-    await page.screenshot(path.join(SHOT_DIR, 'stage-empty.png'))
-    const emptyStage = await page.evaluate(`(() => {
+    // milestone without tasks (org v2 取代空阶段用例): empty slot + remain line.
+    json(runCli(world, root, ['version', 'create', 'v1.0', '--name', '测试版本', '--activate', '--by', 'tester', '--json']), 'version create')
+    const created = json(runCli(world, root, ['milestone', 'create', '--name', '空里程碑', '--description', '空里程碑的目标与范围', '--deliverable', '空里程碑的可验收交付', '--by', 'tester', '--json']), 'milestone create')
+    await page.goto(`http://127.0.0.1:${port}/detail?id=${encodeURIComponent(projectId)}#${created.milestone.code}`)
+    await page.screenshot(path.join(SHOT_DIR, 'milestone-empty.png'))
+    const emptyMilestone = await page.evaluate(`(() => {
       const text = document.body.innerText
       return { empty: text.includes('还没有任务'), remain: (document.querySelector('.hero-remain')?.textContent || '') }
     })()`)
-    assert.ok(emptyStage.empty, 'stage without tasks shows the empty slot with guidance (§8.3)')
-    assert.ok(emptyStage.remain.includes('还没有任务'), 'remaining line degrades to 还没有任务 (§8.3)')
+    assert.ok(emptyMilestone.empty, 'milestone without tasks shows the empty slot with guidance (§8.3)')
+    assert.ok(emptyMilestone.remain.includes('还没有任务'), 'remaining line degrades to 还没有任务 (§8.3)')
+  } finally {
+    if (browser) await browser.close()
+    if (started) await started.close()
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})
+
+test('P3 abnormal states: retired stage targets and unknown project ids render error cards; M-default opens the inbox', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+  const world = await makeWorld()
+  let started = null
+  let browser = null
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'v3-states-err')
+    // org v2 fixture: one active version, one milestone with work, one inbox task.
+    json(runCli(world, root, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
+    const created = json(runCli(world, root, ['milestone', 'create', '--name', '异常态验收', '--description', '目标与范围', '--deliverable', '可验收交付物', '--by', 'tester', '--json']), 'milestone create')
+    const milestoneCode = created.milestone.code
+    json(runCli(world, root, ['create', '--title', '里程碑内任务', '--milestone', milestoneCode, '--by', 'tester', '--json']), 'create milestone task')
+    json(runCli(world, root, ['create', '--title', '收件箱任务', '--by', 'tester', '--json']), 'create inbox task')
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    const config = await readRegistry(world)
+    const [projectId] = Object.keys(config.projects)
+    const port = await freePort()
+    started = await startDetailServer({ home: world.home, port })
+    browser = await launchBrowser({ width: 1280, height: 900, language: 'zh-CN' })
+    const page = await browser.newPage()
+    const errorState = () => page.evaluate(`(() => {
+      const box = document.getElementById('error')
+      return {
+        visible: Boolean(box && !box.hidden),
+        message: (document.getElementById('error-message')?.textContent || ''),
+        retry: Boolean(document.getElementById('error-retry')),
+      };
+    })()`)
+
+    // ---- retired stage target: S-0001 is no longer routable (org v2) ----
+    await page.goto(`http://127.0.0.1:${port}/detail?id=${encodeURIComponent(projectId)}#S-0001`)
+    await page.waitFor(`Boolean(document.querySelector('#error:not([hidden])'))`, { label: 'error card for retired stage target', timeout: 9000 })
+    const stageTarget = await errorState()
+    assert.equal(stageTarget.visible, true, 'a retired stage target renders the error card')
+    assert.match(stageTarget.message, /无法识别|不正确|没有找到|不是可识别|阶段/, `the error explains the bad target: ${stageTarget.message}`)
+    assert.equal(stageTarget.retry, true, 'the error card carries the retry control')
+
+    // ---- unknown project id: 404 renders the error card, never a blank page ----
+    await page.goto(`http://127.0.0.1:${port}/detail?id=prj_ffffffffffffffffffffffff#overview`)
+    await page.waitFor(`Boolean(document.querySelector('#error:not([hidden])'))`, { label: 'error card for unknown project', timeout: 9000 })
+    const unknownProject = await errorState()
+    assert.equal(unknownProject.visible, true, 'an unknown project id renders the error card')
+    assert.ok(unknownProject.message.length > 0, 'the unknown-project error explains the cause')
+    assert.equal(unknownProject.retry, true, 'the error card carries the retry control')
+
+    // ---- M-default opens the inbox milestone (the org v2 inbox target) ----
+    await page.goto(`http://127.0.0.1:${port}/detail?id=${encodeURIComponent(projectId)}#M-default`)
+    await page.waitFor(`document.querySelector('.scope-page--milestone')`, { label: 'inbox milestone page renders', timeout: 9000 })
+    const inbox = await page.evaluate(`(() => {
+      const text = document.body.innerText;
+      return {
+        errorHidden: Boolean(document.getElementById('error')?.hidden),
+        milestoneTitle: (document.getElementById('scope-title')?.textContent || ''),
+        inboxTask: text.includes('收件箱任务'),
+        versionChipGone: !document.querySelector('.scope-version-chip, .scope-version-box'),
+      };
+    })()`)
+    assert.equal(inbox.errorHidden, true, 'the inbox target is valid and renders without errors')
+    assert.equal(inbox.milestoneTitle, '默认', 'M-default opens the default inbox milestone')
+    assert.equal(inbox.inboxTask, true, 'the inbox milestone lists its tasks')
+    assert.equal(inbox.versionChipGone, true, 'the inbox belongs to no version — no version chip or box')
   } finally {
     if (browser) await browser.close()
     if (started) await started.close()

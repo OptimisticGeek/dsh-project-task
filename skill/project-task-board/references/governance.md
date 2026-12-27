@@ -36,9 +36,18 @@
 
 配置优先级：默认值 < `config.json` < DSH loader 行配置。支持项之外的值会被忽略，不改变行为；`ptask doctor` 会列出已停用或未知的键。旧配置项包括 `archive.afterDays`（归档一直手动）、`dependency.suggestOnCreate`、`actor.requirePrefix`、`skill.targets`（改用 `ptask skill install --targets`）、`version.docDir`（版本文档体检已移除）、`import.source` 与 `ui.defaultTab`（已停用，视图固定为聚焦看板与任务全景）。配置文件损坏或顶层不是对象是硬错误，避免 CLI 与页面悄悄使用不同路径。
 
-## v2 → v3 迁移
+## v2/v3 → v4 看板迁移与 org v1 → v2 组织迁移
 
-v2 看板（`version: 2`）读取时在内存中归一化为 v3：补 `stageCode=default`、`context`、`dependsOn`、`preconditions`、`resources`、`causedBy/causes`、actor 字段与 `revision`，`group` 并入 `tags`。
+旧看板（`version: 2`/`3`）读取时在内存中归一化为当前 v4：补 `milestoneCode=default`（org v2 任务直接挂里程碑，阶段层已弃用）、`context`、`dependsOn`、`preconditions`、`resources`、`causedBy/causes`、actor 字段与 `revision`，`group` 并入 `tags`。
+
+组织文档另有独立的一次性迁移：org v1（里程碑-阶段）→ org v2（版本-里程碑），阶段实体整体丢弃、历史里程碑归入基线版本 v0.0、tasks 表 `stage_code` 列改名 `milestone_code`：
+
+```bash
+ptask migrate org-v2 --dry-run   # 只读预览：项目/任务/阶段实体/基线版本/列改名计划
+ptask migrate org-v2             # 先全量备份数据库作回退点，再单事务改写全部项目
+```
+
+普通入口遇到 v1 库（含 `stage_code` 列）报 `SCHEMA_OUTDATED` 指路本命令；迁移后二次运行幂等返回「无需迁移」。回退＝用备份文件覆盖回全局 SQLite。
 
 升级方式：首次读取旧项目会自动在单个 SQLite 事务内归一化并导入 v2，成功后删除原旧文件；也可显式：
 

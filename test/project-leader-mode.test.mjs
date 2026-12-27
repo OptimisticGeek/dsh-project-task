@@ -75,8 +75,8 @@ test('prompt carries user-selected authority, limits, delivery delegation and UI
 
 test('project-task-board skill tells a finishing agent to ask about every remaining blocker with a recommended option and reason', () => {
   const skill = readFileSync(new URL('../skill/project-task-board/SKILL.md', import.meta.url), 'utf8')
-  // 版本随行为同步：T-0314~T-0323 的技能内容变化（goal/unblock/priority 修复、分支卫生、收口分类）→ 4.2.0；T-0384 里程碑创建门槛与验收纪律 → 4.3.0。
-  assert.match(skill, /^version: 4\.3\.0$/m)
+  // 版本随行为同步：T-0314~T-0323 的技能内容变化（goal/unblock/priority 修复、分支卫生、收口分类）→ 4.2.0；T-0384 里程碑创建门槛与验收纪律 → 4.3.0；T-0435 org v2 层级（版本-里程碑-任务、阶段层弃用、版本纪律与门槛）→ 4.4.0。
+  assert.match(skill, /^version: 4\.4\.0$/m)
   for (const phrase of [
     '完成或收尾时仍有 blocked，必须主动请示', '包括既有遗留与看似非本轮引入的阻塞',
     '不得只汇报完成或称“与本次无关”', '主动询问希望如何推进，并给出推荐方案及理由',

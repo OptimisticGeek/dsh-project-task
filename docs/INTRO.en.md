@@ -1,4 +1,4 @@
-Focus board suggests the next task; panorama shows milestones, stages, owners, status and progress. Task links open read-only details.
+Focus board suggests the next task; panorama shows versions, milestones, owners, status and progress. Task links open read-only details.
 
 Agents create, claim, block and complete tasks with priorities, dependencies, decisions and evidence.
 

@@ -32,9 +32,12 @@ test('real browser: session links resolve the current executor, default to my cl
         else process.env.DSH_SESSION_ID = previousSession
       }
     }
-    const milestone = runAs('Alice', ALICE_MAIN, ['milestone', 'create', '--name', '个人视角验收', '--stages', '执行'], 'create milestone').milestone
-    const stage = runAs('Alice', ALICE_MAIN, ['milestone', 'list'], 'list milestones').stages.find((item) => item.milestoneCode === milestone.code).code
-    const create = (actor, session, title, priority = 'P1') => runAs(actor, session, ['create', '--title', title, '--priority', priority, '--stage', stage], `create ${title}`).task.id
+    // org v2: milestones hang on a version (creation hard-gates on
+    // --description 目标 + --deliverable 交付物); tasks attach directly to
+    // milestones — the stage layer is retired (2026-12-28).
+    runAs('Alice', ALICE_MAIN, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    const milestone = runAs('Alice', ALICE_MAIN, ['milestone', 'create', '--name', '个人视角验收', '--description', '验证个人视角的任务筛选', '--deliverable', '可验收交付物'], 'create milestone').milestone
+    const create = (actor, session, title, priority = 'P1') => runAs(actor, session, ['create', '--title', title, '--priority', priority, '--milestone', milestone.code], `create ${title}`).task.id
     const start = (actor, session, id) => runAs(actor, session, ['start', id], `start ${id}`)
     const ids = {
       aliceDoing: create('Alice', ALICE_MAIN, '主会话正在推进的交付', 'P0'),

@@ -18,9 +18,12 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
   try {
     const root = await initProject(world, 'browser-progress-limits')
     const run = (args, label) => json(runCli(world, root, [...args, '--by', 'tester', '--json']), label || args.join(' '))
-    const milestone = run(['milestone', 'create', '--name', '批量任务限量验收', '--stages', '任务'], 'create milestone').milestone
-    const stage = run(['milestone', 'list'], 'list milestones').stages.find((item) => item.milestoneCode === milestone.code).code
-    const create = (title, priority = 'P1') => run(['create', '--title', title, '--priority', priority, '--stage', stage], `create ${title}`).task.id
+    // org v2: milestones hang on a version (creation hard-gates on
+    // --description 目标 + --deliverable 交付物); tasks attach directly to
+    // milestones — the stage layer is retired (2026-12-28).
+    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    const milestone = run(['milestone', 'create', '--name', '批量任务限量验收', '--description', '验证批量任务的队列限量', '--deliverable', '可验收交付物'], 'create milestone').milestone
+    const create = (title, priority = 'P1') => run(['create', '--title', title, '--priority', priority, '--milestone', milestone.code], `create ${title}`).task.id
     const doing = []
     for (let index = 1; index <= 7; index += 1) {
       const id = create(`正在做任务 ${index}`, 'P1')

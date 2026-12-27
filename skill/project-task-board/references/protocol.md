@@ -1,19 +1,19 @@
-# 协议：三层组织、依赖、就绪、简报与交接
+# 协议：版本-里程碑组织、依赖、就绪、简报与交接
 
-## 1. 三层组织
+## 1. 版本-里程碑组织（org v2）
 
 ```
-里程碑 Milestone（M-0001 / default「默认」）
-  └─ 阶段 Stage（S-0001 / default「未分类」）
+版本 Version（v1.0 / v0.0 历史基线）
+  └─ 里程碑 Milestone（M-0002 / default「收件箱」）
        └─ 任务 Task（T-0001，可嵌套子任务，深度 ≤ 5）
 ```
 
-- 任务通过 `stageCode` 归属阶段；阶段通过 `milestoneCode` 归属里程碑。任务不直接挂里程碑。
-- `default` 里程碑（「默认」）与 `default` 阶段（「未分类」）是 **inbox**：文件缺失时读取即合成、`ptask init` 时写入，**永远不可删除**；默认阶段不能移动、必须保持 `active`。
-- 新建任务默认 `stageCode=default`；`task create --stage S-0002` 可指定，阶段不存在 → `NOT_FOUND`。
-- 里程碑状态：`active|done|archived`；阶段状态：`pending|active|done|skipped`（默认阶段恒 `active`）。
-- `milestone create --stages a,b` 自动建阶段：首个 `active`，其余 `pending`；不给 `--stages` 则建一个「未分类」。
-- **组织依赖只影响组织自身**：阶段/里程碑依赖未完成时，其 `effectiveStatus=blocked_by_upstream`，但**不会**让任务 `isReady=false`。任务就绪只看任务硬依赖与前置条件。
+- 任务通过 `milestoneCode` 直接归属里程碑；里程碑通过 `versionCode` 归属版本（`versionSeq` 是版本内序号，显示标签 `<版本号>-M<序号>`，如 v4.10-M1，派生不落库）。阶段层已弃用（2026-12-28 决策）：`ptask stage` 命令族与 `--stage`/`--stages` 已移除并明确拒绝、指路 `--milestone`/`--version`，历史阶段数据整体丢弃（`ptask migrate org-v2` 一次性迁移）。
+- 版本 = 迭代/发布火车：编码 `v<主版本>.<次版本>`（版本号即发版号），状态 planning→active→released→archived，**同一时刻仅一个 active**；`v0.0` 是历史基线版本（archived 终态，承载迁移前全部里程碑，不可删除）。每个版本创建时自动自带一个「默认里程碑」。任务以「当前版本清空」为目标。
+- `default` 里程碑（收件箱）不归属任何版本（`versionCode=null`），**永远不可删除**：文件缺失时读取即合成、`ptask init` 时写入。
+- 新建任务默认 `milestoneCode=default`；`task create --milestone M-0002` 可指定（编码；list/ready 过滤另接受版本内标签与唯一名称），里程碑不存在 → `NOT_FOUND`。
+- **新建里程碑硬门槛**：`--description`（目标）与 `--deliverable`（交付物）必填，缺失 INVALID 拦截；`--criteria`（验收标准）缺失只软警告。里程碑状态：`active|done|archived`；关闭须 `--evidence`，acceptMode 非 self（user/customer）另需 `--sign-off`。
+- **组织依赖只影响组织自身**：里程碑依赖未完成时，其 `effectiveStatus=blocked_by_upstream`，但**不会**让任务 `isReady=false`。任务就绪只看任务硬依赖与前置条件。
 
 ## 2. 叶子任务状态机
 
@@ -29,7 +29,7 @@ done | cancelled --reopen--> open
 任意非 done --delete/取消--> cancelled       （ptask admin；软删）
 ```
 
-- 描述字段（title/priority/notes/parentId/stageCode）走 `task update`；标签与紧急度字段已退出 CLI/UI，旧数据里的值只作兼容保留；
+- 描述字段（title/priority/notes/parentId/milestoneCode）走 `task update`；标签与紧急度字段已退出 CLI/UI，旧数据里的值只作兼容保留；
   状态只能走 `start/release/done/block/unblock/reopen` 等状态动作。
 - `doing` 的叶子任务必须有 holder；父任务 holder 恒为 `null`。
 - 状态变化才更新 `statusChangedAt`；描述字段变化只更新 `updatedAt`。
@@ -53,9 +53,10 @@ done | cancelled --reopen--> open
 
 1. 是叶子任务（没有子任务）；
 2. `status === 'open'`；
-3. 没有 holder；
-4. 所属阶段、里程碑都未 `archived`；
-5. `effectiveStatus === 'open'`，即：所有 `hard` 依赖都 `done`，且所有必填前置条件都满足。
+3. 所属里程碑未 `archived`；
+4. `effectiveStatus === 'open'`，即：所有 `hard` 依赖都 `done`，且所有必填前置条件都满足。
+
+> create 预指派创建者不破坏就绪：指派只是默认负责人，不是执行锁；任何 open 叶子在开工前保持就绪。
 
 > `effectiveStatus` 优先反映硬依赖/前置：`done/cancelled` 原样返回；否则有 blocker 就是 `blocked`，再否则是原状态。
 
@@ -80,9 +81,11 @@ done | cancelled --reopen--> open
 | `blocking` | 哪些任务依赖我（反向边） |
 | `preconditions[].satisfied` | 前置条件实时判定结果 |
 | `staleResources` | 已被替换（`superseded`）的资料 |
-| `stageName / milestoneCode / milestoneName` | 组织归属 |
+| `milestoneCode / milestoneName / milestoneLabel` | 组织归属（标签如 v4.10-M1／收件箱） |
+| `versionCode / versionName` | 经里程碑派生的版本归属 |
 | `parentProgress` | 父任务 `done/total` |
-| 阶段/里程碑 `effectiveStatus/progress` | `blocked_by_upstream` 与完成度 |
+| 里程碑 `effectiveStatus/progress/awaitingAcceptance` | `blocked_by_upstream`、完成度与待验收缺口 |
+| 版本 `progress/milestoneCount/doneMilestoneCount`、全局 `currentVersion` | 版本完成度与当前发布火车（唯一 active） |
 | `counts.ready / counts.blockedEffective` | 就绪数、有效阻塞数 |
 | 遗留标签 `usageCount` | 仅兼容旧数据/导出；CLI 不再提供标签命令，界面不展示 |
 
@@ -97,7 +100,7 @@ ptask start T-0007
 | 字段 | 内容 |
 |---|---|
 | `task` | id/title/priority/status/effectiveStatus |
-| `stage` / `milestone` | 编码与名称 |
+| `milestone` / `version` | 里程碑与版本的编码与名称 |
 | `goal` / `progress` | `context.goal` / `context.progress` |
 | `decisions` | 最近 3 条决策 |
 | `upstreamDone` | 已完成上游：版本、证据、进度（交接） |
@@ -110,7 +113,7 @@ ptask start T-0007
 | `nextStep` | 下一步建议（未满足前置 → 未关闭事项 → 目标 → 已有进度 → 上游证据 → 任务描述/标题；goal 缺失不再死路，提示可用 note goal 补充） |
 
 - 已在本人名下且 `doing` 且**同会话**：**幂等**，只回简报，不重复认领、不报错。被同一人的另一会话占用 → `SESSION_HELD`(11)（不走幂等）：消息含占用方短码 + 活动证据 + `ptask session`/`ptask takeover` 指引；确认对方已结束后用 `takeover` 接管。
-- 不就绪：`NOT_READY`（10），消息列出「依赖 X 未完成 / 前置 pc-xxxx 未满足」；若任务被他人持有、非 `open` 或阶段/里程碑已归档，也返回 `NOT_READY`（可能没有具体原因，先 `task get` 看 holder）。
+- 不就绪：`NOT_READY`（10），消息列出「依赖 X 未完成 / 前置 pc-xxxx 未满足」；若任务被他人持有、非 `open` 或里程碑已归档，也返回 `NOT_READY`（可能没有具体原因，先 `task get` 看 holder）。
 - `start` 没有 `--force`：跨会话接管一律走 `takeover`（它同样不绕过就绪——依赖/前置不满足仍 `NOT_READY`，只能先补依赖/前置）。
 
 ## 5. 释放与交接（task release）

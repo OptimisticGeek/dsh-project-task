@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Task mode",
-    "description": "A goal- and milestone-driven project lead. The user chooses the autonomy gear, permissions and run limits are configurable, and work is delegated according to DSH subagent settings and written back to ptask."
+    "description": "A goal-, version- and milestone-driven project lead (version → milestone → task hierarchy). The user chooses the autonomy gear, permissions and run limits are configurable, and work is delegated according to DSH subagent settings and written back to ptask."
   }
 }

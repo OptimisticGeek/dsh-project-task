@@ -54,20 +54,27 @@ function waitDetail(page, view, hash, titlePart) {
   })()`, { label: `${view} ${hash}` })
 }
 
-test('real browser: task, milestone, stage and overview views render, navigate, go back/forward and recover from errors', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: task, milestone and overview views render, navigate, go back/forward and recover from errors', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
   try {
     const root = await initProject(world, 'browser-alpha')
-    const created = json(runCli(world, root, ['milestone', 'create', '--name', '交付导航', '--description', '让每个层级都能直达与返回', '--stages', '数据层,界面层', '--by', 'tester', '--json']), 'milestone create')
+    // org v2 fixture (阶段层已退役, 2026-12-28): one active version carries
+    // two named milestones; tasks attach directly via --milestone.
+    const version = json(runCli(world, root, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
+    assert.equal(version.version.code, 'v1.0')
+    assert.equal(version.activated, true)
+    const created = json(runCli(world, root, ['milestone', 'create', '--name', '交付导航', '--description', '让每个层级都能直达与返回', '--deliverable', '可验收的详情页', '--criteria', '页面可直达可返回', '--by', 'tester', '--json']), 'milestone create')
     const milestoneCode = created.milestone.code
-    const listed = json(runCli(world, root, ['milestone', 'list', '--json']), 'milestone list')
-    const [dataStage, uiStage] = listed.stages.filter((stage) => stage.milestoneCode === milestoneCode)
+    assert.equal(created.milestone.versionCode, 'v1.0')
+    assert.equal(created.milestone.versionSeq, 2, 'the version auto-creates its 默认里程碑 as seq 1')
+    const second = json(runCli(world, root, ['milestone', 'create', '--name', '界面验收', '--description', '界面层验收范围与边界', '--deliverable', '界面验收记录', '--by', 'tester', '--json']), 'milestone create 2')
+    const secondCode = second.milestone.code
     const create = (title, extra = []) => json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--by', 'tester', '--json', ...extra]), `create ${title}`).task
-    const archived = create('已归档的数据任务', ['--stage', dataStage.code])
-    const doing = create('正在推进的数据任务', ['--stage', dataStage.code])
-    const queued = create('待开始的界面任务', ['--stage', uiStage.code])
+    const archived = create('已归档的数据任务', ['--milestone', milestoneCode])
+    const doing = create('正在推进的数据任务', ['--milestone', milestoneCode])
+    const queued = create('待开始的界面任务', ['--milestone', secondCode])
     for (const args of [
       ['start', archived.id, '--by', 'tester'],
       ['done', archived.id, '--version', 'v1.0.0', '--evidence', '归档前已验证', '--by', 'tester'],
@@ -90,7 +97,7 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     if (shots) await mkdir(shots, { recursive: true })
     const capture = async (page, name) => { if (shots) await page.screenshot(path.join(shots, name)) }
 
-    /* -------- a task flows into its milestone, stage and project overview -------- */
+    /* -------- a task flows into its milestone and the project overview -------- */
     const page = await browser.newPage()
     await page.goto(`${base}#${doing.id}`)
     let state = await detailState(page)
@@ -98,8 +105,10 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(state.hash, `#${doing.id}`)
     assert.match(state.title, new RegExp(`^${doing.id} · 正在推进的数据任务 — ptask$`))
     assert.equal(state.taskTitle, '正在推进的数据任务')
-    assert.deepEqual(state.crumbs, ['browser-alpha', '交付导航', '数据层', doing.id])
-    assert.deepEqual(state.crumbTargets, ['overview', milestoneCode, dataStage.code])
+    // org v2: the breadcrumb shows the milestone display label (v1.0-M2); the
+    // version itself has no page of its own.
+    assert.deepEqual(state.crumbs, ['browser-alpha', 'v1.0-M2', doing.id])
+    assert.deepEqual(state.crumbTargets, ['overview', milestoneCode])
     assert.equal(state.back, false, 'a directly opened deep link has no earlier in-page entry')
     assert.equal(state.forward, false)
     assert.equal(state.error, null)
@@ -155,7 +164,7 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
       svg: document.querySelectorAll('#relations-section svg').length,
       legacyGraph: document.querySelectorAll('.relation-graph').length,
     })`)
-    assert.equal(relationsState.hidden, true, 'a task with only milestone/stage/self affiliation earns no relations fold')
+    assert.equal(relationsState.hidden, true, 'a task with only milestone/self affiliation earns no relations fold')
     assert.equal(relationsState.rows, 0)
     assert.equal(relationsState.summary, '', 'no empty-fold placeholder or relation count is shown')
     assert.equal(relationsState.svg, 0, 'no SVG graph remains in the fold')
@@ -167,7 +176,7 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     state = await detailState(page)
     assert.equal(state.scopeTitle, '交付导航')
     assert.equal(state.taskTitle, null)
-    assert.deepEqual(state.crumbs, ['browser-alpha', '交付导航'])
+    assert.deepEqual(state.crumbs, ['browser-alpha', 'v1.0-M2'])
     assert.deepEqual(state.crumbTargets, ['overview'])
     assert.equal(state.back, true)
     assert.equal(state.forward, false)
@@ -178,47 +187,36 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
       return {
         label: meter.getAttribute('aria-label'),
         text: hero.innerText.replace(/\\s+/g, ' ').trim(),
-        stages: [...document.querySelectorAll('.scope-stage-card')].map((card) => card.dataset.stage),
-        stageTitles: [...document.querySelectorAll('.scope-stage-card .scope-card__title')].map((item) => item.textContent),
+        siblings: [...document.querySelectorAll('.scope-sibling-list .scope-sibling-row')].map((row) => [row.dataset.milestone, row.classList.contains('scope-sibling-row--current'), row.getAttribute('aria-current')]),
         tasks: [...document.querySelectorAll('#scope-view .scope-task')].map((item) => [item.dataset.task, item.classList.contains('scope-task--archived')]),
       };
     })()`)
     // P1：结构页 hero 改为基线 pbar（role=img＋aria-label 全量计数）＋counts 行。
     assert.match(block.label, /已完成 1/)
     assert.match(block.label, /已取消 0/)
-    for (const pattern of [/1\/3/, /1 已完成/, /1 进行中/, /1 待开始/, /0 阻塞/, /0 已取消/]) assert.match(block.text, pattern)
-    assert.deepEqual(block.stages, [dataStage.code, uiStage.code])
-    assert.deepEqual(block.stageTitles, ['数据层', '界面层'])
-    assert.deepEqual(new Map(block.tasks), new Map([[doing.id, false], [archived.id, true], [queued.id, false]]))
-    await capture(page, 'detail-milestone.png')
-
-    await page.click(`.scope-stage-card[data-stage="${dataStage.code}"] .scope-card__title`)
-    await waitDetail(page, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
-    state = await detailState(page)
-    assert.equal(state.scopeTitle, '数据层')
-    assert.deepEqual(state.crumbs, ['browser-alpha', '交付导航', '数据层'])
-    assert.deepEqual(state.crumbTargets, ['overview', milestoneCode])
-    assert.equal(state.back, true)
-    assert.equal(state.forward, false)
-    block = await page.evaluate(`(() => {
-      const hero = document.querySelector('.scope-head');
-      const meter = hero.querySelector('.pbar');
+    for (const pattern of [/1\/2/, /1 已完成/, /1 进行中/, /0 待开始/, /0 阻塞/, /0 已取消/]) assert.match(block.text, pattern)
+    assert.deepEqual(new Map(block.tasks), new Map([[doing.id, false], [archived.id, true]]))
+    // org v2 L3：同版本里程碑兄弟列表——当前行高亮＋aria-current，其余行按序。
+    assert.deepEqual(block.siblings, [[milestoneCode, true, 'page'], ['M-0001', false, null], [secondCode, false, null]])
+    const versionBox = await page.evaluate(`(() => {
+      const box = document.querySelector('.scope-version-box');
+      if (!box) return null;
       return {
-        label: meter.getAttribute('aria-label'),
-        text: hero.innerText.replace(/\\s+/g, ' ').trim(),
-        active: [...document.querySelectorAll('.scope-task-list:not(.scope-task-list--archived) .scope-task')].map((item) => item.dataset.task),
-        archived: [...document.querySelectorAll('.scope-archived .scope-task')].map((item) => item.dataset.task),
-        archivedLabel: document.querySelector('.scope-archived .count-pill')?.textContent,
-        parentHref: document.querySelector('.scope-parent-link')?.getAttribute('href'),
+        title: box.querySelector('.scope-section__title')?.textContent || '',
+        count: box.querySelector('.count-pill')?.textContent || '',
+        badges: [...box.querySelectorAll('.scope-version-box__meta .status-badge')].map((item) => item.textContent),
+        desc: box.querySelector('.scope-version-box__desc')?.textContent || '',
+        rows: [...box.querySelectorAll('.scope-version-box__row')].map((row) => [row.querySelector('.scope-version-box__label')?.textContent || '', (row.querySelector('.scope-version-box__text')?.textContent || row.querySelector('ul.scope-criteria')?.textContent || '').trim()]),
       };
     })()`)
-    assert.match(block.label, /已完成 1/)
-    for (const pattern of [/1\/2/, /1 已完成/, /1 进行中/, /0 待开始/]) assert.match(block.text, pattern)
-    assert.deepEqual(block.active, [doing.id])
-    assert.deepEqual(block.archived, [archived.id], 'archived work stays visible inside a collapsible group')
-    assert.equal(block.archivedLabel, '1')
-    assert.equal(block.parentHref, `#${milestoneCode}`)
-    await capture(page, 'detail-stage.png')
+    assert.ok(versionBox, 'the milestone page renders the version membership box')
+    assert.equal(versionBox.title, '所属版本')
+    assert.equal(versionBox.count, 'v1.0 · 测试版本')
+    assert.deepEqual(versionBox.badges, ['进行中'])
+    assert.ok(versionBox.desc.includes('目标/范围/验收口径'))
+    assert.ok(versionBox.rows.some(([label, text]) => label === '交付物' && text.includes('可验收的详情页')))
+    assert.ok(versionBox.rows.some(([label, text]) => label === '验收口径' && text.includes('页面可直达可返回')))
+    await capture(page, 'detail-milestone.png')
 
     // Archived completed work uses the same readable delivery layout: short
     // lead, scannable result points, completion metadata, no duplicate list.
@@ -244,7 +242,7 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(archivedBrief.stripHidden, false)
     assert.equal(archivedBrief.version, 'v1.0.0')
     await page.evaluate('history.back()')
-    await waitDetail(page, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    await waitDetail(page, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
 
     await page.click('.context-crumb[data-nav-target="overview"]')
     await waitDetail(page, 'overview', '#overview', '项目总览 · browser-alpha')
@@ -266,8 +264,16 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
         hasCounts: Boolean(hero.querySelector('.counts')),
         text: hero.innerText.replace(/\\s+/g, ' ').trim(),
         stats: [...document.querySelectorAll('.scope-stat')].map((item) => item.innerText.replace(/\\s+/g, ' ').trim()),
-        cards: [...document.querySelectorAll('.scope-milestone-card')].map((item) => item.dataset.milestone),
-        chips: [...document.querySelectorAll('.scope-stage-chip')].map((item) => [item.getAttribute('href'), item.textContent.trim()]),
+        versionHeads: [...document.querySelectorAll('.scope-version-head')].map((item) => ({
+          code: item.querySelector('.scope-version-code')?.textContent || null,
+          name: item.querySelector('.scope-version-name')?.textContent || '',
+          active: item.classList.contains('scope-version-head--active'),
+        })),
+        rows: [...document.querySelectorAll('.g2-row')].map((item) => ({
+          milestone: item.dataset.milestone,
+          value: item.querySelector('.g2-value')?.textContent || '',
+          title: item.querySelector('.scope-card__title')?.textContent || '',
+        })),
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     })()`)
@@ -281,19 +287,27 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(block.hasPbar, false, 'the overview hero no longer renders the segmented bar')
     assert.equal(block.hasCounts, false, 'counts moved into the read-only G1 legend')
     assert.match(block.text, /1\/3 已完成/)
-    assert.deepEqual(block.stats, ['1 里程碑', '2 阶段', '2 未归档任务', '1 已归档'])
-    assert.deepEqual(block.cards, [milestoneCode])
-    assert.deepEqual(block.chips.map(([href]) => href), [`#${dataStage.code}`, `#${uiStage.code}`])
-    assert.match(block.chips[0][1], /数据层/)
-    assert.match(block.chips[0][1], /1\/2/)
-    assert.match(block.chips[1][1], /界面层/)
+    // org v2 L3 指标行：里程碑（不含收件箱）/版本/未归档任务/已归档。
+    assert.deepEqual(block.stats, ['3 里程碑', '1 版本', '2 未归档任务', '1 已归档'])
+    // org v2 L2：版本分组头＋每个版本一组 G2 里程碑行（含版本自带的默认里程碑）。
+    assert.equal(block.versionHeads.length, 1)
+    assert.equal(block.versionHeads[0].code, 'v1.0')
+    assert.equal(block.versionHeads[0].name, '测试版本')
+    assert.equal(block.versionHeads[0].active, true)
+    assert.deepEqual(block.rows.map((row) => row.milestone), ['M-0001', milestoneCode, secondCode])
+    assert.equal(block.rows[0].value, '0/0 · 0%')
+    assert.equal(block.rows[0].title, '默认里程碑')
+    assert.equal(block.rows[1].value, '1/2 · 50%')
+    assert.equal(block.rows[1].title, '交付导航')
+    assert.equal(block.rows[2].value, '0/1 · 0%')
+    assert.equal(block.rows[2].title, '界面验收')
     assert.ok(block.overflow <= 0, 'overview fits a narrow sidebar without horizontal scrolling')
     await capture(page, 'detail-overview.png')
 
-    await page.click(`.scope-stage-chip[href="#${uiStage.code}"]`)
-    await waitDetail(page, 'stage', `#${uiStage.code}`, '阶段 · 界面层')
+    await page.click(`.scope-milestone-card[data-milestone="${secondCode}"] .scope-card__title`)
+    await waitDetail(page, 'milestone', `#${secondCode}`, '里程碑 · 界面验收')
     state = await detailState(page)
-    assert.equal(state.scopeTitle, '界面层')
+    assert.equal(state.scopeTitle, '界面验收')
     assert.equal(state.back, true)
     assert.equal(state.forward, false)
     block = await page.evaluate(`({
@@ -307,11 +321,6 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(block.badge, '待开始')
     assert.deepEqual(block.active, [queued.id])
     assert.equal(block.archived, 0)
-    await page.click('.scope-parent-link')
-    await waitDetail(page, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
-    state = await detailState(page)
-    assert.deepEqual(state.crumbTargets, ['overview'])
-    assert.equal(state.forward, false)
     await page.click('.context-crumb[data-nav-target="overview"]')
     await waitDetail(page, 'overview', '#overview', '项目总览')
     await page.click(`.scope-milestone-card[data-milestone="${milestoneCode}"] .scope-card__title`)
@@ -330,8 +339,8 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(state.forward, false)
     await historyPage.click(`.scope-milestone-card[data-milestone="${milestoneCode}"] .scope-card__title`)
     await waitDetail(historyPage, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
-    await historyPage.click(`.scope-stage-card[data-stage="${dataStage.code}"] .scope-card__title`)
-    await waitDetail(historyPage, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    await historyPage.click(`.scope-sibling-row[data-milestone="${secondCode}"]`)
+    await waitDetail(historyPage, 'milestone', `#${secondCode}`, '里程碑 · 界面验收')
     await historyPage.click('.context-crumb[data-nav-target="overview"]')
     await waitDetail(historyPage, 'overview', '#overview', '项目总览')
     state = await detailState(historyPage)
@@ -342,7 +351,7 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.ok(scrolled > 50, `fixture overview should be scrollable at this viewport, got ${scrolled}`)
     await new Promise((resolve) => setTimeout(resolve, 80))
     await historyPage.evaluate('history.back()')
-    await waitDetail(historyPage, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    await waitDetail(historyPage, 'milestone', `#${secondCode}`, '里程碑 · 界面验收')
     state = await detailState(historyPage)
     assert.equal(state.back, true)
     assert.equal(state.forward, true, 'native back reveals the forward control')
@@ -354,7 +363,7 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(state.forward, false)
 
     await historyPage.click('[data-nav=back]')
-    await waitDetail(historyPage, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    await waitDetail(historyPage, 'milestone', `#${secondCode}`, '里程碑 · 界面验收')
     state = await detailState(historyPage)
     assert.equal(state.back, true)
     assert.equal(state.forward, true)
@@ -364,31 +373,31 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.equal(state.forward, false)
 
     await historyPage.evaluate('history.back()')
-    await waitDetail(historyPage, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
+    await waitDetail(historyPage, 'milestone', `#${secondCode}`, '里程碑 · 界面验收')
     await historyPage.evaluate('history.back()')
     await waitDetail(historyPage, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
     state = await detailState(historyPage)
     assert.equal(state.back, true)
     assert.equal(state.forward, true)
     // A new branch truncates forward history.
-    await historyPage.click(`.scope-stage-card[data-stage="${uiStage.code}"] .scope-card__title`)
-    await waitDetail(historyPage, 'stage', `#${uiStage.code}`, '阶段 · 界面层')
+    await historyPage.click(`.scope-sibling-row[data-milestone="${secondCode}"]`)
+    await waitDetail(historyPage, 'milestone', `#${secondCode}`, '里程碑 · 界面验收')
     state = await detailState(historyPage)
     assert.equal(state.back, true)
     assert.equal(state.forward, false, 'navigating to a new branch drops forward entries')
     // Visit the same milestone twice in one trail, then walk back and forward
     // across the duplicate to ensure controls follow real history entries.
-    await historyPage.click('.scope-parent-link')
+    await historyPage.click(`.scope-sibling-row[data-milestone="${milestoneCode}"]`)
     await waitDetail(historyPage, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
     await historyPage.evaluate('history.back()')
-    await waitDetail(historyPage, 'stage', `#${uiStage.code}`, '阶段 · 界面层')
+    await waitDetail(historyPage, 'milestone', `#${secondCode}`, '里程碑 · 界面验收')
     await historyPage.evaluate('history.back()')
     await waitDetail(historyPage, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
     state = await detailState(historyPage)
     assert.equal(state.back, true)
     assert.equal(state.forward, true)
     await historyPage.click('[data-nav=forward]')
-    await waitDetail(historyPage, 'stage', `#${uiStage.code}`, '阶段 · 界面层')
+    await waitDetail(historyPage, 'milestone', `#${secondCode}`, '里程碑 · 界面验收')
     await historyPage.click('[data-nav=forward]')
     await waitDetail(historyPage, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
     state = await detailState(historyPage)
@@ -405,10 +414,10 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     await narrow.click(`.scope-milestone-card[data-milestone="${milestoneCode}"] .scope-card__title`)
     await waitDetail(narrow, 'milestone', `#${milestoneCode}`, '里程碑 · 交付导航')
     assert.ok(await narrow.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), 'narrow milestone has no horizontal overflow')
-    await narrow.click(`.scope-stage-card[data-stage="${dataStage.code}"] .scope-card__title`)
-    await waitDetail(narrow, 'stage', `#${dataStage.code}`, '阶段 · 数据层')
-    assert.ok(await narrow.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), 'narrow stage has no horizontal overflow')
-    await capture(narrow, 'detail-stage-narrow.png')
+    await narrow.click(`.scope-sibling-row[data-milestone="${secondCode}"]`)
+    await waitDetail(narrow, 'milestone', `#${secondCode}`, '里程碑 · 界面验收')
+    assert.ok(await narrow.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), 'narrow milestone has no horizontal overflow')
+    await capture(narrow, 'detail-milestone-narrow.png')
 
     const errors = await browser.newPage()
     await errors.goto(`${base}#M-9999`)
@@ -421,7 +430,8 @@ test('real browser: task, milestone, stage and overview views render, navigate, 
     assert.match(state.errorMessage, /没有找到里程碑/)
     for (const [hash, expectedTitle, expectedMessage] of [
       ['#bogus', '页面标识格式不正确', /不是可识别的页面标识/],
-      ['#S-9999', '没有找到这个阶段', /没有找到阶段/],
+      // 阶段页已随 org v2 退役：小写 M- 编号同样不被识别、不自动纠正大小写。
+      ['#m-0001', '页面标识格式不正确', /不是可识别的页面标识/],
       ['#T-9999', '没有找到这个任务', /没有找到任务 T-9999/],
     ]) {
       await errors.evaluate(`location.hash = ${quoted(hash)}`)

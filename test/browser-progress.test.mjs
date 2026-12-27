@@ -27,9 +27,11 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
   try {
     const root = await initProject(world, 'browser-progress')
     const run = (args, label) => json(runCli(world, root, [...args, '--by', 'tester', '--json']), label || args.join(' '))
-    const milestone = run(['milestone', 'create', '--name', '实时看板验收', '--stages', '交付验证'], 'milestone create').milestone
-    const listed = run(['milestone', 'list'], 'milestone list')
-    const stage = listed.stages.find((item) => item.milestoneCode === milestone.code)
+    // org v2: milestones hang on a version (creation hard-gates on
+    // --description 目标 + --deliverable 交付物); tasks attach directly to
+    // milestones — the stage layer is retired (2026-12-28).
+    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
+    const milestone = run(['milestone', 'create', '--name', '实时看板验收', '--description', '验证实时看板里程碑摘要口径', '--deliverable', '可验收交付物'], 'milestone create').milestone
     const ids = {}
     for (const [key, title, priority] of [
       ['active', '正在交付实时看板', 'P1'],
@@ -41,7 +43,7 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
       ['blockedByDep', '等待依赖的联调准备', 'P0'],
       ['blockedActual', '等待外部确认的阻塞任务', 'P0'],
     ]) {
-      ids[key] = run(['create', '--title', title, '--priority', priority, '--stage', stage.code]).task.id
+      ids[key] = run(['create', '--title', title, '--priority', priority, '--milestone', milestone.code]).task.id
     }
     run(['task', 'dep', 'add', ids.blockedByDep, '--blocked-by', ids.depBlocker], 'dep add')
     run(['start', ids.active], 'start active')
@@ -154,6 +156,68 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
     assert.equal(view.milestoneRows.length, 1)
     assert.ok(view.embeddedTaskUi > 0)
     assert.equal(view.flatTaskRows, 5, 'polling keeps the embedded list in place without duplicating rows elsewhere')
+  } finally {
+    if (browser) await browser.close()
+    if (started) await started.close()
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})
+
+test('real browser: an empty project (no version, no task) degrades the progress page with neutral copy and no stage residue', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+  const world = await makeWorld()
+  let started = null
+  let browser = null
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    // org v2 empty state: a fresh project has no versions and no tasks — the
+    // page must degrade neutrally (task/milestone wording), never stage wording.
+    const root = await initProject(world, 'browser-progress-empty')
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    const registry = await readRegistry(world)
+    const [projectId] = Object.keys(registry.projects)
+    const port = await freePort()
+    started = await startDetailServer({ home: world.home, port })
+    browser = await launchBrowser({ width: 760, height: 900 })
+    const page = await browser.newPage()
+
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.waitFor("document.body.innerText.includes('这个项目还没有任务')", { label: 'empty project narrative', timeout: 9000 })
+    const overview = await page.evaluate(`(() => {
+      const text = document.body.innerText;
+      return {
+        neutral: text.includes('这个项目还没有任务') && text.includes('告诉 Agent 想做什么'),
+        stageResidue: text.includes('阶段'),
+        skeletonGone: !document.querySelector('#loading:not([hidden]) .skel'),
+      };
+    })()`)
+    assert.equal(overview.neutral, true, 'the empty project uses the neutral guidance copy')
+    assert.equal(overview.stageResidue, false, 'no stage-layer wording survives in the empty state (org v2)')
+    assert.equal(overview.skeletonGone, true, 'the loading skeleton clears once data renders')
+
+    // The 进度 view degrades the same way: the empty project renders the
+    // page-level empty state (no sections, no milestone rows, no stage wording).
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
+    await page.waitFor("document.body.innerText.includes('这个项目还没有任务')", { label: 'empty narrative on 进度 view', timeout: 9000 })
+    const progressView = await page.evaluate(`(() => {
+      const text = document.body.innerText;
+      return {
+        neutral: text.includes('这个项目还没有任务'),
+        milestoneRows: document.querySelectorAll('.sec-milestones .mrow').length,
+        stageResidue: text.includes('阶段'),
+      };
+    })()`)
+    assert.equal(progressView.neutral, true, 'the delivery view uses the same neutral empty narrative')
+    assert.equal(progressView.milestoneRows, 0, 'no milestone rows without milestones')
+    assert.equal(progressView.stageResidue, false, 'the delivery view carries no stage wording either')
+
+    // The API side agrees: empty projections, no stage keys.
+    const api = await (await fetch(`http://127.0.0.1:${port}/api/progress?id=${encodeURIComponent(projectId)}`)).json()
+    assert.equal(api.ok, true)
+    assert.deepEqual(api.versions, [], 'no versions in a fresh project')
+    assert.equal(api.currentVersion, null, 'no active version in a fresh project')
+    assert.equal(JSON.stringify(api).includes('stage'), false, 'the progress projection carries no stage keys')
   } finally {
     if (browser) await browser.close()
     if (started) await started.close()

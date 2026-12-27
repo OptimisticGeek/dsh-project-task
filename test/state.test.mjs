@@ -7,7 +7,6 @@ import path from 'node:path'
 import { act, getState, getTask } from '../lib/service.js'
 import { normalizeConfig } from '../lib/config.js'
 import { orgStoreFor, initOrg } from '../lib/org.js'
-import { exportMarkdown, parseMarkdownRows } from '../lib/transfer.js'
 
 const CONFIG = normalizeConfig({
   version: { auto: false, require: false },
@@ -22,21 +21,27 @@ async function withRoot(run) {
   }
 }
 
-test('getState exposes milestones, stages, tags and derived task fields', async () => {
+test('getState exposes versions, milestones, tags and derived task fields', async () => {
   await withRoot(async (root) => {
     await initOrg(root, CONFIG)
     const org = orgStoreFor(root, CONFIG)
-    const created = await org.createMilestone({ name: 'Q4', stages: ['调研'] }, 'tester')
-    const stageCode = created.result.stages[0].code
-    await act(root, CONFIG, { action: 'create', title: '任务', stageCode, tags: ['REQ'], by: 'tester' }, 'tester')
+    await org.createVersion({ code: 'v1.0', name: '版本一', description: '目标/范围/验收口径' }, 'tester')
+    const created = await org.createMilestone({ name: 'Q4', versionCode: 'v1.0', description: '目标与范围', deliverable: '可验收交付物' }, 'tester')
+    const milestoneCode = created.result.milestone.code
+    await act(root, CONFIG, { action: 'create', title: '任务', milestoneCode, tags: ['REQ'], by: 'tester' }, 'tester')
 
     const state = await getState(root, CONFIG, {})
-    assert.ok(state.milestones.some((entry) => entry.code === 'M-0001'))
-    assert.equal(state.stages.find((entry) => entry.code === stageCode).progress.total, 1)
+    assert.equal(state.stages, undefined, 'the stage layer is gone from the derived state')
+    assert.ok(state.versions.some((entry) => entry.code === 'v1.0'))
+    const milestone = state.milestones.find((entry) => entry.code === milestoneCode)
+    assert.equal(milestone.versionCode, 'v1.0')
+    assert.equal(milestone.milestoneLabel, 'v1.0-M2', 'the version default milestone holds seq 1')
+    assert.equal(milestone.progress.total, 1)
     assert.equal(state.tags.find((tag) => tag.code === 'REQ').status, 'draft')
     const task = state.board.tasks[0]
-    assert.equal(task.stageCode, stageCode)
-    assert.equal(task.milestoneCode, 'M-0001')
+    assert.equal(task.milestoneCode, milestoneCode)
+    assert.equal(task.versionCode, 'v1.0')
+    assert.equal(task.milestoneLabel, 'v1.0-M2')
     assert.equal(task.effectiveStatus, 'open')
     assert.equal(task.isReady, true)
     assert.ok(Array.isArray(task.blocking))
@@ -44,13 +49,13 @@ test('getState exposes milestones, stages, tags and derived task fields', async 
   })
 })
 
-test('getTask returns evaluated preconditions, stage, milestone and commits array', async () => {
+test('getTask returns evaluated preconditions, milestone, version and commits array', async () => {
   await withRoot(async (root) => {
     await act(root, CONFIG, { action: 'create', title: 'A', by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'pre_add', id: 'T-0001', type: 'manual_confirm' }, 'tester')
     const detail = await getTask(root, CONFIG, 'T-0001', {})
-    assert.equal(detail.stage.code, 'default')
-    assert.equal(detail.milestone.code, 'default')
+    assert.equal(detail.milestone.code, 'default', 'a bare task lands in the inbox')
+    assert.equal(detail.version, null, 'the inbox belongs to no version')
     assert.equal(detail.preconditions[0].type, 'manual_confirm')
     assert.equal(detail.preconditions[0].satisfied, false)
     assert.ok(Array.isArray(detail.relatedCommits))

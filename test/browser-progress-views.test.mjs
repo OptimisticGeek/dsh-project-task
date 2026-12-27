@@ -27,20 +27,23 @@ test('real browser: project progress exposes exactly three distinct perspectives
   try {
     const root = await initProject(world, 'browser-progress-views')
     const run = (args, label) => json(runCli(world, root, [...args, '--by', 'tester', '--json']), label || args.join(' '))
-    const activeMilestone = run(['milestone', 'create', '--name', '多视角面板', '--stages', '设计,实现,验证'], 'create active milestone').milestone
-    const doneMilestone = run(['milestone', 'create', '--name', '观测基线', '--stages', '交付'], 'create done milestone').milestone
-    const listed = run(['milestone', 'list'], 'list milestones')
-    const stage = (milestone, name) => listed.stages.find((item) => item.milestoneCode === milestone.code && item.name === name).code
-    const create = (milestoneName, stageName, title, priority = 'P2') => run(['create', '--title', title, '--priority', priority, '--stage', stage(stageName === '交付' ? doneMilestone : activeMilestone, stageName)], `create ${title}`).task.id
+    // org v2: milestones hang on a version (creation hard-gates on
+    // --description 目标 + --deliverable 交付物); tasks attach directly to
+    // milestones — the stage layer is retired (2026-12-28), so the old
+    // stage dimension collapses into the milestone itself.
+    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    const activeMilestone = run(['milestone', 'create', '--name', '多视角面板', '--description', '多视角面板的目标与范围', '--deliverable', '可验收交付物'], 'create active milestone').milestone
+    const doneMilestone = run(['milestone', 'create', '--name', '观测基线', '--description', '观测基线的目标与范围', '--deliverable', '可验收交付物'], 'create done milestone').milestone
+    const create = (milestone, title, priority = 'P2') => run(['create', '--title', title, '--priority', priority, '--milestone', milestone.code], `create ${title}`).task.id
     const ids = {
-      designDone: create('多视角面板', '设计', '完成视角交互设计评审', 'P1'),
-      designReady: create('多视角面板', '设计', '补充交互设计验收清单', 'P1'),
-      active: create('多视角面板', '实现', '实现视角切换与差异化面板', 'P0'),
-      implDone: create('多视角面板', '实现', '接入里程碑分组与阶段进度', 'P1'),
-      readyP0: create('多视角面板', '验证', '验证视角切换的键盘可达性', 'P0'),
-      blocked: create('多视角面板', '验证', '等待验收环境确认', 'P1'),
-      evidenceMissing: create('多视角面板', '验证', '完成核验但未记录版本', 'P2'),
-      baseDone: create('观测基线', '交付', '交付当前进展与近期完成观测基线', 'P1'),
+      designDone: create(activeMilestone, '完成视角交互设计评审', 'P1'),
+      designReady: create(activeMilestone, '补充交互设计验收清单', 'P1'),
+      active: create(activeMilestone, '实现视角切换与差异化面板', 'P0'),
+      implDone: create(activeMilestone, '接入里程碑分组与阶段进度', 'P1'),
+      readyP0: create(activeMilestone, '验证视角切换的键盘可达性', 'P0'),
+      blocked: create(activeMilestone, '等待验收环境确认', 'P1'),
+      evidenceMissing: create(activeMilestone, '完成核验但未记录版本', 'P2'),
+      baseDone: create(doneMilestone, '交付当前进展与近期完成观测基线', 'P1'),
     }
     const progressText = '正在接入视角切换与差异化面板，已完成总览顺序调整'
     run(['start', ids.active], 'start active')

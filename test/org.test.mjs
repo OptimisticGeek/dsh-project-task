@@ -7,8 +7,7 @@ import path from 'node:path'
 import { act, getState } from '../lib/service.js'
 import { normalizeConfig } from '../lib/config.js'
 import { orgStoreFor, initOrg, normalizeOrg } from '../lib/org.js'
-import { tagStoreFor } from '../lib/tags.js'
-import { TodoError } from '../lib/model.js'
+import { DEFAULT_MILESTONE, DEFAULT_VERSION, TodoError } from '../lib/model.js'
 
 const CONFIG = normalizeConfig({
   version: { auto: false, require: false },
@@ -23,43 +22,72 @@ async function withRoot(run) {
   }
 }
 
-test('milestone create keeps stages explicit and the default inbox deletable-safe', async () => {
+/** Seed one planning version so milestone fixtures have an owner. */
+async function seedVersion(store, code = 'v1.0') {
+  await store.createVersion({ code, name: `版本 ${code}`, description: '目标/范围/验收口径' }, 'tester')
+  return code
+}
+
+test('milestone create carries version membership, goal and deliverable; the inbox stays version-less and undeletable', async () => {
   await withRoot(async (root) => {
     await initOrg(root, CONFIG)
     const store = orgStoreFor(root, CONFIG)
-    const created = await store.createMilestone({ name: 'Q4', stages: ['调研', '实现'] }, 'tester')
-    assert.equal(created.result.milestone.code, 'M-0001')
-    assert.deepEqual(created.result.stages.map((stage) => stage.name), ['调研', '实现'])
-    assert.equal(created.result.stages[0].status, 'active')
-    assert.equal(created.result.stages[1].status, 'pending')
+    const versionCode = await seedVersion(store)
 
-    // T-0386: no implicit「未分类」stage — a bare create has none; a missing
-    // acceptance criteria set is a soft warning, never a block.
-    const bare = await store.createMilestone({ name: '无阶段无标准' }, 'tester')
-    assert.deepEqual(bare.result.stages, [])
+    const created = await store.createMilestone(
+      { name: 'Q4', versionCode, description: '目标与范围', deliverable: '可验收交付物', acceptanceCriteria: '标准一,标准二' },
+      'tester',
+    )
+    // The version's auto default milestone consumed M-0001/seq 1.
+    assert.equal(created.result.milestone.code, 'M-0002')
+    assert.equal(created.result.milestone.versionCode, versionCode)
+    assert.equal(created.result.milestone.versionSeq, 2, 'the version default milestone holds seq 1')
+    assert.equal(created.result.milestone.acceptMode, 'self')
+    assert.equal(created.result.warning, '', 'criteria provided → no warning')
+
+    // org v2 hard gates: missing goal / deliverable is INVALID.
+    await assert.rejects(
+      store.createMilestone({ name: '缺目标', versionCode, deliverable: '交付物' }, 'tester'),
+      (error) => error instanceof TodoError && error.code === 'INVALID' && /目标/.test(error.message),
+    )
+    await assert.rejects(
+      store.createMilestone({ name: '缺交付物', versionCode, description: '目标' }, 'tester'),
+      (error) => error instanceof TodoError && error.code === 'INVALID' && /交付物/.test(error.message),
+    )
+    // Without an active version and without --version the create is blocked.
+    await assert.rejects(
+      store.createMilestone({ name: '缺版本', description: '目标', deliverable: '交付物' }, 'tester'),
+      (error) => error instanceof TodoError && error.code === 'INVALID',
+    )
+
+    // Missing acceptance criteria is a soft warning, never a block.
+    const bare = await store.createMilestone({ name: '无标准', versionCode, description: '目标', deliverable: '交付物' }, 'tester')
     assert.match(bare.result.warning, /未填验收标准/)
-    const ready = await store.createMilestone({ name: '有标准', acceptanceCriteria: ['标准一'] }, 'tester')
-    assert.equal(ready.result.warning, '')
 
-    await assert.rejects(store.deleteMilestone('default', {}, 'tester'), /默认里程碑/)
-    await assert.rejects(store.deleteStage('default', {}, 'tester'), /默认阶段/)
+    // The inbox belongs to no version and cannot be deleted.
+    const org = await store.read()
+    const inbox = org.milestones.find((entry) => entry.code === DEFAULT_MILESTONE)
+    assert.equal(inbox.versionCode, null)
+    await assert.rejects(store.deleteMilestone(DEFAULT_MILESTONE, {}, 'tester'), /默认里程碑/)
   })
 })
 
-test('stage dependencies mark blocked_by_upstream but never block tasks', async () => {
+test('milestone dependencies mark blocked_by_upstream but never block tasks', async () => {
   await withRoot(async (root) => {
     await initOrg(root, CONFIG)
     const store = orgStoreFor(root, CONFIG)
-    const created = await store.createMilestone({ name: 'Q4', stages: ['调研', '实现'] }, 'tester')
-    const [research, build] = created.result.stages
-    await store.addStageDep(build.code, research.code, 'stage', '', 'tester')
-    await act(root, CONFIG, { action: 'create', title: '实现任务', stageCode: build.code, by: 'tester' }, 'tester')
+    const versionCode = await seedVersion(store)
+    const first = await store.createMilestone({ name: '上游', versionCode, description: '目标', deliverable: '交付物' }, 'tester')
+    const second = await store.createMilestone({ name: '下游', versionCode, description: '目标', deliverable: '交付物' }, 'tester')
+    await store.addMilestoneDep(second.result.milestone.code, first.result.milestone.code, 'milestone', 'tester')
+    await act(root, CONFIG, { action: 'create', title: '下游任务', milestoneCode: second.result.milestone.code, by: 'tester' }, 'tester')
 
     const state = await getState(root, CONFIG, {})
-    const stage = state.stages.find((entry) => entry.code === build.code)
-    assert.equal(stage.effectiveStatus, 'blocked_by_upstream')
-    const task = state.board.tasks.find((entry) => entry.title === '实现任务')
-    assert.equal(task.isReady, true)
+    const milestone = state.milestones.find((entry) => entry.code === second.result.milestone.code)
+    assert.equal(milestone.effectiveStatus, 'blocked_by_upstream')
+    const task = state.board.tasks.find((entry) => entry.title === '下游任务')
+    assert.equal(task.isReady, true, 'org-level dependency never gates task readiness')
+    assert.equal(state.stages, undefined, 'the stage layer is gone from the derived state')
   })
 })
 
@@ -67,18 +95,19 @@ test('milestone dependencies block org status and cycles are rejected', async ()
   await withRoot(async (root) => {
     await initOrg(root, CONFIG)
     const store = orgStoreFor(root, CONFIG)
-    const first = await store.createMilestone({ name: 'M1' }, 'tester')
-    const second = await store.createMilestone({ name: 'M2' }, 'tester')
+    const versionCode = await seedVersion(store)
+    const first = await store.createMilestone({ name: 'M1', versionCode, description: '目标', deliverable: '交付物' }, 'tester')
+    const second = await store.createMilestone({ name: 'M2', versionCode, description: '目标', deliverable: '交付物' }, 'tester')
     await store.addMilestoneDep(second.result.milestone.code, first.result.milestone.code, '', 'tester')
     let state = await getState(root, CONFIG, {})
-    assert.equal(state.milestones.find((entry) => entry.code === 'M-0002').effectiveStatus, 'blocked_by_upstream')
+    assert.equal(state.milestones.find((entry) => entry.code === second.result.milestone.code).effectiveStatus, 'blocked_by_upstream')
 
     await assert.rejects(
       store.addMilestoneDep(first.result.milestone.code, second.result.milestone.code, '', 'tester'),
       (error) => error instanceof TodoError && error.code === 'DEPENDENCY_CYCLE',
     )
     state = await getState(root, CONFIG, {})
-    assert.equal(state.milestones.find((entry) => entry.code === 'M-0001').dependsOnMilestone.length, 0)
+    assert.equal(state.milestones.find((entry) => entry.code === first.result.milestone.code).dependsOnMilestone.length, 0)
   })
 })
 
@@ -86,8 +115,9 @@ test('milestone acceptance fields round-trip and validate', async () => {
   await withRoot(async (root) => {
     await initOrg(root, CONFIG)
     const store = orgStoreFor(root, CONFIG)
+    const versionCode = await seedVersion(store)
     const created = await store.createMilestone(
-      { name: '结构化', acceptanceCriteria: ['标准一', '标准二'], deliverable: '交付物X', acceptMode: 'user', reason: '合同阶段' },
+      { name: '结构化', versionCode, description: '目标与范围', acceptanceCriteria: ['标准一', '标准二'], deliverable: '交付物X', acceptMode: 'user', reason: '合同阶段' },
       'tester',
     )
     const milestone = created.result.milestone
@@ -107,7 +137,8 @@ test('milestone done requires evidence; user/customer modes require sign-off', a
   await withRoot(async (root) => {
     await initOrg(root, CONFIG)
     const store = orgStoreFor(root, CONFIG)
-    const created = await store.createMilestone({ name: '需验收', acceptanceCriteria: ['标准一'] }, 'tester')
+    const versionCode = await seedVersion(store)
+    const created = await store.createMilestone({ name: '需验收', versionCode, description: '目标', deliverable: '交付物', acceptanceCriteria: ['标准一'] }, 'tester')
     const code = created.result.milestone.code
 
     await assert.rejects(
@@ -122,7 +153,7 @@ test('milestone done requires evidence; user/customer modes require sign-off', a
     assert.ok(closed.result.milestone.acceptedAt)
 
     // user/customer sign-off modes: evidence alone is not enough.
-    const signed = await store.createMilestone({ name: '客户验收', acceptMode: 'customer' }, 'tester')
+    const signed = await store.createMilestone({ name: '客户验收', versionCode, description: '目标', deliverable: '交付物', acceptMode: 'customer' }, 'tester')
     const signedCode = signed.result.milestone.code
     await assert.rejects(
       store.updateMilestone(signedCode, { status: 'done', evidence: '交付了' }, 'tester'),
@@ -153,17 +184,19 @@ test('legacy org documents normalize with acceptance-field defaults', () => {
   assert.equal(old.signOff, '')
   assert.equal(old.acceptedAt, null)
   assert.equal(old.acceptedBy, '')
+  // org v2: the legacy milestone folds into the archived baseline version.
+  assert.equal(old.versionCode, DEFAULT_VERSION)
+  assert.equal(normalized.version, 2)
 })
 
 test('awaitingAcceptance derives when every leaf task is done but the milestone stays active', async () => {
   await withRoot(async (root) => {
     await initOrg(root, CONFIG)
     const store = orgStoreFor(root, CONFIG)
-    const created = await store.createMilestone({ name: '待验收', acceptanceCriteria: ['标准一'] }, 'tester')
+    const versionCode = await seedVersion(store)
+    const created = await store.createMilestone({ name: '待验收', versionCode, description: '目标', deliverable: '交付物', acceptanceCriteria: ['标准一'] }, 'tester')
     const milestoneCode = created.result.milestone.code
-    const stageCreated = await store.createStage({ milestoneCode, name: '实现' }, 'tester')
-    const stageCode = stageCreated.result.stage.code
-    await act(root, CONFIG, { action: 'create', title: '任务一', stageCode, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'create', title: '任务一', milestoneCode, by: 'tester' }, 'tester')
 
     let state = await getState(root, CONFIG, {})
     const taskId = state.board.tasks.find((entry) => entry.title === '任务一').id
@@ -177,7 +210,7 @@ test('awaitingAcceptance derives when every leaf task is done but the milestone 
     assert.equal(state.milestones.find((entry) => entry.code === milestoneCode).awaitingAcceptance, true)
 
     // A new open task clears the gap; closing the milestone clears the flag.
-    await act(root, CONFIG, { action: 'create', title: '任务二', stageCode, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'create', title: '任务二', milestoneCode, by: 'tester' }, 'tester')
     state = await getState(root, CONFIG, {})
     assert.equal(state.milestones.find((entry) => entry.code === milestoneCode).awaitingAcceptance, false)
 

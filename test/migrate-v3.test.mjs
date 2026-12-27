@@ -92,7 +92,8 @@ test('explicit v2 legacy migration imports into SQLite, backs up the old file, a
     const shown = run(root, ['show', 'T-0001', '--json'])
     assert.equal(shown.status, 0, shown.stderr)
     const task = JSON.parse(shown.stdout).task
-    assert.equal(task.stageCode, 'default')
+    // org v2: legacy tasks without a stage land in the milestone inbox directly.
+    assert.equal(task.milestoneCode, 'default')
     assert.equal(task.legacyId, 'A-1')
     const status = run(root, ['status', '--json'])
     assert.equal(JSON.parse(status.stdout).revision, 9)

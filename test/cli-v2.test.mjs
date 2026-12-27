@@ -72,22 +72,38 @@ test('not-ready tasks exit 10 and blocked tasks do not appear in ready', async (
   })
 })
 
-test('milestone / stage / context / pre / res / cause commands work; tag commands are gone', async () => {
+test('milestone / version / context / pre / res / cause commands work; tag and stage commands are gone', async () => {
   await withRoot(async (root) => {
     assert.equal(run(root, ['init']).status, 0)
     assert.equal(run(root, ['task', 'create', '--title', 'A']).status, 0)
 
-    const milestone = json(root, ['milestone', 'create', '--name', 'Q4', '--stages', '调研,实现'])
+    // org v2: the version domain replaces the retired stage domain.
+    const version = json(root, ['version', 'create', 'v1.0', '--name', '版本一', '--description', '目标/范围/验收口径'])
+    assert.equal(version.status, 0, version.stderr)
+    assert.equal(version.data.version.code, 'v1.0')
+    const milestone = json(root, ['milestone', 'create', '--name', 'Q4', '--version', 'v1.0', '--description', '目标与范围', '--deliverable', '可验收交付物'])
     assert.equal(milestone.status, 0, milestone.stderr)
-    assert.equal(milestone.data.milestone.code, 'M-0001')
-    const stages = json(root, ['stage', 'list'])
-    assert.equal(stages.data.stages.filter((stage) => stage.milestoneCode === 'M-0001').length, 2)
+    assert.equal(milestone.data.milestone.code, 'M-0002', 'the version default milestone holds M-0001')
+    assert.equal(milestone.data.milestone.versionCode, 'v1.0')
+    assert.equal(milestone.data.milestone.versionSeq, 2)
+    const versions = json(root, ['version', 'list'])
+    assert.equal(versions.data.versions.find((entry) => entry.code === 'v1.0').status, 'planning')
+    const listed = json(root, ['milestone', 'list', '--version', 'v1.0'])
+    assert.equal(listed.data.milestones.length, 2, 'version default milestone + Q4')
 
+    // The stage command family is retired with a guided refusal.
+    const stageCmd = run(root, ['stage', 'list', '--json'])
+    assert.equal(stageCmd.status, 5)
+    assert.match(stageCmd.stderr, /阶段层已随 org v2 退役/)
     const retired = run(root, ['tag', 'list', '--json'])
     assert.equal(retired.status, 5)
     assert.match(retired.stderr, /未知命令：tag/)
     assert.equal(run(root, ['task', 'create', '--title', '旧参数', '--tags', 'PROTO']).status, 5)
     assert.equal(run(root, ['task', 'create', '--title', '旧参数', '--urgency', '5']).status, 5)
+    // --stage is refused loudly instead of being silently ignored.
+    const stageFlag = run(root, ['task', 'create', '--title', '旧参数', '--stage', 'S-0001', '--json'])
+    assert.equal(stageFlag.status, 5)
+    assert.match(stageFlag.stderr, /--stage 已随阶段层退役/)
 
     assert.equal(run(root, ['context', 'decision', 'T-0001', '先做 A']).status, 0)
     assert.equal(run(root, ['context', 'progress', 'T-0001', '一半']).status, 0)

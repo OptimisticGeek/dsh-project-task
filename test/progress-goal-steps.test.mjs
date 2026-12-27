@@ -22,15 +22,15 @@ test('real browser: phased goals render as timeline nodes with status dots, a cu
       assert.equal(result.status, 0, `${label || args.join(' ')}: ${result.stderr || result.stdout}`)
       return JSON.parse(result.stdout)
     }
-    const first = run(['milestone', 'create', '--name', '阶段一', '--stages', '交付'], 'milestone one').milestone
-    run(['milestone', 'update', first.code, '--description', '阶段一：验证时间轴节点呈现'], 'describe one')
-    const second = run(['milestone', 'create', '--name', '阶段二', '--stages', '交付'], 'milestone two').milestone
-    const listed = run(['milestone', 'list'], 'milestone list')
-    const stageOne = listed.stages.find((item) => item.milestoneCode === first.code)
-    const stageTwo = listed.stages.find((item) => item.milestoneCode === second.code)
-    const taskOne = run(['create', '--title', '阶段一任务', '--priority', 'P1', '--stage', stageOne.code], 'task one').task.id
+    // org v2: milestones hang on a version (the stage layer is retired), and
+    // creation hard-gates on --description (目标) + --deliverable (交付物).
+    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
+    const first = run(['milestone', 'create', '--name', '阶段一', '--description', '阶段一：验证时间轴节点呈现', '--deliverable', '阶段一可验收交付物'], 'milestone one').milestone
+    const second = run(['milestone', 'create', '--name', '阶段二', '--description', '阶段二：验证时间轴节点呈现', '--deliverable', '阶段二可验收交付物'], 'milestone two').milestone
+    // Tasks attach directly to milestones (tasks 挂 milestone，不再经过 stage).
+    const taskOne = run(['create', '--title', '阶段一任务', '--priority', 'P1', '--milestone', first.code], 'task one').task.id
     run(['start', taskOne], 'start one')
-    const taskTwo = run(['create', '--title', '阶段二任务', '--priority', 'P1', '--stage', stageTwo.code], 'task two').task.id
+    const taskTwo = run(['create', '--title', '阶段二任务', '--priority', 'P1', '--milestone', second.code], 'task two').task.id
     run(['start', taskTwo], 'start two')
 
     const emptyRoot = await initProject(world, 'no-staged-goals')

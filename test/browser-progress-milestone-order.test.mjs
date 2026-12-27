@@ -28,15 +28,19 @@ test('real browser: overview alone shows at most five milestone summary rows ord
     const run = (args, label) => json(runCli(world, root, [...args, '--by', 'tester', '--json']), label || args.join(' '))
     const fixtures = {}
     const codes = {}
+    // org v2: milestones hang on a version (creation hard-gates on
+    // --description 目标 + --deliverable 交付物); tasks attach directly to
+    // milestones — the stage layer is retired (2026-12-28). All eight
+    // milestones share one version so they render in a single grouped list.
+    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
     // Deliberately create in a non-sorted order so creation order cannot pass.
     for (const [status, slot] of [
       ['done', 'old'], ['blocked', 'old'], ['open', 'old'], ['doing', 'old'],
       ['done', 'new'], ['blocked', 'new'], ['open', 'new'], ['doing', 'new'],
     ]) {
       const name = `里程碑-${status}-${slot}`
-      const milestone = run(['milestone', 'create', '--name', name, '--stages', '任务'], `create ${name}`).milestone
-      const stage = run(['milestone', 'list'], 'milestone list').stages.find((item) => item.milestoneCode === milestone.code && item.name === '任务').code
-      const task = run(['create', '--title', `${name} 的任务`, '--priority', 'P1', '--stage', stage], `create task ${name}`).task
+      const milestone = run(['milestone', 'create', '--name', name, '--description', `${name}：验证排序口径`, '--deliverable', '可验收交付物'], `create ${name}`).milestone
+      const task = run(['create', '--title', `${name} 的任务`, '--priority', 'P1', '--milestone', milestone.code], `create task ${name}`).task
       fixtures[`${status}:${slot}`] = { code: milestone.code, name, taskId: task.id }
       codes[`${status}:${slot}`] = milestone.code
     }
@@ -99,7 +103,9 @@ test('real browser: overview alone shows at most five milestone summary rows ord
     const overview = await readList('.mrow .mname')
     assert.deepEqual(overview.map((item) => item.code), expectedCodes.slice(0, 5), 'first five follow doing → open → blocked → done, newest updated first within each status')
     assert.deepEqual(overview.map((item) => item.state.match(/mrow--(doing|open|blocked|done)/)?.[1]), ['doing', 'doing', 'open', 'open', 'blocked'], 'first five: doing → open → blocked; completed milestones are pushed below them')
-    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-progress', type: 'button' }, 'overview shows a More control for the remaining milestones')
+    // org v2: the milestone list is grouped per version, so the More control
+    // points at the version-scoped list id (msList-<view>-<versionCode>).
+    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-progress-v1.0', type: 'button' }, 'overview shows a More control for the remaining milestones')
     const frontier = await page.evaluate("document.querySelector('.mrow--frontier .mname')?.textContent.split(' ')[0]")
     assert.equal(frontier, codes['doing:new'], 'current marker follows the sorted order (newest doing milestone)')
     assert.equal(await page.evaluate("document.querySelector('.mrow .mstate')?.textContent"), '进行中')
@@ -112,9 +118,9 @@ test('real browser: overview alone shows at most five milestone summary rows ord
     await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
     await page.waitFor("document.querySelector('.sec-milestones .mrow')", { label: 'back on progress' })
 
-    await expand('.view-panel .ms-more', '.mrow', 8, 'msList-progress')
+    await expand('.view-panel .ms-more', '.mrow', 8, 'msList-progress-v1.0')
     assert.deepEqual((await readList('.mrow .mname')).map((item) => item.code), expectedCodes, 'More milestones reveals all eight in the required order')
-    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-progress', type: 'button' })
+    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-progress-v1.0', type: 'button' })
     assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones .mbody').length"), 4, 'revealing the remaining milestones expands the other doing/blocked bodies too')
 
     // A silent poll refresh while expanded must not fall back to five.
@@ -125,12 +131,12 @@ test('real browser: overview alone shows at most five milestone summary rows ord
     await page.click('#viewTab-progress')
     await page.waitFor("document.querySelectorAll('.view-panel .sec-milestones .mrow').length === 8", { label: 'expanded milestone list survives the refresh' })
     assert.equal((await readList('.mrow .mname')).length, 8, 'expanded milestone list survives a silent refresh')
-    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-progress', type: 'button' })
+    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-progress-v1.0', type: 'button' })
 
     await page.click('.view-panel .ms-more')
     await page.waitFor("document.querySelectorAll('.mrow').length === 5 && document.querySelector('.view-panel .ms-more')?.getAttribute('aria-expanded') === 'false'", { label: 'milestones collapse back to five' })
     assert.deepEqual((await readList('.mrow .mname')).map((item) => item.code), expectedCodes.slice(0, 5), 'collapsing returns to the top five')
-    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-progress', type: 'button' })
+    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-progress-v1.0', type: 'button' })
 
     // Coordination shows no milestone panel at all.
     await page.click('#viewTab-coordination')

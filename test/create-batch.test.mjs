@@ -3,9 +3,10 @@
  *
  * Batch planning used to mean N× create (or hand-written JSONL) with no way
  * to reference not-yet-created tasks. Now a JSON (or md-with-json-fence) list
- * validates as a whole — unique keys, resolvable stages, parent/blocked-by
- * refs (keys or existing ids, forward refs allowed), no in-batch cycle — and
- * commits in ONE transaction. Any failure refuses the entire batch.
+ * validates as a whole — unique keys, resolvable milestones (org v2: the stage
+ * field is retired), parent/blocked-by refs (keys or existing ids, forward
+ * refs allowed), no in-batch cycle — and commits in ONE transaction. Any
+ * failure refuses the entire batch.
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -51,14 +52,18 @@ async function writePlan(root, name, content) {
 test('create-batch: dry-run previews; commit creates keys→ids with parents/deps in one transaction', async () => {
   await withRoot(async (root) => {
     assert.equal(run(root, ['init']).status, 0)
-    const ms = json(root, ['milestone', 'create', '--name', '批量里程碑', '--stages', '调研,实现'])
-    assert.equal(ms.status, 0, ms.stderr)
-    const researchCode = ms.data.stages.find((stage) => stage.name === '调研').code
+    // org v2: milestones hang on a version; the batch plan resolves the
+    // `milestone` field by code or unique milestone name.
+    const version = json(root, ['version', 'create', 'v1.0', '--name', '批量版本', '--description', '目标/范围/验收口径', '--activate'])
+    assert.equal(version.status, 0, version.stderr)
+    const research = json(root, ['milestone', 'create', '--name', '调研', '--description', '目标', '--deliverable', '交付物'])
+    assert.equal(research.status, 0, research.stderr)
+    const researchCode = research.data.milestone.code
 
     const planFile = await writePlan(root, 'plan.json', JSON.stringify([
-      { key: 'A', title: '容器任务', priority: 'P0', stage: '调研' },
+      { key: 'A', title: '容器任务', priority: 'P0', milestone: '调研' },
       { key: 'B', title: '子任务', parent: 'A', blockedBy: ['A'] },
-      { key: 'C', title: '后向依赖', blockedBy: ['B', 'A'], stage: researchCode },
+      { key: 'C', title: '后向依赖', blockedBy: ['B', 'A'], milestone: researchCode },
     ]))
 
     // Dry-run: full validation, no writes.
@@ -66,7 +71,7 @@ test('create-batch: dry-run previews; commit creates keys→ids with parents/dep
     assert.equal(dry.status, 0, dry.stderr)
     assert.equal(dry.data.plan.length, 3)
     assert.equal(dry.data.plan[0].key, 'A')
-    assert.equal(dry.data.plan[0].stageName, '调研', 'stage name resolved to its stage')
+    assert.equal(dry.data.plan[0].milestoneName, '调研', 'milestone name resolved to its milestone')
     assert.equal(json(root, ['list']).data.total, 0, 'dry-run writes nothing')
 
     // Commit: one transaction, keys map to fresh ids.
@@ -79,8 +84,8 @@ test('create-batch: dry-run previews; commit creates keys→ids with parents/dep
     assert.equal(done.data.keyMap.C, c.id)
     assert.equal(b.parentId, a.id, 'forward parent key resolved')
     assert.deepEqual([...c.dependsOn].sort(), [a.id, b.id].sort(), 'both deps resolved')
-    assert.equal(a.stageCode, researchCode)
-    assert.equal(c.stageCode, researchCode, 'stage by code accepted')
+    assert.equal(a.milestoneCode, researchCode)
+    assert.equal(c.milestoneCode, researchCode, 'milestone by code accepted')
 
     // Batch tasks are open + pre-assigned (leaf tasks). Containers are
     // derived from children and never held (existing deriveParents semantics).
@@ -101,7 +106,8 @@ test('create-batch: any invalid entry refuses the whole batch (no partial writes
 
     const cases = [
       ['missing ref', JSON.stringify([{ key: 'A', title: '合法' }, { key: 'B', title: '坏依赖', blockedBy: ['MISSING'] }]), 3, /引用不存在：MISSING/],
-      ['bad stage', JSON.stringify([{ key: 'A', title: '合法' }, { key: 'B', title: '坏阶段', stage: '不存在的阶段' }]), 5, /阶段不存在/],
+      ['bad milestone', JSON.stringify([{ key: 'A', title: '合法' }, { key: 'B', title: '坏里程碑', milestone: '不存在的里程碑' }]), 5, /里程碑不存在/],
+      ['retired stage field', JSON.stringify([{ key: 'A', title: '合法' }, { key: 'B', title: '坏字段', stage: '调研' }]), 5, /阶段层已随 org v2 退役/],
       ['bad priority', JSON.stringify([{ key: 'A', title: '合法', priority: 'P9' }]), 5, /优先级非法/],
       ['duplicate key', JSON.stringify([{ key: 'A', title: '一' }, { key: 'A', title: '二' }]), 5, /重复的临时 key/],
       ['missing title', JSON.stringify([{ key: 'A', title: '  ' }]), 5, /缺少 title/],

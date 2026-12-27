@@ -1,7 +1,8 @@
 /**
- * CLI surface for the T-0386 milestone acceptance gates: the new flags parse,
- * the soft creation warning surfaces, and `milestone update --status done`
- * refuses without --evidence (and --sign-off for user/customer modes).
+ * CLI surface for the org v2 milestone acceptance gates: version creation,
+ * the hard creation gates (--description 目标 + --deliverable 交付物), the
+ * soft criteria warning, and `milestone update --status done` refusing
+ * without --evidence (and --sign-off for user/customer modes).
  * Runs against a temporary ledger only.
  */
 import test from 'node:test'
@@ -41,18 +42,39 @@ async function withRoot(runTest) {
   }
 }
 
-test('milestone create surfaces the criteria warning and stores acceptance fields', async () => {
+/** org v2: milestones hang on a version; seed one active release train. */
+function seedVersion(root) {
+  const created = json(root, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'])
+  assert.equal(created.status, 0, created.stderr)
+  assert.equal(created.data.version.code, 'v1.0')
+  assert.equal(created.data.activated, true)
+  return created
+}
+
+test('milestone create enforces the goal/deliverable gates and surfaces the criteria warning', async () => {
   await withRoot(async (root) => {
     assert.equal(run(root, ['init']).status, 0)
+    seedVersion(root)
 
-    const warned = json(root, ['milestone', 'create', '--name', '无标准'])
+    // Hard gate: missing --description (明确目标) is INVALID.
+    const noGoal = json(root, ['milestone', 'create', '--name', '缺目标', '--deliverable', '交付物'])
+    assert.equal(noGoal.status, 5)
+    assert.match(messageOf(noGoal), /明确目标/)
+    // Hard gate: missing --deliverable is INVALID.
+    const noDeliverable = json(root, ['milestone', 'create', '--name', '缺交付物', '--description', '目标'])
+    assert.equal(noDeliverable.status, 5)
+    assert.match(messageOf(noDeliverable), /交付物/)
+
+    // Soft gate: missing --criteria warns but never blocks.
+    const warned = json(root, ['milestone', 'create', '--name', '无标准', '--description', '目标与范围', '--deliverable', '交付物Y'])
     assert.equal(warned.status, 0, warned.stderr)
     assert.match(warned.data.warning, /未填验收标准/)
     assert.match(warned.data.message, /⚠/)
+    assert.equal(warned.data.milestone.versionCode, 'v1.0', 'the single active version owns the milestone')
 
     const full = json(root, [
       'milestone', 'create', '--name', '结构化',
-      '--criteria', '标准一,标准二', '--deliverable', '交付物X',
+      '--description', '目标与范围', '--criteria', '标准一,标准二', '--deliverable', '交付物X',
       '--accept-mode', 'user', '--reason', '合同阶段',
     ])
     assert.equal(full.status, 0, full.stderr)
@@ -67,17 +89,20 @@ test('milestone create surfaces the criteria warning and stores acceptance field
     assert.match(text.stdout, /交付物：交付物X/)
     assert.match(text.stdout, /验收方式：用户签收/)
     assert.match(text.stdout, /创建理由：合同阶段/)
+    assert.match(text.stdout, /版本：v1.0/, 'the version membership shows on the milestone page')
 
     const listed = json(root, ['milestone', 'list'])
     const row = listed.data.milestones.find((entry) => entry.code === full.data.milestone.code)
     assert.deepEqual(row.acceptanceCriteria, ['标准一', '标准二'])
+    assert.equal(row.versionCode, 'v1.0')
   })
 })
 
 test('milestone update done is gated on evidence and sign-off', async () => {
   await withRoot(async (root) => {
     assert.equal(run(root, ['init']).status, 0)
-    const created = json(root, ['milestone', 'create', '--name', '需验收', '--criteria', '标准一'])
+    seedVersion(root)
+    const created = json(root, ['milestone', 'create', '--name', '需验收', '--description', '目标', '--deliverable', '交付物', '--criteria', '标准一'])
     const code = created.data.milestone.code
 
     const noEvidence = json(root, ['milestone', 'update', code, '--status', 'done'])
@@ -91,7 +116,7 @@ test('milestone update done is gated on evidence and sign-off', async () => {
     assert.ok(closed.data.milestone.acceptedAt)
 
     // accept-mode user requires the sign-off record too.
-    const userMs = json(root, ['milestone', 'create', '--name', '用户签收', '--accept-mode', 'user'])
+    const userMs = json(root, ['milestone', 'create', '--name', '用户签收', '--description', '目标', '--deliverable', '交付物', '--accept-mode', 'user'])
     const userCode = userMs.data.milestone.code
     const noSign = json(root, ['milestone', 'update', userCode, '--status', 'done', '--evidence', '交付了'])
     assert.equal(noSign.status, 5)
@@ -103,16 +128,20 @@ test('milestone update done is gated on evidence and sign-off', async () => {
   })
 })
 
-test('milestone update accepts the new acceptance fields', async () => {
+test('milestone update accepts the acceptance fields and version moves', async () => {
   await withRoot(async (root) => {
     assert.equal(run(root, ['init']).status, 0)
-    const created = json(root, ['milestone', 'create', '--name', '待补标准'])
+    seedVersion(root)
+    const second = json(root, ['version', 'create', 'v1.1', '--name', '下一列'])
+    assert.equal(second.status, 0, second.stderr)
+    const created = json(root, ['milestone', 'create', '--name', '待补标准', '--description', '目标', '--deliverable', '交付物'])
     const code = created.data.milestone.code
-    const updated = json(root, ['milestone', 'update', code, '--criteria', '标准A、标准B', '--deliverable', '交付物Y', '--reason', '新阶段'])
+    const updated = json(root, ['milestone', 'update', code, '--criteria', '标准A、标准B', '--deliverable', '交付物Y', '--reason', '新范围', '--version', 'v1.1'])
     assert.equal(updated.status, 0, updated.stderr)
     assert.deepEqual(updated.data.milestone.acceptanceCriteria, ['标准A', '标准B'])
     assert.equal(updated.data.milestone.deliverable, '交付物Y')
-    assert.equal(updated.data.milestone.reason, '新阶段')
+    assert.equal(updated.data.milestone.reason, '新范围')
+    assert.equal(updated.data.milestone.versionCode, 'v1.1', 'moving between versions renumbers the label')
 
     const badMode = json(root, ['milestone', 'update', code, '--accept-mode', 'boss'])
     assert.equal(badMode.status, 5)
@@ -123,12 +152,13 @@ test('milestone update accepts the new acceptance fields', async () => {
 test('task done surfaces the awaiting-acceptance hint instead of just an archive prompt', async () => {
   await withRoot(async (root) => {
     assert.equal(run(root, ['init']).status, 0)
-    const ms = json(root, ['milestone', 'create', '--name', '待验收里程碑', '--criteria', '标准一'])
+    seedVersion(root)
+    const ms = json(root, ['milestone', 'create', '--name', '待验收里程碑', '--description', '目标', '--deliverable', '交付物', '--criteria', '标准一'])
     const milestoneCode = ms.data.milestone.code
-    const stage = json(root, ['stage', 'create', '--name', '实现', '--milestone', milestoneCode])
-    const stageCode = stage.data.stage.code
-    const task = json(root, ['create', '--title', '唯一任务', '--stage', stageCode])
+    // org v2: tasks hang on the milestone directly — no stage layer.
+    const task = json(root, ['create', '--title', '唯一任务', '--milestone', milestoneCode])
     const taskId = task.data.task.id
+    assert.equal(task.data.task.milestoneCode, milestoneCode)
 
     assert.equal(run(root, ['start', taskId]).status, 0)
     const done = run(root, ['done', taskId, '--evidence', '交付物+验证', '--version', 'v1'])

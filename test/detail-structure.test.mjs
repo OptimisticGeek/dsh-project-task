@@ -15,25 +15,33 @@ function json(result, label) {
   return JSON.parse(ok(result, label))
 }
 
-test('structure API projects project overview, milestones, stages and archived work without leaking paths', async () => {
+/** org v2 fixture: one active version; every milestone create carries the hard gates. */
+function seedVersion(world, root) {
+  return json(runCli(world, root, ['version', 'create', 'v1.0', '--name', '版本一', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
+}
+
+test('structure API projects project overview, versions, milestones and archived work without leaking paths', async () => {
   const world = await makeWorld()
   let started = null
   try {
     const root = await initProject(world, 'structure-alpha')
-    const created = json(runCli(world, root, ['milestone', 'create', '--name', '发布与验收', '--description', '把交付闭环走通', '--stages', '开发,验收', '--by', 'tester', '--json']), 'milestone create')
-    const milestoneCode = created.milestone.code
+    seedVersion(world, root)
+    const develop = json(runCli(world, root, ['milestone', 'create', '--name', '开发交付', '--description', '把功能做出来', '--deliverable', '可运行交付', '--by', 'tester', '--json']), 'milestone develop').milestone
+    const accept = json(runCli(world, root, ['milestone', 'create', '--name', '验收闭环', '--description', '把验收走通', '--deliverable', '验收记录', '--by', 'tester', '--json']), 'milestone accept').milestone
+    const milestoneCode = develop.code
     const milestoneTarget = milestoneCode
-    const listed = json(runCli(world, root, ['milestone', 'list', '--json']), 'milestone list')
-    const [develop, accept] = listed.stages.filter((stage) => stage.milestoneCode === milestoneCode)
-    assert.ok(develop?.code && accept?.code, 'milestone create returns both stages')
+    // The version's auto default milestone (M-0001) exists alongside the two explicit ones.
+    assert.equal(develop.code, 'M-0002')
+    assert.equal(develop.versionCode, 'v1.0')
+    assert.equal(develop.versionSeq, 2)
     const create = (title, extra = []) => {
       const payload = json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--by', 'tester', '--json', ...extra]), `create ${title}`)
       return payload.task
     }
-    const archived = create('已交付并归档', ['--stage', develop.code])
-    const active = create('仍在推进', ['--stage', develop.code])
-    const parent = create('验收汇总', ['--stage', accept.code])
-    const child = create('验收子项', ['--parent', parent.id, '--stage', accept.code])
+    const archived = create('已交付并归档', ['--milestone', develop.code])
+    const active = create('仍在推进', ['--milestone', develop.code])
+    const parent = create('验收汇总', ['--milestone', accept.code])
+    const child = create('验收子项', ['--parent', parent.id, '--milestone', accept.code])
     const inbox = create('收件箱里的待办')
     for (const args of [
       ['start', archived.id, '--by', 'tester'],
@@ -58,30 +66,40 @@ test('structure API projects project overview, milestones, stages and archived w
     assert.equal(overview.body.progress.total, 4, 'three milestone leaves plus the inbox leaf; parent containers are excluded')
     assert.equal(overview.body.progress.percent, 25)
     assert.deepEqual(overview.body.progress.segments, { done: 1, doing: 1, blocked: 0, open: 2, cancelled: 0 })
-    assert.equal(overview.body.summary.milestones, 1)
-    assert.equal(overview.body.summary.stages, 2)
+    assert.equal(overview.body.summary.milestones, 3, 'the version default milestone plus the two explicit ones (inbox excluded)')
+    assert.equal(overview.body.summary.versions, 1)
+    assert.equal(overview.body.summary.activeVersion, 'v1.0')
     assert.equal(overview.body.summary.active, 4)
     assert.equal(overview.body.summary.archived, 1)
     assert.ok(overview.body.generatedAt)
     assert.equal(overview.text.includes(root), false, 'absolute root must not leak')
     assert.equal(overview.text.includes(world.home), false, 'user home must not leak')
 
+    // org v2: versions are the top grouping, each carrying its milestones.
+    const version = overview.body.versions.find((item) => item.code === 'v1.0')
+    assert.ok(version, 'created version present')
+    assert.equal(version.name, '版本一')
+    assert.equal(version.statusLabel, '进行中')
+    assert.equal(version.active, true)
+    assert.equal(version.milestoneCount, 3)
+    assert.deepEqual(version.progress, { done: 1, total: 3, percent: 33, segments: { done: 1, doing: 1, blocked: 0, open: 1, cancelled: 0 } }, 'the inbox leaf belongs to no version')
+    assert.deepEqual(version.milestones.map((item) => item.code).sort(), ['M-0001', 'M-0002', 'M-0003'])
+
     const milestone = overview.body.milestones.find((item) => item.code === milestoneCode)
     assert.ok(milestone, 'created milestone present')
-    assert.equal(milestone.name, '发布与验收')
-    assert.equal(milestone.description, '把交付闭环走通')
+    assert.equal(milestone.name, '开发交付')
+    assert.equal(milestone.description, '把功能做出来')
+    assert.equal(milestone.deliverable, '可运行交付')
     assert.equal(milestone.target, milestoneTarget)
+    assert.equal(milestone.milestoneLabel, 'v1.0-M2')
+    assert.equal(milestone.versionCode, 'v1.0')
     assert.equal(milestone.statusLabel, '进行中')
     assert.equal(milestone.active, true)
-    assert.deepEqual(milestone.progress.segments, { done: 1, doing: 1, blocked: 0, open: 1, cancelled: 0 })
-    assert.deepEqual(milestone.stages.map((stage) => [stage.code, stage.name, stage.target]), [[develop.code, '开发', develop.code], [accept.code, '验收', accept.code]])
-    const projectedDevelop = milestone.stages[0]
-    const projectedAccept = milestone.stages[1]
-    assert.equal(projectedDevelop.active, true)
-    assert.equal(projectedAccept.active, false)
-    assert.deepEqual(projectedDevelop.progress, { done: 1, total: 2, percent: 50, segments: { done: 1, doing: 1, blocked: 0, open: 0, cancelled: 0 } })
-    assert.deepEqual(projectedAccept.progress, { done: 0, total: 1, percent: 0, segments: { done: 0, doing: 0, blocked: 0, open: 1, cancelled: 0 } })
-    assert.deepEqual(milestone.progress, { done: 1, total: 3, percent: 33, segments: { done: 1, doing: 1, blocked: 0, open: 1, cancelled: 0 } })
+    assert.deepEqual(milestone.progress, { done: 1, total: 2, percent: 50, segments: { done: 1, doing: 1, blocked: 0, open: 0, cancelled: 0 } })
+
+    const acceptProjected = overview.body.milestones.find((item) => item.code === accept.code)
+    assert.equal(acceptProjected.active, false)
+    assert.deepEqual(acceptProjected.progress, { done: 0, total: 1, percent: 0, segments: { done: 0, doing: 0, blocked: 0, open: 1, cancelled: 0 } })
 
     const tasks = new Map(overview.body.tasks.map((item) => [item.id, item]))
     assert.equal(tasks.get(archived.id).archived, true)
@@ -89,7 +107,7 @@ test('structure API projects project overview, milestones, stages and archived w
     assert.equal(tasks.get(archived.id).statusLabel, '已归档')
     assert.equal(tasks.get(archived.id).segment, 'done')
     assert.equal(tasks.get(archived.id).doneVersion, 'v1.0.0')
-    assert.ok(projectedDevelop.tasks.some((item) => item.id === archived.id), 'archived task stays attached to its stage')
+    assert.ok(milestone.tasks.some((item) => item.id === archived.id), 'archived task stays attached to its milestone')
     assert.equal(tasks.get(active.id).statusLabel, '进行中')
     assert.equal(tasks.get(active.id).holder, 'tester')
     assert.equal(tasks.get(active.id).segment, 'doing')
@@ -98,31 +116,21 @@ test('structure API projects project overview, milestones, stages and archived w
     assert.equal(tasks.get(child.id).parentId, parent.id)
     assert.equal(tasks.get(child.id).role, 'task')
     assert.equal(tasks.get(inbox.id).milestoneCode, 'default')
-    assert.equal(tasks.get(inbox.id).stageCode, 'default')
     assert.equal(tasks.get(inbox.id).milestoneName, '默认')
-    assert.equal(tasks.get(inbox.id).stageName, '未分类')
+    assert.equal(tasks.get(inbox.id).milestoneLabel, '收件箱')
+    assert.equal(tasks.get(inbox.id).versionCode, null, 'the inbox belongs to no version')
 
     const milestoneView = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=${milestoneTarget}`)
     assert.equal(milestoneView.status, 200, milestoneView.text)
     assert.deepEqual(milestoneView.body.target, { kind: 'milestone', code: milestoneCode, target: milestoneTarget })
     assert.deepEqual(milestoneView.body.milestones.find((item) => item.code === milestoneCode).progress, milestone.progress)
 
-    const stageView = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=${develop.code}`)
-    assert.equal(stageView.status, 200, stageView.text)
-    assert.deepEqual(stageView.body.target, { kind: 'stage', code: develop.code, target: develop.code, milestoneCode, milestoneTarget })
-    assert.deepEqual(stageView.body.milestones.find((item) => item.code === milestoneCode).stages.find((stage) => stage.code === develop.code).progress, projectedDevelop.progress)
-
     const inboxMilestone = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=M-default`)
     assert.equal(inboxMilestone.status, 200, inboxMilestone.text)
     assert.equal(inboxMilestone.body.target.kind, 'milestone')
     assert.equal(inboxMilestone.body.target.code, 'default')
     const inboxTree = inboxMilestone.body.milestones.find((item) => item.code === 'default')
-    assert.ok(inboxTree.stages.flatMap((stage) => stage.tasks).some((item) => item.id === inbox.id))
-    const inboxStage = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=S-default`)
-    assert.equal(inboxStage.status, 200, inboxStage.text)
-    assert.equal(inboxStage.body.target.kind, 'stage')
-    assert.equal(inboxStage.body.target.code, 'default')
-    assert.equal(inboxStage.body.target.milestoneCode, 'default')
+    assert.ok(inboxTree.tasks.some((item) => item.id === inbox.id))
 
     const invalid = [
       [`/api/structure?target=overview`, 400, 'MISSING_PROJECT_ID'],
@@ -137,9 +145,10 @@ test('structure API projects project overview, milestones, stages and archived w
       [`/api/structure?id=${projectId}&target=M-12`, 400, 'INVALID_TARGET'],
       [`/api/structure?id=${projectId}&target=M-defaultx`, 400, 'INVALID_TARGET'],
       [`/api/structure?id=${projectId}&target=..%2FM-0001`, 400, 'INVALID_TARGET'],
+      // The stage layer is retired: stage targets are no longer routable at all.
+      [`/api/structure?id=${projectId}&target=S-0001`, 400, 'INVALID_TARGET'],
       [`/api/structure?id=prj_ffffffffffffffffffffffff&target=overview`, 404, 'UNKNOWN_PROJECT'],
       [`/api/structure?id=${projectId}&target=M-9999`, 404, 'MILESTONE_NOT_FOUND'],
-      [`/api/structure?id=${projectId}&target=S-9999`, 404, 'STAGE_NOT_FOUND'],
     ]
     for (const [target, expectedStatus, expectedCode] of invalid) {
       const response = await fetchJson(port, target)
@@ -158,8 +167,8 @@ test('structure API projects project overview, milestones, stages and archived w
 
     // Projection is live: renaming a task is visible on the next read.
     ok(runCli(world, root, ['update', active.id, '--title', '实时刷新后的标题', '--by', 'tester']), 'update title')
-    const live = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=${develop.code}`)
-    assert.equal(live.body.milestones.find((item) => item.code === milestoneCode).stages.find((stage) => stage.code === develop.code).tasks.find((item) => item.id === active.id).title, '实时刷新后的标题')
+    const live = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=${milestoneTarget}`)
+    assert.equal(live.body.milestones.find((item) => item.code === milestoneCode).tasks.find((item) => item.id === active.id).title, '实时刷新后的标题')
   } finally {
     if (started) await started.close()
     delete process.env.PTASK_DB_PATH
@@ -172,12 +181,10 @@ test('structure projection carries the P2 risk-row and timeline fields: reviewOn
   let started = null
   try {
     const root = await initProject(world, 'risk-fields-alpha')
-    const created = json(runCli(world, root, ['milestone', 'create', '--name', '风险字段', '--stages', '开发', '--by', 'tester', '--json']), 'milestone create')
-    const milestoneCode = created.milestone.code
-    const listed = json(runCli(world, root, ['milestone', 'list', '--json']), 'milestone list')
-    const [develop] = listed.stages.filter((stage) => stage.milestoneCode === milestoneCode)
-    assert.ok(develop?.code, 'stage projected')
-    const create = (title) => json(runCli(world, root, ['create', '--title', title, '--stage', develop.code, '--by', 'tester', '--json']), `create ${title}`).task
+    seedVersion(world, root)
+    const develop = json(runCli(world, root, ['milestone', 'create', '--name', '风险字段', '--description', '目标', '--deliverable', '交付物', '--by', 'tester', '--json']), 'milestone create').milestone
+    const milestoneCode = develop.code
+    const create = (title) => json(runCli(world, root, ['create', '--title', title, '--milestone', milestoneCode, '--by', 'tester', '--json']), `create ${title}`).task
     const doneTask = create('已交付任务')
     const overdueTask = create('逾期待拍板任务')
     const futureBlocked = create('未到期复核任务')
@@ -250,6 +257,7 @@ test('structure projection carries the P2 risk-row and timeline fields: reviewOn
     assert.equal(done.stale, false, 'terminal work never reads stale')
     assert.ok(done.doneAt, 'completion timestamp stays available for the G3 trend buckets')
     assert.ok(done.createdAt, 'task creation timestamp is projected')
+    assert.equal(done.milestoneLabel, 'v1.0-M2', 'the task carries its milestone version label')
 
     const milestone = overview.body.milestones.find((item) => item.code === milestoneCode)
     assert.ok(milestone.createdAt, 'milestone creation instant feeds the hero node row and timeline')
@@ -267,12 +275,10 @@ test('structure progress excludes cancelled tasks from the completion denominato
   let started = null
   try {
     const root = await initProject(world, 'caliber-alpha')
-    const created = json(runCli(world, root, ['milestone', 'create', '--name', '口径', '--stages', '开发', '--by', 'tester', '--json']), 'milestone create')
-    const milestoneCode = created.milestone.code
-    const listed = json(runCli(world, root, ['milestone', 'list', '--json']), 'milestone list')
-    const [develop] = listed.stages.filter((stage) => stage.milestoneCode === milestoneCode)
-    assert.ok(develop?.code, 'stage projected')
-    const create = (title) => json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--stage', develop.code, '--by', 'tester', '--json']), `create ${title}`).task
+    seedVersion(world, root)
+    const develop = json(runCli(world, root, ['milestone', 'create', '--name', '口径', '--description', '目标', '--deliverable', '交付物', '--by', 'tester', '--json']), 'milestone create').milestone
+    const milestoneCode = develop.code
+    const create = (title) => json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--milestone', milestoneCode, '--by', 'tester', '--json']), `create ${title}`).task
     const doneTask = create('已交付')
     const cancelledTask = create('已取消不计分母')
     for (const args of [
@@ -287,9 +293,9 @@ test('structure progress excludes cancelled tasks from the completion denominato
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
     started = await startDetailServer({ home: world.home, port })
 
-    const stage = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=${develop.code}`)
-    assert.equal(stage.status, 200, stage.text)
-    const projected = stage.body.milestones.find((item) => item.code === milestoneCode).stages.find((item) => item.code === develop.code)
+    const milestoneView = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=${milestoneCode}`)
+    assert.equal(milestoneView.status, 200, milestoneView.text)
+    const projected = milestoneView.body.milestones.find((item) => item.code === milestoneCode)
     assert.deepEqual(
       projected.progress,
       { done: 1, total: 1, percent: 100, segments: { done: 1, doing: 0, blocked: 0, open: 0, cancelled: 1 } },

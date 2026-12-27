@@ -20,15 +20,15 @@ function rule(selector) {
 
 test('calm-list redesign keeps hierarchy with typography and hairlines instead of nested cards', () => {
   assert.equal(calm.includes('gradient('), false, 'redesign must not paint gradients')
-  for (const card of ['.dpt-pano-milestone', '.dpt-pano-stage']) {
+  for (const card of ['.dpt-pano-versionbox', '.dpt-pano-milestone']) {
     const body = rule(card)
     assert.match(body, /(?:^|;)border:0(?:;|$)/, `${card} must not draw a boxed border`)
     assert.match(body, /background:transparent/, `${card} must sit on the page surface, not a tinted card`)
   }
   assert.match(rule('.dpt-pano-milestone'), /box-shadow:none/, 'the milestone no longer lifts off the page as a raised card')
   assert.match(rule('.dpt-pano-milestone+.dpt-pano-milestone'), /border-top:1px solid/, 'milestones are separated by a hairline')
-  assert.match(rule('.dpt-pano-tasks'), /border-left:1px solid/, 'stages keep a quiet guide rail for their task list')
-  assert.match(rule('.dpt-pano-stage+.dpt-pano-stage .dpt-pano-stage-caption'), /display:none/, 'the stage caption is not repeated under every sibling stage')
+  assert.match(rule('.dpt-pano-tasks'), /border-left:1px solid/, 'milestones keep a quiet guide rail for their task list')
+  assert.match(rule('.dpt-pano-versionbox+.dpt-pano-versionbox .dpt-pano-caption'), /display:none/, 'the milestone caption is not repeated under every sibling version')
 })
 
 test('redesign strips decorative outlines from task rows, status labels, kind labels and priority badges', () => {
@@ -80,5 +80,5 @@ test('obsolete board styles are removed instead of shipped alongside the redesig
   }
   assert.equal(source.includes("dtIcon('layers')"), false, 'stage headings no longer render decorative layer icons')
   assert.equal(source.includes("dtIcon('flag')"), false, 'milestone headings no longer render decorative flag icons')
-  assert.equal(source.includes("panoSubtitle: '里程碑包含阶段，阶段包含任务。'"), true, 'the panorama subtitle is one short sentence')
+  assert.equal(source.includes("panoSubtitle: '版本包含里程碑，里程碑包含任务。'"), true, 'the panorama subtitle is one short sentence')
 })

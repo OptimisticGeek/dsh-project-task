@@ -101,23 +101,28 @@ test('create says the task is open + yours and names ptask start', async () => {
   })
 })
 
-test('milestone create surfaces stage codes; update --stage names the transition', async () => {
+test('milestone create surfaces version membership; update --milestone names the transition', async () => {
   await withRoot(async (root) => {
     assert.equal(run(root, ['init']).status, 0)
-    const ms = json(root, ['milestone', 'create', '--name', '测试里程碑', '--stages', '调研,实现'])
-    assert.equal(ms.status, 0, ms.stderr)
-    assert.ok(Array.isArray(ms.data.stages) && ms.data.stages.length === 2, 'stages returned with the milestone')
-    assert.ok(ms.data.stages.every((stage) => /^S-\d{4}$/.test(stage.code)), 'stage codes present')
-    assert.match(ms.data.message, /调研/)
-    assert.match(ms.data.message, /实现/)
-    assert.ok(ms.data.stages.some((stage) => stage.name === '实现'), 'names present')
+    // org v2: milestones hang on a version; the hard gates carry goal + deliverable.
+    const version = json(root, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'])
+    assert.equal(version.status, 0, version.stderr)
+    const research = json(root, ['milestone', 'create', '--name', '调研', '--description', '目标', '--deliverable', '交付物'])
+    assert.equal(research.status, 0, research.stderr)
+    assert.equal(research.data.milestone.versionCode, 'v1.0')
+    assert.equal(research.data.milestone.name, '调研')
+    assert.match(research.data.message, /v1\.0-M2/, 'the message carries the derived version label')
+    const implementation = json(root, ['milestone', 'create', '--name', '实现', '--description', '目标', '--deliverable', '交付物'])
+    assert.equal(implementation.status, 0, implementation.stderr)
+    assert.equal(implementation.data.milestone.name, '实现')
+    assert.equal(implementation.data.milestone.versionSeq, 3, 'the version default milestone holds seq 1, 调研 seq 2')
 
-    const target = ms.data.stages.find((stage) => stage.name === '实现').code
-    const id = json(root, ['create', '--title', '换阶段任务']).data.task.id
-    const upd = json(root, ['update', id, '--stage', target])
+    const target = implementation.data.milestone.code
+    const id = json(root, ['create', '--title', '换里程碑任务']).data.task.id
+    const upd = json(root, ['update', id, '--milestone', target])
     assert.equal(upd.status, 0, upd.stderr)
     assert.match(upd.data.message, /→/, 'transition arrow in the message')
-    assert.match(upd.data.message, /实现/, 'new stage named in the message')
-    assert.equal(json(root, ['show', id]).data.task.stageCode, target)
+    assert.match(upd.data.message, /实现/, 'new milestone named in the message')
+    assert.equal(json(root, ['show', id]).data.task.milestoneCode, target)
   })
 })

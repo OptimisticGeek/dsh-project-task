@@ -646,8 +646,15 @@ test('focus continues the acting person\'s in-progress task before queued work',
 
 test('panorama shows hierarchy, leaf-only textual statuses and multi-segment progress in the shared palette', async () => {
   await withRoot(async (root) => {
-    const parent = await act(root, CONFIG, { action: 'create', title: '发布准备', priority: 'P1', by: 'tester' }, 'tester')
-    const leaf = (title, extra = {}) => act(root, CONFIG, { action: 'create', title, parentId: parent.task.id, by: 'tester', ...extra }, 'tester')
+    await initOrg(root, CONFIG)
+    const store = orgStoreFor(root, CONFIG)
+    // org v2: 版本 → 里程碑 → 任务. Host the work under a version milestone so the
+    // panorama renders the full hierarchy with a version summary row on top.
+    await store.createVersion({ code: 'v1.0', name: '首个发布', description: '验证全景层级与进度' }, 'tester')
+    const created = await store.createMilestone({ name: '发布主线', description: '完成发布准备与验收', deliverable: '发布就绪', versionCode: 'v1.0' }, 'tester')
+    const milestoneCode = created.result.milestone.code
+    const parent = await act(root, CONFIG, { action: 'create', title: '发布准备', priority: 'P1', milestoneCode, by: 'tester' }, 'tester')
+    const leaf = (title, extra = {}) => act(root, CONFIG, { action: 'create', title, parentId: parent.task.id, milestoneCode, by: 'tester', ...extra }, 'tester')
     await leaf('整理上线清单', { priority: 'P0', urgency: 3, tags: ['发布'] })
     const doing = await leaf('验证回滚脚本', { priority: 'P1', urgency: 3 })
     await act(root, CONFIG, { action: 'start', id: doing.task.id, by: 'tester' }, 'tester')
@@ -705,8 +712,8 @@ test('panorama shows hierarchy, leaf-only textual statuses and multi-segment pro
     }
 
     const summaries = [
+      findNode(tree, (node) => hasClass(node, 'dpt-pano-versionbox-head')),
       findNode(tree, (node) => hasClass(node, 'dpt-pano-milestone-head')),
-      findNode(tree, (node) => hasClass(node, 'dpt-pano-stage-head')),
       findNode(tree, (node) => hasClass(node, 'dpt-pano-task-row--parent')),
     ]
     for (const header of summaries) {
@@ -729,7 +736,7 @@ test('panorama shows hierarchy, leaf-only textual statuses and multi-segment pro
     assert.equal(nodesByClass(overall, 'dpt-progress-seg').length, 5)
     assert.match(nodeText(tree), /父任务/)
     assert.match(nodeText(tree), /里程碑/)
-    assert.match(nodeText(tree), /阶段/)
+    assert.match(nodeText(tree), /版本/)
     assert.ok(!nodeText(tree).includes('全局任务树'))
     assertReadOnlySurface(tree)
   })
@@ -1190,21 +1197,23 @@ test('panorama task rows are native sidebar links; no old detail modal or JS det
   })
 })
 
-test('task mode exposes project, milestone and stage navigation from focus and panorama while staying read-only', async () => {
+test('task mode exposes project, milestone and version navigation from focus and panorama while staying read-only', async () => {
   await withRoot(async (root) => {
     await initOrg(root, CONFIG)
     const store = orgStoreFor(root, CONFIG)
-    const created = await store.createMilestone({ name: '任务模式导航', stages: ['数据底座', '界面联动'] }, 'tester')
+    // org v2: 版本 → 里程碑 → 任务. The version is an informational chip (versions
+    // have no own detail page); the milestone remains a real navigation target.
+    await store.createVersion({ code: 'v1.0', name: '首个发布版本', description: '验证任务模式导航' }, 'tester')
+    const created = await store.createMilestone({ name: '任务模式导航', description: '验证焦点与全景的项目、里程碑与版本导航', deliverable: '导航链路可读', versionCode: 'v1.0' }, 'tester')
     const milestoneCode = created.result.milestone.code
-    const [dataStage, uiStage] = created.result.stages
-    const shipped = await act(root, CONFIG, { action: 'create', title: '已归档交付', priority: 'P1', stageCode: dataStage.code, by: 'tester' }, 'tester')
+    const shipped = await act(root, CONFIG, { action: 'create', title: '已归档交付', priority: 'P1', milestoneCode, by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'start', id: shipped.task.id, by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'done', id: shipped.task.id, version: 'v1.0.0', evidence: '已验收并归档', by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'archive', id: shipped.task.id, by: 'tester' }, 'tester')
-    const primary = await act(root, CONFIG, { action: 'create', title: '当前推荐任务', priority: 'P0', stageCode: dataStage.code, by: 'tester' }, 'tester')
+    const primary = await act(root, CONFIG, { action: 'create', title: '当前推荐任务', priority: 'P0', milestoneCode, by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'start', id: primary.task.id, by: 'tester' }, 'tester')
-    const queued = await act(root, CONFIG, { action: 'create', title: '界面上排队任务', priority: 'P1', stageCode: uiStage.code, by: 'tester' }, 'tester')
-    assert.ok(dataStage.code && uiStage.code && queued.task.id)
+    const queued = await act(root, CONFIG, { action: 'create', title: '界面上排队任务', priority: 'P1', milestoneCode, by: 'tester' }, 'tester')
+    assert.ok(milestoneCode && queued.task.id)
     const state = await viewState(root)
     const base = 'http://127.0.0.1:41739/detail?id=prj_test#'
 
@@ -1218,20 +1227,22 @@ test('task mode exposes project, milestone and stage navigation from focus and p
     const overviewText = nodeText(findNode(focus, (node) => hasClass(node, 'dpt-focus-overview')))
     assert.match(overviewText, /项目总览/)
     assert.match(overviewText, /总体进度 1\/3/, 'focus pulse counts archived delivered work')
-    assert.match(overviewText, /里程碑、阶段与全部任务/)
+    assert.match(overviewText, /版本、里程碑与全部任务/)
     const milestoneLink = findNode(focus, (node) => node.type === 'a' && node.props?.['data-scope'] === 'milestone')
-    const stageLink = findNode(focus, (node) => node.type === 'a' && node.props?.['data-scope'] === 'stage')
+    const versionChip = findNode(focus, (node) => node.props?.['data-scope'] === 'version')
     assert.equal(milestoneLink.props.href, base + milestoneCode)
-    assert.equal(stageLink.props.href, base + dataStage.code)
     assert.match(nodeText(milestoneLink), /里程碑/)
     assert.match(nodeText(milestoneLink), /任务模式导航/)
-    assert.match(nodeText(stageLink), /阶段/)
-    assert.match(nodeText(stageLink), /数据底座/)
+    // The version has no own detail page, so its focus chip is informational, not a link.
+    assert.equal(versionChip.type, 'span')
+    assert.equal(versionChip.props.href, undefined)
+    assert.match(nodeText(versionChip), /版本/)
+    assert.match(nodeText(versionChip), /首个发布版本/)
     const primaryCard = findNode(focus, (node) => hasClass(node, 'dpt-focus-card'))
     assert.equal(primaryCard.props.href, base + primary.task.id)
     assertReadOnlySurface(focus)
 
-    for (const [anchor, expected] of [[overviewLink, base + 'overview'], [milestoneLink, base + milestoneCode], [stageLink, base + dataStage.code]]) {
+    for (const [anchor, expected] of [[overviewLink, base + 'overview'], [milestoneLink, base + milestoneCode]]) {
       let prevented = false
       anchor.props.onClick({ button: 0, preventDefault: () => { prevented = true } })
       assert.equal(prevented, true, 'ordinary clicks are handed to the native sidebar browser')
@@ -1261,10 +1272,17 @@ test('task mode exposes project, milestone and stage navigation from focus and p
     assert.equal(panoMilestone.props.href, base + milestoneCode)
     assert.match(nodeText(panoMilestone), /任务模式导航/)
     assert.equal(typeof panoMilestone.props.onClick, 'function')
-    const panoStages = findAllNodes(panorama, (node) => node.type === 'a' && node.props?.['data-scope'] === 'stage')
-    assert.deepEqual(panoStages.map((node) => node.props.href), [base + dataStage.code, base + uiStage.code])
-    assert.deepEqual(panoStages.map((node) => nodeText(findNode(node, (child) => hasClass(child, 'dpt-pano-stage-name'))).trim()), ['数据底座', '界面联动'])
-    for (const [anchor, expected] of [[panoOverview, base + 'overview'], [panoMilestone, base + milestoneCode], [panoStages[0], base + dataStage.code]]) {
+    // The version box groups the milestone; it is informational, not a navigation link.
+    const panoVersionBox = findNode(panorama, (node) => hasClass(node, 'dpt-pano-versionbox'))
+    assert.ok(panoVersionBox, 'panorama groups milestones under a version box')
+    assert.equal(panoVersionBox.type, 'section')
+    assert.equal(panoVersionBox.props['data-version'], 'v1.0')
+    const panoVersionChip = findNode(panorama, (node) => node.props?.['data-scope'] === 'version')
+    assert.equal(panoVersionChip.type, 'div', 'versions have no own page, so the version scope entry is not a link')
+    assert.equal(panoVersionChip.props.href, undefined)
+    assert.match(nodeText(panoVersionChip), /版本/)
+    assert.match(nodeText(panoVersionChip), /首个发布版本/)
+    for (const [anchor, expected] of [[panoOverview, base + 'overview'], [panoMilestone, base + milestoneCode]]) {
       let prevented = false
       anchor.props.onClick({ button: 0, preventDefault: () => { prevented = true } })
       assert.equal(prevented, true)
@@ -1440,23 +1458,37 @@ test('the once-per-session auto-open memory survives a GUI reload', async () => 
   })
 })
 
-test('panorama makes milestone → stage → task hierarchy explicit and keeps stage containers collapsible', async () => {
+test('panorama makes version → milestone → task hierarchy explicit and keeps containers collapsible', async () => {
   await withRoot(async (root) => {
     await initOrg(root, CONFIG)
     const store = orgStoreFor(root, CONFIG)
-    const created = await store.createMilestone({ name: '交付主线', stages: ['需求澄清', '实现交付'] }, 'tester')
+    // org v2: 版本 → 里程碑 → 任务. The milestone container is the collapsible
+    // unit that used to be the stage; the version box groups it on top.
+    await store.createVersion({ code: 'v1.0', name: '交付主线版本', description: '验证全景层级' }, 'tester')
+    const created = await store.createMilestone({ name: '交付主线', description: '完成首个版本的交付主线', deliverable: '版本可发版', versionCode: 'v1.0' }, 'tester')
     const milestoneCode = created.result.milestone.code
-    const [clarify, build] = created.result.stages
-    await act(root, CONFIG, { action: 'create', title: '确认验收口径', priority: 'P0', stageCode: clarify.code, by: 'tester' }, 'tester')
-    const active = await act(root, CONFIG, { action: 'create', title: '实现层级重构', priority: 'P1', stageCode: build.code, by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'create', title: '确认验收口径', priority: 'P0', milestoneCode, by: 'tester' }, 'tester')
+    const active = await act(root, CONFIG, { action: 'create', title: '实现层级重构', priority: 'P1', milestoneCode, by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'start', id: active.task.id, by: 'tester' }, 'tester')
     const state = await viewState(root)
-    const findStage = (tree, code) => findNode(tree, (node) => node.props?.['data-stage'] === code && hasClass(node, 'dpt-pano-stage'))
+    const findMilestone = (tree, code) => findNode(tree, (node) => node.props?.['data-milestone'] === code && hasClass(node, 'dpt-pano-milestone'))
 
     const tree = await renderClient(state, { interact: [async ({ getTree }) => clickText(getTree, '任务全景')] })
-    assert.match(nodeText(findNode(tree, (node) => hasClass(node, 'dpt-pano-sub'))), /里程碑包含阶段，阶段包含任务/)
+    assert.match(nodeText(findNode(tree, (node) => hasClass(node, 'dpt-pano-sub'))), /版本包含里程碑，里程碑包含任务/)
     const list = findNode(tree, (node) => hasClass(node, 'dpt-pano-list'))
-    const milestones = findAllNodes(list, (node) => node.props?.['data-level'] === 'milestone')
+    const versions = findAllNodes(list, (node) => node.props?.['data-level'] === 'version')
+    assert.equal(versions.length, 1)
+    assert.equal(versions[0].type, 'section')
+    assert.equal(versions[0].props['data-version'], 'v1.0')
+    assert.equal(hasClass(versions[0], 'dpt-pano-versionbox--open'), true)
+    const versionText = nodeText(versions[0])
+    assert.match(versionText, /版本/)
+    assert.match(versionText, /交付主线版本/)
+    const versionStatus = findNode(versions[0], (node) => hasClass(node, 'dpt-pano-versionbox-status'))
+    assert.ok(versionStatus, 'the version box carries its lifecycle status label')
+    assert.equal(nodeText(versionStatus).trim(), '规划中')
+    // The milestone is a full-width peer section inside the version box, not a task child.
+    const milestones = findAllNodes(versions[0], (node) => node.props?.['data-level'] === 'milestone')
     assert.equal(milestones.length, 1)
     assert.equal(milestones[0].type, 'section')
     assert.equal(milestones[0].props['data-milestone'], milestoneCode)
@@ -1464,48 +1496,35 @@ test('panorama makes milestone → stage → task hierarchy explicit and keeps s
     const milestoneText = nodeText(milestones[0])
     assert.match(milestoneText, /里程碑/)
     assert.match(milestoneText, /交付主线/)
-    const stages = findAllNodes(milestones[0], (node) => hasClass(node, 'dpt-pano-stage'))
-    assert.deepEqual(stages.map((stage) => stage.props['data-stage']), [clarify.code, build.code])
-    for (const [index, stage] of stages.entries()) {
-      assert.equal(stage.type, 'section', 'each stage is its own semantic section inside the milestone')
-      assert.equal(stage.props['data-level'], 'stage')
-      assert.equal(hasClass(stage, 'dpt-pano-stage--open'), true)
-      assert.deepEqual(stage.children.map((child) => child.props.className), ['dpt-pano-stage-head', 'dpt-pano-stage-body'], 'stage body comes after its header')
-      // Stage is a full-width peer section, not nested inside a task list or offset as a task child.
-      assert.equal(stages.some((other) => other !== stage && findNode(other, (node) => node === stage)), false)
-      const head = stage.children[0]
-      assert.match(nodeText(head), /阶段/)
-      assert.match(nodeText(head), new RegExp(index === 0 ? '需求澄清' : '实现交付'))
-      const body = stage.children[1]
-      assert.deepEqual(body.children.map((child) => child.props.className), ['dpt-pano-stage-caption', 'dpt-pano-tasks'])
-      assert.match(nodeText(body.children[0]), /阶段内任务/)
-      const tasks = body.children[1]
-      assert.ok(tasks.children.length > 0)
-      for (const row of findAllNodes(tasks, (node) => hasClass(node, 'dpt-pano-task-row'))) {
-        assert.equal(row.props['data-level'], 'task', 'task rows sit inside the stage task list at the lower level')
-      }
+    // The milestone body carries the caption and the task list below its header.
+    const body = findNode(milestones[0], (node) => hasClass(node, 'dpt-pano-body'))
+    assert.ok(body, 'milestone body missing')
+    assert.match(nodeText(findNode(body, (node) => hasClass(node, 'dpt-pano-caption'))), /里程碑内任务/)
+    const tasks = findNode(body, (node) => hasClass(node, 'dpt-pano-tasks'))
+    assert.ok(tasks.children.length > 0)
+    for (const row of findAllNodes(tasks, (node) => hasClass(node, 'dpt-pano-task-row'))) {
+      assert.equal(row.props['data-level'], 'task', 'task rows sit inside the milestone task list at the lower level')
     }
-    assert.deepEqual(nodesByClass(findStage(tree, clarify.code), 'dpt-pano-task-row').map((row) => nodeText(row).match(/T-\d+/)[0]), ['T-0001'])
-    assert.deepEqual(nodesByClass(findStage(tree, build.code), 'dpt-pano-task-row').map((row) => nodeText(row).match(/T-\d+/)[0]), ['T-0002'])
-    // The stage strip owns the hierarchy badge/name/arrow directly; its tasks live only in the body.
-    const buildHead = findStage(tree, build.code).children[0]
-    assert.equal(nodesByClass(buildHead, 'dpt-pano-task-row').length, 0)
-    assert.equal(findNode(buildHead, (node) => node.props?.['data-scope'] === 'stage').props.href, `http://127.0.0.1:41739/detail?id=prj_test#${build.code}`)
+    assert.deepEqual(nodesByClass(milestones[0], 'dpt-pano-task-row').map((row) => nodeText(row).match(/T-\d+/)[0]).sort(), ['T-0001', 'T-0002'])
+    // The milestone header owns the hierarchy badge/name/navigation link directly; its tasks live only in the body.
+    const head = findNode(milestones[0], (node) => hasClass(node, 'dpt-pano-milestone-head'))
+    assert.equal(nodesByClass(head, 'dpt-pano-task-row').length, 0)
+    assert.equal(findNode(head, (node) => node.props?.['data-scope'] === 'milestone').props.href, `http://127.0.0.1:41739/detail?id=prj_test#${milestoneCode}`)
     assertReadOnlySurface(tree)
 
     const collapse = async ({ getTree }) => {
-      const stage = findStage(getTree(), build.code)
-      assert.ok(stage, 'stage exists before collapsing')
-      findNode(stage, (node) => node.type === 'button' && hasClass(node, 'dpt-pano-caret')).props.onClick()
+      const milestone = findMilestone(getTree(), milestoneCode)
+      assert.ok(milestone, 'milestone exists before collapsing')
+      findNode(milestone, (node) => node.type === 'button' && hasClass(node, 'dpt-pano-caret')).props.onClick()
     }
     const expand = async ({ getTree }) => {
-      const stage = findStage(getTree(), build.code)
-      assert.equal(hasClass(stage, 'dpt-pano-stage--open'), false)
-      assert.equal(findNode(stage, (node) => hasClass(node, 'dpt-pano-stage-body')), null, 'collapsed stage hides its child-task region')
-      assert.equal(findNode(stage, (node) => hasClass(node, 'dpt-pano-task-row')), null)
-      assert.match(nodeText(stage.children[0]), /实现交付/, 'collapsed stage keeps its own header, name and navigation link')
-      assert.equal(findNode(stage.children[0], (node) => node.props?.['data-scope'] === 'stage').type, 'a')
-      findNode(stage, (node) => node.type === 'button' && hasClass(node, 'dpt-pano-caret')).props.onClick()
+      const milestone = findMilestone(getTree(), milestoneCode)
+      assert.equal(hasClass(milestone, 'dpt-pano-milestone--open'), false)
+      assert.equal(findNode(milestone, (node) => hasClass(node, 'dpt-pano-body')), null, 'collapsed milestone hides its task region')
+      assert.equal(findNode(milestone, (node) => hasClass(node, 'dpt-pano-task-row')), null)
+      assert.match(nodeText(findNode(milestone, (node) => hasClass(node, 'dpt-pano-milestone-head'))), /交付主线/, 'collapsed milestone keeps its own header, name and navigation link')
+      assert.equal(findNode(findNode(milestone, (node) => hasClass(node, 'dpt-pano-milestone-head')), (node) => node.props?.['data-scope'] === 'milestone').type, 'a')
+      findNode(milestone, (node) => node.type === 'button' && hasClass(node, 'dpt-pano-caret')).props.onClick()
     }
     const afterToggle = await renderClient(state, {
       interact: [
@@ -1514,9 +1533,9 @@ test('panorama makes milestone → stage → task hierarchy explicit and keeps s
         expand,
       ],
     })
-    const expandedStage = findStage(afterToggle, build.code)
-    assert.equal(hasClass(expandedStage, 'dpt-pano-stage--open'), true)
-    assert.equal(nodesByClass(expandedStage, 'dpt-pano-task-row').length, 1, 'expanding restores its tasks')
+    const expandedMilestone = findMilestone(afterToggle, milestoneCode)
+    assert.equal(hasClass(expandedMilestone, 'dpt-pano-milestone--open'), true)
+    assert.equal(nodesByClass(expandedMilestone, 'dpt-pano-task-row').length, 2, 'expanding restores its tasks')
   })
 })
 
@@ -1531,7 +1550,6 @@ function panelState(overrides = {}) {
     board: { project: 'demo', revision: 7, tasks },
     milestones: [{ code: 'default', name: '默认', status: 'active', progress: { done: 1, total: 4 } }],
     archived: [],
-    stages: [],
     counts: { total: 4, doing: 1, open: 1, blocked: 1, done: 1, cancelled: 0, active: 3 },
   }
 }

@@ -222,18 +222,24 @@ test('milestone projection exposes planned/acceptanceCount/awaitingAcceptance fo
   const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-progress-ms-'))
   try {
     execFileSync('git', ['init', '--quiet', '--initial-branch=feat/ms', root], { windowsHide: true })
-    const planned = await act(root, CONFIG, { action: 'milestone_create', name: '计划里程碑', acceptanceCriteria: ['标准一'], by: 'Tester' }, 'Tester', { cwd: root })
+    // org v2: milestones hang on a version, and creation hard-gates on
+    // --description (目标) + --deliverable (交付物); tasks attach directly to
+    // milestones (the stage layer is retired, 2026-12-28).
+    await act(root, CONFIG, { action: 'version_create', code: 'v1.0', name: '测试版本', description: '目标/范围/验收口径', activate: true, by: 'Tester' }, 'Tester', { cwd: root })
+    const planned = await act(root, CONFIG, { action: 'milestone_create', name: '计划里程碑', description: '目标与范围', deliverable: '可验收交付物', acceptanceCriteria: ['标准一'], by: 'Tester' }, 'Tester', { cwd: root })
     const plannedCode = planned.milestone.code
-    const plain = await act(root, CONFIG, { action: 'milestone_create', name: '工作分组', by: 'Tester' }, 'Tester', { cwd: root })
+    const plain = await act(root, CONFIG, { action: 'milestone_create', name: '工作分组', description: '目标', deliverable: '占位交付物', by: 'Tester' }, 'Tester', { cwd: root })
     const plainCode = plain.milestone.code
+    // The work-group case (planned=false) now needs an explicit update: the
+    // creation gate always supplies a deliverable, so clearing it is the only
+    // way to land on 「无标准/交付物/依赖 → 工作分组」 under org v2.
+    await act(root, CONFIG, { action: 'milestone_update', code: plainCode, deliverable: '', by: 'Tester' }, 'Tester', { cwd: root })
 
-    const stage = await act(root, CONFIG, { action: 'stage_create', name: '实现', milestoneCode: plannedCode, by: 'Tester' }, 'Tester', { cwd: root })
-    const taskCreated = await act(root, CONFIG, { action: 'create', title: '唯一任务', stageCode: stage.stage.code, by: 'Tester' }, 'Tester', { cwd: root })
+    const taskCreated = await act(root, CONFIG, { action: 'create', title: '唯一任务', milestoneCode: plannedCode, by: 'Tester' }, 'Tester', { cwd: root })
     await act(root, CONFIG, { action: 'start', id: taskCreated.task.id, by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
     await act(root, CONFIG, { action: 'done', id: taskCreated.task.id, evidence: '交付了', version: 'v1', by: 'Tester', person: 'Tester' }, 'Tester', { cwd: root })
 
-    const plainStage = await act(root, CONFIG, { action: 'stage_create', name: '杂项', milestoneCode: plainCode, by: 'Tester' }, 'Tester', { cwd: root })
-    await act(root, CONFIG, { action: 'create', title: '随手任务', stageCode: plainStage.stage.code, by: 'Tester' }, 'Tester', { cwd: root })
+    await act(root, CONFIG, { action: 'create', title: '随手任务', milestoneCode: plainCode, by: 'Tester' }, 'Tester', { cwd: root })
 
     const view = await buildProgressView(root, CONFIG, { projectId: 'prj_ms' })
     const plannedEntry = view.milestones.find((entry) => entry.code === plannedCode)

@@ -1,7 +1,13 @@
 # 任务派工契约：<任务标题>
 
 > 用途：建单、SuperAgent 派工、子代理委派的**统一契约**。复制本文件填写，或作为 `ptask create --notes` / 派工 assignment 的内容。
-> 原则：只交付边界清楚、可独立验收的任务；目标管理职责（改里程碑、向用户确认目标、最终验收）不转交。
+> 原则：只交付边界清楚、可独立验收的任务；目标管理职责（改版本/里程碑、向用户确认目标、最终验收）不转交。
+
+## 归属（版本 / 里程碑）
+
+- 版本：<vX.Y 及名称；缺省归当前 active 版本>
+- 里程碑：<M-xxxx（展示标签如 vX.Y-Mn）>；任务直接挂在里程碑下（`ptask task create --milestone <编码|标签|名称>`）
+- 里程碑立项门槛：`--description`（目标与范围）与 `--deliverable`（可验收交付物）必填，`--criteria` 软性；验收单见 [milestone-acceptance-form.md](milestone-acceptance-form.md)
 
 ## 目标（要交付什么）
 

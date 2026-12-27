@@ -62,20 +62,20 @@ const isoDaysAgo = (days) => new Date(Date.now() - Math.round(days * 86400000)).
 
 test('P2 overview modules: G1 ring replaces pbar+counts, risk rows stay ordered with links, the conditional decision row appears only with blocked work, and G2/G3 render with full-count aria labels', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-overview', async ({ cli, backdate }) => {
-    const milestone = cli(['milestone', 'create', '--name', '风险总览验收', '--stages', '阻塞阶段,完成阶段,推进阶段'], 'risk milestone').milestone
-    const healthy = cli(['milestone', 'create', '--name', '健康里程碑', '--stages', '交付'], 'healthy milestone').milestone
-    const listed = cli(['milestone', 'list'], 'list stages')
-    const byName = Object.fromEntries(listed.stages.filter((item) => item.milestoneCode === milestone.code).map((item) => [item.name, item.code]))
-    const healthyStage = listed.stages.find((item) => item.milestoneCode === healthy.code)
-    const task = (title, stageCode) => cli(['create', '--title', title, '--stage', stageCode], `create ${title}`).task.id
+    // org v2: one active version; every version carries an auto 默认里程碑
+    // (M-0001, seq 1), so named milestones start at seq 2.
+    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围', '--activate'], 'version create')
+    const milestone = cli(['milestone', 'create', '--name', '风险总览验收', '--description', '风险与结论卡验收范围', '--deliverable', '风险总览记录'], 'risk milestone').milestone
+    const healthy = cli(['milestone', 'create', '--name', '健康里程碑', '--description', '健康交付验收范围', '--deliverable', '健康交付记录'], 'healthy milestone').milestone
+    const task = (title) => cli(['create', '--title', title, '--milestone', milestone.code], `create ${title}`).task.id
     const ids = {
-      blocked: task('等待供应商的任务', byName['阻塞阶段']),
-      doneJia: task('已完成交付甲', byName['完成阶段']),
-      doneYi: task('已完成交付乙', byName['完成阶段']),
-      doing: task('正在推进的任务', byName['推进阶段']),
-      stale: task('长期无写回的任务', byName['推进阶段']),
-      pending: task('待确认归属的任务', byName['推进阶段']),
-      healthyDone: task('健康里程碑的交付', healthyStage.code),
+      blocked: task('等待供应商的任务'),
+      doneJia: task('已完成交付甲'),
+      doneYi: task('已完成交付乙'),
+      doing: task('正在推进的任务'),
+      stale: task('长期无写回的任务'),
+      pending: task('待确认归属的任务'),
+      healthyDone: cli(['create', '--title', '健康里程碑的交付', '--milestone', healthy.code], 'create healthy').task.id,
     }
     for (const args of [
       ['start', ids.blocked],
@@ -98,8 +98,8 @@ test('P2 overview modules: G1 ring replaces pbar+counts, risk rows stay ordered 
     backdate(ids.stale, { updatedAt: new Date(Date.now() - 25 * 3600000).toISOString() })
     backdate(ids.doneYi, { doneAt: isoDaysAgo(10), createdAt: isoDaysAgo(20) })
     backdate(ids.doneJia, { createdAt: isoDaysAgo(18) })
-    return { milestone, healthy, ids, byName }
-  }, async ({ origin, projectId, page, milestone, healthy, ids, byName }) => {
+    return { milestone, healthy, ids }
+  }, async ({ origin, projectId, page, milestone, healthy, ids }) => {
     await page.setViewport(1280, 1000)
     await openDetail(page, origin, projectId, 'overview')
     const view = await page.evaluate(`(() => {
@@ -162,11 +162,13 @@ test('P2 overview modules: G1 ring replaces pbar+counts, risk rows stay ordered 
     assert.match(view.footText, /去拍板 →/)
     assert.ok(view.footHref.includes('view=decision'), `the decision jump preserves the read-only jump contract: ${view.footHref}`)
     assert.ok(view.footHref.includes(encodeURIComponent(projectId)))
-    // G2：一条一里程碑，末端值标常显，aria 含逐行计数。
-    assert.deepEqual(view.g2Rows.map((row) => row.milestone), [milestone.code, healthy.code])
-    assert.equal(view.g2Rows[0].value, '2/6 · 33%')
-    assert.equal(view.g2Rows[0].aria, '里程碑 风险总览验收：2/6 完成，33%')
-    assert.equal(view.g2Rows[1].value, '1/1 · 100%')
+    // G2：一条一里程碑（org v2 版本分组内），末端值标常显，aria 含逐行计数。
+    // 版本自带的默认里程碑（无任务）也成行，值标 0/0 · 0%。
+    assert.deepEqual(view.g2Rows.map((row) => row.milestone), ['M-0001', milestone.code, healthy.code])
+    assert.equal(view.g2Rows[0].value, '0/0 · 0%')
+    assert.equal(view.g2Rows[1].value, '2/6 · 33%')
+    assert.equal(view.g2Rows[1].aria, '里程碑 风险总览验收：2/6 完成，33%')
+    assert.equal(view.g2Rows[2].value, '1/1 · 100%')
     // G3：两个完成日 → 日桶趋势可见，aria 全量计数。
     assert.equal(view.g3, true)
     assert.equal(view.g3Aria, '累计完成从 0 到 3，末桶 2 项')
@@ -193,14 +195,14 @@ test('P2 overview modules: G1 ring replaces pbar+counts, risk rows stay ordered 
 
 test('P2 task page: acceptance folds into the conclusion foot, the git block lives in the technical fold, relations are row lists with no SVG residue, and the attention edge turns amber without a blocker', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-task-page', async ({ cli }) => {
-    const milestone = cli(['milestone', 'create', '--name', '任务页验收', '--stages', '执行'], 'task-page milestone').milestone
-    const stage = cli(['milestone', 'list'], 'list stages').stages.find((item) => item.milestoneCode === milestone.code)
-    const done = cli(['create', '--title', '已交付带剩余验收', '--stage', stage.code], 'done task').task.id
-    const doing = cli(['create', '--title', '依赖已交付的上游', '--stage', stage.code], 'doing task').task.id
-    const blocked = cli(['create', '--title', '被阻塞的任务', '--stage', stage.code], 'blocked task').task.id
-    const pending = cli(['create', '--title', '只有待决定的任务', '--stage', stage.code], 'pending task').task.id
+    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    const milestone = cli(['milestone', 'create', '--name', '任务页验收', '--description', '任务页验收范围', '--deliverable', '任务页验收记录'], 'task-page milestone').milestone
+    const done = cli(['create', '--title', '已交付带剩余验收', '--milestone', milestone.code], 'done task').task.id
+    const doing = cli(['create', '--title', '依赖已交付的上游', '--milestone', milestone.code], 'doing task').task.id
+    const blocked = cli(['create', '--title', '被阻塞的任务', '--milestone', milestone.code], 'blocked task').task.id
+    const pending = cli(['create', '--title', '只有待决定的任务', '--milestone', milestone.code], 'pending task').task.id
     // 真实阻塞需要未满足的依赖 blocker；block --reason 只进 openLoops（待决定）。
-    const upstream = cli(['create', '--title', '上游依赖任务', '--stage', stage.code], 'upstream task').task.id
+    const upstream = cli(['create', '--title', '上游依赖任务', '--milestone', milestone.code], 'upstream task').task.id
     for (const args of [
       ['start', done],
       ['done', done, '--version', 'v-foot', '--evidence', '验证一：结果可直接阅读。验证二：验收剩余项与结论一致。验证三：窄屏没有横向溢出。验证四：宽屏布局稳定。验证五：键盘可以展开背景。'],
@@ -213,7 +215,7 @@ test('P2 task page: acceptance folds into the conclusion foot, the git block liv
       ['block', blocked, '--reason', '等待外部环境确认'],
       ['note', 'loop', pending, '待确认：复核日由谁定。'],
     ]) cli(args, args.join(' '))
-    return { milestone, stage, done, doing, blocked, pending, upstream }
+    return { milestone, done, doing, blocked, pending, upstream }
   }, async ({ origin, projectId, page, milestone, done, doing, blocked, pending }) => {
     await page.setViewport(1280, 1000)
     // 验收并入结论卡脚（§3.7）：计数进 toggle，剩余项 L3 原地展开；
@@ -304,13 +306,16 @@ test('P2 task page: acceptance folds into the conclusion foot, the git block liv
   })
 })
 
-test('P2 container conclusions: stage and milestone cards ask the status question, the done milestone closes with a green note and deduped version chips', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('P2 container conclusions: milestone cards ask the status question, the done milestone closes with a green note and deduped version chips', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-conclusions', async ({ cli }) => {
-    const milestone = cli(['milestone', 'create', '--name', '结论验收', '--stages', '阻塞阶段,推进阶段'], 'conclusion milestone').milestone
-    const byName = Object.fromEntries(cli(['milestone', 'list'], 'list stages').stages.filter((item) => item.milestoneCode === milestone.code).map((item) => [item.name, item.code]))
-    const blockedTask = cli(['create', '--title', '等待外部条件的任务', '--stage', byName['阻塞阶段']], 'blocked task').task.id
-    const doingTask = cli(['create', '--title', '正在推进的任务', '--stage', byName['推进阶段']], 'doing task').task.id
-    const doneTask = cli(['create', '--title', '已完成的任务', '--stage', byName['推进阶段']], 'done task').task.id
+    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    const milestone = cli(['milestone', 'create', '--name', '结论验收', '--description', '结论卡验收范围', '--deliverable', '结论卡验收记录'], 'conclusion milestone').milestone
+    const second = cli(['milestone', 'create', '--name', '推进验收', '--description', '推进结论验收范围', '--deliverable', '推进结论验收记录'], 'second milestone').milestone
+    const blockedTask = cli(['create', '--title', '等待外部条件的任务', '--milestone', milestone.code], 'blocked task').task.id
+    const doingTask = cli(['create', '--title', '正在推进的任务', '--milestone', milestone.code], 'doing task').task.id
+    const doneTask = cli(['create', '--title', '已完成的任务', '--milestone', milestone.code], 'done task').task.id
+    const secondDoing = cli(['create', '--title', '另一里程碑的推进任务', '--milestone', second.code], 'second doing task').task.id
+    const secondDone = cli(['create', '--title', '另一里程碑的完成交付', '--milestone', second.code], 'second done task').task.id
     for (const args of [
       ['start', blockedTask],
       ['block', blockedTask, '--reason', '等待供应商开放沙箱'],
@@ -318,30 +323,16 @@ test('P2 container conclusions: stage and milestone cards ask the status questio
       ['note', 'progress', doingTask, '正在核对状态切换。'],
       ['start', doneTask],
       ['done', doneTask, '--version', 'v-concl', '--evidence', '已验证交付。'],
+      ['start', secondDoing],
+      ['note', 'progress', secondDoing, '正在推进第二里程碑。'],
+      ['start', secondDone],
+      ['done', secondDone, '--version', 'v-progress', '--evidence', '已验证交付。'],
     ]) cli(args, args.join(' '))
-    return { milestone, byName, blockedTask }
-  }, async ({ origin, projectId, page, milestone, byName, blockedTask }) => {
+    return { milestone, second, blockedTask }
+  }, async ({ origin, projectId, page, milestone, second, blockedTask }) => {
     await page.setViewport(1280, 1000)
-    // 阶段页：blocked 阶段问「卡在哪」，doing 阶段问「还剩什么」。
-    await openDetail(page, origin, projectId, byName['阻塞阶段'])
-    const blockedStage = await page.evaluate(`({
-      question: document.querySelector('.scope-conclusion .conclusion-label')?.textContent || '',
-      answer: document.querySelector('.scope-conclusion .conclusion')?.textContent || '',
-      cls: document.querySelector('.scope-conclusion')?.className || '',
-    })`)
-    assert.equal(blockedStage.question, '卡在哪里？')
-    assert.equal(blockedStage.answer, '阻塞 1 项：等待供应商开放沙箱。')
-    assert.match(blockedStage.cls, /conclusion-card--blocked/)
-
-    await openDetail(page, origin, projectId, byName['推进阶段'])
-    const doingStage = await page.evaluate(`({
-      question: document.querySelector('.scope-conclusion .conclusion-label')?.textContent || '',
-      answer: document.querySelector('.scope-conclusion .conclusion')?.textContent || '',
-    })`)
-    assert.equal(doingStage.question, '这个阶段还剩什么？')
-    assert.match(doingStage.answer, /^还剩 1 项，下一项 T-\d+（进行中）。$/)
-
-    // 里程碑页：有阻塞 → 「卡在哪」＋去拍板；版本 chip 去重。
+    // 里程碑页（org v2 取代阶段页）：blocked 里程碑问「卡在哪」＋去拍板；
+    // 版本 chip 去重；版本归属区＋同版本兄弟列表在场。
     await openDetail(page, origin, projectId, milestone.code)
     const milestoneConcl = await page.evaluate(`({
       question: document.querySelector('.scope-conclusion .conclusion-label')?.textContent || '',
@@ -350,6 +341,25 @@ test('P2 container conclusions: stage and milestone cards ask the status questio
       versions: [...document.querySelectorAll('.scope-version-chip')].map((n) => n.textContent),
       decide: document.querySelector('.scope-conclusion .concl-decide-link')?.getAttribute('href') || '',
       doneNote: Boolean(document.querySelector('.scope-conclusion .scope-done-note')),
+      versionBox: (() => {
+        const box = document.querySelector('.scope-version-box');
+        if (!box) return null;
+        return {
+          title: box.querySelector('.scope-section__title')?.textContent || '',
+          count: box.querySelector('.count-pill')?.textContent || '',
+          badges: [...box.querySelectorAll('.scope-version-box__meta .status-badge')].map((item) => item.textContent),
+        };
+      })(),
+      siblings: (() => {
+        const rows = [...document.querySelectorAll('.scope-sibling-list .scope-sibling-row')];
+        if (!rows.length) return null;
+        const section = rows[0].closest('.scope-section');
+        return {
+          heading: section?.querySelector('.scope-section__title')?.textContent || '',
+          count: section?.querySelector('.count-pill')?.textContent || '',
+          rows: rows.map((row) => [row.dataset.milestone, row.classList.contains('scope-sibling-row--current'), row.getAttribute('aria-current')]),
+        };
+      })(),
     })`)
     assert.equal(milestoneConcl.question, '卡在哪里？')
     assert.equal(milestoneConcl.answer, '阻塞 1 项：等待供应商开放沙箱。')
@@ -357,21 +367,49 @@ test('P2 container conclusions: stage and milestone cards ask the status questio
     assert.deepEqual(milestoneConcl.versions, ['v-concl'])
     assert.ok(milestoneConcl.decide.includes('view=decision'))
     assert.equal(milestoneConcl.doneNote, false, 'a blocked milestone never shows the close note')
+    // org v2：版本归属区（所属版本＋状态徽标）与同版本里程碑兄弟列表。
+    assert.equal(milestoneConcl.versionBox.title, '所属版本')
+    assert.equal(milestoneConcl.versionBox.count, 'v1.0 · 测试版本')
+    assert.deepEqual(milestoneConcl.versionBox.badges, ['进行中'])
+    assert.equal(milestoneConcl.siblings.heading, '同版本里程碑')
+    assert.equal(milestoneConcl.siblings.count, '3 个')
+    assert.deepEqual(milestoneConcl.siblings.rows, [[milestone.code, true, 'page'], ['M-0001', false, null], [second.code, false, null]])
+
+    // 推进中的里程碑：默认问「推进得怎么样」，答「已交付 N/M 项，还剩 K 项」。
+    await openDetail(page, origin, projectId, second.code)
+    const doingConcl = await page.evaluate(`({
+      question: document.querySelector('.scope-conclusion .conclusion-label')?.textContent || '',
+      answer: document.querySelector('.scope-conclusion .conclusion')?.textContent || '',
+    })`)
+    assert.equal(doingConcl.question, '推进得怎么样？')
+    assert.equal(doingConcl.answer, '已交付 1/2 项，还剩 1 项。')
   })
 })
 
-test('P2 milestone timeline: hero node row stays one line, the timeline caps at four nodes with an expand, and the done milestone closes with deduped version chips', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('P2 milestone timeline: hero node row stays one line, the timeline renders creation plus the next node, and the done milestone closes with deduped version chips', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-timeline', async ({ cli }) => {
-    const milestone = cli(['milestone', 'create', '--name', '时间线验收', '--stages', '阶段甲,阶段乙,阶段丙,阶段丁,阶段戊'], 'timeline milestone').milestone
-    const stages = cli(['milestone', 'list'], 'list stages').stages.filter((item) => item.milestoneCode === milestone.code)
-    // Five sequential stage completions + creation = six timeline events.
-    for (const [index, stage] of stages.entries()) {
-      const id = cli(['create', '--title', `阶段${index + 1}的交付`, '--stage', stage.code], `task ${index + 1}`).task.id
-      cli(['start', id], `start ${index + 1}`)
-      cli(['done', id, '--version', 'v-tl', '--evidence', '阶段交付完成。'], `done ${index + 1}`)
-    }
-    return { milestone, stages }
-  }, async ({ origin, projectId, page, milestone, stages }) => {
+    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    const milestone = cli(['milestone', 'create', '--name', '时间线验收', '--description', '时间线节点验收范围', '--deliverable', '时间线记录'], 'timeline milestone').milestone
+    const closed = cli(['milestone', 'create', '--name', '已收口里程碑', '--description', '收口结论验收范围', '--deliverable', '收口记录'], 'closed milestone').milestone
+    // org v2 时间线事件源＝里程碑 createdAt＋生命周期内最早未完成任务的
+    // updatedAt（下一节点）；阶段完成事件已随阶段层退役。一个已交付任务
+    // 挣得版本 chip，一个推进中任务挣得「下一」节点。
+    const doneTl = cli(['create', '--title', '时间线已交付任务', '--milestone', milestone.code], 'done tl task').task.id
+    const liveTl = cli(['create', '--title', '时间线推进任务', '--milestone', milestone.code], 'live tl task').task.id
+    const doneClosed1 = cli(['create', '--title', '收口交付一', '--milestone', closed.code], 'closed task 1').task.id
+    const doneClosed2 = cli(['create', '--title', '收口交付二', '--milestone', closed.code], 'closed task 2').task.id
+    for (const args of [
+      ['start', doneTl],
+      ['done', doneTl, '--version', 'v-tl', '--evidence', '阶段交付完成。'],
+      ['start', liveTl],
+      ['note', 'progress', liveTl, '时间线推进中。'],
+      ['start', doneClosed1],
+      ['done', doneClosed1, '--version', 'v-tl', '--evidence', '收口交付一完成。'],
+      ['start', doneClosed2],
+      ['done', doneClosed2, '--version', 'v-tl', '--evidence', '收口交付二完成。'],
+    ]) cli(args, args.join(' '))
+    return { milestone, closed, liveTl }
+  }, async ({ origin, projectId, page, milestone, closed, liveTl }) => {
     await page.setViewport(1280, 1000)
     await openDetail(page, origin, projectId, milestone.code)
     const timeline = await page.evaluate(`({
@@ -387,54 +425,56 @@ test('P2 milestone timeline: hero node row stays one line, the timeline caps at 
       doneNote: (document.querySelector('.scope-conclusion .scope-done-note')?.textContent || '').replace(/\\s+/g, ' ').trim(),
       overflow: document.documentElement.scrollWidth - window.innerWidth,
     })`)
-    // hero 节点行：创建 → 各阶段完成，单行＋title 全文。
-    assert.equal(timeline.nodeCount, 6)
+    // hero 节点行：创建 → 下一节点，单行＋title 全文。
+    assert.equal(timeline.nodeCount, 2)
     assert.match(timeline.nodeText, /创建/)
-    for (const stage of stages) assert.ok(timeline.nodeText.includes(stage.code), `the node row names ${stage.code}: ${timeline.nodeText}`)
-    assert.match(timeline.nodeText, /完成/)
+    assert.match(timeline.nodeText, /下一/)
+    assert.ok(timeline.nodeText.includes(liveTl), `the node row names the live task: ${timeline.nodeText}`)
     assert.ok(timeline.nodeTitle.includes('创建'), 'the node row keeps the full text in its tooltip')
-    // 时间线 ≤4 ＋展开。
-    assert.equal(timeline.shown, 4, 'the compact timeline caps at four nodes')
-    assert.equal(timeline.rest, 2)
-    assert.equal(timeline.moreSummary, '展开其余 2 个节点')
-    await page.click('.ms-tl-more > summary')
-    await page.waitFor("document.querySelector('.ms-tl-more')?.open === true", { label: 'timeline expands' })
-    const restVisible = await page.evaluate(`[...document.querySelectorAll('.ms-tl-more li.ms-tl-node')].filter((node) => node.offsetParent !== null).length`)
-    assert.equal(restVisible, 2)
-    // 全完成里程碑结论：org 状态仍 active → 派生待验收缺口，答「已交付，待验收」
-    // ＋收口行唯一载体＋版本 chip 去重。
-    assert.equal(timeline.question, '能否收口？')
-    assert.equal(timeline.answer, '已交付，待验收。')
+    // 时间线：创建＋下一节点共 2 个（org v2 无阶段完成事件；≤4 节点不折叠）。
+    assert.equal(timeline.shown, 2, 'the timeline renders creation plus the next node')
+    assert.equal(timeline.rest, 0)
+    assert.equal(timeline.moreSummary, '')
+    // 推进中里程碑结论：默认问题＋「已交付 N/M 项，还剩 K 项」。
+    assert.equal(timeline.question, '推进得怎么样？')
+    assert.equal(timeline.answer, '已交付 1/2 项，还剩 1 项。')
     assert.deepEqual(timeline.versions, ['v-tl'], 'identical delivery versions collapse into one chip')
-    assert.match(timeline.doneNote, /全部完成.*收口或归档/)
+    assert.equal(timeline.doneNote, '', 'a still-progressing milestone never shows the close note')
     assert.ok(timeline.overflow <= 0, `the timeline fits without horizontal scroll: ${timeline.overflow}`)
 
-    // 兄弟阶段列表（L3）：全部阶段行、当前高亮、N/M＋%。
-    await openDetail(page, origin, projectId, stages[2].code)
-    const siblings = await page.evaluate(`({
-      rows: [...document.querySelectorAll('.scope-sibling-list .scope-sibling-row')].map((row) => ({
-        stage: row.dataset.stage,
-        current: row.classList.contains('scope-sibling-row--current'),
-        ariaCurrent: row.getAttribute('aria-current'),
-        text: row.textContent.replace(/\\s+/g, ' ').trim(),
-      })),
-      heading: [...document.querySelectorAll('.scope-section__title')].map((n) => n.textContent).includes('阶段列表与状态'),
+    // 全完成里程碑：收口结论＋版本 chip 去重＋收口行；无未完成任务时
+    // 时间线数据不足（<2 事件）整体隐藏（§8.3）。
+    await openDetail(page, origin, projectId, closed.code)
+    const doneView = await page.evaluate(`({
+      nodeCount: document.querySelectorAll('.hero-nodes .hero-node').length,
+      timelineHidden: !document.querySelector('.ms-timeline-section'),
       question: document.querySelector('.scope-conclusion .conclusion-label')?.textContent || '',
       answer: document.querySelector('.scope-conclusion .conclusion')?.textContent || '',
-      doneNote: (document.querySelector('.scope-done-note')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      versions: [...document.querySelectorAll('.scope-version-chip')].map((n) => n.textContent),
+      doneNote: (document.querySelector('.scope-conclusion .scope-done-note')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      siblings: (() => {
+        const rows = [...document.querySelectorAll('.scope-sibling-list .scope-sibling-row')];
+        return {
+          count: rows.length,
+          current: rows.filter((row) => row.classList.contains('scope-sibling-row--current')).map((row) => row.dataset.milestone),
+          ariaCurrent: rows.filter((row) => row.getAttribute('aria-current') === 'page').map((row) => row.dataset.milestone),
+          text: rows.map((row) => row.textContent.replace(/\\s+/g, ' ').trim()),
+        };
+      })(),
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
     })`)
-    assert.equal(siblings.heading, true, 'the stage page carries the sibling stage list')
-    assert.equal(siblings.rows.length, 5)
-    assert.deepEqual(siblings.rows.map((row) => row.stage), stages.map((stage) => stage.code))
-    assert.equal(siblings.rows[2].current, true)
-    assert.equal(siblings.rows[2].ariaCurrent, 'page')
-    assert.match(siblings.rows[2].text, /当前/)
-    assert.equal(siblings.rows[0].current, false)
-    assert.match(siblings.rows[0].text, /1\/1/)
-    assert.match(siblings.rows[0].text, /100%/)
-    assert.equal(siblings.question, '这个阶段做完了什么？')
-    assert.equal(siblings.answer, '已完成全部 1 项任务。')
-    assert.match(siblings.doneNote, /全部完成.*归档/)
+    assert.equal(doneView.nodeCount, 1, 'without live tasks the node row keeps only the creation event')
+    assert.equal(doneView.timelineHidden, true, 'the timeline hides when fewer than two events exist (§8.3)')
+    assert.equal(doneView.question, '能否收口？')
+    assert.equal(doneView.answer, '已交付，待验收。')
+    assert.deepEqual(doneView.versions, ['v-tl'], 'identical delivery versions collapse into one chip')
+    assert.match(doneView.doneNote, /全部完成.*收口或归档/)
+    assert.equal(doneView.siblings.count, 3)
+    assert.deepEqual(doneView.siblings.current, [closed.code])
+    assert.deepEqual(doneView.siblings.ariaCurrent, [closed.code])
+    assert.match(doneView.siblings.text[0], /2\/2/)
+    assert.match(doneView.siblings.text[0], /100%/)
+    assert.ok(doneView.overflow <= 0, `the closed milestone fits without horizontal scroll: ${doneView.overflow}`)
   })
 })
 
@@ -471,13 +511,17 @@ test('P2 overview degradation: with no milestones the conclusion stays neutral, 
     assert.match(view.emptyNote, /还没有里程碑/, 'G2 hides behind the empty L2 slot')
     assert.equal(view.g2, 0)
     assert.equal(view.g3, false)
-    assert.deepEqual(view.stats, ['0 里程碑', '0 阶段', '0 未归档任务', '0 已归档'])
+    // org v2 指标行：里程碑/版本/未归档任务/已归档（阶段列已退役）。
+    assert.deepEqual(view.stats, ['0 里程碑', '0 版本', '0 未归档任务', '0 已归档'])
   })
 })
 
 test('P2 overview G2 threshold: more than five milestones collapse behind an expand, and zero-progress rows still render their value label', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-g2-threshold', async ({ cli }) => {
-    for (let index = 1; index <= 7; index += 1) cli(['milestone', 'create', '--name', `里程碑${index}`], `milestone ${index}`)
+    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    for (let index = 1; index <= 7; index += 1) {
+      cli(['milestone', 'create', '--name', `里程碑${index}`, '--description', `里程碑${index}的目标与范围`, '--deliverable', `里程碑${index}的可验收交付物`], `milestone ${index}`)
+    }
     return {}
   }, async ({ origin, projectId, page }) => {
     await page.setViewport(1280, 1000)
@@ -493,9 +537,10 @@ test('P2 overview G2 threshold: more than five milestones collapse behind an exp
       answer: document.querySelector('.scope-conclusion .conclusion')?.textContent || '',
       riskRows: document.querySelectorAll('.risk-row').length,
     })`)
+    // 7 个命名里程碑＋版本自带默认里程碑＝8 行；首屏 5 行＋折叠 3 行。
     assert.equal(view.rows, 5, 'the milestone list keeps the five-row threshold')
-    assert.equal(view.totalRows, 7, 'the remainder stays in the DOM inside the fold')
-    assert.equal(view.moreSummary, '展开其余 2 个里程碑')
+    assert.equal(view.totalRows, 8, 'the remainder stays in the DOM inside the fold')
+    assert.equal(view.moreSummary, '展开其余 3 个里程碑')
     assert.equal(view.zeroValue, '0/0 · 0%', 'milestones without tasks still render the 0/0 value label')
     assert.match(view.conclClass, /conclusion-card--neutral/)
     assert.equal(view.answer, '里程碑已建好，还没有可统计的任务。')
@@ -503,23 +548,23 @@ test('P2 overview G2 threshold: more than five milestones collapse behind an exp
     await page.click('.g2-more > summary')
     await page.waitFor("document.querySelector('.g2-more')?.open === true", { label: 'milestone remainder expands' })
     const all = await page.evaluate("document.querySelectorAll('.g2-row').length")
-    assert.equal(all, 7)
+    assert.equal(all, 8)
   })
 })
 
 test('P2 en chrome: new conclusion, chart, timeline and acceptance copy all render in English', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-en', async ({ cli }) => {
-    const milestone = cli(['milestone', 'create', '--name', 'En chrome', '--stages', 'Exec'], 'en milestone').milestone
-    const stage = cli(['milestone', 'list'], 'list stages').stages.find((item) => item.milestoneCode === milestone.code)
-    const done = cli(['create', '--title', 'Delivered task', '--stage', stage.code], 'done task').task.id
-    const blocked = cli(['create', '--title', 'Blocked task', '--stage', stage.code], 'blocked task').task.id
+    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    const milestone = cli(['milestone', 'create', '--name', 'En chrome', '--description', 'English chrome acceptance scope', '--deliverable', 'English chrome record'], 'en milestone').milestone
+    const done = cli(['create', '--title', 'Delivered task', '--milestone', milestone.code], 'done task').task.id
+    const blocked = cli(['create', '--title', 'Blocked task', '--milestone', milestone.code], 'blocked task').task.id
     for (const args of [
       ['start', done],
       ['done', done, '--version', 'v-en', '--evidence', '验证一：alpha。验证二：beta。验证三：gamma。验证四：delta。验证五：epsilon。'],
       ['start', blocked],
       ['block', blocked, '--reason', 'Waiting on vendor', '--review-on', '2020-01-02'],
     ]) cli(args, args.join(' '))
-    return { milestone, stage, done, blocked }
+    return { milestone, done, blocked }
   }, async ({ origin, projectId, page, milestone, done }) => {
     await page.setViewport(1280, 1000)
     await openDetail(page, origin, projectId, 'overview')
@@ -528,11 +573,11 @@ test('P2 en chrome: new conclusion, chart, timeline and acceptance copy all rend
       answer: document.querySelector('.scope-conclusion .conclusion')?.textContent || '',
       legend: [...document.querySelectorAll('.g1-legend__item')].map((item) => [item.querySelector('.g1-legend__label').textContent, item.querySelector('.g1-legend__count').textContent]),
       ringAria: document.querySelector('.scope-head .g1')?.getAttribute('aria-label') || '',
-      chartHeading: [...document.querySelectorAll('.scope-section__title')].map((n) => n.textContent).includes('Progress charts'),
+      chartHeading: [...document.querySelectorAll('.scope-section__title')].map((n) => n.textContent).includes('Versions & milestones'),
       riskKind: document.querySelector('.risk-row .risk-kind')?.textContent || '',
       riskAction: document.querySelector('.risk-row .risk-action')?.textContent || '',
       footText: (document.querySelector('.scope-conclusion .concl-foot')?.innerText || '').replace(/\\s+/g, ' ').trim(),
-      g2Aria: document.querySelector('.g2-bar')?.getAttribute('aria-label') || '',
+      g2Aria: document.querySelector('.g2-row[data-milestone="${milestone.code}"] .g2-bar')?.getAttribute('aria-label') || '',
       g3: Boolean(document.querySelector('.g3')),
     })`)
     assert.equal(overview.question, 'How are things now?')

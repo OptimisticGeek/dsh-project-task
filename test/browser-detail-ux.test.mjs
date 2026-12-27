@@ -42,18 +42,16 @@ async function openDetail(page, origin, projectId, target) {
   await new Promise((resolve) => setTimeout(resolve, 180))
 }
 
-test('P0 detail views: milestone, stage and task-graph states are derived from real tasks instead of stale org status', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('P0 detail views: milestone and task-graph states are derived from real tasks instead of stale org status', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-derived-status', async ({ cli }) => {
-    const makeGroup = (name, stageName) => {
-      const milestone = cli(['milestone', 'create', '--name', name, '--stages', stageName], `milestone ${name}`).milestone
-      const stage = cli(['milestone', 'list'], 'list stages').stages.find((item) => item.milestoneCode === milestone.code && item.name === stageName)
-      return { milestone, stage }
-    }
-    const doneGroup = makeGroup('已经全部交付的里程碑', '全部完成阶段')
-    const blockedGroup = makeGroup('被卡住的里程碑', '阻塞阶段')
-    const doingGroup = makeGroup('仍在推进的里程碑', '进行阶段')
-    const openGroup = makeGroup('尚未启动的里程碑', '待开始阶段')
-    const task = (group, title) => cli(['create', '--title', title, '--stage', group.stage.code], `task ${title}`).task.id
+    // org v2: one active version; tasks hang on milestones directly.
+    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    const makeGroup = (name) => cli(['milestone', 'create', '--name', name, '--description', `${name}的目标与范围`, '--deliverable', `${name}的可验收交付物`], `milestone ${name}`).milestone
+    const doneGroup = makeGroup('已经全部交付的里程碑')
+    const blockedGroup = makeGroup('被卡住的里程碑')
+    const doingGroup = makeGroup('仍在推进的里程碑')
+    const openGroup = makeGroup('尚未启动的里程碑')
+    const task = (group, title) => cli(['create', '--title', title, '--milestone', group.code], `task ${title}`).task.id
     const ids = {
       done: task(doneGroup, '已完成交付任务'),
       blocked: task(blockedGroup, '正在等待外部条件的任务'),
@@ -71,51 +69,45 @@ test('P0 detail views: milestone, stage and task-graph states are derived from r
     cli(['task', 'dep', 'add', downstream, '--blocked-by', ids.done], 'downstream dependency')
     return { ...ids, groups: { done: doneGroup, blocked: blockedGroup, doing: doingGroup, open: openGroup } }
   }, async ({ origin, projectId, page, groups, done }) => {
-    const structure = await (await fetch(`${origin}/api/structure?id=${encodeURIComponent(projectId)}&target=${groups.done.milestone.code}`)).json()
-    const doneM = structure.milestones.find((item) => item.code === groups.done.milestone.code)
+    const structure = await (await fetch(`${origin}/api/structure?id=${encodeURIComponent(projectId)}&target=${groups.done.code}`)).json()
+    const doneM = structure.milestones.find((item) => item.code === groups.done.code)
     assert.equal(doneM.status, 'active', 'org workflow status remains raw/secondary')
     assert.equal(doneM.displayStatus, 'done')
     assert.equal(doneM.displayStatusLabel, '已完成')
     assert.equal(doneM.orgStatusLabel, '进行中')
-    const doneStage = doneM.stages.find((item) => item.code === groups.done.stage.code)
-    assert.equal(doneStage.displayStatus, 'done')
-    assert.equal(doneStage.displayStatusLabel, '已完成')
 
-    await openDetail(page, origin, projectId, groups.done.milestone.code)
+    await openDetail(page, origin, projectId, groups.done.code)
     const donePage = await page.evaluate(`({
       badge: document.querySelector('.scope-head .status-badge')?.textContent,
       tone: document.querySelector('.scope-head .status-badge')?.className,
       orgChip: document.querySelector('.scope-head .scope-org-chip')?.textContent || '',
-      stageBadge: document.querySelector('.scope-stage-card .status-badge')?.textContent,
       doneNote: document.querySelector('.scope-done-note')?.textContent || '',
       // P1：结构页 hero 数字区改为基线 hero-fig（bignum＋of）。
       progress: document.querySelector('.scope-head .hero-fig')?.innerText.replace(/\\s+/g, ' '),
-      stageCounts: document.querySelector('.scope-stage-card .scope-card__counts')?.textContent || '',
-      taskCounts: [...document.querySelectorAll('.scope-page--milestone .scope-section__head .count-pill')].pop()?.textContent || '',
+      // org v2: the milestone page ends with the sibling list, so target the
+      // 里程碑任务 section head explicitly instead of the last count pill.
+      taskCounts: (() => {
+        const heads = [...document.querySelectorAll('.scope-page--milestone .scope-section__head')];
+        const head = heads.find((item) => item.querySelector('.scope-section__title')?.textContent === '里程碑任务');
+        return head?.querySelector('.count-pill')?.textContent || '';
+      })(),
       body: document.body.innerText,
     })`)
     assert.equal(donePage.badge, '已完成')
     assert.match(donePage.tone, /status-done/)
     assert.match(donePage.orgChip, /组织记录：进行中/)
-    assert.equal(donePage.stageBadge, '已完成')
     assert.match(donePage.doneNote, /全部完成.*收口或归档/)
     assert.match(donePage.progress, /100% 1\/1/)
-    assert.equal(donePage.stageCounts, '共 1 项 · 全部完成')
     assert.equal(donePage.taskCounts, '共 1 项 · 全部完成')
     assert.equal(donePage.body.includes('项活跃'), false, 'completed tasks are never labelled as active')
 
-    await openDetail(page, origin, projectId, groups.blocked.milestone.code)
+    await openDetail(page, origin, projectId, groups.blocked.code)
     assert.equal(await page.evaluate("document.querySelector('.scope-head .status-badge')?.textContent"), '阻塞')
-    assert.equal(await page.evaluate("document.querySelector('.scope-stage-card .status-badge')?.textContent"), '阻塞')
-    await openDetail(page, origin, projectId, groups.doing.milestone.code)
+    await openDetail(page, origin, projectId, groups.doing.code)
     assert.equal(await page.evaluate("document.querySelector('.scope-head .status-badge')?.textContent"), '进行中')
     assert.equal(await page.evaluate("document.querySelector('.scope-head .scope-org-chip') ? 'has-org-chip' : 'clean'"), 'clean', 'matching org record adds no redundant chip')
-    await openDetail(page, origin, projectId, groups.open.milestone.code)
+    await openDetail(page, origin, projectId, groups.open.code)
     assert.equal(await page.evaluate("document.querySelector('.scope-head .status-badge')?.textContent"), '待开始')
-    assert.equal(await page.evaluate("document.querySelector('.scope-stage-card .status-badge')?.textContent"), '待开始')
-    await openDetail(page, origin, projectId, groups.done.stage.code)
-    assert.equal(await page.evaluate("document.querySelector('.scope-head .status-badge')?.textContent"), '已完成')
-    assert.match(await page.evaluate("document.querySelector('.scope-done-note')?.textContent || ''"), /全部完成.*归档/)
 
     await page.setViewport(880, 900)
     await openDetail(page, origin, projectId, 'overview')
@@ -572,22 +564,23 @@ test('P1 action relations: dependencies become direct task jumps ranked by urgen
   })
 })
 
-test('P1 scope headers: milestone and stage show one factual summary sentence, linkify URLs safely, and keep the full raw description folded', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('P1 scope headers: milestones show one factual summary sentence, linkify URLs safely, and keep the full raw description folded', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const url = 'https://example.test/detail/spec?tab=read#acceptance'
   const firstSentence = `先交付可读的结果：完整规范见 ${url}。`
   const milestoneDescription = `${firstSentence}第二句补充范围与边界：只调整只读详情页，不改写台账数据。\n\n详细取舍与原始背景保留在这里，供需要核对的人展开查看。`
-  const stageFirst = `先完成头部减负，避免长说明在首屏铺满整页，规范见 ${url}。`
-  const stageDescription = `${stageFirst}\n\n验收步骤：第一步看摘要；第二步展开原文；第三步确认链接可以打开。原始标记 <b>不是可执行 HTML</b> 只作为文本保留。`
+  const markupFirst = `先完成头部减负，避免长说明在首屏铺满整页，规范见 ${url}。`
+  const markupDescription = `${markupFirst}\n\n验收步骤：第一步看摘要；第二步展开原文；第三步确认链接可以打开。原始标记 <b>不是可执行 HTML</b> 只作为文本保留。`
   const rawLong = '这是一段没有句号而且需要按长度压缩的原始说明'.repeat(8)
 
   await withDetailWorld('detail-scope-summary', async ({ cli }) => {
-    const milestone = cli(['milestone', 'create', '--name', '头部摘要验收', '--description', milestoneDescription, '--stages', '摘要阶段'], 'long-description milestone').milestone
-    const stage = cli(['milestone', 'list'], 'list stages').stages.find((item) => item.milestoneCode === milestone.code && item.name === '摘要阶段')
-    cli(['stage', 'update', stage.code, '--description', stageDescription], 'long-description stage')
-    const short = cli(['milestone', 'create', '--name', '短说明里程碑', '--description', '一句短说明。'], 'short-description milestone').milestone
-    const long = cli(['milestone', 'create', '--name', '长段落里程碑', '--description', rawLong], 'truncated milestone').milestone
-    return { milestone, stage, short, long, firstSentence, url, rawLong, stageFirst }
-  }, async ({ origin, projectId, page, milestone, stage, short, long, firstSentence, url, rawLong, stageFirst }) => {
+    // org v2: every milestone carries its own description (no stage layer).
+    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    const milestone = cli(['milestone', 'create', '--name', '头部摘要验收', '--description', milestoneDescription, '--deliverable', '摘要验收记录'], 'long-description milestone').milestone
+    const markup = cli(['milestone', 'create', '--name', '标记验收', '--description', markupDescription, '--deliverable', '标记验收记录'], 'markup milestone').milestone
+    const short = cli(['milestone', 'create', '--name', '短说明里程碑', '--description', '一句短说明。', '--deliverable', '短说明记录'], 'short-description milestone').milestone
+    const long = cli(['milestone', 'create', '--name', '长段落里程碑', '--description', rawLong, '--deliverable', '长段落记录'], 'truncated milestone').milestone
+    return { milestone, markup, short, long, firstSentence, url, rawLong, markupFirst }
+  }, async ({ origin, projectId, page, milestone, markup, short, long, firstSentence, url, rawLong, markupFirst }) => {
     const inspect = `(() => {
       const head = document.querySelector('.scope-head');
       const summary = head?.querySelector('.scope-desc--summary');
@@ -636,21 +629,21 @@ test('P1 scope headers: milestone and stage show one factual summary sentence, l
     assert.ok(view.visible.includes('详细取舍与原始背景保留在这里，供需要核对的人展开查看。'))
     assert.equal(view.summary, firstSentence, 'the concise summary remains above the expanded original')
 
-    // Same digest and fold behavior for stage headers.
-    await openDetail(page, origin, projectId, stage.code)
+    // Same digest and fold behavior for a description carrying raw markup.
+    await openDetail(page, origin, projectId, markup.code)
     view = await page.evaluate(inspect)
-    assert.equal(view.title, '摘要阶段')
-    assert.equal(view.summary, stageFirst)
+    assert.equal(view.title, '标记验收')
+    assert.equal(view.summary, markupFirst)
     assert.equal(view.moreExists, true)
     assert.equal(view.moreOpen, false)
     assert.ok(view.fullRaw.includes('验收步骤：第一步看摘要；第二步展开原文；第三步确认链接可以打开。'))
     assert.ok(view.fullRaw.includes('原始标记 <b>不是可执行 HTML</b> 只作为文本保留。'), 'raw markup stays literal text')
     assert.equal(view.injectedMarkup, 0, 'description text is never interpreted as HTML')
     assert.equal(view.visible.includes('验收步骤：第一步看摘要'), false)
-    assert.equal(view.links.length, 2, 'stage URL is clickable in both summary and full raw text')
+    assert.equal(view.links.length, 2, 'markup-milestone URL is clickable in both summary and full raw text')
     assert.ok(view.links.every((link) => link.href === url && link.target === '_blank'))
     await page.click('.scope-head .scope-desc-more > summary')
-    await page.waitFor("document.querySelector('.scope-head .scope-desc-more')?.open === true", { label: 'full stage description expands' })
+    await page.waitFor("document.querySelector('.scope-head .scope-desc-more')?.open === true", { label: 'full markup description expands' })
     view = await page.evaluate(inspect)
     assert.ok(view.visible.includes('验收步骤：第一步看摘要；第二步展开原文；第三步确认链接可以打开。'))
     assert.ok(view.visible.includes('<b>不是可执行 HTML</b>'))
@@ -682,172 +675,104 @@ test('P1 scope headers: milestone and stage show one factual summary sentence, l
   })
 })
 
-test('P1 compact stage cards: active stages keep state, factual progress, one bar and one entrance; finished stages fold into linked summary rows', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
-  const stageFirst = '先完成阶段摘要和单一入口，让读者不用在重复控件之间选择。'
-  const stageFull = `${stageFirst}第二句是更详细的验收背景，不应直接铺在阶段卡上。`
-  await withDetailWorld('detail-compact-stages', async ({ cli }) => {
-    const milestone = cli(['milestone', 'create', '--name', '阶段紧凑验收', '--description', '检查阶段卡减负与完成阶段折叠。', '--stages', '已完成甲,已完成乙,进行中丙,阻塞丁,待开始戊'], 'stages milestone').milestone
-    const allStages = cli(['milestone', 'list'], 'list stages').stages.filter((item) => item.milestoneCode === milestone.code)
-    const byName = Object.fromEntries(allStages.map((item) => [item.name, item.code]))
-    const codes = { doneA: byName['已完成甲'], doneB: byName['已完成乙'], doing: byName['进行中丙'], blocked: byName['阻塞丁'], open: byName['待开始戊'] }
-    const task = (title, stageCode) => cli(['create', '--title', title, '--stage', stageCode], `create ${title}`).task.id
-    const doneTaskA = task('甲阶段交付任务', codes.doneA)
-    const doneTaskB = task('乙阶段交付任务', codes.doneB)
-    const doingDone = task('丙阶段已完成的前置任务', codes.doing)
-    const doingLive = task('丙阶段仍在推进的任务', codes.doing)
-    const blockedTask = task('丁阶段等待外部条件的任务', codes.blocked)
-    task('戊阶段尚未开始的任务', codes.open)
+test('P1 compact version groups and milestone rows: one version head per version, one bullet-bar entrance per milestone row, and the milestone page hero keeps bignum+pbar+counts', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+  await withDetailWorld('detail-compact-rows', async ({ cli }) => {
+    // org v2: the stage-card layer is retired; the compact card is now the
+    // overview milestone row inside its version group.
+    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '检查版本分组与里程碑行减负。', '--activate'], 'version create')
+    const milestone = cli(['milestone', 'create', '--name', '紧凑验收', '--description', '检查里程碑行单一入口与子弹条。', '--deliverable', '紧凑验收记录'], 'compact milestone').milestone
+    const task = (title) => cli(['create', '--title', title, '--milestone', milestone.code], `create ${title}`).task.id
+    const doneTaskA = task('甲组交付任务')
+    const doneTaskB = task('乙组交付任务')
+    const doingDone = task('已完成的前置任务')
+    const doingLive = task('仍在推进的任务')
+    const blockedTask = task('等待外部条件的任务')
+    task('尚未开始的任务')
     cli(['start', doneTaskA], 'start done A')
-    cli(['done', doneTaskA, '--version', 'v-a', '--evidence', '甲阶段验收通过。'], 'done A')
+    cli(['done', doneTaskA, '--version', 'v-a', '--evidence', '甲组验收通过。'], 'done A')
     cli(['start', doneTaskB], 'start done B')
-    cli(['done', doneTaskB, '--version', 'v-b', '--evidence', '乙阶段验收通过。'], 'done B')
+    cli(['done', doneTaskB, '--version', 'v-b', '--evidence', '乙组验收通过。'], 'done B')
     cli(['start', doingDone], 'start doing done')
     cli(['done', doingDone, '--version', 'v-pre', '--evidence', '前置任务已完成。'], 'done pre')
     cli(['start', doingLive], 'start doing live')
-    cli(['note', 'progress', doingLive, '正在完成本阶段剩余验收。'], 'doing progress')
+    cli(['note', 'progress', doingLive, '正在完成剩余验收。'], 'doing progress')
     cli(['start', blockedTask], 'start blocked')
-    cli(['block', blockedTask, '--reason', '等待外部确认阶段输入'], 'block')
-    cli(['stage', 'update', codes.doing, '--description', stageFull], 'describe doing stage')
-    cli(['stage', 'create', '--name', '未分类', '--milestone', milestone.code], 'empty auto-placeholder stage')
-    return { milestone, codes, stageFirst }
-  }, async ({ origin, projectId, page, milestone, codes, stageFirst }) => {
-    const inspect = `(() => {
-      const cards = [...document.querySelectorAll('.scope-stage-list:not(.scope-stage-list--done) .scope-stage-card')];
-      const doneFold = document.querySelector('.scope-done-stages');
-      const rows = [...document.querySelectorAll('.scope-stage-list--done .scope-stage-row')];
-      const describe = (card) => ({
-        stage: card.dataset.stage,
-        tag: card.tagName,
-        badge: card.querySelector('.status-badge')?.textContent || '',
-        counts: card.querySelector('.scope-card__counts')?.textContent || '',
-        percent: card.querySelector('.scope-stage-metrics__percent')?.textContent || card.querySelector('.scope-stage-row__percent')?.textContent || '',
-        desc: card.querySelector('.scope-card__desc')?.textContent || '',
-        links: [...(card.tagName === 'A' ? [card] : []), ...card.querySelectorAll('a')].map((a) => ({ href: a.getAttribute('href'), className: a.className, text: a.textContent })),
-        bars: card.querySelectorAll('.scope-progress').length,
-        barText: card.querySelector('.scope-progress')?.getAttribute('aria-valuetext') || '',
-        oldBlocks: card.querySelectorAll('.scope-progress-block').length,
-        legends: card.querySelectorAll('.scope-legend').length,
-        ctas: card.querySelectorAll('.scope-card__cta').length,
-        nestedLinks: card.querySelectorAll('a a').length,
-        text: card.textContent.replace(/\\s+/g, ' ').trim(),
-      });
+    cli(['block', blockedTask, '--reason', '等待外部确认输入'], 'block')
+    return { milestone }
+  }, async ({ origin, projectId, page, milestone }) => {
+    // Overview: one version head + one compact milestone row per milestone.
+    await page.setViewport(1280, 1000)
+    await openDetail(page, origin, projectId, 'overview')
+    const overview = await page.evaluate(`(() => {
+      const heads = [...document.querySelectorAll('.scope-version-head')];
+      const card = document.querySelector('.scope-milestone-card[data-milestone="${milestone.code}"]');
+      const row = card?.closest('.mrow');
       return {
-        title: document.getElementById('scope-title')?.textContent,
-        cards: cards.map(describe),
-        doneExists: Boolean(doneFold),
-        doneOpen: Boolean(doneFold?.open),
-        doneSummary: doneFold?.querySelector('summary')?.innerText.replace(/\\s+/g, ' ').trim() || '',
-        rows: rows.map(describe),
-        stageHeadingCount: document.querySelector('.scope-page--milestone .scope-stage-list:not(.scope-stage-list--done)')?.closest('.scope-section')?.querySelector('.scope-section__head .count-pill')?.textContent || '',
-        visible: document.getElementById('scope-view')?.innerText || '',
+        heads: heads.map((head) => ({
+          code: head.querySelector('.scope-version-code')?.textContent || '',
+          name: head.querySelector('.scope-version-name')?.textContent || '',
+          badge: head.querySelector('.status-badge')?.textContent || '',
+          fig: head.querySelector('.scope-version-fig')?.textContent || '',
+          active: head.classList.contains('scope-version-head--active'),
+        })),
+        barValue: card?.querySelector('.g2-value')?.textContent || '',
+        barAria: card?.querySelector('.g2-bar')?.getAttribute('aria-label') || '',
+        bars: row?.querySelectorAll('.g2-bar').length || 0,
+        hasMdot: Boolean(row?.querySelector('.mdot')),
+        links: row ? [...row.querySelectorAll('a')].map((a) => ({ href: a.getAttribute('href'), className: a.className })) : [],
+        nestedLinks: row ? row.querySelectorAll('a a').length : 0,
+        stats: document.querySelector('.scope-stats')?.innerText.replace(/\\s+/g, ' ').trim() || '',
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
-    })()`
+    })()`)
+    assert.equal(overview.heads.length, 1, 'one version head per version')
+    assert.equal(overview.heads[0].code, 'v1.0')
+    assert.equal(overview.heads[0].name, '测试版本')
+    assert.equal(overview.heads[0].badge, '进行中')
+    assert.equal(overview.heads[0].fig, '3/6 · 50%')
+    assert.equal(overview.heads[0].active, true)
+    // P2：G2 子弹条行取代「N/M＋%」文本与 mdot 环；末端值标常显；行内单一入口。
+    assert.equal(overview.barValue, '3/6 · 50%', 'the bullet bar carries the always-visible N/M · % value label')
+    assert.match(overview.barAria, /紧凑验收：3\/6 完成，50%/)
+    assert.equal(overview.bars, 1, 'each milestone row keeps exactly one bullet bar')
+    assert.equal(overview.hasMdot, false, 'the mdot conic ring is replaced by the bullet bar')
+    assert.equal(overview.links.length, 1, 'each milestone row has one primary entrance')
+    assert.match(overview.links[0].className, /scope-card__title/)
+    assert.equal(overview.links[0].href, `#${milestone.code}`)
+    assert.equal(overview.nestedLinks, 0)
+    // org v2 指标行：里程碑（含版本默认里程碑）/版本/未归档任务/已归档。
+    assert.match(overview.stats, /2 里程碑/)
+    assert.match(overview.stats, /1 版本/)
+    assert.ok(overview.overflow <= 0, `compact version groups fit desktop width: ${overview.overflow}`)
 
-    await page.setViewport(1280, 1000)
+    // Milestone page hero keeps bignum + pbar + five-state counts.
     await openDetail(page, origin, projectId, milestone.code)
-    const rawStructure = await (await fetch(`${origin}/api/structure?id=${encodeURIComponent(projectId)}&target=${milestone.code}`)).json()
-    const rawMilestone = rawStructure.milestones.find((item) => item.code === milestone.code)
-    assert.equal(rawMilestone.stages.length, 6, 'fixture contains the real five stages plus one empty unclassified placeholder')
-    assert.ok(rawMilestone.stages.some((stage) => stage.name === '未分类' && stage.progress.total === 0))
-    let view = await page.evaluate(inspect)
-    assert.equal(view.title, '阶段紧凑验收')
-    assert.equal(view.stageHeadingCount, '5 个', 'the empty unclassified placeholder is omitted from the stage count')
-    assert.deepEqual(view.cards.map((card) => card.stage), [codes.doing, codes.blocked, codes.open], 'active stages keep their order; finished stages move to the collapsed group')
-    assert.deepEqual(view.cards.map((card) => card.badge), ['进行中', '阻塞', '待开始'])
-    for (const card of view.cards) {
-      assert.equal(card.bars, 1, `${card.stage} keeps exactly one progress bar`)
-      assert.equal(card.oldBlocks, 0, 'old labelled progress block with five legend counts is gone from cards')
-      assert.equal(card.legends, 0)
-      assert.equal(card.ctas, 0, 'duplicate footer call-to-action is gone')
-      assert.equal(card.links.length, 1, 'each active stage card has one primary entrance')
-      assert.match(card.links[0].className, /scope-card__title/)
-      assert.equal(card.links[0].href, `#${card.stage}`)
-      assert.equal(card.nestedLinks, 0)
-    }
-    const doingCard = view.cards[0]
-    assert.equal(doingCard.counts, '共 2 项 · 1 项已完成')
-    assert.equal(doingCard.percent, '50%')
-    assert.equal(doingCard.barText, '1 / 2 已完成')
-    assert.equal(doingCard.desc, stageFirst, 'card description is reduced to the first factual sentence')
-    assert.equal(doingCard.desc.includes('第二句是更详细的验收背景'), false)
-    assert.equal(view.cards[1].counts, '共 1 项 · 0 项已完成')
-    assert.equal(view.cards[1].percent, '0%')
-    assert.equal(view.cards[1].barText, '0 / 1 已完成')
-    assert.equal(view.cards[2].counts, '共 1 项 · 0 项已完成')
-    assert.equal(view.cards[2].percent, '0%')
-    assert.equal(view.cards[2].barText, '0 / 1 已完成')
-
-    assert.equal(view.doneExists, true)
-    assert.equal(view.doneOpen, false, 'finished stages start folded')
-    assert.match(view.doneSummary, /^已完成阶段\s*2$/)
-    assert.deepEqual(view.rows.map((row) => row.stage), [codes.doneA, codes.doneB], 'finished stages remain reachable in their original order')
-    assert.equal(view.rows.every((row) => row.tag === 'A' && row.links.length === 1 && row.links[0].href === `#${row.stage}` && row.nestedLinks === 0), true, 'each finished row is itself one link, with no nested controls')
-    assert.deepEqual(view.rows.map((row) => row.badge), ['已完成', '已完成'])
-    assert.deepEqual(view.rows.map((row) => row.counts), ['共 1 项 · 全部完成', '共 1 项 · 全部完成'])
-    assert.deepEqual(view.rows.map((row) => row.percent), ['100%', '100%'])
-    assert.equal(view.rows.every((row) => row.oldBlocks === 0 && row.legends === 0), true)
-    assert.match(view.rows[0].text, /已完成甲.*查看/)
-    assert.match(view.rows[1].text, /已完成乙.*查看/)
-    assert.equal(view.visible.includes('已完成甲'), false, 'closed summary does not show finished stage names')
-    assert.equal(view.visible.includes('已完成乙'), false)
-    assert.ok(view.visible.includes('已完成阶段'), 'the collapsed group is still discoverable')
-
-    await page.click('.scope-done-stages > summary')
-    await page.waitFor("document.querySelector('.scope-done-stages')?.open === true", { label: 'finished stages expand' })
-    view = await page.evaluate(inspect)
-    assert.equal(view.doneOpen, true)
-    assert.ok(view.visible.includes('已完成甲') && view.visible.includes('已完成乙'), 'expanding reveals both compact finished rows')
-    assert.ok(view.visible.includes('共 1 项 · 全部完成'))
-
-    await page.click(`.scope-stage-list--done .scope-stage-row[data-stage="${codes.doneA}"]`)
-    await page.waitFor(`document.getElementById('scope-title')?.textContent === '已完成甲' && document.querySelector('.scope-page')?.dataset.view === 'stage'`, { label: 'finished row opens stage detail', timeout: 9000 })
     const rich = await page.evaluate(`({
-      badge: document.querySelector('.scope-hero-card')?.parentElement?.querySelector('.scope-head .status-badge')?.textContent || document.querySelector('.scope-head .status-badge')?.textContent,
-      // P1：结构页 hero 统一为 bignum＋pbar＋counts（含阶段页），不再有 lg 进度块与图例。
+      badge: document.querySelector('.scope-head .status-badge')?.textContent,
       bignum: Boolean(document.querySelector('.scope-head .bignum')),
       bar: Boolean(document.querySelector('.scope-head .pbar')),
       countItems: document.querySelectorAll('.scope-head .counts > *').length,
+      progress: document.querySelector('.scope-head .hero-fig')?.innerText.replace(/\\s+/g, ' ') || '',
     })`)
-    assert.equal(rich.badge, '已完成')
-    assert.equal(rich.bignum, true, 'the stage page hero carries the single big number')
-    assert.equal(rich.bar, true, 'the stage page hero keeps the segmented bar')
-    assert.equal(rich.countItems, 5, 'the stage page hero keeps the full five-state count row')
-
-    // Overview uses the same filter: no empty placeholder chip or extra stage count.
-    await openDetail(page, origin, projectId, 'overview')
-    const overview = await page.evaluate(`(() => {
-      const card = document.querySelector('.scope-milestone-card[data-milestone="${milestone.code}"]')
-      return {
-        chips: [...(card?.querySelectorAll('.scope-stage-chip') || [])].map((chip) => chip.textContent.replace(/\\s+/g, ' ').trim()),
-        // P2：G2 子弹条行取代「N/M＋%」文本与 mdot 环；末端值标常显。
-        barValue: card?.querySelector('.g2-value')?.textContent || '',
-        barAria: card?.querySelector('.g2-bar')?.getAttribute('aria-label') || '',
-        hasMdot: Boolean(card?.closest('.mrow')?.querySelector('.mdot')),
-        stats: document.querySelector('.scope-stats')?.innerText.replace(/\\s+/g, ' ').trim() || '',
-      }
-    })()`)
-    assert.equal(overview.chips.length, 5, 'milestone overview keeps real stage chips and drops only the empty placeholder')
-    assert.equal(overview.chips.some((chip) => chip.includes('未分类')), false)
-    assert.equal(overview.barValue, '3/6 · 50%', 'the bullet bar carries the always-visible N/M · % value label')
-    assert.match(overview.barAria, /阶段紧凑验收：3\/6 完成，50%/)
-    assert.equal(overview.hasMdot, false, 'the mdot conic ring is replaced by the bullet bar')
-    assert.match(overview.stats, /5 阶段/)
+    assert.equal(rich.badge, '阻塞')
+    assert.equal(rich.bignum, true, 'the milestone page hero carries the single big number')
+    assert.equal(rich.bar, true, 'the milestone page hero keeps the segmented bar')
+    assert.equal(rich.countItems, 5, 'the milestone page hero keeps the full five-state count row')
+    assert.match(rich.progress, /50% 3\/6/)
 
     await page.setViewport(390, 900)
-    await openDetail(page, origin, projectId, milestone.code)
-    view = await page.evaluate(inspect)
-    assert.equal(view.cards.length, 3)
-    assert.equal(view.doneOpen, false)
-    assert.ok(view.overflow <= 0, `compact stage cards and collapsed rows fit mobile width: ${view.overflow}`)
+    await openDetail(page, origin, projectId, 'overview')
+    const narrow = await page.evaluate('document.documentElement.scrollWidth - window.innerWidth')
+    assert.ok(narrow <= 0, `compact version groups fit mobile width: ${narrow}`)
   })
 })
 
 test('P1 milestone task list: actionable tasks sort by state then priority, extra rows and finished/archived work fold, and row noise is removed', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-task-list-order', async ({ cli }) => {
-    const milestone = cli(['milestone', 'create', '--name', '任务排序验收', '--stages', '排序阶段'], 'ordering milestone').milestone
-    const stage = cli(['milestone', 'list'], 'list stages').stages.find((item) => item.milestoneCode === milestone.code)
-    const make = (title, priority) => cli(['create', '--title', title, '--stage', stage.code, '--priority', priority], `create ${title}`).task.id
+    // org v2: tasks hang on the milestone directly (no stage layer).
+    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    const milestone = cli(['milestone', 'create', '--name', '任务排序验收', '--description', '任务排序验收范围', '--deliverable', '任务排序验收记录'], 'ordering milestone').milestone
+    const make = (title, priority) => cli(['create', '--title', title, '--milestone', milestone.code, '--priority', priority], `create ${title}`).task.id
     // Scramble creation order on purpose; sorting must be driven by state and priority.
     const ids = {}
     ids.openLow = make('待开始普通', 'P3')
@@ -870,8 +795,8 @@ test('P1 milestone task list: actionable tasks sort by state then priority, extr
     cli(['done', ids.doneVersioned, '--version', 'v1.2.0', '--evidence', '验证交付：带版本号的发布结果已验收。'], 'done versioned')
     cli(['done', ids.archived, '--version', 'v0.9.0', '--evidence', '旧版本已交付并归档。'], 'done archived')
     cli(['admin', 'archive', ids.archived], 'archive old task')
-    return { milestone, stage, ids }
-  }, async ({ origin, projectId, page, milestone, stage, ids }) => {
+    return { milestone, ids }
+  }, async ({ origin, projectId, page, milestone, ids }) => {
     const expectedActionable = [ids.blockedHigh, ids.blockedLow, ids.doingHigh, ids.doingLow, ids.doingLowPriority, ids.openHigh, ids.openMid, ids.openMidLow, ids.openLow]
     const inspect = `(() => {
       const detail = (el) => ({
@@ -977,18 +902,6 @@ test('P1 milestone task list: actionable tasks sort by state then priority, extr
     assert.ok(view.visible.includes('已完成带头部版本') && view.visible.includes('已完成有版本'))
     assert.equal(view.visible.includes('旧版本归档任务'), false, 'finished and archived groups stay independent')
 
-    // Stage detail uses the same action ordering and folding rules.
-    await openDetail(page, origin, projectId, stage.code)
-    view = await page.evaluate(inspect)
-    assert.equal(view.title, '排序阶段')
-    assert.deepEqual(view.primary.map((row) => row.id), expectedActionable.slice(0, 5))
-    assert.deepEqual(view.moreTasks.map((row) => row.id), expectedActionable.slice(5))
-    assert.equal(view.moreOpen, false)
-    assert.equal(view.doneExists, true)
-    assert.equal(view.doneOpen, false)
-    assert.equal(view.archivedExists, true)
-    assert.equal(view.archivedOpen, false)
-
     // Long titles and grouped rows remain usable at phone width.
     await page.setViewport(390, 900)
     await openDetail(page, origin, projectId, milestone.code)
@@ -1015,18 +928,19 @@ test('P2 personal context: progress links carry session/view/filter state, detai
         else process.env.DSH_SESSION_ID = previousSession
       }
     }
-    const milestone = invoke(ALICE_NAME, ALICE_MAIN, ['milestone', 'create', '--name', '个人上下文验收', '--stages', '执行'], 'context milestone').milestone
-    const stage = invoke(ALICE_NAME, ALICE_MAIN, ['milestone', 'list'], 'context stages').stages.find((item) => item.milestoneCode === milestone.code)
-    const aliceDoing = invoke(ALICE_NAME, ALICE_MAIN, ['create', '--title', '我负责的交付任务', '--priority', 'P1', '--stage', stage.code, '--notes', '验证个人视角与返回路径。'], 'alice task').task.id
-    const bobDoing = invoke(BOB_NAME, BOB_SESSION, ['create', '--title', '他人负责的进行中任务', '--priority', 'P1', '--stage', stage.code], 'bob task').task.id
+    const milestone = invoke(ALICE_NAME, ALICE_MAIN, ['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'context version')
+    const created = invoke(ALICE_NAME, ALICE_MAIN, ['milestone', 'create', '--name', '个人上下文验收', '--description', '个人上下文验收范围', '--deliverable', '个人上下文验收记录'], 'context milestone')
+    const milestoneCode = created.milestone.code
+    const aliceDoing = invoke(ALICE_NAME, ALICE_MAIN, ['create', '--title', '我负责的交付任务', '--priority', 'P1', '--milestone', milestoneCode, '--notes', '验证个人视角与返回路径。'], 'alice task').task.id
+    const bobDoing = invoke(BOB_NAME, BOB_SESSION, ['create', '--title', '他人负责的进行中任务', '--priority', 'P1', '--milestone', milestoneCode], 'bob task').task.id
     invoke(ALICE_NAME, ALICE_MAIN, ['start', aliceDoing], 'start alice task')
     invoke(ALICE_NAME, ALICE_MAIN, ['note', 'progress', aliceDoing, '正在验证个人视角与返回路径。'], 'alice progress')
     invoke(ALICE_NAME, ALICE_MAIN, ['note', 'decision', aliceDoing, '采用 session 参数携带个人上下文。'], 'alice decision')
     invoke(ALICE_NAME, ALICE_MAIN, ['note', 'loop', aliceDoing, '待确认：返回链接是否保留筛选状态。'], 'alice loop')
     invoke(BOB_NAME, BOB_SESSION, ['start', bobDoing], 'start bob task')
     invoke(BOB_NAME, BOB_SESSION, ['note', 'progress', bobDoing, '他人正在处理自己的任务。'], 'bob progress')
-    return { aliceDoing, bobDoing, stageCode: stage.code, milestoneCode: milestone.code }
-  }, async ({ origin, projectId, page, aliceDoing, bobDoing, stageCode, milestoneCode }) => {
+    return { aliceDoing, bobDoing, milestoneCode }
+  }, async ({ origin, projectId, page, aliceDoing, bobDoing, milestoneCode }) => {
     const expectedProgress = `/progress?id=${encodeURIComponent(projectId)}&session=${encodeURIComponent(ALICE_MAIN)}&view=coordination&onlySession=0&onlyExecutor=0`
     const progressStart = `/progress?id=${encodeURIComponent(projectId)}&session=${encodeURIComponent(ALICE_MAIN)}&view=coordination`
     await page.setViewport(1280, 1100)
@@ -1394,7 +1308,10 @@ test('P2 delivery evidence: human outcomes lead the conclusion, raw technical no
     assert.equal(view.stripText.includes('HEAD'), false)
     assert.match(view.technical, /完成信息 \d{4}-\d{2}-\d{2} \d{2}:\d{2}/, 'technical audit row keeps the timestamp')
     assert.equal(view.technical.includes('HEAD'), false, 'low-information placeholder is omitted from completion info')
-    assert.equal(view.technical.includes('版本'), false, 'no empty or placeholder version label is shown')
+    // org v2: the org row label is 「里程碑 / 版本」; the inbox task shows its
+    // 收件箱 affiliation and never an empty or placeholder version value.
+    assert.ok(view.technical.includes('收件箱'), 'the inbox milestone shows as the org affiliation')
+    assert.equal(view.technical.includes('版本 HEAD'), false, 'no placeholder version value is shown')
     assert.equal(view.pageText.includes('HEAD'), false, 'the visible detail page never calls HEAD a delivered version')
     assert.equal(view.rawTitles, 0, 'no tooltip reintroduces the placeholder')
 

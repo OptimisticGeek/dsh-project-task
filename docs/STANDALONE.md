@@ -6,7 +6,7 @@
 
 | 层 | 组件 | 是否需要 DSH | 说明 |
 |---|---|---|---|
-| **核心台账（独立）** | `bin/ptask.mjs`、`lib/daemon/` 本机常驻守护、`lib/cli/` 核心命令、`lib/service.js`、SQLite 存储、身份、依赖/里程碑/阶段、备份导入导出、本机只读详情与进度网页 | 否 | 只需要 Node.js ≥ 24；不导入插件 Host/Client、不要求任何 DSH 环境变量或任务模式预设（仅在没有任何显式/git 身份时，才把 `DSH_SESSION_ID` 当可选兜底）。任何能执行 shell 的 AI 工具/终端都能用；首次常用命令自动启动纯 Node 本机守护进程，后续复用 |
+| **核心台账（独立）** | `bin/ptask.mjs`、`lib/daemon/` 本机常驻守护、`lib/cli/` 核心命令、`lib/service.js`、SQLite 存储、身份、依赖/版本/里程碑、备份导入导出、本机只读详情与进度网页 | 否 | 只需要 Node.js ≥ 24；不导入插件 Host/Client、不要求任何 DSH 环境变量或任务模式预设（仅在没有任何显式/git 身份时，才把 `DSH_SESSION_ID` 当可选兜底）。任何能执行 shell 的 AI 工具/终端都能用；首次常用命令自动启动纯 Node 本机守护进程，后续复用 |
 | **普通只读网页** | `ptask detail link`、`ptask progress link`、本机 `127.0.0.1` 服务 | 否 | 返回普通 HTTP 地址，可用 Edge/Chrome/Firefox 等任何浏览器查看；不依赖 DSH 右侧栏 |
 | **可选 DSH 呈现** | `index.js` Host 插件、`client.js` 任务页、Host `/progress-watch` 观察接口与右侧自动展示 | 是 | 在 DSH 中把同一台账显示为任务页/右侧项目进度（任务进入进行中时自动置前，尊重用户收起/关闭）；不改变其他环境的核心行为 |
 | **可选 DSH 任务模式** | `presets/task-mode`、`cordis.patch.yml` 负责人提示词、授权档位 `ptask policy`、SuperAgent/worktree 登记 | 是 | 仅 DSH 使用。CLI 对其命令采用**按需动态加载**；执行 `status/create/start/note/done/archive/...` 时不会加载这些模块，更不会要求 DSH 运行 |
@@ -27,7 +27,9 @@ node C:\path\to\dsh-project-task\bin\ptask.mjs --help
 
 # 在目标项目里初始化并开始使用（与具体 AI 工具无关）
 ptask --root C:\work\my-project init
-ptask --root C:\work\my-project create --title "实现导出分页" --priority P1
+ptask --root C:\work\my-project version create v1.0 --name "首个版本" --activate
+ptask --root C:\work\my-project milestone create "核心功能" --version v1.0 --description "目标与范围" --deliverable "可验收交付物"
+ptask --root C:\work\my-project create --title "实现导出分页" --priority P1 --milestone "核心功能"
 ptask --root C:\work\my-project ready --limit 3
 ptask --root C:\work\my-project start T-0001
 ptask --root C:\work\my-project note progress T-0001 "已完成后端分页参数，正在验证边界用例"
@@ -36,7 +38,7 @@ ptask --root C:\work\my-project done T-0001 --version v1.0.0 --evidence "分页�
 
 给其他 AI 工具的简短接入说明可以只有：
 
-> 项目事实保存在全局 SQLite，用 `ptask` 命令读取和写回。`ptask status`、`ptask ready`、`ptask show <id>`、`ptask start <id>`、`ptask note progress <id> "..."`、`ptask done <id> --evidence "..." --version <版本>`。追踪范围用 `milestone`/`stage` 可选命令。任何命令均可加 `--root <项目目录>`；身份和归属按目标项目确定。
+> 项目事实保存在全局 SQLite，用 `ptask` 命令读取和写回。`ptask status`、`ptask ready`、`ptask show <id>`、`ptask start <id>`、`ptask note progress <id> "..."`、`ptask done <id> --evidence "..." --version <版本>`。追踪范围用 `version`/`milestone` 可选命令。任何命令均可加 `--root <项目目录>`；身份和归属按目标项目确定。
 
 ### 工具身份与调用目录
 
