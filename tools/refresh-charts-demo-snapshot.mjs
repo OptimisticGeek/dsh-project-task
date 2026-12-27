@@ -1,0 +1,50 @@
+/**
+ * Refresh the charts-demo snapshot from a live detail server (default port 41739).
+ * The demo page is same-origin-free (static server), so it reads this snapshot
+ * instead of calling the API directly (the detail server enforces same-origin).
+ * Usage: node tools/refresh-charts-demo-snapshot.mjs [projectId] [port]
+ */
+import { writeFileSync } from 'node:fs'
+import path from 'node:path'
+
+const projectId = process.argv[2] || 'prj_e01c4bd95801eeaef4791479'
+const port = process.argv[3] || '41739'
+const base = `http://127.0.0.1:${port}`
+
+const progressRes = await fetch(`${base}/api/progress?id=${encodeURIComponent(projectId)}`)
+if (!progressRes.ok) throw new Error(`progress API ${progressRes.status}`)
+const progress = await progressRes.json()
+
+const structureRes = await fetch(`${base}/api/structure?id=${encodeURIComponent(projectId)}&target=overview`)
+if (!structureRes.ok) throw new Error(`structure API ${structureRes.status}`)
+const structure = await structureRes.json()
+
+const taskFields = ['id', 'title', 'status', 'group', 'holder', 'milestoneName', 'stageName', 'priority', 'updatedAt', 'doneAt', 'lastActivityAt', 'stale', 'reason', 'reviewOn', 'reviewOverdue', 'waitingOn']
+const pick = (obj, fields) => Object.fromEntries(fields.filter((f) => obj[f] !== undefined).map((f) => [f, obj[f]]))
+
+const snapshot = {
+  fetchedAt: new Date().toISOString(),
+  project: progress.project,
+  progress: {
+    project: progress.project,
+    counts: progress.counts,
+    summary: progress.summary,
+    milestones: (progress.milestones || []).map((m) => ({
+      code: m.code, name: m.name, status: m.status, effectiveStatus: m.effectiveStatus,
+      awaitingAcceptance: m.awaitingAcceptance, progress: m.progress, order: m.order,
+      createdAt: m.createdAt, updatedAt: m.updatedAt,
+    })),
+    tasks: (progress.tasks || []).map((t) => pick(t, taskFields)),
+    awaitingDecision: progress.awaitingDecision || [],
+  },
+  structure: {
+    milestones: (structure.milestones || []).map((m) => ({
+      code: m.code, name: m.name, displayStatus: m.displayStatus, progress: m.progress,
+      stages: (m.stages || []).map((s) => ({ code: s.code, name: s.name, displayStatus: s.displayStatus, progress: s.progress })),
+    })),
+  },
+}
+
+const out = path.join(process.cwd(), 'docs', 'prototype', 'charts-demo', 'snapshot.json')
+writeFileSync(out, JSON.stringify(snapshot))
+console.log('snapshot written:', out, '· tasks', snapshot.progress.tasks.length, '· milestones', snapshot.progress.milestones.length)

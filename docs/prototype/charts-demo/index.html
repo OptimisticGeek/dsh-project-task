@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>图表 tab demo v1 · ptask</title>
+<style>
+/* demo 原型专用样式：色板与字阶复制基线令牌（progress.css :root），便于评审视觉一致性；
+   正式开发时改为共享 tokens.shared.css，本文件不进入产品代码。 */
+:root {
+  --bg: #f4f6fa; --surface: #ffffff; --surface-soft: #f7f9fc;
+  --text: #172033; --muted: #667085; --line: #e2e8f0;
+  --accent: #2563eb; --accent-soft: #eaf1ff;
+  --green: #0a7a55; --green-soft: #e6f7f1;
+  --amber: #b45309; --amber-soft: #fff3df;
+  --red: #c0392b; --red-soft: #fdecea;
+  --violet: #6d5ad8; --violet-soft: #efecfb;
+  font-family: Inter, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111827; --surface: #192233; --surface-soft: #202c40;
+    --text: #ecf2ff; --muted: #9aa9c1; --line: #2d3b54;
+    --accent: #79a8ff; --accent-soft: #1d3155;
+    --green: #42d3a5; --green-soft: #153b32;
+    --amber: #ffc36b; --amber-soft: #3d2d15;
+    --red: #ff9285; --red-soft: #402224;
+    --violet: #ab9df2; --violet-soft: #2a2447;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5; }
+.shell { max-width: 1180px; margin: 0 auto; padding: 16px 20px 40px; }
+.ctxbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.ctxbar h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.ctx-meta { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; display: flex; gap: 10px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 650; background: var(--surface-soft); color: var(--muted); border: 1px solid var(--line); }
+.chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.chip--done { background: var(--green-soft); color: var(--green); border-color: transparent; }
+.chip--doing { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.chip--blocked { background: var(--red-soft); color: var(--red); border-color: transparent; }
+.chip--stale { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+.chip--open { background: var(--surface-soft); color: var(--muted); }
+.chip--cancelled { background: var(--surface-soft); color: var(--muted); }
+.notice { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--amber); border-radius: 10px; background: var(--surface); font-size: 12px; }
+.notice b { font-weight: 650; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.card h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.card .question { margin: 4px 0 10px; color: var(--muted); font-size: 12px; }
+.card .question code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; background: var(--surface-soft); border-radius: 4px; padding: 0 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 11px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.legend b { color: var(--text); font-weight: 650; }
+.bars { display: grid; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; }
+.bar-row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.bar-row .track { position: relative; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; display: flex; }
+.bar-row .fill { height: 100%; }
+.bar-row .value { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.stack-row .track { overflow: visible; background: transparent; }
+.range { display: inline-flex; gap: 6px; margin-left: 10px; }
+.range button { font: inherit; font-size: 11px; font-weight: 650; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; }
+.range button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.range button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { display: block; max-width: 100%; }
+.heat { display: grid; gap: 3px; }
+.heat-week { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); gap: 3px; }
+.heat-cell { width: 12px; height: 12px; border-radius: 3px; background: var(--surface-soft); }
+.heat-cell[data-lvl="1"] { background: color-mix(in srgb, var(--accent) 25%, var(--surface)); }
+.heat-cell[data-lvl="2"] { background: color-mix(in srgb, var(--accent) 50%, var(--surface)); }
+.heat-cell[data-lvl="3"] { background: color-mix(in srgb, var(--accent) 75%, var(--surface)); }
+.heat-cell[data-lvl="4"] { background: var(--accent); }
+.risk-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.risk-row:first-of-type { border-top: 0; }
+.risk-row .age { margin-left: auto; color: var(--amber); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.empty { padding: 18px 0; text-align: center; color: var(--muted); font-size: 12px; }
+.empty strong { display: block; color: var(--text); font-size: 13px; margin-bottom: 4px; }
+.foot { margin-top: 16px; color: var(--muted); font-size: 11px; }
+</style>
+</head>
+<body>
+<main class="shell">
+  <div class="ctxbar">
+    <h1>图表 tab · demo v1</h1>
+    <span class="chip" id="projectChip">…</span>
+    <div class="ctx-meta">
+      <span id="snapshotMeta">…</span>
+      <span>仅本机 · 只读原型</span>
+    </div>
+  </div>
+
+  <div class="notice" id="caveats"></div>
+
+  <div class="grid">
+    <section class="card" id="card-status">
+      <h2>任务状态分布<span class="range" id="rangeStatus"></span></h2>
+      <p class="question">回答：存量盘子现在长什么样？完成、在做、阻塞、待开始各占多少？· 数据：<code>counts</code>／tasks 派生 segment（取消不计分母、图例单列）</p>
+      <div id="statusChart" role="img" aria-label=""></div>
+      <div class="legend" id="statusLegend"></div>
+    </section>
+
+    <section class="card" id="card-risk">
+      <h2>阻塞与风险</h2>
+      <p class="question">回答：现在有哪些事需要我处理？· 数据：<code>awaitingDecision</code>（含 reviewOverdue）＋ blocked 任务＋stale（>24h 无写回）</p>
+      <div id="riskList"></div>
+    </section>
+
+    <section class="card" id="card-trend">
+      <h2>完成节奏<span class="range" id="rangeTrend"></span></h2>
+      <p class="question">回答：节奏在加速还是停滞？平段＝停滞窗。· 数据：<code>tasks[].doneAt</code> 日桶聚合累计（无计划完工期字段，见顶部标注）</p>
+      <div id="trendChart" role="img" aria-label=""></div>
+      <div class="legend" id="trendLegend"></div>
+    </section>
+
+    <section class="card" id="card-heat">
+      <h2>活动热力<span class="range" id="rangeHeat"></span></h2>
+      <p class="question">回答：什么时候工作密集、什么时候空窗？· 数据：tasks 的 <code>updatedAt</code>＋<code>doneAt</code> 按日聚合（周×星期网格）</p>
+      <div id="heatChart" role="img" aria-label="" class="heat"></div>
+      <div class="legend" id="heatLegend"></div>
+    </section>
+
+    <section class="card" id="card-milestone">
+      <h2>里程碑完成度</h2>
+      <p class="question">回答：哪些里程碑已完成、在做、卡住？待验收的有哪些？· 数据：<code>milestones[].progress/awaitingAcceptance/order</code></p>
+      <div class="bars" id="milestoneBars"></div>
+      <div class="legend" id="milestoneLegend"></div>
+    </section>
+
+    <section class="card" id="card-module">
+      <h2>模块（里程碑）残留分布</h2>
+      <p class="question">回答：残留工作集中在哪个模块？各模块还剩什么状态？· 数据：tasks 按 <code>milestoneName</code> 分组 × 状态 segment（stacked）</p>
+      <div class="bars stack-row" id="moduleBars"></div>
+      <div class="legend" id="moduleLegend"></div>
+    </section>
+
+    <section class="card" id="card-holder">
+      <h2>负责人分布</h2>
+      <p class="question">回答：谁在持有工作？各人活跃/已完成多少？· 数据：<code>tasks[].holder</code>（含未指派）</p>
+      <div class="bars" id="holderBars"></div>
+      <div class="legend" id="holderLegend"></div>
+    </section>
+
+    <section class="card" id="card-stage">
+      <h2>阶段完成度（结构投影）</h2>
+      <p class="question">回答：里程碑内的阶段推进到哪？· 数据：<code>/api/structure</code> 的 <code>milestones[].stages[].progress</code>（进度 API 不含阶段数组，见顶部标注）</p>
+      <div class="bars" id="stageBars"></div>
+      <div class="legend" id="stageLegend"></div>
+    </section>
+  </div>
+
+  <p class="foot" id="foot"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var COLORS = { done: 'var(--green)', doing: 'var(--accent)', blocked: 'var(--red)', open: 'var(--muted)', cancelled: 'var(--surface-soft)' };
+  var LABELS = { done: '已完成', doing: '进行中', blocked: '阻塞', open: '待开始', cancelled: '已取消' };
+  var ORDER = ['done', 'doing', 'blocked', 'open', 'cancelled'];
+  var state = { days: 30 };
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function svgEl(tag, attrs) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function pct(n, d) { return d ? Math.round((n * 100) / d) : 0; }
+  function dayKey(iso) { var d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function addDays(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+
+  fetch('./snapshot.json').then(function (r) { return r.json(); }).then(function (snap) {
+    window.__snap = snap;
+    render(snap);
+  }).catch(function (err) {
+    document.getElementById('caveats').textContent = '快照读取失败：' + err;
+  });
+
+  function render(snap) {
+    var p = snap.progress, st = snap.structure || {};
+    var tasks = (p && p.tasks) || [];
+    document.getElementById('projectChip').textContent = (p.project && p.project.name) || 'project';
+    document.getElementById('snapshotMeta').textContent = '数据快照 ' + snap.fetchedAt + ' · 刷新：node tools/refresh-charts-demo-snapshot.mjs';
+    document.getElementById('foot').textContent = 'demo v1 · 只读原型：不修改 /progress 现有内容；正式 tab 待确认后按基线单列框架落地。' +
+      ' 口径：取消不计分母、状态三重编码、值标常显（与 v3 §6.8 同源，待拍板是否统一）。';
+
+    // 顶部维度可得性标注
+    var caveats = document.getElementById('caveats');
+    caveats.append(el('b', null, '维度可得性标注（demo v1）：'));
+    caveats.append(document.createTextNode(
+      '① 无「计划完工期」字段（milestones[].planned 为布尔、无起止），「完成度 vs 时间进度」以完成节奏与停滞窗替代；' +
+      '② 阶段维度不在进度 API 内，阶段图取自 /api/structure 合并快照；' +
+      '③ 本项目负责人实际接近单一维度，负责人图保留以校验图型；' +
+      '④ 当前阻塞/待拍板/stale 为 0 时风险卡显示健康空态。'));
+
+    renderStatus(p);
+    renderRisk(p);
+    renderTrend(p, tasks);
+    renderHeat(tasks);
+    renderMilestones(p);
+    renderModule(tasks);
+    renderHolder(tasks);
+    renderStages(st);
+  }
+
+  function bindRange(id, onPick) {
+    var box = document.getElementById(id);
+    [7, 30, 90].forEach(function (d) {
+      var b = el('button', null, d + ' 天');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(d === state.days));
+      b.addEventListener('click', function () {
+        state.days = d;
+        Array.prototype.forEach.call(box.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        onPick();
+      });
+      box.append(b);
+    });
+  }
+
+  function renderStatus(p) {
+    var counts = p.counts || {};
+    var seg = { done: counts.done || 0, doing: counts.doing || 0, blocked: counts.blocked || 0, open: counts.open || 0, cancelled: counts.cancelled || 0 };
+    var total = seg.done + seg.doing + seg.blocked + seg.open;
+    var box = document.getElementById('statusChart');
+    box.replaceChildren();
+    var size = 120, r = 44, c = 2 * Math.PI * r;
+    var svg = svgEl('svg', { viewBox: '0 0 120 120', width: size, height: size });
+    var offset = 0;
+    ORDER.forEach(function (key) {
+      var n = seg[key];
+      if (!n || key === 'cancelled') return;
+      var frac = n / (total || 1);
+      var circle = svgEl('circle', {
+        cx: 60, cy: 60, r: r, fill: 'none', 'stroke-width': 14,
+        stroke: COLORS[key], 'stroke-dasharray': (frac * c) + ' ' + c, 'stroke-dashoffset': String(-offset * c),
+        transform: 'rotate(-90 60 60)',
+      });
+      svg.append(circle);
+      offset += frac;
+    });
+    box.append(svg);
+    box.setAttribute('aria-label', '任务状态分布：' + ORDER.map(function (k) { return LABELS[k] + ' ' + seg[k]; }).join('，'));
+    var legend = document.getElementById('statusLegend');
+    legend.replaceChildren();
+    ORDER.forEach(function (key) {
+      var span = el('span');
+      var i = el('i'); i.style.background = COLORS[key]; if (key === 'cancelled') i.style.border = '1px solid var(--line)';
+      span.append(i, document.createTextNode(LABELS[key] + ' '), el('b', null, String(seg[key])));
+      legend.append(span);
+    });
+    legend.append(el('span', null, '（取消不计分母；完成率 ' + pct(seg.done, total) + '%）'));
+  }
+
+  function renderRisk(p) {
+    var rows = [];
+    (p.awaitingDecision || []).forEach(function (item) {
+      rows.push({ id: item.id, title: item.title, kind: item.reviewOverdue ? '待拍板·逾期' : '待拍板', age: item.reviewOn ? '复核 ' + item.reviewOn : '等待中', tone: item.reviewOverdue ? 'blocked' : 'stale' });
+    });
+    (p.tasks || []).forEach(function (t) {
+      if (t.status === 'blocked') rows.push({ id: t.id, title: t.title, kind: '阻塞', age: t.reason ? String(t.reason).slice(0, 40) : '原因未记录', tone: 'blocked' });
+      else if (t.stale) rows.push({ id: t.id, title: t.title, kind: '无写回', age: '>24h', tone: 'stale' });
+    });
+    var box = document.getElementById('riskList');
+    box.replaceChildren();
+    if (!rows.length) {
+      var empty = el('div', 'empty');
+      empty.append(el('strong', null, '全部健康，无风险与延期项'), document.createTextNode('阻塞、待拍板逾期、>24h 无写回均为 0；有异常时这里逐行列出并给出账龄。'));
+      box.append(empty);
+      return;
+    }
+    rows.slice(0, 8).forEach(function (row) {
+      var line = el('div', 'risk-row');
+      line.append(el('span', 'chip chip--' + row.tone, row.kind), el('span', null, row.id + ' ' + row.title), el('span', 'age', row.age));
+      box.append(line);
+    });
+    if (rows.length > 8) box.append(el('div', 'empty', '其余 ' + (rows.length - 8) + ' 条详见进度页拍板 tab'));
+  }
+
+  function buckets(tasks, days, field) {
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var start = addDays(today, -(days - 1));
+    var byDay = {};
+    (tasks || []).forEach(function (t) {
+      var iso = t[field];
+      if (!iso) return;
+      var d = new Date(iso); d.setHours(0, 0, 0, 0);
+      if (d < start || d > today) return;
+      var key = dayKey(iso);
+      byDay[key] = (byDay[key] || 0) + 1;
+    });
+    var out = [];
+    for (var i = 0; i < days; i++) {
+      var d = addDays(start, i);
+      var key = dayKey(d.toISOString());
+      out.push({ date: d, count: byDay[key] || 0 });
+    }
+    return out;
+  }
+
+  function renderTrend(p, tasks) {
+    var series = buckets(tasks, state.days, 'doneAt');
+    var cum = 0;
+    series.forEach(function (b) { cum += b.count; b.cum = cum; });
+    var max = cum;
+    var box = document.getElementById('trendChart');
+    box.replaceChildren();
+    var W = 520, H = 150, padL = 28, padB = 18, padT = 10;
+    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H });
+    var x = function (i) { return padL + (i / Math.max(1, series.length - 1)) * (W - padL - 8); };
+    var y = function (v) { return H - padB - (max ? v / max : 0) * (H - padB - padT); };
+    [0, Math.round(max / 2), max].forEach(function (tick) {
+      svg.append(svgEl('line', { x1: padL, x2: W - 8, y1: y(tick), y2: y(tick), stroke: 'var(--line)', 'stroke-width': 1 }));
+      var label = svgEl('text', { x: 2, y: y(tick) + 3, fill: 'var(--muted)', 'font-size': 9 });
+      label.textContent = String(tick);
+      svg.append(label);
+    });
+    if (max > 0) {
+      var pts = series.map(function (b, i) { return x(i) + ',' + y(b.cum); }).join(' ');
+      svg.append(svgEl('polygon', { points: padL + ',' + y(0) + ' ' + pts + ' ' + x(series.length - 1) + ',' + y(0), fill: 'var(--accent)', opacity: 0.12 }));
+      svg.append(svgEl('polyline', { points: pts, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2 }));
+      var end = svgEl('circle', { cx: x(series.length - 1), cy: y(max), r: 3, fill: 'var(--accent)' });
+      svg.append(end);
+      var endLabel = svgEl('text', { x: x(series.length - 1) - 4, y: y(max) - 6, fill: 'var(--text)', 'font-size': 10, 'font-weight': 700, 'text-anchor': 'end' });
+      endLabel.textContent = String(max);
+      svg.append(endLabel);
+    }
+    [0, Math.floor((series.length - 1) / 2), series.length - 1].forEach(function (i) {
+      var label = svgEl('text', { x: x(i), y: H - 4, fill: 'var(--muted)', 'font-size': 9, 'text-anchor': i === 0 ? 'start' : i === series.length - 1 ? 'end' : 'middle' });
+      label.textContent = (series[i].date.getMonth() + 1) + '-' + String(series[i].date.getDate()).padStart(2, '0');
+      svg.append(label);
+    });
+    box.append(svg);
+    box.setAttribute('aria-label', '完成节奏：' + state.days + ' 天累计完成 ' + max + ' 项，末桶 ' + series[series.length - 1].count + ' 项');
+    var legend = document.getElementById('trendLegend');
+    legend.replaceChildren();
+    legend.append(el('span', null, '累计完成 ', el('b', null, String(max)), ' 项 · 窗口 ', el('b', null, state.days + ' 天'), ' · 平段＝停滞窗'));
+  }
+
+  function renderHeat(tasks) {
+    var weeks = Math.ceil(state.days / 7);
+    var series = buckets(tasks, state.days, 'updatedAt');
+    var done = buckets(tasks, state.days, 'doneAt');
+    var merged = {};
+    series.forEach(function (b) { merged[dayKey(b.date.toISOString())] = (merged[dayKey(b.date.toISOString())] || 0) + b.count; });
+    done.forEach(function (b) { merged[dayKey(b.date.toISOString())] = (merged[dayKey(b.date.toISOString())] || 0) + b.count; });
+    var max = 1;
+    Object.keys(merged).forEach(function (k) { max = Math.max(max, merged[k]); });
+    var box = document.getElementById('heatChart');
+    box.replaceChildren();
+    var grid = el('div', 'heat-week');
+    for (var w = 0; w < weeks; w++) {
+      for (var d = 0; d < 7; d++) {
+        var idx = w * 7 + d;
+        var cell = el('div', 'heat-cell');
+        if (idx < series.length) {
+          var key = dayKey(series[idx].date.toISOString());
+          var v = merged[key] || 0;
+          var lvl = v === 0 ? 0 : v <= max * 0.25 ? 1 : v <= max * 0.5 ? 2 : v <= max * 0.75 ? 3 : 4;
+          if (lvl) cell.setAttribute('data-lvl', String(lvl));
+          cell.title = key + ' · ' + v + ' 次写回/完成';
+        } else {
+          cell.style.opacity = '0.35';
+        }
+        grid.append(cell);
+      }
+    }
+    box.append(grid);
+    box.setAttribute('aria-label', '活动热力：' + state.days + ' 天，单日峰值 ' + max + ' 次');
+    var legend = document.getElementById('heatLegend');
+    legend.replaceChildren();
+    [0, 1, 2, 3, 4].forEach(function (lvl) {
+      var span = el('span');
+      var i = el('i');
+      if (lvl) i.style.background = 'color-mix(in srgb, var(--accent) ' + (lvl * 25) + '%, var(--surface))';
+      else { i.style.background = 'var(--surface-soft)'; i.style.border = '1px solid var(--line)'; }
+      span.append(i, document.createTextNode(lvl === 0 ? '空' : ['低', '', '中', '', '高'][lvl] || ''));
+      legend.append(span);
+    });
+    legend.append(el('span', null, '列＝周 · 行＝周一至周日 · 悬浮看单日计数'));
+  }
+
+  function barRow(name, fillPct, color, valueText, segments) {
+    var row = el('div', 'bar-row');
+    row.append(el('span', 'name', name));
+    var track = el('div', 'track');
+    if (segments && segments.length) {
+      segments.forEach(function (seg) {
+        if (!seg.pct) return;
+        var f = el('div', 'fill');
+        f.style.width = seg.pct + '%';
+        f.style.background = seg.color;
+        track.append(f);
+      });
+    } else {
+      var f2 = el('div', 'fill');
+      f2.style.width = fillPct + '%';
+      f2.style.background = color;
+      track.append(f2);
+    }
+    row.append(track, el('span', 'value', valueText));
+    return row;
+  }
+
+  // 进度 API 的 milestones[].progress 仅 {done,total}（无 segments），结构投影才有 segments；两种形状都兼容。
+  function milestoneFigures(m) {
+    var mp = m.progress || {};
+    if (mp.segments) {
+      var seg = mp.segments;
+      var segTotal = (seg.done || 0) + (seg.doing || 0) + (seg.blocked || 0) + (seg.open || 0);
+      return { done: seg.done || 0, total: segTotal, percent: pct(seg.done || 0, segTotal), blocked: seg.blocked || 0, doing: seg.doing || 0 };
+    }
+    var done = Number(mp.done) || 0;
+    var total = Number(mp.total) || 0;
+    return { done: done, total: total, percent: Number(mp.percent) || pct(done, total), blocked: 0, doing: 0 };
+  }
+
+  function renderMilestones(p) {
+    var list = (p.milestones || []).slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0) || String(a.code).localeCompare(String(b.code)); });
+    var box = document.getElementById('milestoneBars');
+    box.replaceChildren();
+    list.slice(0, 8).forEach(function (m) {
+      var fig = milestoneFigures(m);
+      var tone = fig.total && fig.done === fig.total ? 'done'
+        : (m.effectiveStatus === 'blocked' || m.status === 'blocked' || fig.blocked > 0) ? 'blocked'
+        : fig.total ? 'doing' : 'open';
+      var row = barRow(m.name + '（' + m.code + '）', fig.percent, COLORS[tone], fig.done + '/' + fig.total + ' · ' + fig.percent + '%');
+      if (m.awaitingAcceptance) row.querySelector('.value').append(el('span', 'chip chip--stale', ' 待验收'));
+      box.append(row);
+    });
+    if (list.length > 8) box.append(el('div', 'empty', '其余 ' + (list.length - 8) + ' 个里程碑见进度页「进度」tab'));
+    var legend = document.getElementById('milestoneLegend');
+    legend.replaceChildren();
+    ['done', 'doing', 'blocked', 'open'].forEach(function (k) {
+      var span = el('span');
+      var i = el('i'); i.style.background = COLORS[k];
+      span.append(i, document.createTextNode(LABELS[k]));
+      legend.append(span);
+    });
+  }
+
+  function renderModule(tasks) {
+    var byMilestone = {};
+    (tasks || []).forEach(function (t) {
+      if (t.status === 'cancelled') return;
+      var key = t.milestoneName || '未归属';
+      byMilestone[key] = byMilestone[key] || { done: 0, doing: 0, blocked: 0, open: 0 };
+      byMilestone[key][t.status in byMilestone[key] ? t.status : 'open'] += 1;
+    });
+    var rows = Object.keys(byMilestone).map(function (name) {
+      var seg = byMilestone[name];
+      var residual = seg.doing + seg.blocked + seg.open;
+      return { name: name, seg: seg, residual: residual, total: seg.done + residual };
+    }).filter(function (r) { return r.residual > 0; })
+      .sort(function (a, b) { return b.residual - a.residual; });
+    var box = document.getElementById('moduleBars');
+    box.replaceChildren();
+    if (!rows.length) {
+      box.append(el('div', 'empty', '没有残留任务——全部完成或已取消。'));
+    }
+    var maxResidual = rows.length ? rows[0].residual : 1;
+    rows.slice(0, 8).forEach(function (r) {
+      var segments = ['doing', 'blocked', 'open'].map(function (k) {
+        return { pct: (r.seg[k] / maxResidual) * 100, color: COLORS[k] };
+      }).filter(function (s) { return s.pct > 0; });
+      box.append(barRow(r.name, 0, '', '残留 ' + r.residual + ' / ' + r.total, segments));
+    });
+    var legend = document.getElementById('moduleLegend');
+    legend.replaceChildren();
+    ['doing', 'blocked', 'open'].forEach(function (k) {
+      var span = el('span');
+      var i = el('i'); i.style.background = COLORS[k];
+      span.append(i, document.createTextNode(LABELS[k]));
+      legend.append(span);
+    });
+    legend.append(el('span', null, '条宽＝残留占最大模块比例'));
+  }
+
+  function renderHolder(tasks) {
+    var byHolder = {};
+    (tasks || []).forEach(function (t) {
+      var key = t.holder || '未指派';
+      byHolder[key] = byHolder[key] || { active: 0, done: 0 };
+      if (t.status === 'done') byHolder[key].done += 1;
+      else if (t.status !== 'cancelled') byHolder[key].active += 1;
+    });
+    var rows = Object.keys(byHolder).map(function (name) { return { name: name, v: byHolder[name] }; })
+      .sort(function (a, b) { return b.v.active - a.v.active || b.v.done - a.v.done; });
+    var maxActive = Math.max(1, rows.length ? rows[0].v.active : 1);
+    var box = document.getElementById('holderBars');
+    box.replaceChildren();
+    rows.slice(0, 8).forEach(function (r) {
+      box.append(barRow(r.name, (r.v.active / maxActive) * 100, COLORS.doing, '活跃 ' + r.v.active + ' · 已完成 ' + r.v.done));
+    });
+    var legend = document.getElementById('holderLegend');
+    legend.replaceChildren();
+    legend.append(el('span', null, '本项目负责人接近单一维度——保留此图校验图型，维度价值待多负责人项目验证'));
+  }
+
+  function renderStages(st) {
+    var rows = [];
+    (st.milestones || []).forEach(function (m) {
+      (m.stages || []).forEach(function (s) {
+        var seg = (s.progress && s.progress.segments) || {};
+        var total = (seg.done || 0) + (seg.doing || 0) + (seg.blocked || 0) + (seg.open || 0);
+        rows.push({ name: s.name + '（' + m.code + '）', done: seg.done || 0, total: total, tone: (seg.blocked || 0) > 0 ? 'blocked' : total && seg.done === total ? 'done' : (seg.doing || 0) > 0 ? 'doing' : 'open' });
+      });
+    });
+    var box = document.getElementById('stageBars');
+    box.replaceChildren();
+    if (!rows.length) box.append(el('div', 'empty', '结构投影暂无阶段数据。'));
+    rows.slice(0, 8).forEach(function (r) {
+      box.append(barRow(r.name, pct(r.done, r.total), COLORS[r.tone], r.done + '/' + r.total + ' · ' + pct(r.done, r.total) + '%'));
+    });
+    var legend = document.getElementById('stageLegend');
+    legend.replaceChildren();
+    legend.append(el('span', null, '阶段维度来自 /api/structure（进度 API 不含阶段数组）'));
+  }
+
+  var rerange = function () {
+    if (!window.__snap) return;
+    var tasks = (window.__snap.progress && window.__snap.progress.tasks) || [];
+    renderTrend(window.__snap.progress, tasks);
+    renderHeat(tasks);
+  };
+  bindRange('rangeTrend', rerange);
+  bindRange('rangeHeat', rerange);
+})();
+</script>
+</body>
+</html>
