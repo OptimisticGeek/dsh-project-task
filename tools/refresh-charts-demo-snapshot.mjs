@@ -4,7 +4,7 @@
  * instead of calling the API directly (the detail server enforces same-origin).
  * Usage: node tools/refresh-charts-demo-snapshot.mjs [projectId] [port]
  */
-import { writeFileSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const projectId = process.argv[2] || 'prj_e01c4bd95801eeaef4791479'
@@ -45,6 +45,19 @@ const snapshot = {
   },
 }
 
-const out = path.join(process.cwd(), 'docs', 'prototype', 'charts-demo', 'snapshot.json')
-writeFileSync(out, JSON.stringify(snapshot))
+const dir = path.join(process.cwd(), 'docs', 'prototype', 'charts-demo')
+const out = path.join(dir, 'snapshot.json')
+await writeFile(out, JSON.stringify(snapshot))
+// Embed the snapshot into index.html so the demo renders with zero network fetches
+// (embedded viewers, file:// opens and CSP contexts all block cross-file fetches).
+const htmlPath = path.join(dir, 'index.html')
+const begin = '/*__SNAPSHOT_BEGIN__*/'
+const end = '/*__SNAPSHOT_END__*/'
+const html = await readFile(htmlPath, 'utf8')
+const b = html.indexOf(begin)
+const e = html.indexOf(end)
+if (b !== -1 && e > b) {
+  await writeFile(htmlPath, html.slice(0, b + begin.length) + JSON.stringify(snapshot) + html.slice(e))
+  console.log('snapshot embedded into index.html')
+}
 console.log('snapshot written:', out, '· tasks', snapshot.progress.tasks.length, '· milestones', snapshot.progress.milestones.length)
