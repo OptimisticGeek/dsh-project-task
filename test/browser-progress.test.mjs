@@ -106,7 +106,8 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
 
     let view = await snapshot()
     // T-0405: 拍板 tab badge counts all blocked items (widened aggregation).
-    assert.deepEqual(view.tabs, ['总览', '进度', '协作', '拍板2', '分支'])
+    // T-0427: the charts view is additive — the tab list grows by one, order/badges of existing views unchanged.
+    assert.deepEqual(view.tabs, ['总览', '进度', '协作', '拍板2', '分支', '图表'])
     assert.deepEqual(view.sections, ['正在做', '接下来'])
     assert.match(view.counts, /1 进行中/, 'the doing group is counted first')
     assert.match(view.counts, /2 待开始/)

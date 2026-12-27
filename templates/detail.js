@@ -1437,57 +1437,22 @@
   // G1 状态分布环圈（§6.8，总览 hero）：替代 pbar 分段轨＋counts 行；大 % 保留，
   // 环圈空心不载数字（避免三重重复）。图例＝色点＋标签＋计数，只读不可点
   // （点击跳契约仅归进度页基线）。total=0 → 单 muted 环＋图例零。无绘制动画。
-  var RING_COLORS = { done: 'var(--green)', doing: 'var(--accent)', blocked: 'var(--red)', open: 'var(--muted)', cancelled: 'var(--line)' };
-  var RING_ORDER = ['done', 'doing', 'blocked', 'open', 'cancelled'];
-
   function svgEl(tag, attrs) {
     var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
     Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); });
     return el;
   }
 
+  // G1 donut renders from the shared primitive (templates/charts.shared.js):
+  // identical DOM/classes as before, so the progress charts view and this page
+  // stay same-source (unified palette / denominators / triple encoding).
   function statusRing(progress) {
-    var value = progress || {};
-    var segments = value.segments || {};
-    var counts = {};
-    var sum = 0;
-    RING_ORDER.forEach(function (key) {
-      counts[key] = Number(segments[key]) || 0;
-      sum += counts[key];
+    return window.PtaskCharts.statusRing(progress, {
+      labels: SEGMENT_LABELS,
+      describe: function (counts) {
+        return t('状态分布：已完成 {done}、进行中 {doing}、阻塞 {blocked}、待开始 {open}、已取消 {cancelled}', counts);
+      },
     });
-    var wrap = node('div', 'g1');
-    wrap.setAttribute('role', 'img');
-    wrap.setAttribute('aria-label', t('状态分布：已完成 {done}、进行中 {doing}、阻塞 {blocked}、待开始 {open}、已取消 {cancelled}', {
-      done: counts.done, doing: counts.doing, blocked: counts.blocked, open: counts.open, cancelled: counts.cancelled,
-    }));
-    var svg = svgEl('svg', { class: 'g1-ring', viewBox: '0 0 42 42', 'aria-hidden': 'true', focusable: 'false' });
-    if (!sum) {
-      svg.appendChild(svgEl('circle', { cx: '21', cy: '21', r: '15.9155', fill: 'none', stroke: 'var(--line)', 'stroke-width': '5' }));
-    } else {
-      var start = 0;
-      RING_ORDER.forEach(function (key) {
-        if (!counts[key]) return;
-        var pct = (counts[key] * 100) / sum;
-        var circle = svgEl('circle', { cx: '21', cy: '21', r: '15.9155', fill: 'none', stroke: RING_COLORS[key], 'stroke-width': '5', transform: 'rotate(-90 21 21)' });
-        circle.style.strokeDasharray = pct.toFixed(3) + ' ' + (100 - pct).toFixed(3);
-        circle.style.strokeDashoffset = (-start).toFixed(3);
-        svg.appendChild(circle);
-        start += pct;
-      });
-    }
-    wrap.appendChild(svg);
-    var legend = node('ul', 'g1-legend');
-    RING_ORDER.forEach(function (key) {
-      var item = node('li', 'g1-legend__item');
-      var dot = node('span', 'g1-legend__dot');
-      dot.style.background = RING_COLORS[key];
-      item.appendChild(dot);
-      item.appendChild(node('span', 'g1-legend__label', SEGMENT_LABELS[key] || key));
-      item.appendChild(node('b', 'g1-legend__count', String(counts[key])));
-      legend.appendChild(item);
-    });
-    wrap.appendChild(legend);
-    return wrap;
   }
 
   // 节点全部任务（里程碑取各阶段、阶段取自身；占位阶段不计）。

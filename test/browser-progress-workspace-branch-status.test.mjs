@@ -131,7 +131,7 @@ test('real browser: a non-git project with nested Git repositories shows one fla
     assert.equal(view.exists, true)
     assert.equal(view.title, '分支')
     assert.equal(view.aria, '分支')
-    assert.deepEqual(view.tabs, ['总览', '进度', '协作', '拍板', '分支2'], 'branch tab carries the red risk badge (T-0398)')
+    assert.deepEqual(view.tabs, ['总览', '进度', '协作', '拍板', '分支2', '图表'], 'branch tab carries the red risk badge (T-0398); charts view additive (T-0427)')
     assert.deepEqual(view.sections, ['分支'], 'branch status is its own tab since T-0398')
     assert.equal(view.branchIndex, view.childClasses.length - 1, 'branch status is the only section on its tab')
     assert.deepEqual(view.counts, ['独立分支 2'], 'top chips aggregate independent branches across every nested repository; merged-into-default branches are no longer counted')

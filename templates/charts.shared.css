@@ -1,0 +1,44 @@
+/* Shared chart primitives for the progress charts view and the detail overview
+   charts (§6.8). Additive stylesheet: linked after the page's own stylesheet on
+   both pages; only new selectors live here so existing page styles are untouched.
+   Aligned bar rows (boss feedback 2026-12-27): the label column is a FIXED width
+   so bar tracks start in one column regardless of label length. */
+:root {
+  --chart-label-w: 148px;
+}
+@media (max-width: 620px) {
+  :root {
+    --chart-label-w: 104px;
+  }
+}
+.chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 900px) {
+  .chart-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.chart-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px 16px; min-width: 0; }
+.chart-card h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.chart-question { margin: 4px 0 10px; color: var(--muted); font-size: 12px; }
+.chart-question code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; background: var(--surface-soft); border-radius: 4px; padding: 0 4px; }
+.chart-range { display: inline-flex; gap: 6px; margin-left: 10px; }
+.chart-range button, .chart-card select { font: inherit; font-size: 11px; font-weight: 650; padding: 2px 10px; border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; }
+.chart-range button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.chart-range button:focus-visible, .chart-card select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chart-card select { margin-left: 10px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Aligned bar rows: fixed label column, aligned track column, right value column. */
+.chart-rows { display: grid; gap: 8px; }
+.chart-row { display: grid; grid-template-columns: var(--chart-label-w) minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.chart-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.chart-track { position: relative; height: 8px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; display: flex; }
+.chart-fill { height: 100%; }
+.chart-value { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 11px; color: var(--muted); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.chart-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.chart-legend b { color: var(--text); font-weight: 650; }
+.chart-empty { padding: 18px 0; text-align: center; color: var(--muted); font-size: 12px; }
+.chart-empty strong { display: block; color: var(--text); font-size: 13px; margin-bottom: 4px; }
+.chart-rowline { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.chart-rowline:first-of-type { border-top: 0; }
+.chart-rowline .chart-age { margin-left: auto; color: var(--amber); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart-svg { display: block; max-width: 100%; }
