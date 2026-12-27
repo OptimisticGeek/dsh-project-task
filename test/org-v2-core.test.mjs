@@ -190,6 +190,39 @@ test('moving a milestone between versions renumbers it without counting its own 
   assert.deepEqual(seqs, [1, 2])
 })
 
+test('milestone dependencies validate without false cycles, and real cycles are rejected', async () => {
+  const root = path.join(process.env.TEST_HOME_ROOT || process.env.USERPROFILE, 'org-v2-deps')
+  const store = orgStoreFor(root, {})
+  await store.mutate('seed', 'test', (org) => { org.versions = []; org.milestones = [org.milestones.find((entry) => entry.code === DEFAULT_MILESTONE)] })
+  await store.createVersion({ code: 'v1.0', name: '一' }, 'test')
+  const upstream = await store.createMilestone({ name: '上游', versionCode: 'v1.0', description: '目标', deliverable: '交付物' }, 'test')
+  const downstream = await store.createMilestone({ name: '下游', versionCode: 'v1.0', description: '目标', deliverable: '交付物' }, 'test')
+  // Regression (T-0435 found): detectCycle must mark fully-explored nodes, or
+  // every dependency edge false-positives as DEPENDENCY_CYCLE.
+  await store.addMilestoneDep(downstream.result.milestone.code, upstream.result.milestone.code, '', 'test')
+  const withDep = await store.read()
+  validateOrg(withDep)
+  const dep = withDep.milestones.find((entry) => entry.code === downstream.result.milestone.code).dependsOnMilestone
+  assert.equal(dep.length, 1)
+  assert.equal(dep[0].code, upstream.result.milestone.code)
+  // A real cycle is still rejected.
+  await assert.rejects(
+    () => store.addMilestoneDep(upstream.result.milestone.code, downstream.result.milestone.code, '', 'test'),
+    (error) => error.code === 'DEPENDENCY_CYCLE',
+  )
+  // derive: an unmet upstream makes the downstream milestone blocked_by_upstream.
+  const { milestoneEffectiveStatus } = await import('../lib/derive.js')
+  const { buildContext } = await import('../lib/derive.js')
+  const ctx = buildContext({ board: { tasks: [] }, archive: { tasks: [] }, org: withDep })
+  const downstreamOrg = ctx.milestones.get(downstream.result.milestone.code)
+  assert.equal(milestoneEffectiveStatus(downstreamOrg, ctx), 'blocked_by_upstream')
+  // Completing the upstream clears the derived block.
+  await store.updateMilestone(upstream.result.milestone.code, { status: 'done', evidence: '已验收' }, 'test')
+  const doneOrg = await store.read()
+  const ctx2 = buildContext({ board: { tasks: [] }, archive: { tasks: [] }, org: doneOrg })
+  assert.equal(milestoneEffectiveStatus(ctx2.milestones.get(downstream.result.milestone.code), ctx2), 'active')
+})
+
 test('normalizeOrg upgrades a v1 org in memory: stages dropped, baseline v0.0 assigned', () => {
   const upgraded = upgradeV1ToV2({ org: v1Fixture(), board: { tasks: v1Tasks() } })
   assert.equal(upgraded.stats.stagesDropped, 3)

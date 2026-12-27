@@ -1,0 +1,158 @@
+# ptask 层级重构方案：引入版本层、移除阶段层
+
+> 状态：**方案待老板确认**。确认前不改代码、不认领实施任务、不执行任何破坏性迁移。
+> 目标层级：`版本 → 里程碑 → 任务 → 子任务(可选)`，去掉阶段层。
+> 本文是设计与迁移方案；确认后据此拆分任务并实施。
+
+## 1. 背景与现状（实测）
+
+- 当前三层：里程碑 `M-xxxx` → 阶段 `S-xxxx` → 任务 `T-xxxx`；`tasks.stage_code` 为 **NOT NULL**，任务经 `stage_code → stage.milestoneCode` 派生到里程碑（`lib/derive.js` `orgOfTask`）。
+- 组织格式 **v1**（`milestones[]` + `stages[]`，`nextMilestoneId`/`nextStageId`）；SQLite `user_version=1`；任务 v3、归档 v2。
+- `default` 里程碑「默认」与 `default` 阶段「未分类」始终存在、不可删除。
+- "stage" 在 `lib/`+`bin/` 约 **438 处**引用，深度嵌入派生、CLI、UI、xlsx 导出与测试。
+- 现有数据：**里程碑 21、阶段 41、任务 198（叶子）**。
+- 代码里的 "version"（`lib/version.js`）目前只指**任务完成时盖的 git 短 hash**（`doneVersion`），**不是顶层规划单位**——本方案的「版本」是全新概念。
+
+## 2. 目标模型
+
+### 2.1 层级
+
+```
+Version(V) ──< Milestone(M) ──< Task(T) ──< Subtask(parentId，可选)
+```
+
+- **去掉阶段层**；任务直接挂里程碑（新增 `milestone_code` 直连），不再经阶段。
+- **每个版本默认自带一个里程碑**（自动创建，类似现有 default 里程碑，不可删）。
+- 子任务沿用现有 `parentId` 机制（深度 ≤ 5、无环）。
+
+### 2.2 版本（Version）字段
+
+| 字段 | 说明 |
+|---|---|
+| `code` | 版本编号，发版版本号来源（见 §3） |
+| `name` | 版本名 |
+| `description` | **目标 / 范围 / 验收口径**（不只是标签） |
+| `status` | `planned → active → released`（或 `done`） |
+| `order` | 版本排序 |
+| `plannedStart` / `plannedEnd` / `releasedAt` | 计划与发布日 |
+| `createdAt` / `updatedAt` / `revision` | 元数据 |
+
+### 2.3 里程碑（Milestone）字段
+
+| 字段 | 说明 |
+|---|---|
+| `code` | 里程碑编号（见 §3，版本作用域后缀） |
+| `name` | 里程碑名 |
+| `description` | **目标 / 交付物 / 验收口径** |
+| `status` | `planned → active → done` |
+| `order` | 里程碑内排序 |
+| `versionCode` | 所属版本 |
+| `dependsOnMilestone` | 里程碑依赖（保留现有语义） |
+| `createdAt` / `updatedAt` / `revision` | 元数据 |
+
+**新建里程碑门槛（写入规则与模板）**：必须同时给出**明确目标**与**可验收交付物**；缺任一 → 创建被拒绝或强提示。模板见 §7 与 `docs/templates/milestone-acceptance-form.md`。
+
+### 2.4 任务（Task）
+
+- `stage_code` → **`milestone_code`**（直连里程碑）；派生链改为 `task → milestone → version`。
+- 其余字段（状态机、依赖、前置、上下文、子任务）不变。
+
+## 3. 编号规则（收敛）
+
+| 层 | 规则 | 示例 | 递增时机 |
+|---|---|---|---|
+| 版本 | 语义化 `v<主>.<次>` | `v1.0`、`v1.1`、`v2.0` | **仅在新建版本时递增**（即发版版本号） |
+| 里程碑 | 版本内后缀 `v<版本>-M<序>` | `v1.0-M1`、`v1.0-M2` | 版本内顺序递增，**不全局递增** |
+| 任务 | 保留全局 `T-xxxx` | `T-0431` | 全局递增（引用广泛，改动代价大，建议保留） |
+| 子任务 | 沿用 `parentId` | — | — |
+
+- **发版**：版本 `released` 时，其 `code`（如 `v1.0`）即发版号；发布/部署类任务的 `doneVersion` = 版本 code（而非 git hash 或里程碑号）。
+- **既有 ID 兼容**：既有里程碑 `M-xxxx` 与任务 `T-xxxx` **保留内部 ID 不变**（避免破坏任务/历史/依赖中的引用）；通过 `versionCode` 关联版本，**显示层**可用 `v1.0-M1` 形式。新里程碑可直接采用版本作用域编码。
+  - 这样"版本号递增过快"收敛为：发版号只随版本走；里程碑不再各自占用全局递增号段。
+
+## 4. 描述支持（版本与里程碑）
+
+- 版本与里程碑均支持 `description`（目标、范围、验收口径），CLI `create`/`update` 增 `--description`（或复用 `--notes`/`--goal` 口径），简报、详情、进度页展示。
+- 与现有任务 `context.goal/progress/decisions` 一致的风格；版本/里程碑描述落在 org 文档，不另立存储。
+
+## 5. 敏捷机制建议（单人异步适配，可按实际调整）
+
+| 机制 | 建议 | 落地 |
+|---|---|---|
+| 迭代节奏 | **版本即迭代/发布火车**：每版本规划范围，任务以"当前版本清空"为目标；不再要求清所有里程碑才算完成 | 新增"当前版本"概念；`ready`/`closeout` 以当前版本为默认作用域 |
+| 状态流转 | 版本 `planned→active→released`；里程碑 `planned→active→done`；任务沿用现有状态机 | org 状态机 + 派生 `effectiveStatus` |
+| 定期回顾 | **每周轻回顾** + **每版本发布回顾**；用复盘模板，结论反哺模板/流程/档位 | `docs/templates/retro-form.md`（已有）；手册 §4.2 |
+| WIP 限制 | 沿用 `maxParallel`；就绪队列驱动每日工作 | 现有 policy/ready |
+| 时间盒（可选） | 单人异步下版本单元已足够；若需固定节奏，可加轻量"迭代"标签，不强制 | 按需 |
+
+## 6. 数据模型与命令变更（高层，确认后细化）
+
+- **org 格式 v1 → v2**：新增 `versions[]`，移除 `stages[]`；新增 `nextVersionId`，移除 `nextStageId`。
+- **SQLite**：`tasks` 表 `stage_code` → `milestone_code`（表重建或列重命名 + 回填）；org 文档结构变更；`user_version` 升级并提供迁移。
+- **命令**：
+  - 移除 `stage` 域（`stage create/list/get/update/reorder/delete/dep`）。
+  - 新增 `version` 域（`version create/list/get/update/dep`）。
+  - `milestone` 域增 `versionCode` + `description`；`task` 的 `--stage` 改 `--milestone`。
+  - `schema`/`help`/兼容别名同步。
+- **派生**：`lib/derive.js` `orgOfTask` 改为 `task → milestone → version`；移除 stageMap。
+- **UI**：进度页、详情页、看板、xlsx 导出去掉阶段视图，增版本视图/列。
+- **模板**：HTML 导出模板、`boss-templates` 同步。
+- **测试**：`org-tags`/`v3-schema`/`migrate-v3` 等涉 stage 用例重写；新增 version 用例。
+- **文档**：`SPEC.md` §4.2/§5/§13/§16/§17、`docs/PM-OPERATIONS-HANDBOOK.md` §2/§3/§7/§8、`skill/` 同步。
+
+## 7. 迁移方案（分阶段， safest first；每阶段可验证、可回退）
+
+> 回退点：阶段 A 的全量备份。阶段 C 为破坏性操作，**须确认影响后执行**。
+
+**阶段 A — 非破坏性准备**
+1. 全量备份：`ptask admin backup-export`（并记录 SQLite 路径 `~/.config/ptask/ptask.sqlite`）作为回退点。
+2. org 增 `versions[]`（**不删 stage**）；新增 `version` 命令；把既有里程碑归入一个默认版本（见 §7.2）。任务仍用 `stage_code`。验证现有功能不破坏。
+
+**阶段 B — 任务直连里程碑**
+3. `tasks` 增 `milestone_code`，从 `stage_code → stage.milestone_code` 回填；任务同时持有 `stage_code` 与 `milestone_code`。验证经 milestone 派生正确、无孤儿任务。
+
+**阶段 C — 移除阶段层【破坏性】**
+4. 停用 `stage_code`；org 移除 `stages[]`；移除 stage 命令/UI/导出。
+   - 阶段名称/描述/依赖/排序的处理见 §7.1（**待确认**）。
+   - 历史 `history` 中涉 stage 的旧条目**原样保留**（只追加、不改写历史）。
+
+**阶段 D — 文档与测试**
+5. 更新 SPEC / 手册 / 模板 / 测试；落实版本编号规则；`node --test` 全绿。
+
+### 7.1 阶段层数据处理（待确认）
+
+| 选项 | 做法 | 影响 |
+|---|---|---|
+| **a（推荐）** | 丢弃阶段实体，但**迁移日志**记录旧 `stage→milestone` 映射（非破坏性存档，可查） | 阶段级组织信息不再活跃使用；任务保留里程碑归属；可追溯 |
+| b | 把阶段名/描述折叠进对应里程碑 `description` | 保留上下文，但里程碑描述变长 |
+| c | 把阶段保留为任务标签（tag） | 阶段信息转为标签维度 |
+
+无论哪种，**任务与里程碑的归属关系不受影响**；受影响的是 41 个阶段的名称/描述/依赖/排序这些"阶段级"信息。
+
+### 7.2 既有里程碑归入版本（待确认）
+
+| 选项 | 做法 |
+|---|---|
+| **a（推荐）** | 建一个默认版本（如 `v1.0`「历史版本」或当前版本），把既有 21 个里程碑全部归入；后续新里程碑按新版本规划 |
+| b | 按你给的规则把既有里程碑分组到多个版本（需你提供分组依据） |
+
+## 8. 实施文件/命令清单（高层，确认后细化到函数级）
+
+- **代码**：`lib/model.js`、`lib/database.js`、`lib/org.js`、`lib/derive.js`、`lib/service.js`、`lib/cli/org.mjs`、`lib/cli/task.mjs`、`lib/cli/schema.mjs`、`lib/cli/help.mjs`、`lib/progress-data.js`、`lib/detail-*.js`、`lib/xlsx-*.js`、`templates/`、`presets/task-mode/`。
+- **命令**：新增 `version` 域；移除 `stage` 域；`milestone`/`task` 调整；`schema`/`help` 同步。
+- **文档**：`SPEC.md`、`docs/PM-OPERATIONS-HANDBOOK.md`、`skill/project-task-board/`、`docs/templates/`。
+- **测试**：`test/` 涉 stage 用例重写 + 新增 version 用例。
+
+## 9. 验证方式
+
+- **走通完整流程**：新建版本 → 版本下建里程碑（带目标/交付物，验证门槛）→ 里程碑下建任务 → 任务 `start`/`done` → 版本进度汇总 → 发版（`doneVersion` = 版本 code）。
+- **回归**：`node --test` 全绿；`ptask doctor` 通过；`ptask closeout` 干净；进度页/详情页正常显示 版本-里程碑-任务（无阶段）。
+- **迁移验证**：迁移前后任务数/里程碑数一致、无孤儿任务、派生正确；阶段数据按 §7.1 所选方式处理并可追溯。
+
+## 10. 待确认决策点
+
+1. **迁移方式**：分阶段（推荐，安全可回退）还是一次性？
+2. **阶段层数据处理**（§7.1）：丢弃 + 迁移日志（推荐）/ 折叠进里程碑描述 / 保留为标签？
+3. **既有里程碑归版本**（§7.2）：默认版本全归（推荐）/ 按规则分组？
+4. **编号规则**（§3）：版本 `v1.0/v1.1` + 里程碑 `v1.0-M1` 后缀 + 任务保留 `T-xxxx`，是否认可？
+5. **敏捷机制**（§5）：推荐集是否认可，或要增减？
