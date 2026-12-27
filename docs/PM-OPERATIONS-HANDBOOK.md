@@ -2,7 +2,7 @@
 
 > 适用对象：个人开发项目，单人负责，无真人团队成员协作。
 > 目标：用 ptask（任务台账）+ DSH 任务模式，把单人项目的全生命周期管理动作**标准化、模板化、自动化**，减少会议与打断，提升管理生产力。
-> 真相源：`docs/ptask/tasks.json`（任务）、`docs/ptask/BOSS-INBOX.md`（老板指令）。本手册是"怎么运行"的叙事层，**不复制任务状态**——状态只在台账，文档指向任务。
+> 真相源：任务数据由 ptask 管理，实际存储以 `ptask doctor` 为准（本项目为全局 SQLite `~/.config/ptask/ptask.sqlite`，history 永久保留）；`docs/ptask/` 放 `config.json` 与老板指令 `BOSS-INBOX.md`。本手册是"怎么运行"的叙事层，**不复制任务状态**——状态只在台账，文档指向任务。
 > 进度页：`ptask progress link --markdown` 生成只读、本机、低频轮询的 URL，是唯一进度展示面。
 
 ## 0. 怎么用本手册
@@ -120,7 +120,7 @@ ptask admin backup-export ...
 
 | 层 | 位置 | 内容 | 原则 |
 |---|---|---|---|
-| 机器真相源 | `docs/ptask/` | `tasks.json`、`BOSS-INBOX.md`、`config.json` | 只放台账与老板指令 |
+| 机器真相源 | 全局 SQLite + `docs/ptask/` | 任务/历史/归档在 SQLite（`ptask doctor` 报告路径）；`docs/ptask/` 放 `config.json`、`BOSS-INBOX.md` | 状态只在台账 |
 | 叙事 / 决策层 | `docs/*.md` | 设计文档、迭代说明、ADR | 人读；指向任务，不复制状态 |
 | 模板层 | `docs/templates/` | 可复用模板 | 复制使用，单一出处 |
 | 外部产物 | `ptask res add <task> <url/file>` | 文档 / 脚本 / URL 挂到任务 | 任务记录指向产物 |
@@ -170,12 +170,12 @@ ptask admin backup-export ...
 
 ## 5. 指标与衡量
 
-先采 2–3 个核心指标建基线，再扩展。数据源：`timeline`、`tasks.json` 时间戳、`closeout` 计数。
+先采 2–3 个核心指标建基线，再扩展。数据源：`ptask admin export --format json`（每任务 `createdAt`/`doneAt`/`doneEvidence`）、`ptask timeline`（事件流水；JSON 输出单次上限 200 条，需 `--q`/`--task` 过滤）、`ptask closeout`（计数）。
 
 | 指标 | 定义 | 数据源 / 采集 |
 |---|---|---|
-| 交付周期 | 任务 start→done 中位时间；里程碑 active→验收时间 | `timeline` |
-| 返工率 | reopen / done；block→unblock→done 占比 | `timeline` |
+| 交付周期 | 任务前置时间（createdAt→doneAt）中位；里程碑 active→验收时间 | `admin export --format json` |
+| 返工率 | reopen 任务数 / done 任务数 | `timeline --q reopen` |
 | 跟进耗时 | block→解阻等待；"待你拍板"响应时间 | `timeline` + 决策卡 |
 | 台账卫生 | 长期无写回 doing 数、branchWarnings 数、reclaim 次数 | `status` / `closeout` |
 | 打断成本 | 同步会议次数（人工，看趋势）；决策卡一次通过率 | 人工 + 进度页 |
@@ -184,10 +184,14 @@ ptask admin backup-export ...
 
 **判断标准**：交付周期 ↓ + 返工率不升 + 跟进耗时 ↓ + 打断 ↓，且证据质量不降。任一恶化 → 回头调整模板 / 档位，而不是只追速度。
 
-**基线（2026-12-28，来自真实 `ptask closeout`）**
-- 叶子任务 196：done 194、cancelled 2、open / doing / blocked 0。
-- 里程碑：M-0009 … M-0028 多已完成。
-- 交付周期 / 返工率 / 跟进耗时基线：**待首次周复盘从 `timeline` 计算后回填**（不编数字）。
+**基线（2026-12-28，来自真实 `ptask closeout` / `admin export` / `timeline`）**
+- 叶子任务 198：done 195、cancelled 2、doing 1（本任务 T-0430）、open / blocked 0。
+- 结构：里程碑 21、阶段 41；history 1479 条事件、归档 45 条。
+- 前置时间（createdAt→doneAt，n=195）：中位 0.1h、均值 0.3h、P90 0.5h；同日完成 98.5%（192/195）→ 低在制品、快流转。
+- 返工率：1.5%（reopen 任务 3 / done 195：T-0055、T-0318、T-0403）。
+- 证据完备率：100%（195/195 done 均附 `doneEvidence`）。
+- 跟进耗时（block→解阻）：当前无活跃阻塞（n=0）；首次周复盘起按 `timeline` 采集回填。
+- 采集方式：`ptask admin export --format json --scope active` 取每任务时间戳算前置时间；`ptask timeline --q reopen --json` 数返工；`ptask closeout --json` 取计数。
 
 ## 6. 落地顺序（已具备 vs 待建）
 
@@ -197,12 +201,12 @@ ptask admin backup-export ...
 - SuperAgent（`enabled=true`、`autoMerge=true`、`cleanupWorktrees=true`、`onFailure=fallback-current`）。
 - git 交付跟踪（`git link` / `sync`）。
 
-**待建 / 待固化（本手册 + 骨架落地）**
-1. 任务派工契约、里程碑验收单、复盘三模板 → `docs/templates/`（T-0429）。
-2. 指标基线表 + 采集命令 → §5（T-0430 回填真实基线）。
-3. 日常闭环跑通验证：inbox → start → 写回 → done / closeout（T-0429 / T-0430 自身即示范）。
-4. 复盘模板与归档自动化（`admin export`）→ 首次周复盘启用。
-5. `res` / `pre` / `cause` 增强 → 用到时按需，不预先堆砌。
+**落地状态（2026-12-28）**
+- [x] 1. 三模板（任务派工契约 / 里程碑验收单 / 复盘）→ `docs/templates/`，T-0429 已交付。
+- [x] 2. 指标基线表 + 采集命令 → §5，T-0430 已回填真实基线。
+- [~] 3. 日常闭环验证：inbox → start → 写回 → done / closeout；T-0429 / T-0430 自身即示范，本轮 closeout 收口即验证。
+- [ ] 4. 复盘模板与归档自动化（`admin export`）→ 首次周复盘启用。
+- [ ] 5. `res` / `pre` / `cause` 增强 → 用到时按需，不预先堆砌。
 
 ## 7. 模板索引（`docs/templates/`）
 
