@@ -10,7 +10,7 @@
 - 状态 `planning → active → released → archived`，同一时刻仅一个 active；基线 `v0.1.0` 不可删除；版本号即发版号。
 - 立项 = 建版本：`--description` 写清**目标（一句话价值）/ 范围 / 验收口径**（必填，缺失 `INVALID`），作为版本说明“一句话结论 / 本版重点”的预期目标；未写版本说明时进度页版本页头部「预期目标（版本说明对照）」与 `ptask version notes` 先展示这段预期目标。每个版本自动自带默认里程碑（继承版本预期目标）。
 - 任务以「当前版本清空」为目标——active 版本全部里程碑的叶子任务 done 即版本可发版；同一时刻不随意开新版本。
-- 需求池 `default`：内部编码 `default` 不变、`versionCode=null`、永远不可删除、不归属任何版本、不能写版本文档；用于收存临时想法/需求/创意，不计入当前版本进度/版本清空。临时项用 `ptask create --title "..."` 放进需求池；版本迭代时用 `ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 选择性认领进当前版本里程碑；明确属于当前版本的新工作直接挂当前版本里程碑。
+- 需求池 `default`：内部编码 `default` 不变、`versionCode=null`、永远不可删除、不归属任何版本、不能写版本文档；收存临时想法/需求/创意/搁置任务，只保留未完成/搁置项，**不包含已完成任务**，不计入当前版本进度/版本清空。临时项用 `ptask create --title "..."` 放进需求池；版本迭代时用 `ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 选择性认领进当前版本里程碑；明确属于当前版本的新工作直接挂当前版本里程碑。项目已有版本时，直接完成仍在 `default` 的任务会被拒绝，需先认领到版本里程碑；存量已完成任务（含已归档）用 `ptask migrate default-done [--milestone M-xxxx] [--dry-run]` 归入 V0.1.0 的历史归档里程碑。
 
 ## 里程碑规则
 
@@ -50,6 +50,8 @@ ptask milestone get M-0002
 ptask milestone update M-0002 --status done --evidence "对照验收标准逐项核验的证据"
 ptask milestone update M-0002 --criteria "标准一,标准二" --deliverable "交付物Y"
 ptask milestone dep add M-0002 --blocked-by M-0001
+ptask migrate default-done --milestone M-0037 --dry-run
+ptask migrate default-done --milestone M-0037
 ```
 
 - `version create`：位置参数编码可缺省（内置格式自动编号）；`--name` 与 `--description` 必填；`--activate` 创建即激活（已有 active 时保留 planning 并警告）。

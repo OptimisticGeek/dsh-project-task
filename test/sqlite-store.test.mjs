@@ -101,7 +101,10 @@ test('full JSON backup round-trips active tasks, archive, organization, tags and
     const finished = await act(root, CONFIG, { action: 'create', title: '归档的完成任务', priority: 'P1', by: 'tester' }, 'tester')
     // org v2: the version domain replaces stages; milestones carry the hard gates.
     await act(root, CONFIG, { action: 'version_create', code: 'v1.0.0', name: '版本一', description: '目标/范围/验收口径', by: 'tester' }, 'tester')
-    await act(root, CONFIG, { action: 'milestone_create', name: '验收闭环', versionCode: 'v1.0.0', description: '目标与范围', deliverable: '可验收交付物', by: 'tester' }, 'tester')
+    const milestone = await act(root, CONFIG, { action: 'milestone_create', name: '验收闭环', versionCode: 'v1.0.0', description: '目标与范围', deliverable: '可验收交付物', by: 'tester' }, 'tester')
+    // Demand-pool boundary: once versions exist, finished work must be claimed
+    // into a version milestone before completion.
+    await act(root, CONFIG, { action: 'update', id: finished.task.id, milestoneCode: milestone.milestone.code, by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'start', id: finished.task.id, by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'context_progress', id: finished.task.id, text: '完成验收', by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'done', id: finished.task.id, version: 'v2.0.0', evidence: '测试通过', by: 'tester' }, 'tester')

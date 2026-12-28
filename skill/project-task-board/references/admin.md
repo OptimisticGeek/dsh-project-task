@@ -42,10 +42,13 @@ ptask migrate org-v2 --dry-run
 ptask migrate org-v2
 ptask migrate version-v0.1.0 --dry-run
 ptask migrate version-v0.1.0
+ptask migrate default-done --milestone M-0037 --dry-run
+ptask migrate default-done --milestone M-0037
 ```
 
 - `migrate org-v2`：阶段层退役后的一次性数据库迁移：自动全量备份 → 丢弃阶段实体 → 历史里程碑归入基线版本 v0.1.0 → tasks 表 `stage_code` 改 `milestone_code`；`--dry-run` 只读预览；迁移后二次运行幂等返回「无需迁移」；回退＝用备份覆盖全局 SQLite。
 - `migrate version-v0.1.0`：旧历史基线与旧两段式版本（如原 `v4.10`）合并为唯一 `v0.1.0`（active、未发版、不可删除），里程碑归属随之调整；先全量备份数据库作回退点，幂等，历史任务 `doneVersion`/`doneEvidence` 不改写；与 `org-v2` 是两件独立迁移，按库的实际状态分别运行。
+- `migrate default-done`（项目级）：把当前项目需求池 `default` 中状态为 `done` 的任务（活跃与已归档）迁入指定版本里程碑，保持原状态、完成证据与归档标记；先全量备份数据库作回退点，幂等。缺省目标为 `V0.1.0` 下名为「历史已完成需求归档」或「默认里程碑」的里程碑，也可用 `--milestone M-xxxx` 显式指定归属版本的里程碑；`--dry-run` 只输出待迁移数量预览。
 
 ## 退出码与错误
 
