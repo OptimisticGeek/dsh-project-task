@@ -43,7 +43,7 @@ test('real browser: branch area lists the default branch and independent branche
       { name: 'main', isDefault: true, state: 'default', tip: sha('a'), tipAt: at(1000), active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: [], push: { hasRemoteTwin: true, ahead: 2, behind: 0 } },
       lonely('feature/lonely-a', sha('1'), at(2000), {
         push: { hasRemoteTwin: true, ahead: 1, behind: 0 },
-        pushDetail: { linkedTasks: [{ id: 'T-0101', title: '独立分支交付', commit: sha('1') }], unpushedCommits: [{ sha: sha('8'), subject: 'unpushed follow-up' }], unpushedCommitCount: 1, uniqueCommitCount: 2, truncated: false },
+        pushDetail: { linkedTasks: [{ id: 'T-0101', title: '独立分支交付', commit: sha('1') }], unpushedCommits: [{ sha: sha('8'), subject: 'docs(release): 归档 V0.2.0 里程碑文档并记录发版' }], unpushedCommitCount: 1, uniqueCommitCount: 2, truncated: false },
         attribution: { linkedTasks: [{ id: 'T-0102', title: '已确认任务', commit: sha('1') }], pendingTasks: [{ id: 'T-0103', title: '待核对任务', version: 'v9', commit: sha('a'), reason: 'already_in_main' }], unattributedCommits: [{ sha: sha('7'), subject: '无任务对应提交' }], unattributedCommitCount: 1, uniqueCommitCount: 1, truncated: false },
       }),
       lonely('feature/lonely-b', sha('2'), at(3000)),
@@ -81,7 +81,7 @@ test('real browser: branch area lists the default branch and independent branche
           facts: [...item.querySelectorAll('.bt-fact')].map((f) => (f.querySelector('.bt-fact__label')?.textContent || '') + ' ' + (f.querySelector('.bt-fact__value')?.textContent || '')).map((t) => t.trim()),
           hasAttribution: Boolean(item.querySelector('.bt-attrib:not(.bt-push)')),
           attributionWaiting: item.querySelector('.bt-attrib:not(.bt-push) .bt-attrib__waiting')?.textContent || '',
-          pushBlock: (() => { const box = item.querySelector('.bt-push'); if (!box) return null; return { taskLinks: [...box.querySelectorAll('.bt-attrib__row--tasks a.bt-task')].map((a) => a.textContent), commits: [...box.querySelectorAll('.bt-commit')].map((l) => ({ sha: l.querySelector('.bt-commit__sha')?.textContent || '', shaTitle: l.querySelector('.bt-commit__sha')?.title || '', subject: l.querySelector('.bt-commit__subject')?.textContent || '' })), commitNote: box.querySelector('.bt-attrib__row--unknown .bt-attrib__none')?.textContent || '' } })(),
+          pushBlock: (() => { const box = item.querySelector('.bt-push'); if (!box) return null; return { taskLinks: [...box.querySelectorAll('.bt-attrib__row--tasks a.bt-task')].map((a) => a.textContent), commits: [...box.querySelectorAll('.bt-commit')].map((l) => ({ sha: l.querySelector('.bt-commit__sha')?.textContent || '', shaTitle: l.querySelector('.bt-commit__sha')?.title || '', subject: l.querySelector('.bt-commit__subject')?.textContent || '' })), commitNote: box.querySelector('.bt-attrib__row--unknown .bt-attrib__none')?.textContent || '', hint: box.querySelector('.bt-commit-hint')?.textContent || '' } })(),
           attributionLabels: [...item.querySelectorAll('.bt-attrib:not(.bt-push) .bt-attrib__label')].map((l) => l.textContent),
         }
       })
@@ -151,7 +151,8 @@ test('real browser: branch area lists the default branch and independent branche
     assert.deepEqual(byName['feature/lonely-a'].attributionLabels, ['分支内任务', '归属待核对', '未知提交记录'])
     assert.equal(byName['feature/lonely-a'].hasAttribution, true)
     assert.deepEqual(byName['feature/lonely-a'].pushBlock.taskLinks, ['T-0101'])
-    assert.deepEqual(byName['feature/lonely-a'].pushBlock.commits, [{ sha: '8888888', shaTitle: sha('8'), subject: 'unpushed follow-up' }])
+    assert.deepEqual(byName['feature/lonely-a'].pushBlock.commits, [{ sha: '8888888', shaTitle: sha('8'), subject: 'docs(release): 归档 v0.2.0 里程碑文档并记录发版' }], 'unassociated commit subjects display version codes in lowercase, verbatim otherwise')
+    assert.match(byName['feature/lonely-a'].pushBlock.hint, /未关联任务的提交仅展示提交说明原文/, 'unassociated commit records explain that version/task numbers in the commit message are not attribution')
     assert.deepEqual(byName['feature/lonely-b'].attributionLabels, [], 'a lonely branch without attribution data shows no attribution rows')
     assert.match(byName['feature/lonely-b'].attributionWaiting, /尚未分析/, 'a lonely branch without attribution data shows the not-yet-analyzed notice instead')
 

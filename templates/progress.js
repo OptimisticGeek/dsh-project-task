@@ -108,6 +108,7 @@
     '展开版本 {code}': 'Expand version {code}', '收起版本 {code}': 'Collapse version {code}',
     '未归属版本': 'Unversioned', '展开最新进展': 'Show latest progress',
     '已完成版本已收起，可在「版本」查看': 'Completed versions are hidden in overview; see the 版本 tab',
+    '未关联任务的提交仅展示提交说明原文；其中的版本号与任务号不作为归属依据': 'Commits without a task link show the original commit message only; version or task numbers in that text are not treated as attribution',
     '还差 {n} 项': '{n} left', '已达成': 'Achieved', '需要关注与拍板': 'Needs attention or a decision',
     '另有 {n} 项待关注，见执行或协作视角。': '{n} more need attention; see Execution or Coordination.',
     '还没有里程碑；以下按任务队列交付。': 'No milestones yet; delivery is tracked by the task queue below.',
@@ -1907,34 +1908,18 @@
     var p = v.progress || {}
     var total = Math.max(0, Number(p.total) || 0)
     var done = Math.max(0, Number(p.done) || 0)
-    var pct = progressPercent(done, total)
     var msTotal = Math.max(0, Number(v.milestoneCount) || 0)
     var msDone = Math.max(0, Number(v.doneMilestoneCount) || 0)
-    var docs = docsOf(v)
-    var rows = make('div', 'ver-item__rows')
-    var rowTask = make('div', 'ver-item__row')
-    rowTask.append(make('span', 'ver-item__k', t('任务')))
-    rowTask.append(make('span', 'ver-item__v', total > 0 ? t('{done}/{total} 完成 · {p}%', { done: done, total: total, p: pct }) : t('还没有任务')))
-    rows.append(rowTask)
-    var rowMs = make('div', 'ver-item__row')
-    rowMs.append(make('span', 'ver-item__k', t('里程碑')))
-    rowMs.append(make('span', 'ver-item__v', msTotal > 0 ? t('{done}/{total} 已验收', { done: msDone, total: msTotal }) : t('还没有里程碑')))
-    rows.append(rowMs)
-    var rowRel = make('div', 'ver-item__row')
-    rowRel.append(make('span', 'ver-item__k', t('发版')))
-    var relText
-    if (status === 'released' || v.releasedAt) relText = t('已发版') + (v.releasedAt ? ' · ' + dayTime(v.releasedAt) : '')
-    else relText = t('未发版')
-    rowRel.append(make('span', 'ver-item__v', relText))
-    rows.append(rowRel)
-    var rowDocs = make('div', 'ver-item__row')
-    rowDocs.append(make('span', 'ver-item__k', t('里程碑文档')))
-    var docBits = [t('活动 {n} 条', { n: docs.milestoneDocs.length })]
-    if (docs.archived.exists && docs.archived.milestoneDocs.length) docBits.push(t('归档 {n} 条', { n: docs.archived.milestoneDocs.length }))
-    rowDocs.append(make('span', 'ver-item__v', docBits.join(' · ')))
-    rows.append(rowDocs)
-    btn.append(rows)
-    btn.append(miniBar(pct, active ? 'accent' : 'muted'))
+    // The list is a compact switcher: one line of identity/status and one
+    // compact progress fact. Full metrics, release time, notes, checklist,
+    // milestones, tasks and docs live in the selected version detail once.
+    var metaBits = [
+      total > 0 ? t('{done}/{total} 任务', { done: done, total: total }) : t('还没有任务'),
+      msTotal > 0 ? t('{done}/{total} 里程碑', { done: msDone, total: msTotal }) : t('还没有里程碑'),
+    ]
+    var meta = make('div', 'ver-item__meta', metaBits.join(' · '))
+    meta.title = metaBits.join(' · ')
+    btn.append(meta)
     btn.addEventListener('click', function () { selectVersion(v.code) })
     return btn
   }
@@ -3179,6 +3164,9 @@
       default: return t('记录的提交 {v} 不在本分支独有历史中', { v: version })
     }
   }
+  function displayCommitSubject(value) {
+    return String(value || '').replace(/V(\d+\.\d+\.\d+)/g, 'v$1')
+  }
   function branchTaskLookup(id) {
     var tasks = (state.data && state.data.tasks) || []
     for (var i = 0; i < tasks.length; i += 1) if (tasks[i] && tasks[i].id === id) return tasks[i]
@@ -3197,7 +3185,7 @@
     }
     var title = (live && live.title) || (ref && ref.title) || ''
     var entry = make('span', 'bt-task-ref')
-    if (version) entry.append(make('span', 'bt-task-version', version))
+    if (version) entry.append(make('span', 'bt-task-version', t('版本 {v}', { v: version })))
     var aria = title ? t('打开任务 {id} 详情：{title}', { id: ref.id, title: title }) : t('打开任务 {id} 详情', { id: ref.id })
     var link = detailLink(ref.id, ref.id, aria, opts.pending ? 'bt-task bt-task--pending' : 'bt-task')
     link.title = aria
@@ -3251,11 +3239,13 @@
         sha.title = commit.sha
         line.append(sha)
         if (commit.subject) {
-          var subject = make('span', 'bt-commit__subject', commit.subject)
-          subject.title = commit.subject
+          var subjectText = displayCommitSubject(commit.subject)
+          var subject = make('span', 'bt-commit__subject', subjectText)
+          subject.title = subjectText
           line.append(subject)
         }
-        line.title = commit.subject ? commit.sha + ' · ' + commit.subject : commit.sha
+        var commitTitle = commit.subject ? displayCommitSubject(commit.subject) : ''
+        line.title = commitTitle ? commit.sha + ' · ' + commitTitle : commit.sha
         unknownValue.append(line)
       })
       var remaining = (info.unattributedCommitCount || info.unattributedCommits.length) - info.unattributedCommits.length
@@ -3264,6 +3254,9 @@
       unknownValue.append(make('span', 'bt-attrib__none bt-attrib__none--clear', info.uniqueCommitCount > 0 ? t('无（{n} 个分支独有提交均已关联任务）', { n: info.uniqueCommitCount }) : t('无')))
     }
     unknown.append(unknownValue)
+    if (info.unattributedCommits.length || info.unattributedCommitCount > 0) {
+      unknownValue.append(make('div', 'bt-commit-hint', t('未关联任务的提交仅展示提交说明原文；其中的版本号与任务号不作为归属依据')))
+    }
     box.append(unknown)
     return box
   }
@@ -3296,11 +3289,13 @@
         sha.title = commit.sha
         line.append(sha)
         if (commit.subject) {
-          var subject = make('span', 'bt-commit__subject', commit.subject)
-          subject.title = commit.subject
+          var subjectText = displayCommitSubject(commit.subject)
+          var subject = make('span', 'bt-commit__subject', subjectText)
+          subject.title = subjectText
           line.append(subject)
         }
-        line.title = commit.subject ? commit.sha + ' · ' + commit.subject : commit.sha
+        var commitTitle = commit.subject ? displayCommitSubject(commit.subject) : ''
+        line.title = commitTitle ? commit.sha + ' · ' + commitTitle : commit.sha
         commitsValue.append(line)
       })
       var remaining = (info.unpushedCommitCount || info.unpushedCommits.length) - info.unpushedCommits.length
@@ -3309,6 +3304,9 @@
       commitsValue.append(make('span', 'bt-attrib__none bt-attrib__none--clear', info.uniqueCommitCount > 0 ? t('无（{n} 个未推送提交均已关联任务）', { n: info.uniqueCommitCount }) : t('无')))
     }
     commits.append(commitsValue)
+    if (info.unpushedCommits.length || info.unpushedCommitCount > 0) {
+      commitsValue.append(make('div', 'bt-commit-hint', t('未关联任务的提交仅展示提交说明原文；其中的版本号与任务号不作为归属依据')))
+    }
     box.append(commits)
     return box
   }

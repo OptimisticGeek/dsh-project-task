@@ -317,14 +317,48 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.match(view.list[0].text, /当前激活/)
     assert.match(view.list[0].text, /进行中/)
     assert.match(view.list[0].text, /首个正式版本/)
-    assert.match(view.list[0].text, /2\/8 完成 · 25%/)
-    assert.match(view.list[0].text, /0\/3 已验收/)
-    assert.match(view.list[0].text, /未发版/)
-    assert.match(view.list[0].text, /里程碑文档.*活动 4 条/, 'the version list row counts active milestone documents')
+    assert.match(view.list[0].text, /2\/8 任务 · 0\/3 里程碑/, 'the compact version switcher shows one-line progress facts')
     assert.equal(view.list[1].pressed, 'false')
     assert.match(view.list[1].text, /规划中/)
     assert.match(view.list[1].text, /还没有任务/)
-    assert.match(view.list[1].text, /里程碑文档.*活动 0 条/)
+    assert.match(view.list[1].text, /还没有任务 · 0\/1 里程碑/)
+    assert.equal(await page.evaluate("document.querySelectorAll('.ver-item__rows').length"), 0, 'the version list no longer repeats the detail rows')
+    assert.equal(await page.evaluate("document.querySelectorAll('.ver-item .minibar').length"), 0, 'the compact switcher omits duplicate progress bars')
+    // Layout: landscape/wide keeps a compact version rail beside the detail;
+    // portrait/narrow wraps the switcher into compact cards above the detail
+    // so the current version head is visible without scrolling past a wall of
+    // version cards.
+    const layoutAt = () => page.evaluate(`(() => {
+      const layout = document.querySelector('.ver-layout');
+      const list = document.querySelector('.ver-list');
+      const head = document.querySelector('.ver-head');
+      const items = [...document.querySelectorAll('.ver-item')];
+      const rectOf = (node) => node ? node.getBoundingClientRect() : null;
+      const listRect = rectOf(list);
+      const headRect = rectOf(head);
+      return {
+        columns: getComputedStyle(layout).gridTemplateColumns.split(' ').filter(Boolean).length,
+        listHeight: Math.round(listRect?.height || 0),
+        listTop: Math.round(listRect?.top || 0),
+        headTop: Math.round(headRect?.top || 0),
+        rowCount: new Set(items.map((item) => Math.round(item.getBoundingClientRect().top))).size,
+        headVisible: Boolean(headRect && headRect.top < window.innerHeight && headRect.bottom > 0),
+      };
+    })()`)
+    const wideLayout = await layoutAt()
+    assert.equal(wideLayout.columns, 2, 'wide/landscape uses a compact version rail + detail layout')
+    assert.equal(wideLayout.rowCount, 2, 'wide rail stacks the compact version selectors')
+    assert.ok(wideLayout.listHeight <= 200, `wide compact rail stays short (${wideLayout.listHeight}px)`)
+    await page.setViewport(688, 865)
+    await new Promise((resolve) => setTimeout(resolve, 140))
+    const portraitLayout = await layoutAt()
+    assert.equal(portraitLayout.columns, 1, 'portrait/narrow stacks the compact switcher above the detail')
+    assert.ok(portraitLayout.listHeight <= 130, `portrait compact switcher stays short (${portraitLayout.listHeight}px)`)
+    assert.equal(portraitLayout.rowCount, 1, 'portrait 688px fits all compact version cards on one row')
+    assert.ok(portraitLayout.headTop < 600, `current version head is near the top in portrait (top ${portraitLayout.headTop}px)`)
+    assert.equal(portraitLayout.headVisible, true)
+    await page.setViewport(1024, 1200)
+    await new Promise((resolve) => setTimeout(resolve, 140))
     assert.match(view.head, /v1\.0\.0/)
     assert.match(view.head, /首个正式版本/)
     assert.match(view.head, /未发版/)
@@ -724,8 +758,7 @@ test('real browser: a released version shows archived milestone version document
     assert.equal(released.ctxVersionHidden, true, 'context bar version badge disappears without an active version')
     assert.match(released.itemText, /v2\.0\.0/)
     assert.match(released.itemText, /已发版/)
-    assert.match(released.itemText, /里程碑文档.*归档 1 条/)
-    assert.match(released.itemText, /归档 1 条/)
+    assert.match(released.itemText, /1\/1 任务 · 1\/1 里程碑/)
     assert.match(released.archivedLabel, /已归档里程碑文档 1 份（可恢复副本位于 docs\/versions\/archive\/v2\.0\.0\/）/, 'archive notice names the relative archive folder')
     assert.match(released.noActive, /当前没有激活版本/)
     assert.match(released.head, /已发版/)

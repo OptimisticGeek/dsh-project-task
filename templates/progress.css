@@ -420,6 +420,7 @@ a.trow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ver-item__row { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: var(--type-xs); line-height: 1.5; }
 .ver-item__k { flex: none; min-width: 36px; color: var(--muted); }
 .ver-item__v { min-width: 0; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ver-item__meta { min-width: 0; color: var(--muted); font-size: var(--type-xs); line-height: 1.5; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ver-noactive { padding: 7px 10px; border-radius: var(--radius-ctrl); background: var(--amber-soft); color: var(--amber); font-size: var(--type-xs); font-weight: 600; line-height: 1.55; overflow-wrap: anywhere; }
 .sec-ver-detail { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin-bottom: 0; }
 .sec-ver-detail:focus { outline: none; }
@@ -702,6 +703,7 @@ a.ver-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -2p
 .bt-commit { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .bt-commit__sha { flex: none; color: var(--amber); font-family: var(--p-mono); font-weight: 700; }
 .bt-commit__subject { min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-commit-hint { margin-top: 2px; color: var(--muted); font-size: var(--type-xs); line-height: 1.5; overflow-wrap: anywhere; }
 .bt-resolved { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--green) 28%, var(--line)); border-radius: var(--radius-pill); background: var(--green-soft); color: var(--green); font-size: var(--type-xs); line-height: 1.55; font-weight: 650; }
 .bt-resolved__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 
@@ -801,10 +803,18 @@ a.ver-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -2p
 /* ===== 响应式：320–2560，无横向溢出 ===== */
 @media (max-width: 860px) {
   .hero--with-version .hero-main { grid-template-columns: minmax(0, 1fr); }
+  .ver-layout { gap: 10px; }
+  .ver-layout > .sec { margin-bottom: 0; }
+  .ver-layout--has-detail .ver-list { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .ver-layout--has-detail .ver-item { flex: 1 1 140px; min-width: 0; max-width: 100%; padding: 8px 10px; gap: 3px; }
+  .ver-layout--has-detail .ver-item--active { padding-left: 9px; }
+  .ver-layout--has-detail .ver-item__name { font-size: var(--type-xs); }
+  .ver-layout--has-detail .ver-item__top { gap: 2px 5px; }
 }
 @media (min-width: 861px) {
-  .ver-layout--has-detail { grid-template-columns: minmax(220px, 268px) minmax(0, 1fr); }
+  .ver-layout--has-detail { grid-template-columns: minmax(200px, 248px) minmax(0, 1fr); }
   .sec-ver-list .ver-list { position: sticky; top: 12px; }
+  .ver-layout > .sec { margin-bottom: 0; }
 }
 @media (max-width: 620px) {
   a.next-row { grid-template-columns: auto auto minmax(0, 1fr); }
