@@ -10,7 +10,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: Doing now and the ready queue each cap at five in overview, coordination offers its own five-item pick-up queue, milestones never carry tasks, and expanded lists survive polling', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: Doing now and the ready queue each cap at five in overview, coordination offers its own five-item pick-up queue, the cockpit summarizes milestones without task lists, and expanded lists survive polling', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -60,9 +60,9 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
         doing: ids('.view-panel .sec-now a.now-row'),
         next: ids('.view-panel .sec-next a.next-row'),
         nextTitle: document.querySelector('.view-panel .sec-next .sec-title')?.textContent || '',
-        unit: ids('.view-panel .mbody a.trow'),
-        milestoneRows: document.querySelectorAll('.view-panel .sec-milestones .mrow').length,
-        milestoneTaskUi: document.querySelectorAll('.view-panel .sec-milestones .mbody, .view-panel .sec-milestones .mtoggle, .view-panel .sec-milestones .mtask-list, .view-panel .mtask-list').length,
+        flatTaskRows: ids('.view-panel a.trow'),
+        milestoneRows: document.querySelectorAll('.view-panel .sec-overview-dashboard .ov-msbar').length,
+        milestoneTaskUi: document.querySelectorAll('.view-panel .mbody, .view-panel .mtoggle, .view-panel .mtask-list, .view-panel .ver-task, .view-panel .sec-milestones').length,
         doingMore: button('.view-panel .sec-now .list-more'),
         nextMore: button('.view-panel .sec-next .list-more'),
         nextSection: !!document.querySelector('.view-panel .sec-next'),
@@ -87,8 +87,8 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
     assert.ok(view.next.every((id) => ready.includes(id)), 'Up next only contains ready tasks')
     assert.deepEqual(view.nextMore, { text: '更多接下来（余 3 条）', expanded: 'false', controls: 'nextList', type: 'button' })
     assert.equal(view.milestoneRows, 1, 'overview carries the current version milestone progress')
-    assert.ok(view.milestoneTaskUi > 0, 'the expanded milestone body exists in the merged overview')
-    assert.deepEqual(view.unit, doing.slice().reverse().slice(0, 5), 'the expanded milestone body lists tasks by status then last-update desc, capped at five')
+    assert.equal(view.milestoneTaskUi, 0, 'the overview milestone progress bar never embeds task lists')
+    assert.deepEqual(view.flatTaskRows, [], 'overview renders no flat task rows')
     assert.equal(view.overflow, 0)
 
     await clickMore('.view-panel .sec-now .list-more', 'true')

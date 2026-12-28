@@ -176,7 +176,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     const page = await browser.newPage()
     await page.setViewport(1024, 1200)
     await page.goto(base)
-    await page.waitFor("document.querySelector('.counts') && document.querySelector('.view-panel') && document.querySelector('.vhead--current')", { label: 'overview with current version progress rendered' })
+    await page.waitFor("document.querySelector('.counts') && document.querySelector('.view-panel') && document.querySelector('.sec-overview-dashboard .ov-msbar')", { label: 'overview with current version cockpit rendered' })
     await page.evaluate("window.__sameDocument = 'kept'")
     await page.screenshot(path.join(shots, 'overview-default.png'))
     // Light-theme evidence: the same page under prefers-color-scheme: light.
@@ -199,14 +199,26 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.equal(overview.ctxProject, 'browser-progress-versions', 'context bar carries the project name')
     assert.match(overview.ctxVersion, /当前版本.*v1\.0\.0/, 'context bar carries the active version badge')
     assert.equal(overview.url, `/progress?id=${encodeURIComponent(projectId)}`, 'default overview keeps a clean shareable URL')
-    // The 版本 tab owns version details; progress figures live once in the
-    // current-version progress header rather than a duplicate hero card.
-    const currentProgress = await page.evaluate(`(() => {
-      const head = document.querySelector('.vhead--current');
-      return head ? { text: head.innerText.replace(/\\s+/g, ' ').trim(), expanded: head.querySelector('.vtoggle')?.getAttribute('aria-expanded') } : null;
+    // The 版本 tab owns version details; the overview is a current-version
+    // cockpit with five graphic cards and a jump to the version page.
+    const cockpit = await page.evaluate(`(() => {
+      const dash = document.querySelector('.sec-overview-dashboard');
+      if (!dash) return null;
+      return {
+        versionCode: dash.dataset.versionCode || '',
+        text: dash.querySelector('.ov-head')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+        cards: dash.querySelectorAll('.ov-card').length,
+        bars: dash.querySelectorAll('.ov-msbar').length,
+        openVersion: dash.querySelector('.ov-head__actions .ov-link')?.textContent || '',
+        oldList: document.querySelectorAll('.sec-milestones, .vblock').length,
+      };
     })()`)
-    assert.ok(currentProgress && currentProgress.text.includes('v1.0.0'), 'current version is promoted in the progress section')
-    assert.equal(currentProgress.expanded, 'true', 'the current version is expanded by default')
+    assert.ok(cockpit && cockpit.versionCode === 'v1.0.0', 'cockpit is scoped to the current version')
+    assert.ok(cockpit.text.includes('v1.0.0') && cockpit.text.includes('当前版本驾驶舱'), 'cockpit header names the current version')
+    assert.equal(cockpit.cards, 5, 'all five graphic cards render')
+    assert.equal(cockpit.bars, 3, 'each current-version milestone renders one progress bar')
+    assert.equal(cockpit.openVersion, '进入版本页')
+    assert.equal(cockpit.oldList, 0, 'the duplicated version milestone list is gone from 总览')
     await page.click('#viewTab-versions')
     await page.waitFor("document.querySelector('#viewTab-versions')?.getAttribute('aria-selected') === 'true' && document.querySelector('#versionDetail')", { label: 'versions tab opened' })
     await page.evaluate("document.getElementById('viewTab-versions')?.focus()")
@@ -387,7 +399,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.match(view.list[0].cls, /ver-item--active/)
     assert.match(view.list[0].cls, /is-selected/)
     assert.equal(view.list[0].pressed, 'true')
-    assert.match(view.list[0].text, /当前激活/)
+    assert.match(view.list[0].text, /当前版本/)
     assert.match(view.list[0].text, /进行中/)
     assert.match(view.list[0].text, /首个正式版本/)
     assert.match(view.list[0].text, /2\/8 任务 · 0\/3 里程碑/, 'the compact version switcher shows one-line progress facts')

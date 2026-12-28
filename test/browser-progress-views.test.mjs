@@ -19,7 +19,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: project progress exposes exactly three distinct perspectives — overview for action, progress for delivery,ordination for people/handoff — with milestones as summary rows only', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: project progress exposes six perspectives — overview cockpit for the current version, versions for delivery detail, coordination for people/handoff — with no duplicated milestone list', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -133,7 +133,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
     assert.equal(view.panelLabelledBy, 'viewTab-overview')
     assert.equal(view.view, 'overview')
     assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}`, 'default overview keeps a clean shareable URL')
-    assert.deepEqual(view.sections, ['正在做', '接下来', '版本', '近期完成'], 'merged overview carries action queues and delivery progress exactly once')
+    assert.deepEqual(view.sections, ['当前版本驾驶舱', '正在做', '接下来', '近期完成'], 'overview leads with the current-version cockpit, then action queues and recent completions')
     const jumpCount = await page.evaluate("document.querySelectorAll('.counts .count-jump').length")
     assert.ok(jumpCount >= 4, 'header count chips are clickable jump entries (T-0401)')
     assert.equal(view.hasBranchPanel, false, 'no repository snapshot means no fabricated branch panel')
@@ -141,38 +141,62 @@ test('real browser: project progress exposes exactly three distinct perspectives
     assert.ok(view.text.includes(progressText), 'overview shows the active task latest progress')
     assert.equal(view.nextSection, true, 'overview owns the ready-task queue now that milestones carry no tasks')
     assert.deepEqual(view.nextRows, [ids.readyP0, ids.designReady], 'ready tasks are listed by priority outside milestones')
-    assert.equal(view.unitRows.length, 5, 'the merged overview expanded blocked milestone lists its first five tasks (T-0367)')
-    assert.equal(view.unitRows[0], ids.active, 'doing work leads the expanded body')
+    assert.deepEqual(view.unitRows, [], 'the overview never renders a flat task table')
     assert.deepEqual(view.doneIds, [ids.evidenceMissing, ids.implDone, ids.designDone, ids.baseDone], 'overview recent completions are newest-first')
     assert.deepEqual(view.versions, ['v1.0.0', 'v1.0.0', 'v1.0.0', 'v1.0.0'], 'recent completions show the owning version number, not raw done tags')
-    const milestones = await page.evaluate(`(() => ({
-      rows: [...document.querySelectorAll('.view-panel .sec-milestones .mrow')].map((row) => ({
-        cls: row.className,
-        name: row.querySelector('.mname')?.textContent,
-        state: row.querySelector('.mstate')?.textContent,
-        fig: row.querySelector('.mfig')?.textContent,
-        href: row.querySelector('.mname')?.getAttribute('href') || '',
-        target: row.querySelector('.mname')?.getAttribute('target') || '',
-        expanded: row.querySelector('.mtoggle')?.getAttribute('aria-expanded') === 'true',
-      })),
-      embedded: document.querySelectorAll('.view-panel .mbody, .view-panel .mtask-list, .view-panel .mtoggle, .view-panel .sec-milestones a.trow').length,
-      sectionText: document.querySelector('.view-panel .sec-milestones')?.innerText.replace(/\\s+/g, ' ').trim() || '',
-    }))()`)
-    assert.equal(milestones.rows.length, 2, 'one compact row per milestone')
-    assert.deepEqual(milestones.rows.map((row) => row.name), [`${activeMilestone.code} 多视角面板`, `${doneMilestone.code} 观测基线`], 'unfinished milestone precedes the attained one')
-    assert.match(milestones.rows[0].cls, /mrow--blocked/)
-    assert.equal(milestones.rows[0].state, '阻塞')
-    assert.match(milestones.rows[0].fig, /^3\/7 完成/)
-    assert.equal(milestones.rows[0].target, '_blank')
-    assert.ok(milestones.rows[0].href.includes('#' + activeMilestone.code), 'milestone title opens its own detail')
-    assert.equal(milestones.rows[0].expanded, true, 'the blocked milestone expands by default (T-0367)')
-    assert.equal(milestones.rows[1].expanded, false, 'the done milestone stays collapsed by default')
-    assert.match(milestones.rows[1].cls, /mrow--done/)
-    assert.equal(milestones.rows[1].state, '已完成')
-    assert.match(milestones.rows[1].fig, /^1\/1 完成/)
-    assert.ok(milestones.embedded > 0, 'the expanded body carries toggle, task list and task anchors')
-    assert.equal(/\bT-\d{4}\b/.test(milestones.sectionText), true, 'the expanded body lists task ids')
-    assert.ok(milestones.sectionText.includes(ids.active), 'the doing task appears in the expanded body')
+    const cockpit = await page.evaluate(`(() => {
+      const dash = document.querySelector('.view-panel .sec-overview-dashboard');
+      const ready = dash?.querySelector('.ov-card--ready');
+      const status = dash?.querySelector('.ov-card--status');
+      const trend = dash?.querySelector('.ov-card--trend');
+      const attention = dash?.querySelector('.ov-card--attention');
+      return {
+        versionCode: dash?.dataset.versionCode || '',
+        cards: dash?.querySelectorAll('.ov-card').length || 0,
+        readyPct: ready?.querySelector('.ov-gauge__value')?.textContent || '',
+        readyVerdict: ready?.querySelector('.ov-card__verdict')?.textContent || '',
+        readyChecks: [...(ready?.querySelectorAll('.ov-check__item') || [])].map((item) => item.classList.contains('is-ok')),
+        legend: [...(status?.querySelectorAll('.g1-legend__item') || [])].map((item) => item.innerText.replace(/\\s+/g, ' ').trim()),
+        bars: [...(dash?.querySelectorAll('.ov-msbar') || [])].map((row) => ({
+          cls: row.className,
+          code: row.dataset.milestone || '',
+          name: row.querySelector('.ov-msbar__name')?.textContent,
+          state: row.querySelector('.ov-msbar__state')?.textContent,
+          fig: row.querySelector('.ov-msbar__fig')?.textContent,
+          accept: row.querySelector('.ov-msbar__accept')?.textContent,
+          segs: [...row.querySelectorAll('.ov-msbar__seg')].map((seg) => seg.title),
+          href: row.querySelector('.ov-msbar__name')?.getAttribute('href') || '',
+          target: row.querySelector('.ov-msbar__name')?.getAttribute('target') || '',
+        })),
+        trendSvg: Boolean(trend?.querySelector('svg')),
+        trendMeta: trend?.querySelector('.ov-card__meta')?.textContent || '',
+        attentionTags: [...(attention?.querySelectorAll('.ov-risk__tag') || [])].map((tag) => tag.textContent),
+        embedded: document.querySelectorAll('.view-panel .mbody, .view-panel .mtoggle, .view-panel .mtask-list, .view-panel .sec-milestones, .view-panel .sec-milestones a.trow, .view-panel .ver-task').length,
+      };
+    })()`)
+    assert.equal(cockpit.versionCode, 'v1.0.0', 'cockpit is scoped to the active version')
+    assert.equal(cockpit.cards, 5, 'five graphic cards explain the current version')
+    assert.equal(cockpit.readyVerdict, '未就绪')
+    assert.equal(cockpit.readyPct, '0%', 'no release check passes while tasks, acceptance and notes are open')
+    assert.deepEqual(cockpit.readyChecks, [false, false, false, false])
+    assert.deepEqual(cockpit.legend, ['已完成 4', '进行中 1', '阻塞 1', '待开始 2', '已取消 0'], 'task mix covers every task in the current version')
+    assert.equal(cockpit.bars.length, 2, 'one stacked progress bar per milestone')
+    assert.deepEqual(cockpit.bars.map((row) => row.code), [activeMilestone.code, doneMilestone.code], 'blocked milestone precedes the completed one')
+    assert.match(cockpit.bars[0].cls, /ov-msbar--blocked/)
+    assert.equal(cockpit.bars[0].state, '阻塞')
+    assert.equal(cockpit.bars[0].fig, '3/7 · 43%')
+    assert.equal(cockpit.bars[0].accept, '未验收')
+    assert.deepEqual(cockpit.bars[0].segs, ['已完成 3', '进行中 1', '阻塞 1', '待开始 2'])
+    assert.equal(cockpit.bars[0].target, '_blank')
+    assert.ok(cockpit.bars[0].href.includes('#' + activeMilestone.code), 'milestone bar title opens its own detail')
+    assert.match(cockpit.bars[1].cls, /ov-msbar--done/)
+    assert.equal(cockpit.bars[1].state, '已完成')
+    assert.equal(cockpit.bars[1].fig, '1/1 · 100%')
+    assert.match(cockpit.bars[1].accept, /待验收|已验收/, 'a fully done milestone shows its acceptance state')
+    assert.equal(cockpit.trendSvg, true, 'delivery trend chart renders')
+    assert.equal(cockpit.trendMeta, '近 14 天完成 4 项')
+    assert.deepEqual(cockpit.attentionTags, ['阻塞', '待验收', '版本说明'], 'risk card lists the blocked task, the milestone awaiting acceptance and missing notes')
+    assert.equal(cockpit.embedded, 0, 'no legacy milestone rows, toggles or embedded task lists remain in the overview')
     assert.equal(view.overflow, 0)
     await capture('view-overview.png')
 

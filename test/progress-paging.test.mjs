@@ -4,7 +4,7 @@ import { startDetailServer } from '../lib/detail-server.js'
 import { findBrowser, launchBrowser } from '../test-support/browser.mjs'
 import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } from '../test-support/detail-helpers.mjs'
 
-test('real browser: with no milestones the 82 ready tasks are shown through the Up next queue (five by default, 更多 discloses all) and never as a flat list under 里程碑', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: 82 ready tasks are shown through the Up next queue (five by default, 更多 discloses all) while the cockpit summarizes the current version without flat task lists', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -37,10 +37,13 @@ test('real browser: with no milestones the 82 ready tasks are shown through the 
       const more = document.querySelector('.view-panel .sec-next .list-more');
       return {
         sections: [...document.querySelectorAll('#viewPanel .sec-title')].map((node) => node.textContent),
-        milestoneRows: document.querySelectorAll('.view-panel .sec-milestones .mrow').length,
-        milestoneNote: document.querySelector('.view-panel .sec-milestones .mnote')?.textContent || '',
+        dashboard: document.querySelectorAll('.view-panel .sec-overview-dashboard .ov-card').length,
+        milestoneBars: document.querySelectorAll('.view-panel .sec-overview-dashboard .ov-msbar').length,
+        milestoneState: document.querySelector('.view-panel .sec-overview-dashboard .ov-msbar__state')?.textContent || '',
+        milestoneFig: document.querySelector('.view-panel .sec-overview-dashboard .ov-msbar__fig')?.textContent || '',
+        oldMilestoneList: document.querySelectorAll('.view-panel .sec-milestones .mrow, .view-panel .mlist').length,
         flatRows: document.querySelectorAll('.view-panel a.trow').length,
-        embeddedTaskUi: document.querySelectorAll('.view-panel .sec-milestones a.trow, .view-panel .mbody, .view-panel .mtoggle, .view-panel .mtask-list').length,
+        embeddedTaskUi: document.querySelectorAll('.view-panel .mbody, .view-panel .mtoggle, .view-panel .mtask-list, .view-panel .ver-task').length,
         nextRows: document.querySelectorAll('.view-panel .sec-next a.next-row').length,
         nextTitles: [...document.querySelectorAll('.view-panel .sec-next a.next-row .next-title')].map((node) => node.textContent),
         more: more ? { text: more.textContent, expanded: more.getAttribute('aria-expanded'), controls: more.getAttribute('aria-controls') } : null,
@@ -50,11 +53,14 @@ test('real browser: with no milestones the 82 ready tasks are shown through the 
       };
     })()`)
     let view = await read()
-    assert.deepEqual(view.sections, ['接下来', '版本', '近期完成'], 'merged overview carries the ready queue plus delivery progress')
-    assert.equal(view.milestoneRows, 1, 'the current version milestone is expanded in the merged overview')
-    assert.equal(view.milestoneNote, '', 'there is a real milestone with tasks')
-    assert.equal(view.flatRows, 5, 'the expanded milestone body pages at five task rows')
-    assert.ok(view.embeddedTaskUi > 0)
+    assert.deepEqual(view.sections, ['当前版本驾驶舱', '接下来', '近期完成'], 'overview leads with the current-version cockpit, then the ready queue and recent completions')
+    assert.equal(view.dashboard, 5, 'the cockpit renders its five graphic cards')
+    assert.equal(view.milestoneBars, 1, 'the cockpit summarizes the current version milestone as one bar')
+    assert.equal(view.milestoneState, '待开始')
+    assert.equal(view.milestoneFig, '0/82 · 0%')
+    assert.equal(view.oldMilestoneList, 0, 'the duplicated version milestone list is gone')
+    assert.equal(view.flatRows, 0, 'the overview never renders a flat task table')
+    assert.equal(view.embeddedTaskUi, 0, 'full task lists stay on the version page')
     assert.equal(view.nextRows, 5, 'the ready queue starts with five rows')
     assert.equal(view.nextTitles.every((title) => title.startsWith('分页夹具任务 ')), true)
     assert.deepEqual(view.more, { text: '更多接下来（余 77 条）', expanded: 'false', controls: 'nextList' })
@@ -66,17 +72,16 @@ test('real browser: with no milestones the 82 ready tasks are shown through the 
     view = await read()
     assert.equal(view.nextRows, 82, 'More discloses all ready tasks through the queue, not through milestones')
     assert.equal(view.more.text, '收起接下来')
-    assert.deepEqual(view.sections, ['接下来', '版本', '近期完成'])
-    assert.equal(view.flatRows, 5)
-    assert.ok(view.embeddedTaskUi > 0)
+    assert.deepEqual(view.sections, ['当前版本驾驶舱', '接下来', '近期完成'])
+    assert.equal(view.flatRows, 0)
+    assert.equal(view.embeddedTaskUi, 0)
     await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
     await page.waitFor("document.querySelector('.counts')", { label: 'progress view rendered' })
     view = await read()
-    assert.deepEqual(view.sections, ['接下来', '版本', '近期完成'], 'legacy view=progress maps to the merged overview')
-    assert.equal(view.milestoneNote, '')
-    assert.equal(view.milestoneRows, 1)
-    assert.equal(view.flatRows, 5)
-    assert.ok(view.embeddedTaskUi > 0)
+    assert.deepEqual(view.sections, ['当前版本驾驶舱', '接下来', '近期完成'], 'legacy view=progress maps to the overview cockpit')
+    assert.equal(view.milestoneBars, 1)
+    assert.equal(view.flatRows, 0)
+    assert.equal(view.embeddedTaskUi, 0)
     assert.ok(view.overflow <= 0, 'expanded queue still has no horizontal overflow')
     console.log(`PAGING rows=${view.nextRows} counts="${view.counts}"`)
   } finally {

@@ -161,7 +161,7 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
         tabs,
         tabsOverlap,
         tabsFit,
-        cards: cardFits('a.now-row, a.next-row, a.done-row, a.outcome-row, .omile, .dmile, .owner-card'),
+        cards: cardFits('a.now-row, a.next-row, a.done-row, a.outcome-row, .omile, .dmile, .owner-card, .ov-card'),
         nextTitle: boxInfo(document.querySelector('a.next-row .next-title')),
         nextOwner: boxInfo(document.querySelector('a.next-row .now-owner')),
         nextRow: boxInfo(document.querySelector('a.next-row')),
@@ -176,7 +176,7 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
         conclBad: boxInfo(document.querySelector('.concl-list .v-bad')),
         outcomeTitle: boxInfo(document.querySelector('.outcome-title')),
         outcomeEvidence: boxInfo(document.querySelector('.outcome-evidence')),
-        milestoneName: boxInfo(document.querySelector('.mname')),
+        milestoneName: boxInfo(document.querySelector('.ov-msbar__name') || document.querySelector('.mname')),
         deliveryMilestone: boxInfo(document.querySelector('.dmile .mname')),
         stageName: boxInfo(document.querySelector('.dstage-name')),
         groupTitle: boxInfo(document.querySelector('.dgroup-title')),
@@ -239,11 +239,9 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
           assert.equal(g.doneEvidence.whiteSpace, 'nowrap')
           assert.equal(g.doneEvidence.textOverflow, 'ellipsis')
           assert.ok(g.doneEvidence.scrollWidth > g.doneEvidence.clientWidth, `${where}: long evidence is ellipsized`)
-          assert.ok(g.milestoneName.title.includes(longMilestone), `${where}: milestone tooltip keeps its full name`)
-          assert.ok(g.unitTitle, `${where}: overview renders the expanded milestone body`)
-          assert.ok(g.unitTitle.title.length > 0, `${where}: body task title keeps its full tooltip`)
-          assert.equal(g.unitTitle.whiteSpace, 'nowrap')
-          assert.equal(g.unitTitle.textOverflow, 'ellipsis')
+          assert.ok(g.milestoneName.title.includes(longMilestone), `${where}: milestone bar tooltip keeps its full name`)
+          assert.ok(g.milestoneName.width > 0 && g.milestoneName.height > 0, `${where}: long milestone name stays readable in the progress card`)
+          assert.equal(g.unitTitle, null, `${where}: overview no longer embeds a flat milestone task list`)
           assert.equal(g.conclBad, null, `${where}: the duplicate conclusion card is removed`)
         }
         if (key === 'decision') {

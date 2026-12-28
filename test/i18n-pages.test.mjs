@@ -57,9 +57,16 @@ test('real browser: an en locale switches page chrome to English while task data
     assert.deepEqual(progressView.zhChrome, [], 'no Chinese chrome copy remains under an en locale')
     assert.equal(progressView.dataVerbatim, true, 'task titles stay verbatim under an en locale (decisions moved off the progress page)')
     await progress.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
-    await progress.waitFor("document.querySelector('.sec-milestones')", { label: 'milestones section in en' })
-    const progressEn = await progress.evaluate(`document.body.innerText.includes('Version')`)
-    assert.equal(progressEn, true, 'version progress chrome renders in English on the merged overview')
+    await progress.waitFor("document.querySelector('.sec-overview-dashboard')", { label: 'current version cockpit in en' })
+    const progressEn = await progress.evaluate(`(() => {
+      const text = document.body.innerText;
+      return {
+        hasVersion: text.includes('Version'),
+        zh: ['里程碑', '发版就绪度', '任务构成', '近期交付趋势', '待处理与风险', '进入版本页'].filter((word) => text.includes(word)),
+      };
+    })()`)
+    assert.equal(progressEn.hasVersion, true, 'version progress chrome renders in English on the cockpit overview')
+    assert.deepEqual(progressEn.zh, [], 'the cockpit cards are fully localized under an en locale')
 
     const detail = await browser.newPage()
     await detail.goto(`${origin}/detail?id=${encodeURIComponent(projectId)}#${taskId}`)

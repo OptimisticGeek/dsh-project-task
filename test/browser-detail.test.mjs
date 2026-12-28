@@ -445,7 +445,7 @@ test('real browser: task, milestone and overview views render, navigate, go back
     const progress = await browser.newPage()
     await progress.setViewport(620, 900)
     await progress.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
-    await progress.waitFor("document.querySelectorAll('.mlist .mrow').length >= 1 && document.querySelectorAll('a[href*=\"#M-\"], a[href*=\"#T-\"]').length >= 2", { label: 'progress links' })
+    await progress.waitFor("document.querySelectorAll('.sec-overview-dashboard .ov-msbar').length >= 1 && document.querySelectorAll('a[href*=\"#M-\"], a[href*=\"#T-\"]').length >= 2", { label: 'progress links' })
     const progressChrome = await progress.evaluate(`({
       statusNodes: Boolean(document.getElementById('syncText') || document.getElementById('syncDot') || document.getElementById('updatedText')),
       visibleText: document.querySelector('.proj-name')?.parentElement.innerText.replace(/\\s+/g, ' ').trim(),
@@ -454,9 +454,9 @@ test('real browser: task, milestone and overview views render, navigate, go back
     for (const forbidden of ['已同步', '定时刷新', '正在连接', '上次同步', '连接中断']) assert.equal(progressChrome.visibleText.includes(forbidden), false, `no status copy: ${forbidden}`)
     const progressLinks = await progress.evaluate(`({
       overview: document.querySelector('a.ctx-link')?.getAttribute('href'),
-      milestone: document.querySelector('a.mname')?.getAttribute('href'),
-      milestoneText: document.querySelector('.mlist .mcard')?.innerText.replace(/\\s+/g, ' ').trim(),
-      tasks: [...document.querySelectorAll('a.trow')].map((item) => item.getAttribute('href')),
+      milestone: document.querySelector('a.ov-msbar__name')?.getAttribute('href'),
+      milestoneText: document.querySelector('.sec-overview-dashboard .ov-msbar')?.innerText.replace(/\\s+/g, ' ').trim(),
+      tasks: [...document.querySelectorAll('.view-panel a.now-row, .view-panel a.next-row, .sec-overview-dashboard a.ov-risk__link')].map((item) => item.getAttribute('href')),
       overflow: document.documentElement.scrollWidth - window.innerWidth,
     })`)
     assert.equal(progressLinks.overview, `/detail?id=${encodeURIComponent(projectId)}#overview`)
@@ -467,8 +467,8 @@ test('real browser: task, milestone and overview views render, navigate, go back
 
     // 详情链接在新标签打开（不遮挡、较完整展示），不再是同页跳转或弹框
     const tabAttrs = await progress.evaluate(`(() => ({
-      milestone: document.querySelector('a.mname')?.getAttribute('target'),
-      task: document.querySelector('a.trow[href$="#${doing.id}"]')?.getAttribute('target'),
+      milestone: document.querySelector('a.ov-msbar__name')?.getAttribute('target'),
+      task: document.querySelector('a.now-row[href$="#${doing.id}"]')?.getAttribute('target'),
     }))()`)
     assert.equal(tabAttrs.milestone, '_blank', 'milestone detail opens in a new tab')
     assert.equal(tabAttrs.task, '_blank', 'task detail opens in a new tab')

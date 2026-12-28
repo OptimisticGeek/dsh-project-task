@@ -13,10 +13,11 @@ const CONFIG = {
   context: { maxDecisions: 50, maxOpenLoops: 20 },
 }
 
-// T-0367：总览里程碑区恢复任务清单。固定排序=状态组（进行中→未开始→阻塞→已完成），
-// 同组内按最后更新时间倒序；默认 5 条 + “更多任务”展开；有进行中/阻塞或前沿的里程碑
-// 默认展开，其余（如全完成）默认收起。创建顺序刻意与期望展示顺序不同，id 顺序不能蒙混过关。
-test('real browser: milestone bodies list tasks by status then last-update desc with five-row cap, More and collapse controls', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+// 完整任务与文档现在只在版本页的里程碑折叠卡片里展开；总览里程碑推进图只画
+// 状态占比条。版本页里程碑任务的固定排序=状态组（进行中→未开始→阻塞→已完成），
+// 同组内按最后更新时间倒序；全部任务直接列出（不再分页/“更多”），展开/收起
+// 由图标按钮控制且保留状态。创建顺序刻意与期望展示顺序不同，id 顺序不能蒙混过关。
+test('real browser: version page milestone bodies list every task by status then last-update desc with expand/collapse controls', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -85,55 +86,55 @@ test('real browser: milestone bodies list tasks by status then last-update desc 
     started = await startDetailServer({ home: world.home, port })
     browser = await launchBrowser({ width: 900, height: 1200, language: 'zh-CN' })
     const page = await browser.newPage()
-    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
-    await page.waitFor(`document.querySelectorAll('.mlist .mrow').length === 2`, { label: 'two milestone rows' })
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=versions`)
+    await page.waitFor(`document.querySelectorAll('.ver-ms').length === 2`, { label: 'two milestone cards on the version page' })
 
     // 行与展开体按里程碑名字对齐，避免依赖排序位置。
-    const readRows = () => page.evaluate(`[...document.querySelectorAll('.mlist .mrow')].map(row => {
-      const sibling = row.nextElementSibling
-      const body = sibling && sibling.classList && sibling.classList.contains('mbody') ? sibling : null
+    const readRows = () => page.evaluate(`[...document.querySelectorAll('.ver-ms')].map(card => {
+      const body = card.querySelector('.ver-ms__body')
       return {
-        name: row.querySelector('.mname')?.textContent || '',
-        state: row.querySelector('.mstate')?.textContent || '',
-        expanded: row.querySelector('.mtoggle')?.getAttribute('aria-expanded') === 'true',
-        ids: body ? [...body.querySelectorAll('.t-id')].map(n => n.textContent) : null,
+        name: card.querySelector('.ver-ms__name')?.textContent || '',
+        state: card.querySelector('.ver-ms__state')?.textContent || '',
+        expanded: card.querySelector('.ver-ms__toggle')?.getAttribute('aria-expanded') === 'true',
+        hidden: body ? body.hidden : null,
+        ids: body ? [...body.querySelectorAll('.ver-task .t-id')].map(n => n.textContent) : null,
+        more: card.querySelectorAll('.ver-ms__tasks button, .ver-ms__tasks .list-more').length,
       }
     })`)
-    const moreLabel = () => page.evaluate(`document.querySelector('.mlist > .mbody button')?.textContent || ''`)
 
-    await page.waitFor(`document.querySelectorAll('.mlist > .mbody').length === 1`, { label: 'active milestone expanded, done milestone collapsed', timeout: 9000 })
     let rows = await readRows()
     const active = rows.find((item) => item.name.includes('任务清单验收'))
     const doneRow = rows.find((item) => item.name.includes('收起里程碑'))
-    assert.equal(active?.expanded, true, 'the milestone with active work expands by default')
-    assert.equal(doneRow?.expanded, false, 'a fully done milestone stays collapsed by default')
-    assert.equal(doneRow?.ids, null, 'collapsed milestones render no task body')
-    assert.deepEqual([active?.state, doneRow?.state], ['阻塞', '已完成'], 'states still derive from tasks')
-    assert.deepEqual(
-      active?.ids,
-      [ids.doing, ids.openNew, ids.openOld, ids.blocked, ids.doneNew],
-      'body orders by status group then last-update desc and caps at five rows',
-    )
-    assert.match(await moreLabel(), /更多任务（余 2 条）/, 'remaining two tasks stay behind a More button')
+    assert.equal(active?.expanded, false, 'milestone cards start collapsed on the version page')
+    assert.equal(active?.hidden, true, 'collapsed body is hidden')
+    assert.equal(doneRow?.expanded, false, 'the fully done milestone also starts collapsed')
+    assert.deepEqual([active?.state, doneRow?.state], ['阻塞中', '已完成'], 'states still derive from tasks (blocked outranks doing)')
+    assert.equal(rows[0]?.name.includes('任务清单验收'), true, 'derived blocked milestone sorts before the done one')
 
-    await page.click('.mlist > .mbody button')
-    await page.waitFor(`[...document.querySelectorAll('.mlist > .mrow')][0]?.nextElementSibling?.querySelectorAll('.t-id').length === 7`, { label: 'More reveals every task', timeout: 9000 })
-    rows = await readRows()
+    await page.click('.ver-ms--blocked .ver-ms__toggle')
+    await page.waitFor(`document.querySelector('.ver-ms--blocked .ver-ms__toggle')?.getAttribute('aria-expanded') === 'true' && document.querySelector('.ver-ms--blocked .ver-ms__body')?.hidden === false`, { label: 'active milestone expands', timeout: 9000 })
+    const expanded = (await readRows()).find((item) => item.name.includes('任务清单验收'))
     assert.deepEqual(
-      rows.find((item) => item.name.includes('任务清单验收'))?.ids,
+      expanded?.ids,
       [ids.doing, ids.openNew, ids.openOld, ids.blocked, ids.doneNew, ids.doneMid, ids.doneOld],
-      'expanded body keeps the same order through the done group',
+      'version milestone body orders by status group then last-update desc and lists every task',
     )
+    assert.equal(expanded?.more, 0, 'no More pager hides tasks in the version page milestone body')
 
-    // 收起/展开开关：收起后清单消失，再展开恢复且保持“更多”已展开状态。
-    await page.click('.mlist .mrow .mtoggle')
-    await page.waitFor(`document.querySelectorAll('.mlist .mrow')[0]?.querySelector('.mtoggle')?.getAttribute('aria-expanded') === 'false' && document.querySelectorAll('.mlist > .mbody').length === 0`, { label: 'collapse hides the body', timeout: 9000 })
+    await page.click('.ver-ms--done .ver-ms__toggle')
+    await page.waitFor(`document.querySelector('.ver-ms--done .ver-ms__toggle')?.getAttribute('aria-expanded') === 'true' && document.querySelector('.ver-ms--done .ver-ms__body')?.hidden === false`, { label: 'done milestone expands', timeout: 9000 })
+    rows = await readRows()
+    assert.deepEqual(rows.find((item) => item.name.includes('收起里程碑'))?.ids, [collapseTask], 'the second milestone lists only its own task')
+
+    // 收起/展开开关：收起后清单隐藏，再展开恢复且保持全部任务。
+    await page.click('.ver-ms--blocked .ver-ms__toggle')
+    await page.waitFor(`document.querySelector('.ver-ms--blocked .ver-ms__toggle')?.getAttribute('aria-expanded') === 'false' && document.querySelector('.ver-ms--blocked .ver-ms__body')?.hidden === true`, { label: 'collapse hides the body', timeout: 9000 })
     rows = await readRows()
     assert.equal(rows.find((item) => item.name.includes('任务清单验收'))?.expanded, false)
-    await page.click('.mlist .mrow .mtoggle')
-    await page.waitFor(`document.querySelectorAll('.mlist > .mbody')[0]?.querySelectorAll('.t-id').length === 7`, { label: 'expand shows the body again', timeout: 9000 })
+    await page.click('.ver-ms--blocked .ver-ms__toggle')
+    await page.waitFor(`document.querySelector('.ver-ms--blocked .ver-ms__body')?.hidden === false && document.querySelectorAll('.ver-ms--blocked .ver-task').length === 7`, { label: 'expand shows the body again', timeout: 9000 })
     rows = await readRows()
-    assert.equal(rows.find((item) => item.name.includes('任务清单验收'))?.ids?.length, 7, 're-expand keeps the More-expanded list')
+    assert.equal(rows.find((item) => item.name.includes('任务清单验收'))?.ids?.length, 7, 're-expand keeps the full task list')
   } finally {
     if (browser) await browser.close()
     if (started) await started.close()

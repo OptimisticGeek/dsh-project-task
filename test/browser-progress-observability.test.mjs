@@ -140,10 +140,10 @@ test('real browser: live progress shows current write-back and recently complete
     })()`)
 
     let view = await snapshot()
-    const sectionOrder = ['正在做', '接下来', '版本', '近期完成']
+    const sectionOrder = ['当前版本驾驶舱', '正在做', '接下来', '近期完成']
     for (const name of sectionOrder) assert.ok(view.sections.includes(name), `overview contains ${name}`)
     const sectionIndexes = sectionOrder.map((name) => view.sections.indexOf(name))
-    assert.ok(sectionIndexes.every((value, index) => index === 0 || sectionIndexes[index - 1] < value), 'merged overview order is current work → ready queue → milestones → recent completions')
+    assert.ok(sectionIndexes.every((value, index) => index === 0 || sectionIndexes[index - 1] < value), 'overview order is current-version cockpit → current work → ready queue → recent completions')
     assert.equal(view.nextSection, true, 'overview owns the ready-task queue now that milestones are summary-only')
     assert.equal(view.sections.includes('接下来'), true, 'Up next appears in overview')
     assert.deepEqual(view.nextIds, [ids.ready], 'the ready task is listed in Up next, not inside a milestone card')

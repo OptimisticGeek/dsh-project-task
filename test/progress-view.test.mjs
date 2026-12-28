@@ -70,9 +70,13 @@ test('progress page assets are self-contained, read-mostly (two restricted write
   assert.match(js, /textContent/); assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
   assert.match(js, /d\.branch/); assert.doesNotMatch(js, /branchMismatch|错分支写入会被 ptask 拒绝|未绑定分支/)
   assert.doesNotMatch(html + js + css, /branch-warn/)
-  // 里程碑只展示摘要行（名称可点详情、新标签、无弹框），不再嵌入任务列表。
-  assert.match(js, /mlist/); assert.match(js, /mrow/); assert.match(js, /mdot/); assert.match(js, /renderMilestones/)
-  assert.match(js, /mbody|mtoggle|mtask-list|mTaskRow/, 'milestone bodies carry task accordions (T-0367)')
+  // 总览是当前版本驾驶舱：五张图形卡复用共享图表原语；旧版里程碑折叠列表已移除，
+  // 完整任务与文档只在版本页里程碑卡片展开。
+  assert.match(js, /sec-overview-dashboard/); assert.match(js, /renderOverviewDashboard/)
+  assert.match(js, /ov-card--ready|ov-card--status|ov-card--milestones|ov-card--trend|ov-card--attention/)
+  assert.match(js, /window\.PtaskCharts/); assert.match(js, /charts\.statusRing/); assert.match(js, /charts\.lineChart/)
+  assert.match(js, /function versionTaskRow\(task\)/); assert.match(js, /make\('div', 'ver-ms__body'\)/)
+  assert.doesNotMatch(js, /renderMilestones|mTaskRow|statusPie|orderedMilestoneTasks|class="mtoggle"|'mtoggle'|'mbody'/, 'legacy overview milestone list renderer is removed')
   assert.doesNotMatch(js, /function render(?:Outcome|Delivery|Execution)\(/, 'overlapping perspective renderers stay removed')
   assert.doesNotMatch(html + js + css, /mrow--l|mrow--r|mtrack|stage-head/, 'no alternating timeline and no stage layer')
   assert.doesNotMatch(js, /renderAttn|renderMore|attn-item|more-toggle|tlrow/, 'simplified page drops the attention section and the 更多 block')
@@ -88,7 +92,7 @@ test('progress page assets are self-contained, read-mostly (two restricted write
   assert.match(js, /fetch\('\/api\/boss-instruction'/)
   assert.match(js, /fetch\('\/api\/task-action'/)
   assert.match(css, /prefers-color-scheme: dark/); assert.match(css, /prefers-reduced-motion/)
-  assert.match(css, /\.mlist/); assert.match(css, /\.bt-sec/)
+  assert.match(css, /\.ov-card/); assert.match(css, /\.ov-grid/); assert.match(css, /\.bt-sec/)
 })
 
 test('progress groups map dependency-blocked work to blocked and history is strictly before the latest start', () => {

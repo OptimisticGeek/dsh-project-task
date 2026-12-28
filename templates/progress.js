@@ -27,9 +27,6 @@
   // Task lists (milestone tasks / doing / up next) show at most this many
   // rows until the user expands the rest with the list's More button.
   var LIST_PAGE_SIZE = 5
-  // Milestone lists (overview, outcomes, delivery) show at most five
-  // milestones per view until the user asks for all of them.
-  var MILESTONE_PAGE_SIZE = 5
   // The branch list shows the five most recent branches per repository until
   // the reader expands the rest.
   var BRANCH_LIST_PAGE_SIZE = 5
@@ -315,6 +312,41 @@
     '对应里程碑：': 'Milestone: ', '对应里程碑 {code} 未在当前台账找到': 'Milestone {code} was not found in the current ledger',
     '里程碑状态：': 'Milestone status: ', '展开全文': 'Show full text', '收起全文': 'Collapse full text',
     '这份里程碑文档暂无正文': 'This milestone document has no body yet',
+    // Overview cockpit (current-version graphics).
+    '当前版本驾驶舱': 'Current version cockpit',
+    '聚焦当前版本交付：发版就绪、任务构成、里程碑推进、交付趋势与待处理风险；版本说明与文档请到版本页查看。': 'Focus on current-version delivery: release readiness, task mix, milestone progress, delivery trend and risks; version notes and documents live on the version page.',
+    '进入版本页': 'Open version page',
+    '查看版本与发版核对': 'View version & release checklist',
+    '前往版本': 'Go to versions',
+    '当前没有进行中的版本；可在「版本」查看已发版版本或规划新版本。': 'No version in progress; check released versions or plan a new one on the Versions tab.',
+    '完成度 {p}%': '{p}% complete',
+    '发版就绪 {p}%：{n}/{total} 项检查通过': 'Release readiness {p}%: {n}/{total} checks passed',
+    '还差 {n} 项检查，详见版本页发版核对清单。': '{n} check(s) remaining; see the release checklist on the version page.',
+    '全部检查通过，可以发版。': 'All checks passed; ready to release.',
+    '版本已发版，全部检查通过。': 'Version released; all checks passed.',
+    '任务构成': 'Task mix',
+    '当前版本全部任务的状态分布（含已取消）': 'Status distribution of all tasks in the current version (including cancelled)',
+    '当前版本还没有任务；在版本里程碑下创建任务后会显示分布。': 'No tasks in the current version yet; the distribution appears once tasks are created under its milestones.',
+    '当前版本任务构成：已完成 {done}，进行中 {doing}，阻塞 {blocked}，待开始 {open}，已取消 {cancelled}': 'Current version task mix: done {done}, doing {doing}, blocked {blocked}, open {open}, cancelled {cancelled}',
+    '里程碑推进': 'Milestone progress',
+    '{n} 个里程碑': '{n} milestone(s)',
+    '每个检查点的任务构成与验收状态；完整任务与文档请到版本页查看。': 'Task mix and acceptance status of each checkpoint; full tasks and documents live on the version page.',
+    '当前版本还没有里程碑；需要检查点时可在版本页创建。': 'No milestones in the current version yet; create checkpoints on the version page.',
+    '未验收': 'Not accepted',
+    '暂无任务': 'No tasks',
+    '近期交付趋势': 'Recent delivery trend',
+    '近 {n} 天完成 {done} 项': '{done} done in the last {n} days',
+    '当前版本近 {n} 天每日完成任务数': 'Daily completed tasks in the current version over the last {n} days',
+    '当前版本近 {n} 天每日完成任务数，共 {done} 项': 'Daily completed tasks in the current version over the last {n} days, {done} total',
+    '完成': 'Done',
+    '待处理与风险': 'Attention & risks',
+    '全部正常': 'All clear',
+    '全部就绪，可以发版。': 'Everything is ready; safe to release.',
+    '当前版本没有待处理风险，继续推进任务。': 'No risks in the current version; keep moving tasks forward.',
+    '任务全部完成，等待验收确认': 'All tasks done; awaiting acceptance confirmation',
+    '进行中但长期无写回': 'In progress with no write-back for a long time',
+    '版本说明尚未填写': 'Version notes not written yet',
+    '去版本页完善': 'Complete on version page',
   }
   function t(zh, subs) {
     var out = LANG === 'en' && STR[zh] ? STR[zh] : zh
@@ -383,13 +415,12 @@
 
   var state = {
     data: null, selected: projectId, blockersOpen: false,
-    recentOpen: false, moreOpen: new Set(), mOpen: new Map(), feedExpanded: new Set(), adecOpen: new Set(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
+    recentOpen: false, moreOpen: new Set(), feedExpanded: new Set(), adecOpen: new Set(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
     view: initialView,
     versionCode: String(params.get('version') || '').trim(),
     docOpen: new Set(),
     archOpen: new Set(),
     verMsOpen: new Set(),
-    versionOpen: new Map(),
     feedOpen: false,
     sessionId: String(params.get('session') || params.get('sessionId') || '').trim(),
     currentUser: null,
@@ -698,6 +729,7 @@
     if (st === 'blocked') return t('阻塞')
     if (st === 'partial') return t('部分完成')
     if (st === 'archived') return t('已取消')
+    if (st === 'cancelled') return t('已取消')
     return t('待开始')
   }
   // 里程碑展示状态由其下任务推导（不再直接信任台账手工状态）：
@@ -737,7 +769,7 @@
         verNode.hidden = false
         verNode.append(make('span', 'ctx-version__label', t('当前版本')))
         verNode.append(make('span', 'ctx-version__code', displayVersion(activeVer.code)))
-        verNode.title = t('当前激活版本') + ' ' + displayVersion(activeVer.code)
+        verNode.title = t('当前版本') + ' ' + displayVersion(activeVer.code)
       } else {
         verNode.hidden = true
         verNode.removeAttribute('title')
@@ -1015,9 +1047,9 @@
     if (!v || !v.code) return null
     var status = v.status || (v.active ? 'active' : 'planning')
     var card = make('aside', 'hero-ver')
-    card.setAttribute('aria-label', t('当前激活版本'))
+    card.setAttribute('aria-label', t('当前版本'))
     var head = make('div', 'hero-ver__head')
-    head.append(make('span', 'hero-ver__eyebrow', t('当前激活版本')))
+    head.append(make('span', 'hero-ver__eyebrow', t('当前版本')))
     head.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
     card.append(head)
     var titleRow = make('div', 'hero-ver__title')
@@ -1523,54 +1555,6 @@
     return sec
   }
   var TASK_GROUP_RANK = { doing: 0, open: 1, blocked: 2, done: 3, cancelled: 4 }
-  var STATUS_PIE_ORDER = ['doing', 'blocked', 'open', 'done', 'cancelled']
-  var STATUS_PIE_COLORS = { doing: 'accent', blocked: 'red', open: 'muted', done: 'green', cancelled: 'line' }
-  // 里程碑圆点 = 多色状态占比环（饼/环形图）：切片按各状态实际任务数划分，
-  // 颜色与行内任务点一致，边框色仍跟随派生状态（T-0369，替代单色填充环）。
-  function statusPie(tasks) {
-    var counts = {}
-    tasks.forEach(function (x) { counts[x.group] = (counts[x.group] || 0) + 1 })
-    var total = tasks.length
-    if (!total) return 'conic-gradient(var(--surface) 0 100%)'
-    var stops = []
-    var acc = 0
-    STATUS_PIE_ORDER.forEach(function (group) {
-      var n = counts[group] || 0
-      if (!n) return
-      var from = (acc / total) * 100
-      acc += n
-      var to = (acc / total) * 100
-      stops.push('var(--' + STATUS_PIE_COLORS[group] + ') ' + from.toFixed(2) + '% ' + to.toFixed(2) + '%')
-    })
-    return 'conic-gradient(' + (stops.join(', ') || 'var(--surface) 0 100%') + ')'
-  }
-  // 里程碑内固定排序：状态组（进行中→未开始→阻塞→已完成），
-  // 同组内按最后更新时间倒序（T-0367 验收：任务按状态和最后更新时间显示）。
-  function orderedMilestoneTasks(tasks) {
-    return tasks.slice().sort(function (left, right) {
-      var lr = TASK_GROUP_RANK[left.group] === undefined ? 9 : TASK_GROUP_RANK[left.group]
-      var rr = TASK_GROUP_RANK[right.group] === undefined ? 9 : TASK_GROUP_RANK[right.group]
-      if (lr !== rr) return lr - rr
-      var lt = String(left.lastActivityAt || left.updatedAt || '')
-      var rt = String(right.lastActivityAt || right.updatedAt || '')
-      if (lt !== rt) return rt.localeCompare(lt)
-      return String(left.id || '').localeCompare(String(right.id || ''))
-    })
-  }
-  function mTaskRow(task) {
-    var a = make('a', 'trow')
-    a.href = detailUrl(task.id)
-    a.target = '_blank'
-    a.rel = 'noopener'
-    a.title = t('打开任务详情')
-    a.setAttribute('aria-label', t('打开任务 {id} 详情', { id: task.id }))
-    a.append(make('span', 't-dot t-dot--' + task.group))
-    a.append(make('span', 't-id', task.id))
-    var rowTitle = make('span', 't-title', task.title)
-    rowTitle.title = task.title
-    a.append(rowTitle)
-    return a
-  }
   // 版本头（org v2 两级时间轴的顶层）：code＋name＋状态徽标＋进度（done/total · %）
   // ＋description（可折叠）＋展开/收起按钮。当前版本以 --current 视觉强调并默认展开；
   // 其他版本默认收起，按「未开始（创建时间倒序）/已开始（发布时间倒序）」分组排列。
@@ -1606,213 +1590,6 @@
     if (planning.length) return planning[0]
     return null
   }
-  function progressVersionOrder(c) {
-    var list = versionListOf(c)
-    // Completed (released/archived) versions are no longer shown in 总览; they
-    // stay available on the 版本 tab.
-    var activeList = list.filter(function (v) { return v.status !== 'released' && v.status !== 'archived' })
-    var current = currentProgressVersion(activeList)
-    var rest = activeList.filter(function (v) { return !current || v.code !== current.code })
-    var notStarted = rest.filter(function (v) { return (v.status || 'planning') === 'planning' }).sort(compareVersionCreatedDesc)
-    var started = rest.filter(function (v) { return (v.status || 'planning') !== 'planning' }).sort(compareVersionReleasedDesc)
-    var groups = []
-    if (notStarted.length) groups.push({ key: 'planned', label: t('未开始版本'), versions: notStarted })
-    if (started.length) groups.push({ key: 'started', label: t('已开始版本'), versions: started })
-    return { current: current, groups: groups }
-  }
-  function versionHeader(version, opts) {
-    opts = opts || {}
-    var current = opts.current === true
-    var expanded = opts.expanded === true
-    var head = make('div', 'vhead' + (version && version.active ? ' vhead--active' : '') + (current ? ' vhead--current' : ''))
-    if (version && version.code) head.dataset.versionCode = version.code
-    var top = make('div', 'vhead-top')
-    if (version && version.code) top.append(make('span', 'vhead-code', displayVersion(version.code)))
-    top.append(make('span', 'vhead-name', (version && (version.name || version.code)) || ''))
-    if (current) top.append(make('span', 'vhead-current', t('当前版本')))
-    if (version && version.status) {
-      top.append(make('span', 'vhead-status vhead-status--' + version.status, VERSION_STATUS_TEXT[version.status] || version.status))
-    }
-    var progress = (version && version.progress) || {}
-    var total = Number(progress.total) || 0
-    if (total > 0) {
-      var done = Number(progress.done) || 0
-      var pct = progressPercent(done, total)
-      top.append(make('span', 'vhead-fig', t('{done}/{total} 完成 · {p}%', { done: done, total: total, p: pct })))
-    }
-    if (version && version.code) {
-      var toggle = make('button', 'vtoggle', expanded ? '▾' : '▸')
-      toggle.type = 'button'
-      toggle.setAttribute('aria-expanded', String(expanded))
-      toggle.setAttribute('aria-controls', 'vbody-' + version.code)
-      toggle.setAttribute('aria-label', t(expanded ? '收起版本 {code}' : '展开版本 {code}', { code: version.code }))
-      toggle.title = t(expanded ? '收起版本 {code}' : '展开版本 {code}', { code: version.code })
-      toggle.addEventListener('click', function () {
-        state.versionOpen.set(version.code, !expanded)
-        render()
-        var again = document.querySelector('.vhead[data-version-code="' + version.code + '"] .vtoggle')
-        if (again) again.focus()
-      })
-      top.append(toggle)
-    }
-    head.append(top)
-    var desc = String((version && version.description) || '').trim()
-    if (desc) {
-      var more = make('details', 'vhead-more')
-      more.append(make('summary', '', t('查看版本说明')))
-      more.append(make('p', 'vhead-desc', desc))
-      head.append(more)
-    }
-    return head
-  }
-  // 每个版本独立记住其里程碑展开状态；默认最多 5 个，更多时原地展开全部。
-  function versionPageState(version, items) {
-    var key = state.view + ':ms:' + version.code
-    var open = items.length > MILESTONE_PAGE_SIZE && state.moreOpen.has(key)
-    return {
-      key: key,
-      visible: open ? items : items.slice(0, MILESTONE_PAGE_SIZE),
-      hidden: Math.max(0, items.length - MILESTONE_PAGE_SIZE),
-    }
-  }
-  // 里程碑区回答“有哪些里程碑、各自推进到哪里、里面有哪些任务”：org v2 两级结构
-  // ——版本头（code/name/状态徽标/进度/说明/折叠）＋版本内里程碑摘要与可展开任务清单。
-  function renderMilestones(c) {
-    var sec = make('section', 'sec sec-milestones')
-    var headRow = make('div', 'sec-head')
-    headRow.append(make('h2', 'sec-title', t('版本')))
-    var order = progressVersionOrder(c)
-    if (order.current || order.groups.length) headRow.append(make('span', 'sec-hint', t('当前版本优先展开；其他版本按未开始/已开始分组收起')))
-    sec.append(headRow)
-    var appendRows = function (list, items) {
-      var shown = 0
-      items.forEach(function (item) {
-        var m = item.milestone
-        var tasks = item.tasks
-        if (!tasks.length) return  // 空里程碑不渲染：无任务即无信息量，避免无意义占位
-        shown += 1
-        var st = item.state  // 由其下任务推导，而非台账手工状态
-        var isFrontier = c.frontier && m.code === c.frontier.code
-        var row = make('div', 'mrow mrow--' + st + (isFrontier ? ' mrow--frontier' : '') + (m.planned ? '' : ' mrow--group'))
-        var dot = make('span', 'mdot')
-        row.append(dot)
-        var card = make('div', 'mcard')
-        var head = make('div', 'mcard-head')
-        var mileName = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'mname')
-        mileName.title = m.code + ' ' + (m.name || m.code)
-        head.append(mileName)
-        if (m.awaitingAcceptance) head.append(make('span', 'maccept', t('待验收')))
-        if (!m.planned) head.append(make('span', 'mgroup', t('工作分组')))
-        if (isFrontier) head.append(make('span', 'mnow', t('当前')))
-        head.append(make('span', 'mstate', msLabel(st)))
-        var open = state.mOpen.has(m.code) ? !!state.mOpen.get(m.code) : !!(st === 'doing' || st === 'blocked' || isFrontier)
-        var btn = make('button', 'mtoggle', open ? '▾' : '▸')
-        btn.type = 'button'
-        btn.setAttribute('aria-expanded', String(open))
-        btn.setAttribute('aria-controls', 'mb-' + m.code)
-        btn.setAttribute('aria-label', t(open ? '收起 {code} 详情' : '展开 {code} 详情', { code: m.code }))
-        btn.setAttribute('title', t(open ? '收起 {code} 详情' : '展开 {code} 详情', { code: m.code }))
-        btn.addEventListener('click', function () {
-          state.mOpen.set(m.code, !open)
-          render()
-        })
-        head.append(btn)
-        card.append(head)
-        var doneCount = tasks.filter(function (x) { return x.group === 'done' }).length
-        dot.style.background = statusPie(tasks)
-        var figBits = [t('{done}/{total} 完成', { done: doneCount, total: tasks.length })]
-        if (m.updatedAt) figBits.push(formatWhen(m.updatedAt))
-        card.append(make('div', 'mfig', figBits.join(' · ')))
-        var move = st === 'doing' && c.progressFeed && c.progressFeed.byMilestone ? c.progressFeed.byMilestone[m.code] : null
-        if (move) {
-          var moveRow = make('div', 'mmove')
-          var moveHead = make('div', 'mmove-head')
-          moveHead.append(make('span', 'mmove-label', t('最新动线')))
-          var moveWhen = make('time', 'mmove-when', formatWhen(move.at))
-          moveWhen.dateTime = move.at
-          moveWhen.title = dayTime(move.at)
-          moveHead.append(moveWhen)
-          moveHead.append(detailLink(move.taskId, move.taskId, t('打开任务 {id} 详情', { id: move.taskId }), 'mmove-task'))
-          moveRow.append(moveHead)
-          moveRow.append(make('p', 'pf-text mmove-text', move.text))
-          card.append(moveRow)
-        }
-        row.append(card)
-        list.append(row)
-        if (open) {
-          var body = make('div', 'mbody')
-          body.id = 'mb-' + m.code
-          var ordered = orderedMilestoneTasks(tasks)
-          var moreKey = 'tasks:' + m.code
-          var allOpen = state.moreOpen.has(moreKey)
-          var visibleTasks = allOpen ? ordered : ordered.slice(0, LIST_PAGE_SIZE)
-          var taskList = make('div', 'mtask-list')
-          taskList.id = 'mb-' + m.code + '-tasks'
-          visibleTasks.forEach(function (x) { taskList.append(mTaskRow(x)) })
-          body.append(taskList)
-          if (ordered.length > LIST_PAGE_SIZE) {
-            body.append(moreButton(moreKey, taskList.id, t('更多任务（余 {n} 条）', { n: ordered.length - LIST_PAGE_SIZE }), t('收起任务')))
-          }
-          list.append(body)
-        }
-      })
-      return shown
-    }
-    var appendVersionBlock = function (parent, version, isCurrent) {
-      var items = sortMilestones((c.msStates || []).filter(function (item) {
-        return item.milestone.versionCode === version.code && item.tasks.length > 0
-      }))
-      var block = make('div', 'vblock' + (isCurrent ? ' vblock--current' : ''))
-      block.dataset.versionCode = version.code
-      block.dataset.versionCurrent = isCurrent ? 'true' : 'false'
-      var expanded = state.versionOpen.has(version.code) ? state.versionOpen.get(version.code) === true : !!isCurrent
-      block.append(versionHeader(version, { current: isCurrent, expanded: expanded }))
-      var body = make('div', 'vbody')
-      body.id = 'vbody-' + version.code
-      body.hidden = !expanded
-      if (expanded) {
-        if (!items.length) {
-          body.append(make('div', 'mnote', t('暂无含任务的里程碑')))
-        } else {
-          var page = versionPageState(version, items)
-          var list = make('div', 'mlist')
-          list.id = 'msList-' + state.view + '-' + version.code
-          appendRows(list, page.visible)
-          body.append(list)
-          if (page.hidden) body.append(moreButton(page.key, list.id, t('更多里程碑（余 {n} 个）', { n: page.hidden }), t('收起里程碑'), 'ms-more'))
-        }
-      }
-      block.append(body)
-      parent.append(block)
-    }
-    var hasAny = false
-    if (order.current) {
-      appendVersionBlock(sec, order.current, true)
-      hasAny = true
-    }
-    order.groups.forEach(function (group) {
-      var wrap = make('div', 'vgroup')
-      wrap.dataset.versionGroup = group.key
-      wrap.append(make('h3', 'vgroup-label', group.label))
-      group.versions.forEach(function (version) { appendVersionBlock(wrap, version, false) })
-      sec.append(wrap)
-      hasAny = true
-    })
-    var unversioned = c.unversionedItems || []
-    if (unversioned.length) {
-      var wrap = make('div', 'vgroup vgroup--unversioned')
-      wrap.append(versionHeader({ code: null, name: t('未归属版本'), status: null, progress: null, description: '', active: false }, {}))
-      var list = make('div', 'mlist')
-      list.id = 'msList-' + state.view + '-unversioned'
-      appendRows(list, unversioned)
-      wrap.append(list)
-      sec.append(wrap)
-      hasAny = true
-    }
-    if (!hasAny) sec.append(make('div', 'mnote', (c.versions || []).length ? t('已完成版本已收起，可在「版本」查看') : t('暂无含任务的里程碑')))
-    return sec
-  }
-
   // ===== T-0439/T-0443: 版本 tab — version list, notes, release checklist,
   // milestones, version tasks and milestone version documents (active +
   // archived). Every piece of content is rendered with textContent /
@@ -1936,7 +1713,7 @@
     btn.title = t('查看版本 {code} 的详情', { code: v.code })
     var top = make('div', 'ver-item__top')
     top.append(make('span', 'ver-item__code', displayVersion(v.code)))
-    if (active) top.append(make('span', 'ver-item__active', t('当前激活')))
+    if (active) top.append(make('span', 'ver-item__active', t('当前版本')))
     top.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
     btn.append(top)
     var name = make('div', 'ver-item__name', v.name || v.code)
@@ -1970,7 +1747,7 @@
     code.id = 'versionDetailCode'
     top.append(code)
     top.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
-    if (active) top.append(make('span', 'vbadge vbadge--active-now', t('当前激活版本')))
+    if (active) top.append(make('span', 'vbadge vbadge--active-now', t('当前版本')))
     head.append(top)
     var name = make('h2', 'ver-head__name', v.name || v.code)
     name.id = 'versionDetailTitle'
@@ -3935,29 +3712,349 @@
     return sec
   }
 
-  // 总览 = 行动队列（正在做/接下来）+ 交付进度（按版本分组的里程碑进度与
-  // 近期完成）+ 可折叠的最新进展。原「进度」tab 已融合进来，不再重复展示；
-  // 重复的结论卡与顶部版本卡已移除（概览数字只在顶部摘要出现一次）。
+  // ===== 总览：当前版本驾驶舱（图形化，区别于版本页的文档与里程碑列表）=====
+  function overviewCurrentVersion(c) {
+    var active = activeVersionOf(c)
+    if (active && active.code) return active
+    return currentProgressVersion(versionListOf(c))
+  }
+  function ovSvg(tag, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag)
+    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]) })
+    return node
+  }
+  function ovGauge(percent, tone, ariaLabel) {
+    var pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)))
+    var wrap = make('div', 'ov-gauge ov-gauge--' + (tone || 'wait'))
+    wrap.setAttribute('role', 'img')
+    wrap.setAttribute('aria-label', ariaLabel || t('完成度 {p}%', { p: pct }))
+    var svg = ovSvg('svg', { viewBox: '0 0 42 42', 'aria-hidden': 'true', focusable: 'false' })
+    svg.appendChild(ovSvg('circle', { cx: '21', cy: '21', r: '15.9155', fill: 'none', stroke: 'var(--line)', 'stroke-width': '4' }))
+    var arc = ovSvg('circle', { cx: '21', cy: '21', r: '15.9155', fill: 'none', stroke: 'currentColor', 'stroke-width': '4', 'stroke-linecap': 'round', transform: 'rotate(-90 21 21)' })
+    arc.style.strokeDasharray = pct.toFixed(2) + ' ' + (100 - pct).toFixed(2)
+    svg.appendChild(arc)
+    wrap.appendChild(svg)
+    wrap.appendChild(make('span', 'ov-gauge__value', pct + '%'))
+    return wrap
+  }
+  function overviewVersionLeaves(c, code) {
+    return (c.leaves || []).filter(function (task) { return task && task.versionCode === code })
+  }
+  function overviewMilestones(c, code) {
+    return (c.msStates || []).filter(function (item) {
+      return item && item.milestone && item.milestone.versionCode === code
+    })
+  }
+  function renderOvReady(c, v) {
+    var rc = releaseCheckOf(v)
+    var status = v.status || (v.active ? 'active' : 'planning')
+    var checks = [
+      { ok: rc.tasksCleared === true, label: t('任务已全部完成') },
+      { ok: rc.milestonesAccepted === true, label: t('里程碑已全部验收') },
+      { ok: rc.awaitingAcceptance === false, label: t('没有待验收的里程碑') },
+      { ok: rc.notesPresent === true, label: t('版本说明已就绪') },
+    ]
+    var passed = checks.filter(function (item) { return item.ok }).length
+    var pct = Math.round((passed / checks.length) * 100)
+    var card = make('div', 'ov-card ov-card--ready')
+    var head = make('div', 'ov-card__head')
+    head.append(make('h3', 'ov-card__title', t('发版就绪度')))
+    var verdictText = rc.ready ? (status === 'released' ? t('已发版') : t('可发版')) : t('未就绪')
+    head.append(make('span', 'ov-card__verdict ' + (rc.ready ? 'is-ok' : 'is-wait'), verdictText))
+    card.append(head)
+    var body = make('div', 'ov-ready')
+    body.append(ovGauge(pct, rc.ready ? 'ok' : 'wait', t('发版就绪 {p}%：{n}/{total} 项检查通过', { p: pct, n: passed, total: checks.length })))
+    var side = make('div', 'ov-ready__side')
+    side.append(make('div', 'ov-ready__verdict', rc.ready
+      ? (status === 'released' ? t('版本已发版，全部检查通过。') : t('全部检查通过，可以发版。'))
+      : t('还差 {n} 项检查，详见版本页发版核对清单。', { n: checks.length - passed })))
+    var ul = make('ul', 'ov-check')
+    checks.forEach(function (check) {
+      var li = make('li', 'ov-check__item ' + (check.ok ? 'is-ok' : 'is-wait'))
+      var mark = make('span', 'ov-check__mark', check.ok ? '✓' : '○')
+      mark.setAttribute('aria-hidden', 'true')
+      li.append(mark, make('span', 'ov-check__label', check.label))
+      ul.append(li)
+    })
+    side.append(ul)
+    body.append(side)
+    card.append(body)
+    var action = make('button', 'ov-link', t('查看版本与发版核对'))
+    action.type = 'button'
+    action.addEventListener('click', function () { openVersion(v.code) })
+    card.append(action)
+    return card
+  }
+  function renderOvStatus(c, v, versionLeaves) {
+    var counts = { done: 0, doing: 0, blocked: 0, open: 0, cancelled: 0 }
+    versionLeaves.forEach(function (task) {
+      if (Object.prototype.hasOwnProperty.call(counts, task.group)) counts[task.group] += 1
+    })
+    var total = counts.done + counts.doing + counts.blocked + counts.open + counts.cancelled
+    var card = make('div', 'ov-card ov-card--status ov-status')
+    var head = make('div', 'ov-card__head')
+    head.append(make('h3', 'ov-card__title', t('任务构成')))
+    head.append(make('span', 'ov-card__meta', t('{n} 个任务', { n: total })))
+    card.append(head)
+    card.append(make('p', 'ov-card__q', t('当前版本全部任务的状态分布（含已取消）')))
+    if (!total) {
+      card.append(make('div', 'ov-empty-note', t('当前版本还没有任务；在版本里程碑下创建任务后会显示分布。')))
+      return card
+    }
+    var labels = { done: t('已完成'), doing: t('进行中'), blocked: t('阻塞'), open: t('待开始'), cancelled: t('已取消') }
+    var charts = window.PtaskCharts
+    if (charts && typeof charts.statusRing === 'function') {
+      var ring = charts.statusRing({ segments: counts }, {
+        labels: labels,
+        describe: function (value) {
+          return t('当前版本任务构成：已完成 {done}，进行中 {doing}，阻塞 {blocked}，待开始 {open}，已取消 {cancelled}', {
+            done: value.done, doing: value.doing, blocked: value.blocked, open: value.open, cancelled: value.cancelled,
+          })
+        },
+      })
+      card.append(ring)
+    } else {
+      var list = make('ul', 'ov-fallback-list')
+      Object.keys(labels).forEach(function (key) { list.append(make('li', '', labels[key] + ' ' + counts[key])) })
+      card.append(list)
+    }
+    return card
+  }
+  function renderOvMilestones(c, v, msItems) {
+    var card = make('div', 'ov-card ov-card--wide ov-card--milestones')
+    var head = make('div', 'ov-card__head')
+    head.append(make('h3', 'ov-card__title', t('里程碑推进')))
+    head.append(make('span', 'ov-card__meta', t('{n} 个里程碑', { n: msItems.length })))
+    card.append(head)
+    card.append(make('p', 'ov-card__q', t('每个检查点的任务构成与验收状态；完整任务与文档请到版本页查看。')))
+    if (!msItems.length) {
+      card.append(make('div', 'ov-empty-note', t('当前版本还没有里程碑；需要检查点时可在版本页创建。')))
+      return card
+    }
+    var legend = make('div', 'ov-legend')
+    ;[['done', t('已完成'), 'var(--green)'], ['doing', t('进行中'), 'var(--accent)'], ['blocked', t('阻塞'), 'var(--red)'], ['open', t('待开始'), 'var(--amber)'], ['cancelled', t('已取消'), 'var(--line)']].forEach(function (entry) {
+      var item = make('span', 'ov-legend__item')
+      var dot = make('span', 'ov-legend__dot')
+      dot.style.background = entry[2]
+      item.append(dot, make('span', '', entry[1]))
+      legend.append(item)
+    })
+    card.append(legend)
+    var rows = make('div', 'ov-msbars')
+    msItems.forEach(function (item) {
+      var m = item.milestone
+      var tasks = item.tasks || []
+      var st = item.state
+      var row = make('div', 'ov-msbar ov-msbar--' + st)
+      row.dataset.milestone = m.code
+      var top = make('div', 'ov-msbar__top')
+      var link = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'ov-msbar__name')
+      link.title = m.code + ' ' + (m.name || m.code)
+      top.append(link)
+      top.append(make('span', 'ov-msbar__state', msLabel(st)))
+      var done = tasks.filter(function (task) { return task.group === 'done' }).length
+      var total = tasks.length
+      top.append(make('span', 'ov-msbar__fig', total ? t('{done}/{total} · {p}%', { done: done, total: total, p: progressPercent(done, total) }) : '0/0'))
+      var accepted = m.status === 'done'
+      var awaiting = m.awaitingAcceptance === true
+      top.append(make('span', 'ov-msbar__accept ' + (accepted ? 'is-ok' : (awaiting ? 'is-wait' : '')),
+        accepted ? t('已验收') : (awaiting ? t('待验收') : t('未验收'))))
+      row.append(top)
+      var track = make('div', 'ov-msbar__track')
+      if (!total) {
+        track.append(make('span', 'ov-msbar__none', t('暂无任务')))
+      } else {
+        ;[['done', 'var(--green)'], ['doing', 'var(--accent)'], ['blocked', 'var(--red)'], ['open', 'var(--amber)'], ['cancelled', 'var(--line)']].forEach(function (entry) {
+          var n = tasks.filter(function (task) { return task.group === entry[0] }).length
+          if (!n) return
+          var seg = make('span', 'ov-msbar__seg')
+          seg.style.width = (n / total * 100) + '%'
+          seg.style.background = entry[1]
+          seg.title = msLabel(entry[0]) + ' ' + n
+          track.append(seg)
+        })
+      }
+      row.append(track)
+      rows.append(row)
+    })
+    card.append(rows)
+    return card
+  }
+  function renderOvTrend(c, v, versionLeaves) {
+    var days = 14
+    var today = new Date()
+    today.setHours(0, 0, 0, 0)
+    var dates = []
+    var keys = []
+    var counts = {}
+    var dayKey = function (date) {
+      return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
+    }
+    for (var i = days - 1; i >= 0; i -= 1) {
+      var day = new Date(today.getTime() - i * 86400000)
+      dates.push(day)
+      var key = dayKey(day)
+      keys.push(key)
+      counts[key] = 0
+    }
+    var totalDone = 0
+    versionLeaves.forEach(function (task) {
+      if (!task || task.group !== 'done' || !task.doneAt) return
+      var ms = Date.parse(String(task.doneAt))
+      if (!isFinite(ms)) return
+      var d = new Date(ms)
+      d.setHours(0, 0, 0, 0)
+      var dayKeyValue = dayKey(d)
+      if (Object.prototype.hasOwnProperty.call(counts, dayKeyValue)) {
+        counts[dayKeyValue] += 1
+        totalDone += 1
+      }
+    })
+    var points = keys.map(function (key) { return counts[key] })
+    var card = make('div', 'ov-card ov-card--trend')
+    var head = make('div', 'ov-card__head')
+    head.append(make('h3', 'ov-card__title', t('近期交付趋势')))
+    head.append(make('span', 'ov-card__meta', t('近 {n} 天完成 {done} 项', { n: days, done: totalDone })))
+    card.append(head)
+    card.append(make('p', 'ov-card__q', t('当前版本近 {n} 天每日完成任务数', { n: days })))
+    var chart = make('div', 'ov-trend-chart')
+    var charts = window.PtaskCharts
+    if (charts && typeof charts.lineChart === 'function') {
+      charts.lineChart(chart, [{ name: t('完成'), color: 'var(--green)', area: true, points: points }], {
+        dates: dates,
+        height: 170,
+        aria: t('当前版本近 {n} 天每日完成任务数，共 {done} 项', { n: days, done: totalDone }),
+      })
+    } else {
+      chart.append(make('div', 'ov-empty-note', t('近 {n} 天完成 {done} 项', { n: days, done: totalDone })))
+    }
+    card.append(chart)
+    return card
+  }
+  function renderOvAttention(c, v, versionLeaves, msItems) {
+    var items = []
+    var blocked = versionLeaves.filter(function (task) { return task.group === 'blocked' })
+      .slice().sort(function (a, b) { return taskFocusRank(a, state.currentUser) - taskFocusRank(b, state.currentUser) })
+    blocked.forEach(function (task) { items.push({ kind: 'blocked', task: task }) })
+    msItems.forEach(function (item) {
+      if (item.milestone && item.milestone.awaitingAcceptance) items.push({ kind: 'awaiting', milestone: item.milestone, tasks: item.tasks || [] })
+    })
+    versionLeaves.filter(function (task) { return task.group === 'doing' && task.stale }).forEach(function (task) {
+      items.push({ kind: 'stale', task: task })
+    })
+    var rc = releaseCheckOf(v)
+    if (!rc.notesPresent) items.push({ kind: 'notes' })
+    var card = make('div', 'ov-card ov-card--attention')
+    var head = make('div', 'ov-card__head')
+    head.append(make('h3', 'ov-card__title', t('待处理与风险')))
+    head.append(make('span', 'ov-card__meta ' + (items.length ? 'is-wait' : 'is-ok'), items.length ? t('{n} 项待处理', { n: items.length }) : t('全部正常')))
+    card.append(head)
+    if (!items.length) {
+      card.append(make('div', 'ov-empty-note', rc.ready
+        ? (v.status === 'released' ? t('版本已发版，全部检查通过。') : t('全部就绪，可以发版。'))
+        : t('当前版本没有待处理风险，继续推进任务。')))
+      return card
+    }
+    var list = make('ul', 'ov-risk-list')
+    items.forEach(function (item) {
+      var li = make('li', 'ov-risk-row ov-risk-row--' + item.kind)
+      if (item.kind === 'blocked') {
+        li.append(make('span', 'ov-risk__tag is-bad', t('阻塞')))
+        var bLink = detailLink(item.task.id + ' ' + (item.task.title || ''), item.task.id, t('打开任务 {id} 详情', { id: item.task.id }), 'ov-risk__link')
+        bLink.title = item.task.title || item.task.id
+        li.append(bLink)
+        var why = String(item.task.reason || item.task.blockReason || '').trim()
+        if (why) li.append(make('span', 'ov-risk__why', why))
+      } else if (item.kind === 'awaiting') {
+        var m = item.milestone
+        li.append(make('span', 'ov-risk__tag is-wait', t('待验收')))
+        var mLink = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'ov-risk__link')
+        mLink.title = m.code + ' ' + (m.name || m.code)
+        li.append(mLink)
+        li.append(make('span', 'ov-risk__why', t('任务全部完成，等待验收确认')))
+      } else if (item.kind === 'stale') {
+        li.append(make('span', 'ov-risk__tag is-wait', t('待核对')))
+        var sLink = detailLink(item.task.id + ' ' + (item.task.title || ''), item.task.id, t('打开任务 {id} 详情', { id: item.task.id }), 'ov-risk__link')
+        sLink.title = item.task.title || item.task.id
+        li.append(sLink)
+        li.append(make('span', 'ov-risk__why', t('进行中但长期无写回')))
+      } else if (item.kind === 'notes') {
+        li.append(make('span', 'ov-risk__tag is-wait', t('版本说明')))
+        li.append(make('span', 'ov-risk__text', t('版本说明尚未填写')))
+        var go = make('button', 'ov-risk__action', t('去版本页完善'))
+        go.type = 'button'
+        go.addEventListener('click', function () { openVersion(v.code) })
+        li.append(go)
+      }
+      list.append(li)
+    })
+    card.append(list)
+    return card
+  }
+  function renderOverviewDashboard(c) {
+    var sec = make('section', 'sec sec-overview-dashboard')
+    var v = overviewCurrentVersion(c)
+    if (!v || !v.code) {
+      var emptyHead = make('div', 'sec-head')
+      emptyHead.append(make('h2', 'sec-title', t('当前版本驾驶舱')))
+      sec.append(emptyHead)
+      sec.append(make('div', 'ov-empty-note', t('当前没有进行中的版本；可在「版本」查看已发版版本或规划新版本。')))
+      var goVersions = make('button', 'ov-link', t('前往版本'))
+      goVersions.type = 'button'
+      goVersions.addEventListener('click', function () { selectView('versions', false) })
+      sec.append(goVersions)
+      return sec
+    }
+    sec.dataset.versionCode = v.code
+    var versionLeaves = overviewVersionLeaves(c, v.code)
+    var msItems = overviewMilestones(c, v.code)
+    var head = make('div', 'sec-head ov-head')
+    var titleWrap = make('div', 'ov-head__main')
+    var titleRow = make('div', 'ov-head__title-row')
+    titleRow.append(make('h2', 'sec-title', t('当前版本驾驶舱')))
+    titleRow.append(make('span', 'ov-head__code', displayVersion(v.code)))
+    titleRow.append(make('span', 'ov-head__name', v.name || v.code))
+    var status = v.status || (versionIsActive(v) ? 'active' : 'planning')
+    titleRow.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
+    titleWrap.append(titleRow)
+    titleWrap.append(make('p', 'ov-head__sub', t('聚焦当前版本交付：发版就绪、任务构成、里程碑推进、交付趋势与待处理风险；版本说明与文档请到版本页查看。')))
+    head.append(titleWrap)
+    var actions = make('div', 'ov-head__actions')
+    var open = make('button', 'ov-link', t('进入版本页'))
+    open.type = 'button'
+    open.addEventListener('click', function () { openVersion(v.code) })
+    actions.append(open)
+    head.append(actions)
+    sec.append(head)
+    var grid = make('div', 'ov-grid')
+    grid.append(renderOvReady(c, v))
+    grid.append(renderOvStatus(c, v, versionLeaves))
+    grid.append(renderOvMilestones(c, v, msItems))
+    grid.append(renderOvTrend(c, v, versionLeaves))
+    grid.append(renderOvAttention(c, v, versionLeaves, msItems))
+    sec.append(grid)
+    return sec
+  }
+
+  // 总览 = 当前版本驾驶舱 + 有内容时才显示的行动队列（正在做/接下来）
+  // + 近期完成 + 可折叠的最新进展。原「进度」tab 已融合进来；版本页负责
+  // 版本说明、发版核对清单与里程碑任务/文档的完整展开，不再在总览重复。
   function renderOverview(c) {
     var frag = document.createDocumentFragment()
+    // Explicit session filter that hides every task: show the scoped empty state
+    // instead of a cockpit whose figures mix filtered tasks with version facts.
+    if (state.onlySession && state.sessionId && !(c.leaves && c.leaves.length)) {
+      var emptySec = make('section', 'sec sec-overview-empty')
+      emptySec.append(emptyNote(t('当前会话暂无推进记录')))
+      emptySec.append(make('div', 'ov-empty-note', t('当前会话没有持有或创建的任务；取消勾选「仅当前会话」可查看整个项目。')))
+      frag.append(emptySec)
+      return frag
+    }
+    frag.append(renderOverviewDashboard(c))
     var doing = renderDoing(c)
     if (doing) frag.append(doing)
     var next = renderNext(c)
     if (next) frag.append(next)
-    if (!doing && !next) {
-      var actionEmpty = make('section', 'sec sec-overview-empty')
-      var emptyText
-      if (state.onlySession && state.sessionId && c.total === 0 && c.g.cancelled === 0) {
-        emptyText = t('当前会话暂无推进记录') + ' ' + t('当前会话没有持有或创建的任务；取消勾选「仅当前会话」可查看整个项目。')
-      } else if (c.total === 0 && c.poolTasks.length) {
-        emptyText = t('当前版本范围暂无任务；可在「需求池」查看暂未归属版本的需求。')
-      } else {
-        emptyText = t('当前没有进行中的任务或待开始任务。')
-      }
-      actionEmpty.append(emptyNote(emptyText))
-      frag.append(actionEmpty)
-    }
-    frag.append(renderMilestones(c))
     frag.append(renderRecentDone(c))
     var feedSec = renderProgressFeed(c)
     if (feedSec) frag.append(feedSec)

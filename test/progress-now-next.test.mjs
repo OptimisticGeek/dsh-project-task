@@ -49,7 +49,8 @@ test('progress page merges 进度 into 总览 and isolates 需求池: action que
   const overviewBody = js.match(/function renderOverview\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
   assert.ok(overviewBody.includes('renderDoing(c)'), 'overview still renders Doing now')
   assert.ok(overviewBody.includes('renderNext(c)'), 'overview owns the ready queue now that milestones no longer embed tasks')
-  assert.ok(overviewBody.includes('renderMilestones(c)'), 'delivery progress is merged into 总览')
+  assert.ok(overviewBody.includes('renderOverviewDashboard(c)'), 'the current-version cockpit leads the overview')
+  assert.equal(overviewBody.includes('renderMilestones(c)'), false, 'the duplicated version milestone list is gone from 总览 (版本页 owns it)')
   assert.ok(overviewBody.includes('renderRecentDone(c)'), 'recent completions are merged into 总览')
   assert.ok(overviewBody.includes('renderProgressFeed(c)'), 'latest progress is still available as a collapsed section')
   assert.ok(!overviewBody.includes('renderConcl(c)'), 'the duplicate conclusion card is removed')
@@ -68,10 +69,15 @@ test('progress page merges 进度 into 总览 and isolates 需求池: action que
   const viewsBody = js.match(/var VIEWS = \[([\s\S]*?)\n  \]/)?.[1] || ''
   assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'versions', 'pool', 'coordination', 'decision', 'branches'])
   assert.equal(/function render(?:Outcome|Delivery|Execution)\(/.test(js), false, 'overlapping perspective renderers were removed')
-  assert.ok(/function mTaskRow\(task\)/.test(js) && /make\('div', 'mbody'\)/.test(js), 'milestone rows expand into task bodies (T-0367)')
-  const milestonesBody = js.match(/function renderMilestones\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
-  assert.ok(/orderedMilestoneTasks|mTaskRow|mtoggle|mbody/.test(milestonesBody), 'milestone bodies order tasks by status then last-update time')
-  assert.ok(milestonesBody.includes('detailLink(') && milestonesBody.includes('mfig'), 'each milestone still links to its detail and shows completion figures')
+  // 总览驾驶舱：五张图形卡，数据来自当前版本；不含重复的版本里程碑折叠列表。
+  const dashboardBody = js.match(/function renderOverviewDashboard\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
+  assert.ok(dashboardBody.includes('renderOvReady(c, v)') && dashboardBody.includes('renderOvStatus(c, v, versionLeaves)'), 'cockpit carries release readiness and task mix')
+  assert.ok(dashboardBody.includes('renderOvMilestones(c, v, msItems)') && dashboardBody.includes('renderOvTrend(c, v, versionLeaves)') && dashboardBody.includes('renderOvAttention(c, v, versionLeaves, msItems)'), 'cockpit carries milestone progress, delivery trend and risk cards')
+  assert.ok(/function overviewCurrentVersion\(c\)/.test(js), 'cockpit data is scoped to the current version')
+  assert.ok(/window\.PtaskCharts/.test(js), 'cockpit charts reuse the shared chart primitives')
+  assert.equal(/function renderMilestones\(c\)/.test(js), false, 'legacy milestone list renderer is removed from the overview page')
+  // 完整任务与文档只在版本页的里程碑折叠卡片里展开。
+  assert.ok(/function versionTaskRow\(task\)/.test(js) && /make\('div', 'ver-ms__body'\)/.test(js), 'version page milestone cards expand into tasks and documents')
   assert.match(js, /'正在做': 'Doing now'/)
   assert.match(js, /'接下来': 'Up next'/)
   assert.match(js, /ownerBadge\(task\)/)

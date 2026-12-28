@@ -19,7 +19,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: live overview keeps milestone summaries free of task lists, shows action queues separately, derives status from tasks and refreshes live facts', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: live overview renders the current-version cockpit (readiness, task mix, milestone progress, trend, risks), keeps action queues separate and refreshes live facts', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -85,16 +85,67 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
 
     const snapshot = () => page.evaluate(`(() => {
       const counts = document.querySelector('.counts')?.innerText.replace(/\\s+/g, ' ') || '';
-      const milestones = document.querySelector('.sec-milestones');
+      const dash = document.querySelector('.sec-overview-dashboard');
+      const ready = dash?.querySelector('.ov-card--ready');
+      const status = dash?.querySelector('.ov-card--status');
+      const msCard = dash?.querySelector('.ov-card--milestones');
+      const trend = dash?.querySelector('.ov-card--trend');
+      const attention = dash?.querySelector('.ov-card--attention');
+      const bar = msCard?.querySelector('.ov-msbar');
       return {
         counts,
         tabs: [...document.querySelectorAll('.view-tab')].map((node) => node.textContent),
         sections: [...document.querySelectorAll('#viewPanel > .sec .sec-title')].map((node) => node.textContent),
-        milestoneRows: [...document.querySelectorAll('.sec-milestones .mrow')].map((row) => ({ cls: row.className, name: row.querySelector('.mname')?.textContent || '', state: row.querySelector('.mstate')?.textContent || '', fig: row.querySelector('.mfig')?.textContent || '' })),
-        milestoneText: milestones?.innerText.replace(/\\s+/g, ' ').trim() || '',
-        embeddedTaskUi: document.querySelectorAll('.sec-milestones a.trow, .sec-milestones .mbody, .sec-milestones .mtask-list, .mtoggle').length,
-        milestoneBodyIds: [...document.querySelectorAll('.sec-milestones .mbody .t-id')].map((node) => node.textContent),
-        milestoneMoreLabel: document.querySelector('.sec-milestones .mbody button')?.textContent || '',
+        dashboard: {
+          versionCode: dash?.dataset.versionCode || '',
+          cards: dash?.querySelectorAll('.ov-card').length || 0,
+          code: dash?.querySelector('.ov-head__code')?.textContent || '',
+          name: dash?.querySelector('.ov-head__name')?.textContent || '',
+          status: dash?.querySelector('.ov-head__title-row .vbadge')?.textContent || '',
+          openVersion: dash?.querySelector('.ov-head__actions .ov-link')?.textContent || '',
+        },
+        ready: {
+          verdict: ready?.querySelector('.ov-card__verdict')?.textContent || '',
+          pct: ready?.querySelector('.ov-gauge__value')?.textContent || '',
+          gauge: Boolean(ready?.querySelector('.ov-gauge svg circle')),
+          checks: [...(ready?.querySelectorAll('.ov-check__item') || [])].map((item) => ({ ok: item.classList.contains('is-ok'), text: item.textContent })),
+        },
+        status: {
+          meta: status?.querySelector('.ov-card__meta')?.textContent || '',
+          ring: Boolean(status?.querySelector('.g1-ring')),
+          legend: [...(status?.querySelectorAll('.g1-legend__item') || [])].map((item) => item.innerText.replace(/\\s+/g, ' ').trim()),
+        },
+        milestones: {
+          meta: msCard?.querySelector('.ov-card__meta')?.textContent || '',
+          legend: [...(msCard?.querySelectorAll('.ov-legend__item') || [])].map((item) => item.textContent),
+          rows: [...(msCard?.querySelectorAll('.ov-msbar') || [])].map((row) => ({
+            cls: row.className,
+            code: row.dataset.milestone || '',
+            name: row.querySelector('.ov-msbar__name')?.textContent || '',
+            state: row.querySelector('.ov-msbar__state')?.textContent || '',
+            fig: row.querySelector('.ov-msbar__fig')?.textContent || '',
+            accept: row.querySelector('.ov-msbar__accept')?.textContent || '',
+            segs: [...row.querySelectorAll('.ov-msbar__seg')].map((seg) => seg.title),
+          })),
+        },
+        trend: {
+          meta: trend?.querySelector('.ov-card__meta')?.textContent || '',
+          svg: Boolean(trend?.querySelector('svg')),
+          text: trend?.innerText.replace(/\\s+/g, ' ').trim() || '',
+        },
+        attention: {
+          meta: attention?.querySelector('.ov-card__meta')?.textContent || '',
+          rows: [...(attention?.querySelectorAll('.ov-risk-row') || [])].map((row) => ({
+            cls: row.className,
+            tag: row.querySelector('.ov-risk__tag')?.textContent || '',
+            link: row.querySelector('.ov-risk__link')?.textContent || '',
+            text: row.querySelector('.ov-risk__text')?.textContent || '',
+            why: row.querySelector('.ov-risk__why')?.textContent || '',
+          })),
+          action: attention?.querySelector('.ov-risk__action')?.textContent || '',
+        },
+        oldMilestoneList: document.querySelectorAll('.sec-milestones, .sec-milestones .mrow, .mlist .mrow').length,
+        embeddedTaskUi: document.querySelectorAll('#viewPanel .mbody, #viewPanel .mtoggle, #viewPanel .mtask-list, #viewPanel .ver-task').length,
         flatTaskRows: document.querySelectorAll('#viewPanel a.trow').length,
         doingIds: [...document.querySelectorAll('#viewPanel .sec-now a.now-row .t-id')].map((node) => node.textContent),
         nextIds: [...document.querySelectorAll('#viewPanel .sec-next a.next-row .t-id')].map((node) => node.textContent),
@@ -109,13 +160,12 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
     let view = await snapshot()
     // T-0405: 拍板 tab badge counts all blocked items (widened aggregation).
     assert.deepEqual(view.tabs, ['总览', '版本', '需求池', '协作', '拍板2', '分支'])
-    assert.deepEqual(view.sections, ['正在做', '接下来', '版本', '近期完成'])
+    assert.deepEqual(view.sections, ['当前版本驾驶舱', '正在做', '接下来', '近期完成'])
     assert.match(view.counts, /1 进行中/, 'the doing group is counted first')
     assert.match(view.counts, /2 待开始/)
     assert.match(view.counts, /2 阻塞/, 'dependency-blocked work reads as blocked')
     assert.match(view.counts, /3 已完成/)
     assert.equal(view.concl, false, 'the duplicate conclusion card is removed from the redesigned overview')
-    assert.equal(view.milestoneRows.length, 1, 'the merged overview carries the delivery progress (current version expanded)')
     assert.deepEqual(view.doingIds, [ids.active], 'doing work belongs to its own queue')
     assert.deepEqual(view.nextIds, [ids.plannedOpen, ids.depBlocker], 'ready work is listed by priority in Up next, independent of milestones')
     assert.match(view.progress, /正在验证状态顺序与里程碑摘要口径/)
@@ -123,20 +173,58 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
     assert.equal(view.forbiddenCopy, false, 'no branch-binding warning or unbound-branch noise appears')
     await capture('progress-overview-420.png')
 
-    // Delivery narrative (milestones + recent completions) now lives in 总览.
-    assert.equal(view.milestoneRows.length, 1, 'one milestone is shown as one compact summary row')
-    assert.match(view.milestoneRows[0].cls, /mrow--blocked/, 'milestone status is derived from its tasks (has blocked)')
-    assert.equal(view.milestoneRows[0].name, `${milestone.code} 实时看板验收`)
-    assert.equal(view.milestoneRows[0].state, '阻塞')
-    assert.match(view.milestoneRows[0].fig, /^3\/8 完成/)
-    assert.ok(view.embeddedTaskUi > 0, 'blocked milestones expand by default with their task list embedded (T-0367)')
-    assert.deepEqual(
-      view.milestoneBodyIds,
-      [ids.active, ids.depBlocker, ids.plannedOpen, ids.blockedByDep, ids.blockedActual],
-      'embedded list orders by status group then last-update desc and caps at five rows',
-    )
-    assert.match(view.milestoneMoreLabel, /更多任务（余 3 条）/, 'the remaining three tasks stay behind a More button')
-    assert.equal(view.milestoneText.includes('正在交付实时看板'), true, 'the embedded body shows task titles')
+    // 当前版本驾驶舱：五张图形卡，只讲当前版本；不重复版本页的里程碑列表/任务清单。
+    assert.equal(view.dashboard.versionCode, 'v1.0.0')
+    assert.equal(view.dashboard.cards, 5)
+    assert.equal(view.dashboard.code, 'v1.0.0')
+    assert.equal(view.dashboard.name, '测试版本')
+    assert.equal(view.dashboard.status, '进行中')
+    assert.equal(view.dashboard.openVersion, '进入版本页')
+    assert.equal(view.oldMilestoneList, 0, 'legacy version milestone list is gone from the overview')
+    assert.equal(view.embeddedTaskUi, 0, 'full task lists stay on the version page')
+    assert.equal(view.flatTaskRows, 0, 'overview never becomes a flat task table')
+
+    // 发版就绪度：4 项检查中只有“没有待验收的里程碑”通过（无待验收里程碑、剩余不清空）。
+    assert.equal(view.ready.verdict, '未就绪')
+    assert.equal(view.ready.pct, '25%')
+    assert.equal(view.ready.gauge, true, 'readiness renders as an SVG ring gauge')
+    assert.deepEqual(view.ready.checks.map((item) => item.ok), [false, false, true, false])
+    assert.deepEqual(view.ready.checks.map((item) => item.text), [
+      '○任务已全部完成',
+      '○里程碑已全部验收',
+      '✓没有待验收的里程碑',
+      '○版本说明已就绪',
+    ])
+
+    // 任务构成：8 个任务 = 3 已完成 / 1 进行中 / 2 阻塞 / 2 待开始 / 0 已取消。
+    assert.equal(view.status.meta, '8 个任务')
+    assert.equal(view.status.ring, true, 'task mix renders as the shared status ring')
+    assert.deepEqual(view.status.legend, ['已完成 3', '进行中 1', '阻塞 2', '待开始 2', '已取消 0'])
+
+    // 里程碑推进：1 个里程碑，一条按状态着色的分段条，派生状态为阻塞。
+    assert.equal(view.milestones.meta, '1 个里程碑')
+    assert.equal(view.milestones.legend.length, 5)
+    assert.equal(view.milestones.rows.length, 1)
+    assert.match(view.milestones.rows[0].cls, /ov-msbar--blocked/)
+    assert.equal(view.milestones.rows[0].code, milestone.code)
+    assert.equal(view.milestones.rows[0].name, `${milestone.code} 实时看板验收`)
+    assert.equal(view.milestones.rows[0].state, '阻塞')
+    assert.match(view.milestones.rows[0].fig, /^3\/8 · 38%$/)
+    assert.equal(view.milestones.rows[0].accept, '未验收')
+    assert.deepEqual(view.milestones.rows[0].segs, ['已完成 3', '进行中 1', '阻塞 2', '待开始 2'])
+
+    // 近期交付趋势：近 14 天完成 3 项，折线图真实渲染。
+    assert.equal(view.trend.meta, '近 14 天完成 3 项')
+    assert.equal(view.trend.svg, true, 'delivery trend renders the shared line chart')
+    assert.match(view.trend.text, /当前版本近 14 天每日完成任务数/)
+
+    // 待处理与风险：2 个阻塞任务 + 版本说明未填写。
+    assert.equal(view.attention.meta, '3 项待处理')
+    assert.deepEqual(view.attention.rows.map((row) => row.tag), ['阻塞', '阻塞', '版本说明'])
+    assert.deepEqual(new Set(view.attention.rows.slice(0, 2).map((row) => row.link.split(' ')[0])), new Set([ids.blockedByDep, ids.blockedActual]))
+    assert.ok(view.attention.rows.slice(0, 2).some((row) => row.why.includes('等待外部环境确认')), 'blocked rows carry their block reason')
+    assert.equal(view.attention.rows[2].text, '版本说明尚未填写')
+    assert.equal(view.attention.action, '去版本页完善')
     assert.deepEqual(view.recentIds, [ids.recentDone, ids.oldDoneNew, ids.oldDoneOld], 'recent completions stay in their own section on 总览')
 
     // A committed progress update refreshes in place without producing any
@@ -146,11 +234,13 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
     await page.waitFor("document.querySelector('#viewPanel .sec-now .now-progress-text')?.textContent.includes('轮询刷新后仍只有里程碑摘要')", { label: 'live progress refresh', timeout: 9000 })
     view = await snapshot()
     assert.equal(view.progress, '轮询刷新后仍只有里程碑摘要')
-    await page.waitFor("document.querySelector('.sec-milestones .mrow')", { label: 'milestone after polling' })
+    await page.waitFor("document.querySelector('.sec-overview-dashboard .ov-msbar')", { label: 'milestone bar after polling' })
     view = await snapshot()
-    assert.equal(view.milestoneRows.length, 1)
-    assert.ok(view.embeddedTaskUi > 0)
-    assert.equal(view.flatTaskRows, 5, 'polling keeps the embedded list in place without duplicating rows elsewhere')
+    assert.equal(view.milestones.rows.length, 1)
+    assert.equal(view.dashboard.cards, 5)
+    assert.equal(view.oldMilestoneList, 0)
+    assert.equal(view.embeddedTaskUi, 0)
+    assert.equal(view.flatTaskRows, 0, 'polling never duplicates task rows on the overview')
   } finally {
     if (browser) await browser.close()
     if (started) await started.close()
@@ -199,7 +289,7 @@ test('real browser: an empty project (no version, no task) degrades the progress
       const text = document.body.innerText;
       return {
         neutral: text.includes('这个项目还没有任务'),
-        milestoneRows: document.querySelectorAll('.sec-milestones .mrow').length,
+        milestoneRows: document.querySelectorAll('.sec-milestones .mrow, .sec-overview-dashboard').length,
         stageResidue: text.includes('阶段'),
       };
     })()`)

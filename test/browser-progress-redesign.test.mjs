@@ -1,12 +1,11 @@
 /**
  * Progress page information-architecture acceptance:
  * 1) 需求池 has its own tab and its entries never appear on the other tabs;
- * 2) progress versions pin the current version first (expanded) and group the
- *    others as not-started (createdAt desc) / started (releasedAt desc),
- *    collapsed by default;
+ * 2) 总览 is a current-version cockpit (five graphic cards) and never repeats
+ *    the versions tab's milestone list, task bodies or archived versions;
  * 3) 进度 is merged into 总览 (no duplicate progress surface);
  * 4) the redesigned 总览 removes the duplicated conclusion/hero-version/feed
- *    blocks while keeping action queues, delivery progress and recent work.
+ *    blocks while keeping action queues, recent work and the collapsed feed.
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -38,7 +37,7 @@ function json(result, label) {
   return JSON.parse(result.stdout)
 }
 
-test('real browser: isolated 需求池 tab, ordered/collapsible version progress, and a deduplicated merged 总览', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: isolated 需求池 tab, current-version cockpit overview (no duplicated milestone list), and deduplicated merged 总览', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -118,29 +117,47 @@ test('real browser: isolated 需求池 tab, ordered/collapsible version progress
     const page = await browser.newPage()
     await page.setViewport(1080, 1300)
     await page.goto(base)
-    await page.waitFor("document.querySelector('.counts') && document.querySelector('#viewPanel .sec-milestones')", { label: 'redesigned overview rendered' })
+    await page.waitFor("document.querySelector('.counts') && document.querySelector('#viewPanel .sec-overview-dashboard .ov-msbar')", { label: 'redesigned overview rendered' })
 
     const roots = await page.evaluate(`(() => {
       const tabs = [...document.querySelectorAll('.view-tab')].map((node) => ({ key: node.id.replace('viewTab-', ''), label: node.textContent, badge: node.querySelector('.tab-badge')?.textContent || null }));
-      const blocks = [...document.querySelectorAll('.sec-milestones .vblock')].map((block) => ({
-        code: block.dataset.versionCode,
-        current: block.dataset.versionCurrent,
-        currentBadge: block.querySelector('.vhead-current')?.textContent || '',
-        expanded: block.querySelector('.vtoggle')?.getAttribute('aria-expanded'),
-        bodyHidden: block.querySelector('.vbody')?.hidden,
-        rows: [...block.querySelectorAll('.mrow .mname')].map((node) => node.textContent),
-        headText: block.querySelector('.vhead')?.innerText.replace(/\\s+/g, ' ').trim() || '',
-      }));
-      const groupLabels = [...document.querySelectorAll('.sec-milestones .vgroup-label')].map((node) => node.textContent);
-      const groups = [...document.querySelectorAll('.sec-milestones .vgroup')].map((group) => ({
-        label: group.querySelector('.vgroup-label')?.textContent || '',
-        versions: [...group.querySelectorAll('.vblock')].map((block) => block.dataset.versionCode),
-      }));
+      const dash = document.querySelector('.sec-overview-dashboard');
+      const ready = dash?.querySelector('.ov-card--ready');
+      const status = dash?.querySelector('.ov-card--status');
+      const msCard = dash?.querySelector('.ov-card--milestones');
+      const trend = dash?.querySelector('.ov-card--trend');
+      const attention = dash?.querySelector('.ov-card--attention');
       return {
         tabs,
-        blocks,
-        groupLabels,
-        groups,
+        cockpit: {
+          versionCode: dash?.dataset.versionCode || '',
+          cards: dash?.querySelectorAll('.ov-card').length || 0,
+          code: dash?.querySelector('.ov-head__code')?.textContent || '',
+          name: dash?.querySelector('.ov-head__name')?.textContent || '',
+          status: dash?.querySelector('.ov-head__title-row .vbadge')?.textContent || '',
+          readyPct: ready?.querySelector('.ov-gauge__value')?.textContent || '',
+          readyVerdict: ready?.querySelector('.ov-card__verdict')?.textContent || '',
+          readyChecks: [...(ready?.querySelectorAll('.ov-check__item') || [])].map((item) => item.classList.contains('is-ok')),
+          statusMeta: status?.querySelector('.ov-card__meta')?.textContent || '',
+          legend: [...(status?.querySelectorAll('.g1-legend__item') || [])].map((item) => item.innerText.replace(/\\s+/g, ' ').trim()),
+          msMeta: msCard?.querySelector('.ov-card__meta')?.textContent || '',
+          bars: [...(msCard?.querySelectorAll('.ov-msbar') || [])].map((row) => ({
+            cls: row.className,
+            code: row.dataset.milestone || '',
+            state: row.querySelector('.ov-msbar__state')?.textContent,
+            fig: row.querySelector('.ov-msbar__fig')?.textContent,
+            accept: row.querySelector('.ov-msbar__accept')?.textContent,
+            segs: [...row.querySelectorAll('.ov-msbar__seg')].map((seg) => seg.title),
+          })),
+          trendMeta: trend?.querySelector('.ov-card__meta')?.textContent || '',
+          trendSvg: Boolean(trend?.querySelector('svg')),
+          attentionMeta: attention?.querySelector('.ov-card__meta')?.textContent || '',
+          attentionTags: [...(attention?.querySelectorAll('.ov-risk__tag') || [])].map((tag) => tag.textContent),
+        },
+        oldMilestoneList: document.querySelectorAll('.sec-milestones, .sec-milestones .vblock, .sec-milestones .mrow, .mlist .mrow').length,
+        embeddedTaskUi: document.querySelectorAll('#viewPanel .mbody, #viewPanel .mtoggle, #viewPanel .mtask-list, #viewPanel .ver-task').length,
+        ctxVersion: document.getElementById('ctxVersion')?.textContent || '',
+        activeWording: (document.body.innerText.match(/当前激活/g) || []).length,
         counts: document.querySelector('.counts')?.innerText.replace(/\\s+/g, ' ').trim() || '',
         pct: document.querySelector('.hero-fig .bignum')?.textContent || '',
         pbar: [...document.querySelectorAll('.hero .pbar .pseg')].map((seg) => ({ status: seg.dataset.status, width: seg.style.width, color: seg.style.background })),
@@ -151,7 +168,7 @@ test('real browser: isolated 需求池 tab, ordered/collapsible version progress
         feedToggle: document.querySelector('.sec-progress-feed .pf-toggle')?.getAttribute('aria-expanded'),
         panelText: document.querySelector('#viewPanel')?.innerText || '',
         overviewLinks: [...document.querySelectorAll('#viewPanel a[href^="/detail?"]')].map((a) => a.getAttribute('href') || ''),
-        milestonesText: document.querySelector('.sec-milestones')?.innerText || '',
+        overviewText: document.querySelector('#viewPanel')?.innerText || '',
         recentRows: [...document.querySelectorAll('.sec-recent a.done-row')].map((row) => ({ id: row.querySelector('.t-id')?.textContent || '', version: row.querySelector('.done-version')?.textContent || '', text: row.innerText.replace(/\\s+/g, ' ').trim() })),
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
@@ -161,9 +178,11 @@ test('real browser: isolated 需求池 tab, ordered/collapsible version progress
     assert.deepEqual(roots.tabs.map((tab) => tab.label), ['总览', '版本', '需求池', '协作', '拍板1', '分支'], '进度 is merged into 总览 and 需求池 is an independent tab')
     assert.equal(roots.tabs.some((tab) => tab.key === 'progress'), false, 'no standalone 进度 tab remains')
     assert.equal(roots.tabs.find((tab) => tab.key === 'decision').badge, '1', 'decision badge counts only the version blocked task, not the demand-pool blocked item')
-    assert.deepEqual(roots.overviewSections, ['正在做', '接下来', '版本', '近期完成'], 'the merged overview labels the version section 版本; 我的拍板 is removed')
+    assert.deepEqual(roots.overviewSections, ['当前版本驾驶舱', '正在做', '接下来', '近期完成'], 'the overview leads with the current-version cockpit, then action queues and recent work')
     assert.equal(roots.conclCards, 0, 'the duplicated conclusion summary is removed')
     assert.equal(roots.heroVersionCards, 0, 'the duplicated hero version card is removed (version details live on 版本)')
+    assert.match(roots.ctxVersion, /当前版本.*v0\.3\.0/, 'context bar names the active version 当前版本 instead of 当前激活')
+    assert.equal(roots.activeWording, 0, 'no 当前激活 wording remains anywhere on the page')
     assert.equal(roots.feedItems, 0, '最新进展 is collapsed by default instead of repeating the same write-backs')
     assert.equal(roots.feedToggle, 'false')
     assert.match(roots.counts, /1 进行中 3 待开始 1 阻塞 3 已完成 1 已取消/, 'project counts exclude the demand-pool tasks (otherwise 2 doing / 4 ready / 2 blocked would appear)')
@@ -175,8 +194,33 @@ test('real browser: isolated 需求池 tab, ordered/collapsible version progress
     assert.equal(roots.panelText.includes('需求池·'), false, 'no demand-pool task title appears on 总览')
     assert.ok(roots.overviewLinks.every((href) => !href.includes(poolOpen) && !href.includes(poolDoing) && !href.includes(poolBlocked)), 'no demand-pool entry links appear on 总览')
     assert.equal(roots.overflow, 0)
-    assert.equal(roots.milestonesText.includes('v0.1.0'), false, 'completed/released versions are not shown in the overview progress section')
-    assert.equal(roots.milestonesText.includes('v0.2.0'), false, 'released versions stay on the 版本 tab only')
+    assert.equal(roots.oldMilestoneList, 0, 'the duplicated version milestone list is gone from 总览')
+    assert.equal(roots.embeddedTaskUi, 0, 'full tasks and documents stay on the 版本 tab')
+    // 当前版本驾驶舱（v0.3.0）：五张图形卡只讲当前版本，已发版/未开始版本不出现。
+    assert.equal(roots.cockpit.versionCode, 'v0.3.0')
+    assert.equal(roots.cockpit.cards, 5)
+    assert.equal(roots.cockpit.code, 'v0.3.0')
+    assert.equal(roots.cockpit.name, '当前版本')
+    assert.equal(roots.cockpit.status, '进行中')
+    assert.equal(roots.cockpit.readyVerdict, '未就绪')
+    assert.equal(roots.cockpit.readyPct, '25%', 'only the no-awaiting-acceptance check passes for the active version')
+    assert.deepEqual(roots.cockpit.readyChecks, [false, false, true, false])
+    assert.equal(roots.cockpit.statusMeta, '5 个任务')
+    assert.deepEqual(roots.cockpit.legend, ['已完成 1', '进行中 1', '阻塞 1', '待开始 1', '已取消 1'], 'task mix includes cancelled work and ignores other versions/pool')
+    assert.equal(roots.cockpit.msMeta, '1 个里程碑')
+    assert.equal(roots.cockpit.bars.length, 1)
+    assert.match(roots.cockpit.bars[0].cls, /ov-msbar--blocked/)
+    assert.equal(roots.cockpit.bars[0].state, '阻塞')
+    assert.equal(roots.cockpit.bars[0].fig, '1/5 · 20%')
+    assert.equal(roots.cockpit.bars[0].accept, '未验收')
+    assert.deepEqual(roots.cockpit.bars[0].segs, ['已完成 1', '进行中 1', '阻塞 1', '待开始 1', '已取消 1'])
+    assert.equal(roots.cockpit.trendMeta, '近 14 天完成 1 项')
+    assert.equal(roots.cockpit.trendSvg, true)
+    assert.equal(roots.cockpit.attentionMeta, '2 项待处理')
+    assert.deepEqual(roots.cockpit.attentionTags, ['阻塞', '版本说明'])
+    for (const other of ['v0.1.0', 'v0.2.0', 'v0.4.0', 'v0.5.0']) {
+      assert.equal(roots.overviewText.includes(other), false, `overview cockpit only covers the current version (no ${other})`)
+    }
     assert.deepEqual(roots.recentRows.map((row) => row.id), [vDone], 'released-version completion records are hidden from recent completions')
     assert.equal(roots.recentRows[0].version, 'v0.3.0', 'recent completion shows its owning version number, not a raw done tag')
     assert.equal(roots.recentRows.some((row) => row.id === old1Done || row.id === old2Done), false, 'tasks of released versions are not repeated in recent completions')
@@ -217,42 +261,18 @@ test('real browser: isolated 需求池 tab, ordered/collapsible version progress
     assert.ok(decisionText.includes(vBlocked), 'version blocked task remains on 拍板')
     assert.equal(decisionText.includes(poolBlocked), false, 'demand-pool blocked task is excluded from 拍板')
 
-    // 2: version order + collapse state on the merged progress section.
+    // 2: overview cockpit stays scoped to the current version across polling + feed fold.
     await page.click('#viewTab-overview')
-    await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.sec-milestones .vblock')", { label: 'overview progress for version ordering' })
-    assert.equal(roots.blocks[0].code, 'v0.3.0', 'current version is pinned first')
-    assert.equal(roots.blocks[0].current, 'true')
-    assert.equal(roots.blocks[0].currentBadge, '当前版本')
-    assert.equal(roots.blocks[0].expanded, 'true', 'current version is expanded by default')
-    assert.equal(roots.blocks[0].bodyHidden, false)
-    assert.match(roots.blocks[0].headText, /1\/4 完成 · 25%/, 'version percentage is derived from done/total instead of showing 0%')
-    assert.deepEqual(roots.blocks.map((block) => block.code), ['v0.3.0', 'v0.5.0', 'v0.4.0'], 'current first, then not-started by createdAt desc; completed versions are hidden')
-    assert.deepEqual(roots.groupLabels, ['未开始版本'])
-    assert.deepEqual(roots.groups, [
-      { label: '未开始版本', versions: ['v0.5.0', 'v0.4.0'] },
-    ], 'not-started versions use creation time desc; released versions are hidden from 总览')
-    assert.ok(roots.blocks.slice(1).every((block) => block.expanded === 'false' && block.bodyHidden === true && block.rows.length === 0), 'other versions are collapsed by default without hidden task rows')
-    assert.equal(roots.blocks[0].rows.length, 1, 'the current version body lists its milestone summary')
-
-    const versionToggle = (code) => page.evaluate(`(() => {
-      const block = document.querySelector('.sec-milestones .vblock[data-version-code="${code}"]');
-      return block ? { expanded: block.querySelector('.vtoggle')?.getAttribute('aria-expanded'), hidden: block.querySelector('.vbody')?.hidden, rows: block.querySelectorAll('.mrow').length, controls: block.querySelector('.vtoggle')?.getAttribute('aria-controls'), bodyId: block.querySelector('.vbody')?.id } : null;
-    })()`)
-    await page.click('.sec-milestones .vblock[data-version-code="v0.5.0"] .vtoggle')
-    await page.waitFor("document.querySelector('.sec-milestones .vblock[data-version-code=\"v0.5.0\"] .vtoggle')?.getAttribute('aria-expanded') === 'true'", { label: 'planning version expands' })
-    let expanded = await versionToggle('v0.5.0')
-    assert.equal(expanded.hidden, false)
-    assert.equal(expanded.rows, 1, 'expanding a collapsed version reveals its milestone rows')
-    assert.equal(expanded.controls, expanded.bodyId)
-    assert.equal(await page.evaluate("document.querySelector('.sec-milestones .vblock[data-version-code=\"v0.4.0\"] .vtoggle')?.getAttribute('aria-expanded')"), 'false', 'expanding one version keeps the others collapsed')
-    // A poll refresh keeps the user's explicit expansion state and the current version expanded.
+    await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.sec-overview-dashboard .ov-msbar')", { label: 'overview cockpit restored' })
+    assert.equal(await page.evaluate("document.querySelector('.sec-overview-dashboard')?.dataset.versionCode"), 'v0.3.0', 'cockpit remains pinned to the current version')
+    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.sec-overview-dashboard .ov-msbar')].map((row) => row.dataset.milestone)"), [ms.current.code], 'only the current version milestone appears in the cockpit')
+    assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones .vblock, .sec-milestones .mrow').length"), 0, 'no other version blocks return to the overview')
+    // A poll refresh keeps the cockpit in place and updates live progress.
     run(['note', 'progress', vDoing, '轮询刷新后仍保留版本展开状态'])
     await page.waitFor("document.querySelector('.sec-now')?.innerText.includes('轮询刷新后仍保留版本展开状态')", { label: 'overview polled refresh', timeout: 9000 })
-    assert.equal((await versionToggle('v0.5.0')).expanded, 'true', 'explicitly expanded version stays open across polling')
-    assert.equal((await versionToggle('v0.3.0')).expanded, 'true', 'current version stays expanded across polling')
-    await page.click('.sec-milestones .vblock[data-version-code="v0.5.0"] .vtoggle')
-    await page.waitFor("document.querySelector('.sec-milestones .vblock[data-version-code=\"v0.5.0\"] .vtoggle')?.getAttribute('aria-expanded') === 'false'", { label: 'version collapses again' })
-    assert.equal((await versionToggle('v0.5.0')).rows, 0)
+    assert.equal(await page.evaluate("document.querySelectorAll('.sec-overview-dashboard .ov-card').length"), 5, 'cockpit stays intact across polling')
+    assert.equal(await page.evaluate("document.querySelectorAll('.sec-overview-dashboard .ov-msbar').length"), 1)
+    assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones').length"), 0, 'polling never reintroduces the duplicated milestone list')
 
     // The collapsed latest-progress feed remains available on demand.
     await page.click('.sec-progress-feed .pf-toggle')
@@ -309,17 +329,18 @@ test('real browser: progress never shows 100% while work remains, even when done
     const page = await browser.newPage()
     await page.setViewport(1000, 900)
     await page.goto(base)
-    await page.waitFor("document.querySelector('.hero-fig .bignum') && document.querySelector('.vhead--current')", { label: 'rounding fixture rendered' })
+    await page.waitFor("document.querySelector('.hero-fig .bignum') && document.querySelector('.sec-overview-dashboard .ov-msbar')", { label: 'rounding fixture rendered' })
     const view = await page.evaluate(`({
       heroPct: document.querySelector('.hero-fig .bignum')?.textContent || '',
       heroFig: document.querySelector('.hero-fig')?.innerText.replace(/\\s+/g, ' ').trim() || '',
-      versionHead: document.querySelector('.vhead--current .vhead-fig')?.textContent || '',
+      barFig: document.querySelector('.sec-overview-dashboard .ov-msbar__fig')?.textContent || '',
+      barPct: document.querySelector('.sec-overview-dashboard .ov-msbar')?.className || '',
       segments: [...document.querySelectorAll('.hero .pbar .pseg')].map((seg) => seg.dataset.status),
       counts: document.querySelector('.counts')?.innerText.replace(/\\s+/g, ' ').trim() || '',
     })`)
     assert.equal(view.heroPct, '99%', 'a finishing project with an unfinished task shows 99%, never 100%')
     assert.match(view.heroFig, /99% 199\/200 已完成/)
-    assert.equal(view.versionHead, '199/200 完成 · 99%', 'version progress uses the same rounding cap')
+    assert.equal(view.barFig, '199/200 · 99%', 'cockpit milestone progress uses the same rounding cap')
     assert.deepEqual(view.segments, ['done', 'doing'], 'the bar keeps separate done and doing segments')
     assert.match(view.counts, /1 进行中/)
   } finally {

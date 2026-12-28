@@ -4,13 +4,9 @@ import { startDetailServer } from '../lib/detail-server.js'
 import { findBrowser, launchBrowser } from '../test-support/browser.mjs'
 import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } from '../test-support/detail-helpers.mjs'
 
-const STEP_STATES = ['done', 'doing', 'blocked', 'open', 'archived', 'unknown']
-
-// The phased-goal section is a vertical timeline: one node per milestone on a
-// center spine, status carried by a colored dot (not a text label), the first
-// unclosed node marked as the current frontier, an optional step-goal line and
-// a timestamp. This asserts that shipped structure in a real browser.
-test('real browser: phased goals render as timeline nodes with status dots, a current-frontier mark and timestamps', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+// 总览的里程碑推进图：每个里程碑一行分段条，颜色按任务状态占比分段，行尾给出
+// 完成数/状态/验收标记；不再展开任务清单（完整任务与文档在版本页）。
+test('real browser: overview milestone progress renders one stacked bar per milestone with derived state and counts', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -49,29 +45,41 @@ test('real browser: phased goals render as timeline nodes with status dots, a cu
     browser = await launchBrowser({ width: 760, height: 900 })
     const page = await browser.newPage()
     await page.setViewport(360, 800)
-    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
-    await page.waitFor(`document.querySelectorAll('.mlist .mrow').length === 2`, { label: 'two milestone nodes' })
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.waitFor(`document.querySelectorAll('.sec-overview-dashboard .ov-msbar').length === 2`, { label: 'two milestone bars' })
 
     const view = await page.evaluate(`(() => {
-      const track = document.querySelector('.mlist');
+      const card = document.querySelector('.ov-card--milestones');
       return {
-        rows: document.querySelectorAll('.mlist .mrow').length,
-        frontier: document.querySelectorAll('.mlist .mrow--frontier').length,
-        now: document.querySelectorAll('.mlist .mnow').length,
-        text: track ? track.innerText.replace(/\\s+/g, ' ') : '',
+        rows: document.querySelectorAll('.sec-overview-dashboard .ov-msbar').length,
+        states: [...document.querySelectorAll('.sec-overview-dashboard .ov-msbar')].map((row) => ({
+          cls: row.className,
+          name: row.querySelector('.ov-msbar__name')?.textContent || '',
+          state: row.querySelector('.ov-msbar__state')?.textContent || '',
+          fig: row.querySelector('.ov-msbar__fig')?.textContent || '',
+          accept: row.querySelector('.ov-msbar__accept')?.textContent || '',
+          segs: [...row.querySelectorAll('.ov-msbar__seg')].map((seg) => seg.title),
+        })),
+        legend: [...document.querySelectorAll('.ov-card--milestones .ov-legend__item')].map((item) => item.textContent),
+        embeddedTasks: document.querySelectorAll('.sec-overview-dashboard .ver-task, .sec-overview-dashboard .trow, .sec-overview-dashboard .mbody').length,
+        text: card ? card.innerText.replace(/\\s+/g, ' ') : '',
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     })()`)
-    assert.equal(view.rows, 2, 'two milestone nodes on the alternating timeline')
-    assert.equal(view.frontier, 1, 'the frontier ring lands on the first unclosed node')
-    assert.equal(view.now, 1, 'only the first unclosed node is marked current')
-    assert.ok(view.text.includes('阶段一') && view.text.includes('阶段二'), 'nodes follow the advancement order')
-    assert.match(view.text, /刚刚|\d+ 分钟前|\d+ 小时前|\d{2}:\d{2}|昨天 \d{2}:\d{2}|前天 \d{2}:\d{2}|\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, 'the node carries a timestamp in the unified formatWhen form')
+    assert.equal(view.rows, 2, 'one bar per milestone in the current version')
+    assert.deepEqual(view.states.map((row) => row.state), ['进行中', '进行中'], 'derived state comes from each milestone task')
+    assert.ok(view.states.every((row) => /ov-msbar--doing/.test(row.cls)), 'bar tone follows the derived state')
+    assert.ok(view.states.every((row) => row.fig === '0/1 · 0%'), 'each bar carries its completion figure')
+    assert.ok(view.states.every((row) => row.accept === '未验收'), 'unaccepted milestones are marked as such')
+    assert.deepEqual(view.states.flatMap((row) => row.segs), ['进行中 1', '进行中 1'], 'segments encode the doing task proportion')
+    assert.ok(view.text.includes('阶段一') && view.text.includes('阶段二'), 'every milestone of the current version appears')
+    assert.equal(view.legend.length, 5, 'legend explains the five status colours')
+    assert.equal(view.embeddedTasks, 0, 'overview bars never embed full task lists (version page owns them)')
     assert.ok(view.overflow <= 0, 'narrow layout has no horizontal overflow')
 
     const empty = await browser.newPage()
     await empty.setViewport(760, 900)
-    await empty.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(emptyProjectId)}&view=progress`)
+    await empty.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(emptyProjectId)}`)
     await empty.waitFor(`document.body.innerText.includes('这个项目还没有任务')`, { label: 'empty project state' })
   } finally {
     if (browser) await browser.close()
