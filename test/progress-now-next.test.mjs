@@ -69,12 +69,13 @@ test('progress page merges 进度 into 总览 and isolates 需求池: action que
   const viewsBody = js.match(/var VIEWS = \[([\s\S]*?)\n  \]/)?.[1] || ''
   assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'versions', 'pool', 'coordination', 'decision', 'branches'])
   assert.equal(/function render(?:Outcome|Delivery|Execution)\(/.test(js), false, 'overlapping perspective renderers were removed')
-  // 总览驾驶舱：五张图形卡，数据来自当前版本；不含重复的版本里程碑折叠列表。
+  // 总览驾驶舱：四张图形卡（发版就绪度、燃尽图、里程碑推进、待处理与风险），数据来自当前版本；不含重复的版本里程碑折叠列表。
   const dashboardBody = js.match(/function renderOverviewDashboard\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
-  assert.ok(dashboardBody.includes('renderOvReady(c, v)') && dashboardBody.includes('renderOvStatus(c, v, versionLeaves)'), 'cockpit carries release readiness and task mix')
-  assert.ok(dashboardBody.includes('renderOvMilestones(c, v, msItems)') && dashboardBody.includes('renderOvTrend(c, v, versionLeaves)') && dashboardBody.includes('renderOvAttention(c, v, versionLeaves, msItems)'), 'cockpit carries milestone progress, delivery trend and risk cards')
+  assert.ok(dashboardBody.includes('renderOvReady(c, v)') && dashboardBody.includes('renderOvBurndown(c, v, versionLeaves)'), 'cockpit carries release readiness and the burndown chart')
+  assert.ok(dashboardBody.includes('renderOvMilestones(c, v, msItems)') && dashboardBody.includes('renderOvAttention(c, v, versionLeaves, msItems)'), 'cockpit carries milestone progress and risk cards')
+  assert.equal(/renderOvStatus|renderOvTrend/.test(js), false, 'task mix and old delivery trend renderers are removed')
   assert.ok(/function overviewCurrentVersion\(c\)/.test(js), 'cockpit data is scoped to the current version')
-  assert.ok(/window\.PtaskCharts/.test(js), 'cockpit charts reuse the shared chart primitives')
+  assert.equal(/window\.PtaskCharts/.test(js), false, 'overview charts use in-page SVG (shared primitives remain for the detail page)')
   assert.equal(/function renderMilestones\(c\)/.test(js), false, 'legacy milestone list renderer is removed from the overview page')
   // 完整任务与文档只在版本页的里程碑折叠卡片里展开。
   assert.ok(/function versionTaskRow\(task\)/.test(js) && /make\('div', 'ver-ms__body'\)/.test(js), 'version page milestone cards expand into tasks and documents')

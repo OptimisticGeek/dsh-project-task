@@ -200,7 +200,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.match(overview.ctxVersion, /当前版本.*v1\.0\.0/, 'context bar carries the active version badge')
     assert.equal(overview.url, `/progress?id=${encodeURIComponent(projectId)}`, 'default overview keeps a clean shareable URL')
     // The 版本 tab owns version details; the overview is a current-version
-    // cockpit with five graphic cards and a jump to the version page.
+    // cockpit with four graphic cards and a jump to the version page.
     const cockpit = await page.evaluate(`(() => {
       const dash = document.querySelector('.sec-overview-dashboard');
       if (!dash) return null;
@@ -208,6 +208,10 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
         versionCode: dash.dataset.versionCode || '',
         text: dash.querySelector('.ov-head')?.innerText.replace(/\\s+/g, ' ').trim() || '',
         cards: dash.querySelectorAll('.ov-card').length,
+        titles: [...dash.querySelectorAll('.ov-card__title')].map((node) => node.textContent),
+        statusCard: dash.querySelectorAll('.ov-card--status, .ov-status, .g1-ring, .g1-legend').length,
+        burnMeta: dash.querySelector('.ov-card--burndown .ov-card__meta')?.textContent || '',
+        burnSvg: Boolean(dash.querySelector('.ov-card--burndown .ov-burn-svg')),
         bars: dash.querySelectorAll('.ov-msbar').length,
         openVersion: dash.querySelector('.ov-head__actions .ov-link')?.textContent || '',
         oldList: document.querySelectorAll('.sec-milestones, .vblock').length,
@@ -215,7 +219,11 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     })()`)
     assert.ok(cockpit && cockpit.versionCode === 'v1.0.0', 'cockpit is scoped to the current version')
     assert.ok(cockpit.text.includes('v1.0.0') && cockpit.text.includes('当前版本驾驶舱'), 'cockpit header names the current version')
-    assert.equal(cockpit.cards, 5, 'all five graphic cards render')
+    assert.equal(cockpit.cards, 4, 'all four graphic cards render')
+    assert.deepEqual(cockpit.titles, ['发版就绪度', '燃尽图', '里程碑推进', '待处理与风险'])
+    assert.equal(cockpit.statusCard, 0, 'the task mix chart is removed')
+    assert.equal(cockpit.burnMeta, '剩余 6/8', 'burndown starts from the current version task scope (8 tasks, 2 done)')
+    assert.equal(cockpit.burnSvg, true, 'burndown chart renders')
     assert.equal(cockpit.bars, 3, 'each current-version milestone renders one progress bar')
     assert.equal(cockpit.openVersion, '进入版本页')
     assert.equal(cockpit.oldList, 0, 'the duplicated version milestone list is gone from 总览')

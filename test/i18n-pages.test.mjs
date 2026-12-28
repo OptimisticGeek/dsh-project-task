@@ -62,11 +62,15 @@ test('real browser: an en locale switches page chrome to English while task data
       const text = document.body.innerText;
       return {
         hasVersion: text.includes('Version'),
-        zh: ['里程碑', '发版就绪度', '任务构成', '近期交付趋势', '待处理与风险', '进入版本页'].filter((word) => text.includes(word)),
+        zh: ['里程碑', '发版就绪度', '燃尽图', '剩余任务数', '待处理与风险', '进入版本页'].filter((word) => text.includes(word)),
+        hasBurndown: text.includes('Burndown'),
+        statusCard: document.querySelectorAll('.ov-card--status, .ov-status, .g1-ring').length,
       };
     })()`)
     assert.equal(progressEn.hasVersion, true, 'version progress chrome renders in English on the cockpit overview')
     assert.deepEqual(progressEn.zh, [], 'the cockpit cards are fully localized under an en locale')
+    assert.equal(progressEn.hasBurndown, true, 'the burndown card renders in English')
+    assert.equal(progressEn.statusCard, 0, 'the task mix card is removed from the cockpit')
 
     const detail = await browser.newPage()
     await detail.goto(`${origin}/detail?id=${encodeURIComponent(projectId)}#${taskId}`)

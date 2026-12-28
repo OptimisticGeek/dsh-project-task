@@ -1040,13 +1040,6 @@ a.pool-row .t-title { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .ov-check__item.is-ok .ov-check__mark { background: var(--green-soft); color: var(--green); }
 .ov-check__item.is-wait .ov-check__mark { background: var(--amber-soft); color: var(--amber); }
 .ov-check__label { min-width: 0; color: var(--text); overflow-wrap: anywhere; }
-.ov-status .g1 { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; margin-top: 2px; min-width: 0; }
-.ov-status .g1-ring { flex: none; width: 120px; height: 120px; display: block; }
-.ov-status .g1-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
-.ov-status .g1-legend__item { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--type-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
-.ov-status .g1-legend__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.ov-status .g1-legend__count { color: var(--text); font-weight: 700; }
-.ov-fallback-list { margin: 0; padding-left: 16px; color: var(--muted); font-size: var(--type-xs); line-height: 1.6; }
 .ov-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; color: var(--muted); font-size: var(--type-xs); }
 .ov-legend__item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .ov-legend__dot { flex: none; width: 8px; height: 8px; border-radius: 2px; }
@@ -1068,8 +1061,17 @@ a.pool-row .t-title { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .ov-msbar__track { position: relative; display: flex; height: 7px; border-radius: var(--radius-pill); background: var(--p-track, var(--line)); overflow: hidden; min-width: 0; }
 .ov-msbar__seg { height: 100%; min-width: 2px; }
 .ov-msbar__none { padding-left: 4px; color: var(--muted); font-size: 10px; line-height: 7px; }
-.ov-trend-chart { min-width: 0; margin-top: 2px; }
-.ov-trend-chart .chart-svg { width: 100%; height: auto; }
+.ov-burn-chart { min-width: 0; margin-top: 2px; }
+.ov-burn-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ov-burn-grid { stroke: var(--line); stroke-width: 1; }
+.ov-burn-axis { fill: var(--muted); font-size: 9px; }
+.ov-burn-axis-title { fill: var(--muted); font-size: 9px; font-weight: 600; }
+.ov-burn-area { fill: var(--green); opacity: .1; }
+.ov-burn-line { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ov-burn-dot { fill: var(--green); }
+.ov-burn-point { fill: var(--surface); stroke: var(--green); stroke-width: 2; }
+.ov-burn-endlabel { fill: var(--green); font-size: 10px; font-weight: 700; }
+.ov-burn-range { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ov-risk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ov-risk-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 7px; padding: 5px 0; border-top: 1px solid var(--p-hairline); min-width: 0; font-size: var(--type-xs); line-height: 1.5; }
 .ov-risk-row:first-child { border-top: 0; padding-top: 0; }
@@ -1085,13 +1087,11 @@ a.pool-row .t-title { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
   .ov-grid { grid-template-columns: minmax(0, 1fr); }
   .ov-card--wide { grid-column: auto; }
   .ov-head__actions { margin-left: 0; }
-  .ov-status .g1-ring { width: 96px; height: 96px; }
 }
 @media (max-width: 380px) {
   .ov-card { padding: 11px 11px 12px; }
   .ov-gauge { width: 76px; height: 76px; }
   .ov-gauge__value { font-size: 16px; }
-  .ov-status .g1-ring { width: 84px; height: 84px; }
 }
 
 /* ===== 打印 ===== */

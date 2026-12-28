@@ -1,7 +1,8 @@
 /**
  * Progress page information-architecture acceptance:
  * 1) 需求池 has its own tab and its entries never appear on the other tabs;
- * 2) 总览 is a current-version cockpit (five graphic cards) and never repeats
+ * 2) 总览 is a current-version cockpit (four graphic cards: task mix removed,
+ *    delivery trend replaced by the current-version burndown) and never repeats
  *    the versions tab's milestone list, task bodies or archived versions;
  * 3) 进度 is merged into 总览 (no duplicate progress surface);
  * 4) the redesigned 总览 removes the duplicated conclusion/hero-version/feed
@@ -123,9 +124,8 @@ test('real browser: isolated 需求池 tab, current-version cockpit overview (no
       const tabs = [...document.querySelectorAll('.view-tab')].map((node) => ({ key: node.id.replace('viewTab-', ''), label: node.textContent, badge: node.querySelector('.tab-badge')?.textContent || null }));
       const dash = document.querySelector('.sec-overview-dashboard');
       const ready = dash?.querySelector('.ov-card--ready');
-      const status = dash?.querySelector('.ov-card--status');
+      const burn = dash?.querySelector('.ov-card--burndown');
       const msCard = dash?.querySelector('.ov-card--milestones');
-      const trend = dash?.querySelector('.ov-card--trend');
       const attention = dash?.querySelector('.ov-card--attention');
       return {
         tabs,
@@ -138,8 +138,14 @@ test('real browser: isolated 需求池 tab, current-version cockpit overview (no
           readyPct: ready?.querySelector('.ov-gauge__value')?.textContent || '',
           readyVerdict: ready?.querySelector('.ov-card__verdict')?.textContent || '',
           readyChecks: [...(ready?.querySelectorAll('.ov-check__item') || [])].map((item) => item.classList.contains('is-ok')),
-          statusMeta: status?.querySelector('.ov-card__meta')?.textContent || '',
-          legend: [...(status?.querySelectorAll('.g1-legend__item') || [])].map((item) => item.innerText.replace(/\\s+/g, ' ').trim()),
+          cardTitles: [...(dash?.querySelectorAll('.ov-card__title') || [])].map((node) => node.textContent),
+          statusCard: dash?.querySelectorAll('.ov-card--status, .ov-status, .g1-ring, .g1-legend').length || 0,
+          burndownMeta: burn?.querySelector('.ov-card__meta')?.textContent || '',
+          burndownSvg: Boolean(burn?.querySelector('.ov-burn-svg')),
+          burndownLine: Boolean(burn?.querySelector('.ov-burn-line')),
+          burndownAria: burn?.querySelector('.ov-burn-chart')?.getAttribute('aria-label') || '',
+          burndownRange: burn?.querySelector('.ov-burn-range')?.textContent || '',
+          burndownIdeal: burn?.querySelectorAll('.ov-burn-ideal, .ov-burn-ideal-line').length || 0,
           msMeta: msCard?.querySelector('.ov-card__meta')?.textContent || '',
           bars: [...(msCard?.querySelectorAll('.ov-msbar') || [])].map((row) => ({
             cls: row.className,
@@ -149,8 +155,6 @@ test('real browser: isolated 需求池 tab, current-version cockpit overview (no
             accept: row.querySelector('.ov-msbar__accept')?.textContent,
             segs: [...row.querySelectorAll('.ov-msbar__seg')].map((seg) => seg.title),
           })),
-          trendMeta: trend?.querySelector('.ov-card__meta')?.textContent || '',
-          trendSvg: Boolean(trend?.querySelector('svg')),
           attentionMeta: attention?.querySelector('.ov-card__meta')?.textContent || '',
           attentionTags: [...(attention?.querySelectorAll('.ov-risk__tag') || [])].map((tag) => tag.textContent),
         },
@@ -196,17 +200,25 @@ test('real browser: isolated 需求池 tab, current-version cockpit overview (no
     assert.equal(roots.overflow, 0)
     assert.equal(roots.oldMilestoneList, 0, 'the duplicated version milestone list is gone from 总览')
     assert.equal(roots.embeddedTaskUi, 0, 'full tasks and documents stay on the 版本 tab')
-    // 当前版本驾驶舱（v0.3.0）：五张图形卡只讲当前版本，已发版/未开始版本不出现。
+    // 当前版本驾驶舱（v0.3.0）：四张图形卡只讲当前版本（任务构成图已移除），已发版/未开始版本不出现。
     assert.equal(roots.cockpit.versionCode, 'v0.3.0')
-    assert.equal(roots.cockpit.cards, 5)
+    assert.equal(roots.cockpit.cards, 4)
+    assert.deepEqual(roots.cockpit.cardTitles, ['发版就绪度', '燃尽图', '里程碑推进', '待处理与风险'])
+    assert.equal(roots.cockpit.statusCard, 0, 'the task mix chart is removed')
     assert.equal(roots.cockpit.code, 'v0.3.0')
     assert.equal(roots.cockpit.name, '当前版本')
     assert.equal(roots.cockpit.status, '进行中')
     assert.equal(roots.cockpit.readyVerdict, '未就绪')
     assert.equal(roots.cockpit.readyPct, '25%', 'only the no-awaiting-acceptance check passes for the active version')
     assert.deepEqual(roots.cockpit.readyChecks, [false, false, true, false])
-    assert.equal(roots.cockpit.statusMeta, '5 个任务')
-    assert.deepEqual(roots.cockpit.legend, ['已完成 1', '进行中 1', '阻塞 1', '待开始 1', '已取消 1'], 'task mix includes cancelled work and ignores other versions/pool')
+    // 燃尽图：当前版本未取消任务 4 个（已取消不计入），已完成 1 个 → 剩余 3 个。
+    assert.equal(roots.cockpit.burndownMeta, '剩余 3/4')
+    assert.equal(roots.cockpit.burndownSvg, true)
+    assert.equal(roots.cockpit.burndownLine, true)
+    assert.match(roots.cockpit.burndownAria, /当前版本燃尽图：共 4 个任务/)
+    assert.match(roots.cockpit.burndownAria, /当前剩余 3 个/)
+    assert.match(roots.cockpit.burndownRange, /^统计区间：/)
+    assert.equal(roots.cockpit.burndownIdeal, 0, 'no ideal line without a version due date')
     assert.equal(roots.cockpit.msMeta, '1 个里程碑')
     assert.equal(roots.cockpit.bars.length, 1)
     assert.match(roots.cockpit.bars[0].cls, /ov-msbar--blocked/)
@@ -214,8 +226,6 @@ test('real browser: isolated 需求池 tab, current-version cockpit overview (no
     assert.equal(roots.cockpit.bars[0].fig, '1/5 · 20%')
     assert.equal(roots.cockpit.bars[0].accept, '未验收')
     assert.deepEqual(roots.cockpit.bars[0].segs, ['已完成 1', '进行中 1', '阻塞 1', '待开始 1', '已取消 1'])
-    assert.equal(roots.cockpit.trendMeta, '近 14 天完成 1 项')
-    assert.equal(roots.cockpit.trendSvg, true)
     assert.equal(roots.cockpit.attentionMeta, '2 项待处理')
     assert.deepEqual(roots.cockpit.attentionTags, ['阻塞', '版本说明'])
     for (const other of ['v0.1.0', 'v0.2.0', 'v0.4.0', 'v0.5.0']) {
@@ -270,7 +280,7 @@ test('real browser: isolated 需求池 tab, current-version cockpit overview (no
     // A poll refresh keeps the cockpit in place and updates live progress.
     run(['note', 'progress', vDoing, '轮询刷新后仍保留版本展开状态'])
     await page.waitFor("document.querySelector('.sec-now')?.innerText.includes('轮询刷新后仍保留版本展开状态')", { label: 'overview polled refresh', timeout: 9000 })
-    assert.equal(await page.evaluate("document.querySelectorAll('.sec-overview-dashboard .ov-card').length"), 5, 'cockpit stays intact across polling')
+    assert.equal(await page.evaluate("document.querySelectorAll('.sec-overview-dashboard .ov-card').length"), 4, 'cockpit stays intact across polling')
     assert.equal(await page.evaluate("document.querySelectorAll('.sec-overview-dashboard .ov-msbar').length"), 1)
     assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones').length"), 0, 'polling never reintroduces the duplicated milestone list')
 

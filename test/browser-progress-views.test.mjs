@@ -147,8 +147,7 @@ test('real browser: project progress exposes six perspectives — overview cockp
     const cockpit = await page.evaluate(`(() => {
       const dash = document.querySelector('.view-panel .sec-overview-dashboard');
       const ready = dash?.querySelector('.ov-card--ready');
-      const status = dash?.querySelector('.ov-card--status');
-      const trend = dash?.querySelector('.ov-card--trend');
+      const burn = dash?.querySelector('.ov-card--burndown');
       const attention = dash?.querySelector('.ov-card--attention');
       return {
         versionCode: dash?.dataset.versionCode || '',
@@ -156,7 +155,13 @@ test('real browser: project progress exposes six perspectives — overview cockp
         readyPct: ready?.querySelector('.ov-gauge__value')?.textContent || '',
         readyVerdict: ready?.querySelector('.ov-card__verdict')?.textContent || '',
         readyChecks: [...(ready?.querySelectorAll('.ov-check__item') || [])].map((item) => item.classList.contains('is-ok')),
-        legend: [...(status?.querySelectorAll('.g1-legend__item') || [])].map((item) => item.innerText.replace(/\\s+/g, ' ').trim()),
+        cardTitles: [...(dash?.querySelectorAll('.ov-card__title') || [])].map((node) => node.textContent),
+        statusCard: dash?.querySelectorAll('.ov-card--status, .ov-status, .g1-ring, .g1-legend').length || 0,
+        burndownMeta: burn?.querySelector('.ov-card__meta')?.textContent || '',
+        burndownAria: burn?.querySelector('.ov-burn-chart')?.getAttribute('aria-label') || '',
+        burndownSvg: Boolean(burn?.querySelector('.ov-burn-svg')),
+        burndownLine: Boolean(burn?.querySelector('.ov-burn-line')),
+        burndownIdeal: burn?.querySelectorAll('.ov-burn-ideal, .ov-burn-ideal-line').length || 0,
         bars: [...(dash?.querySelectorAll('.ov-msbar') || [])].map((row) => ({
           cls: row.className,
           code: row.dataset.milestone || '',
@@ -168,18 +173,24 @@ test('real browser: project progress exposes six perspectives — overview cockp
           href: row.querySelector('.ov-msbar__name')?.getAttribute('href') || '',
           target: row.querySelector('.ov-msbar__name')?.getAttribute('target') || '',
         })),
-        trendSvg: Boolean(trend?.querySelector('svg')),
-        trendMeta: trend?.querySelector('.ov-card__meta')?.textContent || '',
         attentionTags: [...(attention?.querySelectorAll('.ov-risk__tag') || [])].map((tag) => tag.textContent),
         embedded: document.querySelectorAll('.view-panel .mbody, .view-panel .mtoggle, .view-panel .mtask-list, .view-panel .sec-milestones, .view-panel .sec-milestones a.trow, .view-panel .ver-task').length,
       };
     })()`)
     assert.equal(cockpit.versionCode, 'v1.0.0', 'cockpit is scoped to the active version')
-    assert.equal(cockpit.cards, 5, 'five graphic cards explain the current version')
+    assert.equal(cockpit.cards, 4, 'four graphic cards explain the current version')
+    assert.deepEqual(cockpit.cardTitles, ['发版就绪度', '燃尽图', '里程碑推进', '待处理与风险'])
+    assert.equal(cockpit.statusCard, 0, 'the task mix chart is removed')
     assert.equal(cockpit.readyVerdict, '未就绪')
     assert.equal(cockpit.readyPct, '0%', 'no release check passes while tasks, acceptance and notes are open')
     assert.deepEqual(cockpit.readyChecks, [false, false, false, false])
-    assert.deepEqual(cockpit.legend, ['已完成 4', '进行中 1', '阻塞 1', '待开始 2', '已取消 0'], 'task mix covers every task in the current version')
+    // 燃尽图：当前版本 8 个任务，已完成 4 个 → 剩余 4 个（不含已取消）。
+    assert.equal(cockpit.burndownMeta, '剩余 4/8')
+    assert.match(cockpit.burndownAria, /当前版本燃尽图：共 8 个任务/)
+    assert.match(cockpit.burndownAria, /当前剩余 4 个/)
+    assert.equal(cockpit.burndownSvg, true, 'burndown renders as an SVG chart')
+    assert.equal(cockpit.burndownLine, true)
+    assert.equal(cockpit.burndownIdeal, 0, 'no ideal line without a version due date')
     assert.equal(cockpit.bars.length, 2, 'one stacked progress bar per milestone')
     assert.deepEqual(cockpit.bars.map((row) => row.code), [activeMilestone.code, doneMilestone.code], 'blocked milestone precedes the completed one')
     assert.match(cockpit.bars[0].cls, /ov-msbar--blocked/)
@@ -193,8 +204,6 @@ test('real browser: project progress exposes six perspectives — overview cockp
     assert.equal(cockpit.bars[1].state, '已完成')
     assert.equal(cockpit.bars[1].fig, '1/1 · 100%')
     assert.match(cockpit.bars[1].accept, /待验收|已验收/, 'a fully done milestone shows its acceptance state')
-    assert.equal(cockpit.trendSvg, true, 'delivery trend chart renders')
-    assert.equal(cockpit.trendMeta, '近 14 天完成 4 项')
     assert.deepEqual(cockpit.attentionTags, ['阻塞', '待验收', '版本说明'], 'risk card lists the blocked task, the milestone awaiting acceptance and missing notes')
     assert.equal(cockpit.embedded, 0, 'no legacy milestone rows, toggles or embedded task lists remain in the overview')
     assert.equal(view.overflow, 0)

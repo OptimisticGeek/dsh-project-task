@@ -314,7 +314,15 @@
     '这份里程碑文档暂无正文': 'This milestone document has no body yet',
     // Overview cockpit (current-version graphics).
     '当前版本驾驶舱': 'Current version cockpit',
-    '聚焦当前版本交付：发版就绪、任务构成、里程碑推进、交付趋势与待处理风险；版本说明与文档请到版本页查看。': 'Focus on current-version delivery: release readiness, task mix, milestone progress, delivery trend and risks; version notes and documents live on the version page.',
+    '聚焦当前版本交付：发版就绪、燃尽图、里程碑推进与待处理风险；版本说明与文档请到版本页查看。': 'Focus on current-version delivery: release readiness, burndown, milestone progress and risks; version notes and documents live on the version page.',
+    '燃尽图': 'Burndown',
+    '剩余 {remaining}/{total}': 'Remaining {remaining}/{total}',
+    '剩余 {n}': 'Remaining {n}',
+    '剩余任务数': 'Tasks remaining',
+    '当前版本未取消任务的剩余量随时间变化；纵轴为剩余任务数（共 {total} 个）。': 'Remaining tasks in the current version over time (cancelled tasks excluded); the vertical axis counts tasks remaining (total {total}).',
+    '当前版本还没有任务；在版本里程碑下创建任务后会显示燃尽图。': 'No tasks in the current version yet; the burndown appears once tasks are created under its milestones.',
+    '当前版本燃尽图：共 {total} 个任务，区间 {range}，当前剩余 {remaining} 个': 'Current version burndown: {total} tasks, {range}, {remaining} remaining',
+    '统计区间：{range}': 'Range: {range}',
     '进入版本页': 'Open version page',
     '查看版本与发版核对': 'View version & release checklist',
     '前往版本': 'Go to versions',
@@ -3785,41 +3793,6 @@
     card.append(action)
     return card
   }
-  function renderOvStatus(c, v, versionLeaves) {
-    var counts = { done: 0, doing: 0, blocked: 0, open: 0, cancelled: 0 }
-    versionLeaves.forEach(function (task) {
-      if (Object.prototype.hasOwnProperty.call(counts, task.group)) counts[task.group] += 1
-    })
-    var total = counts.done + counts.doing + counts.blocked + counts.open + counts.cancelled
-    var card = make('div', 'ov-card ov-card--status ov-status')
-    var head = make('div', 'ov-card__head')
-    head.append(make('h3', 'ov-card__title', t('任务构成')))
-    head.append(make('span', 'ov-card__meta', t('{n} 个任务', { n: total })))
-    card.append(head)
-    card.append(make('p', 'ov-card__q', t('当前版本全部任务的状态分布（含已取消）')))
-    if (!total) {
-      card.append(make('div', 'ov-empty-note', t('当前版本还没有任务；在版本里程碑下创建任务后会显示分布。')))
-      return card
-    }
-    var labels = { done: t('已完成'), doing: t('进行中'), blocked: t('阻塞'), open: t('待开始'), cancelled: t('已取消') }
-    var charts = window.PtaskCharts
-    if (charts && typeof charts.statusRing === 'function') {
-      var ring = charts.statusRing({ segments: counts }, {
-        labels: labels,
-        describe: function (value) {
-          return t('当前版本任务构成：已完成 {done}，进行中 {doing}，阻塞 {blocked}，待开始 {open}，已取消 {cancelled}', {
-            done: value.done, doing: value.doing, blocked: value.blocked, open: value.open, cancelled: value.cancelled,
-          })
-        },
-      })
-      card.append(ring)
-    } else {
-      var list = make('ul', 'ov-fallback-list')
-      Object.keys(labels).forEach(function (key) { list.append(make('li', '', labels[key] + ' ' + counts[key])) })
-      card.append(list)
-    }
-    return card
-  }
   function renderOvMilestones(c, v, msItems) {
     var card = make('div', 'ov-card ov-card--wide ov-card--milestones')
     var head = make('div', 'ov-card__head')
@@ -3880,55 +3853,166 @@
     card.append(rows)
     return card
   }
-  function renderOvTrend(c, v, versionLeaves) {
-    var days = 14
-    var today = new Date()
-    today.setHours(0, 0, 0, 0)
-    var dates = []
-    var keys = []
-    var counts = {}
-    var dayKey = function (date) {
-      return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
+  // 燃尽图：以当前版本未取消的叶子任务为准，剩余 = 总数 − 至该时间点已完成数。
+  // 区间取版本激活（或创建）到当前；跨度 ≤2 天用 15 分钟/小时粒度，否则按日。
+  // 版本没有截止日期，因此不画“理想燃尽”线，避免暗示一个并不存在的目标日期。
+  var OV_DAY_MS = 24 * 60 * 60 * 1000
+  function ovPad2(n) { return String(n).padStart(2, '0') }
+  function ovStamp(ms, withTime) {
+    var d = new Date(ms)
+    var out = ovPad2(d.getMonth() + 1) + '-' + ovPad2(d.getDate())
+    if (withTime) out += ' ' + ovPad2(d.getHours()) + ':' + ovPad2(d.getMinutes())
+    return out
+  }
+  function ovEndOfDay(ms) {
+    var d = new Date(ms)
+    d.setHours(23, 59, 59, 999)
+    return d.getTime()
+  }
+  function ovBurndownModel(v, versionLeaves, nowMs) {
+    var now = isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()
+    var scope = (versionLeaves || []).filter(function (task) { return task && task.group !== 'cancelled' })
+    var total = scope.length
+    var done = scope.filter(function (task) { return task.group === 'done' }).length
+    var model = {
+      total: total, done: done, remaining: total - done,
+      points: [], labels: [], times: [], unit: 'day', startMs: now, endMs: now,
+      range: '', first: total - done, last: total - done,
     }
-    for (var i = days - 1; i >= 0; i -= 1) {
-      var day = new Date(today.getTime() - i * 86400000)
-      dates.push(day)
-      var key = dayKey(day)
-      keys.push(key)
-      counts[key] = 0
+    if (!total) return model
+    var startMs = Date.parse(String(v.activatedAt || v.createdAt || ''))
+    if (!isFinite(startMs)) startMs = now - 14 * OV_DAY_MS
+    var endMs = now
+    if (v.releasedAt) {
+      var relMs = Date.parse(String(v.releasedAt))
+      if (isFinite(relMs) && relMs <= now) endMs = relMs
     }
-    var totalDone = 0
-    versionLeaves.forEach(function (task) {
-      if (!task || task.group !== 'done' || !task.doneAt) return
-      var ms = Date.parse(String(task.doneAt))
-      if (!isFinite(ms)) return
-      var d = new Date(ms)
-      d.setHours(0, 0, 0, 0)
-      var dayKeyValue = dayKey(d)
-      if (Object.prototype.hasOwnProperty.call(counts, dayKeyValue)) {
-        counts[dayKeyValue] += 1
-        totalDone += 1
+    if (startMs > endMs) startMs = endMs
+    var span = endMs - startMs
+    var unit = span <= 2 * OV_DAY_MS ? (span <= 3 * 3600000 ? 'quarter' : 'hour') : 'day'
+    var times = []
+    if (unit === 'day') {
+      var dayEnd = ovEndOfDay(startMs)
+      var guardDay = 0
+      while (dayEnd < endMs && guardDay < 750) {
+        times.push(dayEnd)
+        var nextDay = new Date(dayEnd)
+        nextDay.setDate(nextDay.getDate() + 1)
+        nextDay.setHours(23, 59, 59, 999)
+        dayEnd = nextDay.getTime()
+        guardDay += 1
       }
-    })
-    var points = keys.map(function (key) { return counts[key] })
-    var card = make('div', 'ov-card ov-card--trend')
-    var head = make('div', 'ov-card__head')
-    head.append(make('h3', 'ov-card__title', t('近期交付趋势')))
-    head.append(make('span', 'ov-card__meta', t('近 {n} 天完成 {done} 项', { n: days, done: totalDone })))
-    card.append(head)
-    card.append(make('p', 'ov-card__q', t('当前版本近 {n} 天每日完成任务数', { n: days })))
-    var chart = make('div', 'ov-trend-chart')
-    var charts = window.PtaskCharts
-    if (charts && typeof charts.lineChart === 'function') {
-      charts.lineChart(chart, [{ name: t('完成'), color: 'var(--green)', area: true, points: points }], {
-        dates: dates,
-        height: 170,
-        aria: t('当前版本近 {n} 天每日完成任务数，共 {done} 项', { n: days, done: totalDone }),
-      })
+      times.push(endMs)
     } else {
-      chart.append(make('div', 'ov-empty-note', t('近 {n} 天完成 {done} 项', { n: days, done: totalDone })))
+      times.push(startMs)
+      var step = unit === 'quarter' ? 15 * 60000 : 3600000
+      var cur = new Date(startMs)
+      if (unit === 'quarter') cur.setMinutes(cur.getMinutes() - (cur.getMinutes() % 15), 0, 0)
+      else cur.setMinutes(0, 0, 0)
+      var next = cur.getTime() + step
+      var guard = 0
+      while (next < endMs && guard < 400) {
+        if (next > startMs + 60000) times.push(next)
+        next += step
+        guard += 1
+      }
+      if (times[times.length - 1] < endMs - 1000) times.push(endMs)
     }
+    var completions = []
+    scope.forEach(function (task) {
+      if (task.group !== 'done') return
+      var ms = Date.parse(String(task.doneAt || ''))
+      if (!isFinite(ms)) ms = Date.parse(String(task.lastActivityAt || task.updatedAt || ''))
+      if (!isFinite(ms)) ms = endMs
+      completions.push(Math.min(endMs, Math.max(startMs, ms)))
+    })
+    model.unit = unit
+    model.startMs = startMs
+    model.endMs = endMs
+    model.times = times
+    model.points = times.map(function (t) {
+      var finished = 0
+      completions.forEach(function (doneAt) { if (doneAt <= t) finished += 1 })
+      return total - finished
+    })
+    model.labels = times.map(function (t) { return ovStamp(t, unit !== 'day') })
+    model.first = model.points[0]
+    model.last = model.points[model.points.length - 1]
+    model.remaining = model.last
+    model.range = ovStamp(startMs, true) + ' → ' + ovStamp(endMs, true)
+    return model
+  }
+  function ovBurndownSvg(model) {
+    var W = 520, H = 190, padL = 32, padR = 16, padT = 22, padB = 22
+    var innerW = W - padL - padR
+    var innerH = H - padT - padB
+    var max = Math.max(1, model.total)
+    var n = model.points.length
+    var x = function (i) { return n <= 1 ? padL + innerW / 2 : padL + (i / (n - 1)) * innerW }
+    var y = function (value) { return padT + (1 - (value / max)) * innerH }
+    var svg = ovSvg('svg', { class: 'ov-burn-svg', viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true', focusable: 'false' })
+    var axisTitle = ovSvg('text', { class: 'ov-burn-axis-title', x: padL, y: 11 })
+    axisTitle.textContent = t('剩余任务数')
+    svg.appendChild(axisTitle)
+    var ticks = []
+    ;[0, Math.round(max / 2), max].forEach(function (tick) { if (ticks.indexOf(tick) < 0) ticks.push(tick) })
+    ticks.forEach(function (tick) {
+      svg.appendChild(ovSvg('line', { class: 'ov-burn-grid', x1: padL, x2: W - padR, y1: y(tick), y2: y(tick) }))
+      var label = ovSvg('text', { class: 'ov-burn-axis ov-burn-yaxis', x: padL - 6, y: y(tick) + 3, 'text-anchor': 'end' })
+      label.textContent = String(tick)
+      svg.appendChild(label)
+    })
+    if (n) {
+      var coords = model.points.map(function (value, i) { return x(i) + ',' + y(value) })
+      svg.appendChild(ovSvg('polygon', { class: 'ov-burn-area', points: x(0) + ',' + y(0) + ' ' + coords.join(' ') + ' ' + x(n - 1) + ',' + y(0) }))
+      svg.appendChild(ovSvg('polyline', { class: 'ov-burn-line', points: coords.join(' ') }))
+      if (n <= 60) {
+        model.points.forEach(function (value, i) {
+          var dot = ovSvg('circle', { class: 'ov-burn-dot', cx: x(i), cy: y(value), r: 2.2 })
+          var tip = ovSvg('title', {})
+          tip.textContent = model.labels[i] + ' · ' + t('剩余 {n}', { n: value })
+          dot.appendChild(tip)
+          svg.appendChild(dot)
+        })
+      }
+      var lastX = x(n - 1)
+      var lastY = y(model.last)
+      svg.appendChild(ovSvg('circle', { class: 'ov-burn-point', cx: lastX, cy: lastY, r: 3.4 }))
+      var endLabel = ovSvg('text', { class: 'ov-burn-endlabel', x: lastX, y: lastY - padT < 12 ? lastY + 14 : lastY - 8, 'text-anchor': 'end' })
+      endLabel.textContent = t('剩余 {n}', { n: model.last })
+      svg.appendChild(endLabel)
+      var idxs = n <= 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1]
+      var shown = []
+      idxs.forEach(function (index) {
+        if (shown.indexOf(index) >= 0) return
+        shown.push(index)
+        var xLabel = ovSvg('text', { class: 'ov-burn-axis ov-burn-xaxis', x: x(index), y: H - 5, 'text-anchor': n <= 1 ? 'middle' : index === 0 ? 'start' : index === n - 1 ? 'end' : 'middle' })
+        xLabel.textContent = model.labels[index]
+        svg.appendChild(xLabel)
+      })
+    }
+    return svg
+  }
+  function renderOvBurndown(c, v, versionLeaves) {
+    var model = ovBurndownModel(v, versionLeaves, Date.now())
+    var card = make('div', 'ov-card ov-card--burndown')
+    var head = make('div', 'ov-card__head')
+    head.append(make('h3', 'ov-card__title', t('燃尽图')))
+    head.append(make('span', 'ov-card__meta', t('剩余 {remaining}/{total}', { remaining: model.remaining, total: model.total })))
+    card.append(head)
+    card.append(make('p', 'ov-card__q', t('当前版本未取消任务的剩余量随时间变化；纵轴为剩余任务数（共 {total} 个）。', { total: model.total })))
+    if (!model.total) {
+      card.append(make('div', 'ov-empty-note', t('当前版本还没有任务；在版本里程碑下创建任务后会显示燃尽图。')))
+      return card
+    }
+    var chart = make('div', 'ov-burn-chart')
+    chart.setAttribute('role', 'img')
+    chart.setAttribute('aria-label', t('当前版本燃尽图：共 {total} 个任务，区间 {range}，当前剩余 {remaining} 个', {
+      total: model.total, range: model.range, remaining: model.remaining,
+    }))
+    chart.appendChild(ovBurndownSvg(model))
     card.append(chart)
+    card.append(make('p', 'ov-burn-range', t('统计区间：{range}', { range: model.range })))
     return card
   }
   function renderOvAttention(c, v, versionLeaves, msItems) {
@@ -3944,7 +4028,7 @@
     })
     var rc = releaseCheckOf(v)
     if (!rc.notesPresent) items.push({ kind: 'notes' })
-    var card = make('div', 'ov-card ov-card--attention')
+    var card = make('div', 'ov-card ov-card--wide ov-card--attention')
     var head = make('div', 'ov-card__head')
     head.append(make('h3', 'ov-card__title', t('待处理与风险')))
     head.append(make('span', 'ov-card__meta ' + (items.length ? 'is-wait' : 'is-ok'), items.length ? t('{n} 项待处理', { n: items.length }) : t('全部正常')))
@@ -4017,7 +4101,7 @@
     var status = v.status || (versionIsActive(v) ? 'active' : 'planning')
     titleRow.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
     titleWrap.append(titleRow)
-    titleWrap.append(make('p', 'ov-head__sub', t('聚焦当前版本交付：发版就绪、任务构成、里程碑推进、交付趋势与待处理风险；版本说明与文档请到版本页查看。')))
+    titleWrap.append(make('p', 'ov-head__sub', t('聚焦当前版本交付：发版就绪、燃尽图、里程碑推进与待处理风险；版本说明与文档请到版本页查看。')))
     head.append(titleWrap)
     var actions = make('div', 'ov-head__actions')
     var open = make('button', 'ov-link', t('进入版本页'))
@@ -4028,9 +4112,8 @@
     sec.append(head)
     var grid = make('div', 'ov-grid')
     grid.append(renderOvReady(c, v))
-    grid.append(renderOvStatus(c, v, versionLeaves))
+    grid.append(renderOvBurndown(c, v, versionLeaves))
     grid.append(renderOvMilestones(c, v, msItems))
-    grid.append(renderOvTrend(c, v, versionLeaves))
     grid.append(renderOvAttention(c, v, versionLeaves, msItems))
     sec.append(grid)
     return sec

@@ -38,6 +38,9 @@ test('real browser: 82 ready tasks are shown through the Up next queue (five by 
       return {
         sections: [...document.querySelectorAll('#viewPanel .sec-title')].map((node) => node.textContent),
         dashboard: document.querySelectorAll('.view-panel .sec-overview-dashboard .ov-card').length,
+        statusCard: document.querySelectorAll('.view-panel .ov-card--status, .view-panel .ov-status, .view-panel .g1-ring').length,
+        burnMeta: document.querySelector('.view-panel .ov-card--burndown .ov-card__meta')?.textContent || '',
+        burnSvg: Boolean(document.querySelector('.view-panel .ov-card--burndown .ov-burn-svg')),
         milestoneBars: document.querySelectorAll('.view-panel .sec-overview-dashboard .ov-msbar').length,
         milestoneState: document.querySelector('.view-panel .sec-overview-dashboard .ov-msbar__state')?.textContent || '',
         milestoneFig: document.querySelector('.view-panel .sec-overview-dashboard .ov-msbar__fig')?.textContent || '',
@@ -54,7 +57,10 @@ test('real browser: 82 ready tasks are shown through the Up next queue (five by 
     })()`)
     let view = await read()
     assert.deepEqual(view.sections, ['当前版本驾驶舱', '接下来', '近期完成'], 'overview leads with the current-version cockpit, then the ready queue and recent completions')
-    assert.equal(view.dashboard, 5, 'the cockpit renders its five graphic cards')
+    assert.equal(view.dashboard, 4, 'the cockpit renders its four graphic cards')
+    assert.equal(view.statusCard, 0, 'the task mix chart is removed')
+    assert.equal(view.burnMeta, '剩余 82/82')
+    assert.equal(view.burnSvg, true, 'the burndown renders for the 82-task current version')
     assert.equal(view.milestoneBars, 1, 'the cockpit summarizes the current version milestone as one bar')
     assert.equal(view.milestoneState, '待开始')
     assert.equal(view.milestoneFig, '0/82 · 0%')

@@ -70,11 +70,16 @@ test('progress page assets are self-contained, read-mostly (two restricted write
   assert.match(js, /textContent/); assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
   assert.match(js, /d\.branch/); assert.doesNotMatch(js, /branchMismatch|错分支写入会被 ptask 拒绝|未绑定分支/)
   assert.doesNotMatch(html + js + css, /branch-warn/)
-  // 总览是当前版本驾驶舱：五张图形卡复用共享图表原语；旧版里程碑折叠列表已移除，
+  // 总览是当前版本驾驶舱：四张图形卡（发版就绪度、燃尽图、里程碑推进、待处理与风险）；
+  // 「任务构成」图已移除，燃尽图使用页面内 SVG 绘制；旧版里程碑折叠列表已移除，
   // 完整任务与文档只在版本页里程碑卡片展开。
   assert.match(js, /sec-overview-dashboard/); assert.match(js, /renderOverviewDashboard/)
-  assert.match(js, /ov-card--ready|ov-card--status|ov-card--milestones|ov-card--trend|ov-card--attention/)
-  assert.match(js, /window\.PtaskCharts/); assert.match(js, /charts\.statusRing/); assert.match(js, /charts\.lineChart/)
+  assert.match(js, /ov-card--ready|ov-card--burndown|ov-card--milestones|ov-card--attention/)
+  assert.match(js, /function renderOvBurndown/); assert.match(js, /ov-burn-svg/); assert.match(js, /ov-burn-line/)
+  assert.match(js, /function ovBurndownModel/); assert.match(js, /剩余任务数/)
+  assert.doesNotMatch(js, /renderOvStatus|renderOvTrend|ov-card--status|ov-card--trend|ov-status|ov-trend/, 'task mix and old delivery trend cards are removed')
+  assert.equal(/window\.PtaskCharts/.test(js), false, 'progress overview no longer depends on shared chart primitives')
+  assert.doesNotMatch(html, /charts\.shared/, 'progress page no longer loads shared chart assets')
   assert.match(js, /function versionTaskRow\(task\)/); assert.match(js, /make\('div', 'ver-ms__body'\)/)
   assert.doesNotMatch(js, /renderMilestones|mTaskRow|statusPie|orderedMilestoneTasks|class="mtoggle"|'mtoggle'|'mbody'/, 'legacy overview milestone list renderer is removed')
   assert.doesNotMatch(js, /function render(?:Outcome|Delivery|Execution)\(/, 'overlapping perspective renderers stay removed')
@@ -92,7 +97,8 @@ test('progress page assets are self-contained, read-mostly (two restricted write
   assert.match(js, /fetch\('\/api\/boss-instruction'/)
   assert.match(js, /fetch\('\/api\/task-action'/)
   assert.match(css, /prefers-color-scheme: dark/); assert.match(css, /prefers-reduced-motion/)
-  assert.match(css, /\.ov-card/); assert.match(css, /\.ov-grid/); assert.match(css, /\.bt-sec/)
+  assert.match(css, /\.ov-card/); assert.match(css, /\.ov-grid/); assert.match(css, /\.ov-burn-line/); assert.match(css, /\.bt-sec/)
+  assert.doesNotMatch(css, /\.ov-status|\.ov-trend-chart|\.ov-fallback-list/, 'removed task mix/trend styles are cleaned up')
 })
 
 test('progress groups map dependency-blocked work to blocked and history is strictly before the latest start', () => {

@@ -4,6 +4,8 @@ import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { startDetailServer } from '../lib/detail-server.js'
 import { storeFor } from '../lib/store.js'
+import { orgStoreFor } from '../lib/org.js'
+import { normalizeConfig } from '../lib/config.js'
 import { findBrowser, launchBrowser } from '../test-support/browser.mjs'
 import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } from '../test-support/detail-helpers.mjs'
 
@@ -13,13 +15,14 @@ const CONFIG = {
   version: { auto: false, require: false, gitDir: '' },
   context: { maxDecisions: 50, maxOpenLoops: 20 },
 }
+const ORG_CONFIG = normalizeConfig(CONFIG)
 
 function json(result, label) {
   assert.equal(result.status, 0, `${label}: ${result.stderr || result.stdout}`)
   return JSON.parse(result.stdout)
 }
 
-test('real browser: live overview renders the current-version cockpit (readiness, task mix, milestone progress, trend, risks), keeps action queues separate and refreshes live facts', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+test('real browser: live overview renders the current-version cockpit (readiness, burndown, milestone progress, risks), keeps action queues separate and refreshes live facts', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
   let started = null
   let browser = null
@@ -68,6 +71,14 @@ test('real browser: live overview renders the current-version cockpit (readiness
       set('blockedActual', { claimedAt: iso(now - 15 * 60 * 1000), statusChangedAt: iso(now - 14 * 60 * 1000), updatedAt: iso(now - 14 * 60 * 1000) })
       return { changedTasks: Object.values(ids) }
     })
+    // Put the version start four hours back so the burndown covers the three
+    // backdated completions with hourly points instead of a single dot.
+    await orgStoreFor(root, ORG_CONFIG).mutate('fixture_version_start', 'tester', (org) => {
+      const version = org.versions.find((entry) => entry.code === 'v1.0.0')
+      version.createdAt = iso(now - 4 * 3600 * 1000)
+      version.activatedAt = iso(now - 4 * 3600 * 1000)
+      return { changed: ['v1.0.0'] }
+    })
 
     const registry = await readRegistry(world)
     const [projectId] = Object.keys(registry.projects)
@@ -87,9 +98,8 @@ test('real browser: live overview renders the current-version cockpit (readiness
       const counts = document.querySelector('.counts')?.innerText.replace(/\\s+/g, ' ') || '';
       const dash = document.querySelector('.sec-overview-dashboard');
       const ready = dash?.querySelector('.ov-card--ready');
-      const status = dash?.querySelector('.ov-card--status');
+      const burn = dash?.querySelector('.ov-card--burndown');
       const msCard = dash?.querySelector('.ov-card--milestones');
-      const trend = dash?.querySelector('.ov-card--trend');
       const attention = dash?.querySelector('.ov-card--attention');
       const bar = msCard?.querySelector('.ov-msbar');
       return {
@@ -99,6 +109,7 @@ test('real browser: live overview renders the current-version cockpit (readiness
         dashboard: {
           versionCode: dash?.dataset.versionCode || '',
           cards: dash?.querySelectorAll('.ov-card').length || 0,
+          cardTitles: [...(dash?.querySelectorAll('.ov-card__title') || [])].map((node) => node.textContent),
           code: dash?.querySelector('.ov-head__code')?.textContent || '',
           name: dash?.querySelector('.ov-head__name')?.textContent || '',
           status: dash?.querySelector('.ov-head__title-row .vbadge')?.textContent || '',
@@ -110,10 +121,18 @@ test('real browser: live overview renders the current-version cockpit (readiness
           gauge: Boolean(ready?.querySelector('.ov-gauge svg circle')),
           checks: [...(ready?.querySelectorAll('.ov-check__item') || [])].map((item) => ({ ok: item.classList.contains('is-ok'), text: item.textContent })),
         },
-        status: {
-          meta: status?.querySelector('.ov-card__meta')?.textContent || '',
-          ring: Boolean(status?.querySelector('.g1-ring')),
-          legend: [...(status?.querySelectorAll('.g1-legend__item') || [])].map((item) => item.innerText.replace(/\\s+/g, ' ').trim()),
+        statusCard: dash?.querySelectorAll('.ov-card--status, .ov-status, .g1-ring, .g1-legend').length || 0,
+        burndown: {
+          meta: burn?.querySelector('.ov-card__meta')?.textContent || '',
+          q: burn?.querySelector('.ov-card__q')?.textContent || '',
+          range: burn?.querySelector('.ov-burn-range')?.textContent || '',
+          aria: burn?.querySelector('.ov-burn-chart')?.getAttribute('aria-label') || '',
+          svg: Boolean(burn?.querySelector('.ov-burn-svg')),
+          linePoints: (burn?.querySelector('.ov-burn-line')?.getAttribute('points') || '').trim().split(/\\s+/).filter(Boolean).length,
+          dots: [...(burn?.querySelectorAll('.ov-burn-dot') || [])].map((dot) => dot.querySelector('title')?.textContent || ''),
+          axis: [...(burn?.querySelectorAll('.ov-burn-axis') || [])].map((node) => node.textContent),
+          endLabel: burn?.querySelector('.ov-burn-endlabel')?.textContent || '',
+          ideal: burn?.querySelectorAll('.ov-burn-ideal, .ov-burn-ideal-line').length || 0,
         },
         milestones: {
           meta: msCard?.querySelector('.ov-card__meta')?.textContent || '',
@@ -127,11 +146,6 @@ test('real browser: live overview renders the current-version cockpit (readiness
             accept: row.querySelector('.ov-msbar__accept')?.textContent || '',
             segs: [...row.querySelectorAll('.ov-msbar__seg')].map((seg) => seg.title),
           })),
-        },
-        trend: {
-          meta: trend?.querySelector('.ov-card__meta')?.textContent || '',
-          svg: Boolean(trend?.querySelector('svg')),
-          text: trend?.innerText.replace(/\\s+/g, ' ').trim() || '',
         },
         attention: {
           meta: attention?.querySelector('.ov-card__meta')?.textContent || '',
@@ -173,9 +187,11 @@ test('real browser: live overview renders the current-version cockpit (readiness
     assert.equal(view.forbiddenCopy, false, 'no branch-binding warning or unbound-branch noise appears')
     await capture('progress-overview-420.png')
 
-    // 当前版本驾驶舱：五张图形卡，只讲当前版本；不重复版本页的里程碑列表/任务清单。
+    // 当前版本驾驶舱：四张图形卡（任务构成图已移除），只讲当前版本；不重复版本页的里程碑列表/任务清单。
     assert.equal(view.dashboard.versionCode, 'v1.0.0')
-    assert.equal(view.dashboard.cards, 5)
+    assert.equal(view.dashboard.cards, 4)
+    assert.deepEqual(view.dashboard.cardTitles, ['发版就绪度', '燃尽图', '里程碑推进', '待处理与风险'])
+    assert.equal(view.statusCard, 0, 'the task mix card is removed entirely')
     assert.equal(view.dashboard.code, 'v1.0.0')
     assert.equal(view.dashboard.name, '测试版本')
     assert.equal(view.dashboard.status, '进行中')
@@ -196,11 +212,6 @@ test('real browser: live overview renders the current-version cockpit (readiness
       '○版本说明已就绪',
     ])
 
-    // 任务构成：8 个任务 = 3 已完成 / 1 进行中 / 2 阻塞 / 2 待开始 / 0 已取消。
-    assert.equal(view.status.meta, '8 个任务')
-    assert.equal(view.status.ring, true, 'task mix renders as the shared status ring')
-    assert.deepEqual(view.status.legend, ['已完成 3', '进行中 1', '阻塞 2', '待开始 2', '已取消 0'])
-
     // 里程碑推进：1 个里程碑，一条按状态着色的分段条，派生状态为阻塞。
     assert.equal(view.milestones.meta, '1 个里程碑')
     assert.equal(view.milestones.legend.length, 5)
@@ -213,10 +224,24 @@ test('real browser: live overview renders the current-version cockpit (readiness
     assert.equal(view.milestones.rows[0].accept, '未验收')
     assert.deepEqual(view.milestones.rows[0].segs, ['已完成 3', '进行中 1', '阻塞 2', '待开始 2'])
 
-    // 近期交付趋势：近 14 天完成 3 项，折线图真实渲染。
-    assert.equal(view.trend.meta, '近 14 天完成 3 项')
-    assert.equal(view.trend.svg, true, 'delivery trend renders the shared line chart')
-    assert.match(view.trend.text, /当前版本近 14 天每日完成任务数/)
+    // 燃尽图：当前版本 8 个任务（不含已取消），从 8 剩余降到 5（3 个已完成）；小时粒度按完成时间阶梯下降。
+    assert.equal(view.burndown.meta, '剩余 5/8')
+    assert.match(view.burndown.q, /当前版本未取消任务的剩余量随时间变化/)
+    assert.match(view.burndown.q, /纵轴为剩余任务数（共 8 个）/)
+    assert.match(view.burndown.range, /^统计区间：\d{2}-\d{2} \d{2}:\d{2} → \d{2}-\d{2} \d{2}:\d{2}$/)
+    assert.match(view.burndown.aria, /当前版本燃尽图：共 8 个任务/)
+    assert.match(view.burndown.aria, /当前剩余 5 个/)
+    assert.equal(view.burndown.svg, true, 'burndown renders as an SVG chart')
+    assert.ok(view.burndown.linePoints >= 3, `hourly burndown has multiple points: ${view.burndown.linePoints}`)
+    assert.equal(view.burndown.dots.length, view.burndown.linePoints)
+    assert.match(view.burndown.dots[0], /· 剩余 8$/, 'burndown starts at the full scope')
+    assert.match(view.burndown.dots[view.burndown.dots.length - 1], /· 剩余 5$/, 'burndown ends at the current remaining count')
+    const burnValues = view.burndown.dots.map((text) => Number((text.match(/剩余 (\d+)$/) || [])[1]))
+    assert.ok(burnValues.every((value, index) => index === 0 || value <= burnValues[index - 1]), `remaining never increases: ${burnValues.join(' → ')}`)
+    assert.ok(burnValues.includes(8) && burnValues.includes(5))
+    assert.ok(view.burndown.axis.includes('0') && view.burndown.axis.includes('8'), 'y axis covers 0 to total scope')
+    assert.equal(view.burndown.endLabel, '剩余 5')
+    assert.equal(view.burndown.ideal, 0, 'no ideal line is drawn because versions carry no due date')
 
     // 待处理与风险：2 个阻塞任务 + 版本说明未填写。
     assert.equal(view.attention.meta, '3 项待处理')
@@ -237,7 +262,9 @@ test('real browser: live overview renders the current-version cockpit (readiness
     await page.waitFor("document.querySelector('.sec-overview-dashboard .ov-msbar')", { label: 'milestone bar after polling' })
     view = await snapshot()
     assert.equal(view.milestones.rows.length, 1)
-    assert.equal(view.dashboard.cards, 5)
+    assert.equal(view.dashboard.cards, 4)
+    assert.equal(view.dashboard.cardTitles.length, 4)
+    assert.equal(view.burndown.svg, true)
     assert.equal(view.oldMilestoneList, 0)
     assert.equal(view.embeddedTaskUi, 0)
     assert.equal(view.flatTaskRows, 0, 'polling never duplicates task rows on the overview')
