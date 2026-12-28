@@ -3,14 +3,14 @@
    令牌块（tokens:begin → tokens:end）与 templates/tokens.shared.css 同步
    （tools/sync-tokens.mjs），标记外为本页样式。 */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   --p-mono: ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
-  --p-card-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 14px 30px -22px rgb(15 23 42 / .28);
-  --p-soft-shadow: 0 1px 2px rgb(15 23 42 / .05);
-  --p-hero-grad: linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--surface)) 0%, var(--surface) 58%);
-  --p-page-glow: radial-gradient(1100px 420px at 50% -180px, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%);
-  --p-track: color-mix(in srgb, var(--line) 72%, transparent);
-  --p-hairline: color-mix(in srgb, var(--line) 76%, transparent);
+  --p-card-shadow: 0 1px 0 rgb(255 255 255 / .03), 0 20px 36px -24px rgb(0 0 0 / .6);
+  --p-soft-shadow: 0 1px 0 rgb(255 255 255 / .03);
+  --p-hero-grad: linear-gradient(135deg, color-mix(in srgb, var(--accent) 13%, var(--surface)) 0%, var(--surface) 62%);
+  --p-page-glow: radial-gradient(1100px 420px at 50% -180px, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%);
+  --p-track: color-mix(in srgb, var(--line) 85%, transparent);
+  --p-hairline: color-mix(in srgb, var(--line) 88%, transparent);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -268,8 +268,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 /* T-0398: tab status badges — only rendered for non-healthy counts;
    amber = awaiting decision, red = branch delivery risk. */
 .tab-badge { flex: none; margin-left: 5px; min-width: 15px; text-align: center; font-size: 10px; font-weight: 750; line-height: 1.55; border-radius: var(--radius-pill); padding: 0 4px; font-variant-numeric: tabular-nums; }
-.tab-badge--amber { color: #fff; background: #b45309; }
-.tab-badge--red { color: #fff; background: #b91c1c; }
+.tab-badge--amber { color: #3d2d15; background: var(--amber); }
+.tab-badge--red { color: #401414; background: var(--red); }
 @media (prefers-color-scheme: dark) {
   .tab-badge--amber { color: #3d2d15; background: var(--amber); }
   .tab-badge--red { color: #401414; background: var(--red); }
@@ -956,7 +956,7 @@ a.pool-row .t-title { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
    The palette values are byte-identical to the progress page's own :root
    definitions, so splicing into progress.css is a zero-visual-change refactor. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   --type-xs: 11px;
   --type-sm: 12px;
   --type-md: 13px;
@@ -976,24 +976,26 @@ a.pool-row .t-title { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
   --space-8: 24px;
   --space-9: 26px;
   --space-10: 40px;
-  --bg: #f4f6fa;
-  --surface: #ffffff;
-  --surface-soft: #f7f9fc;
-  --text: #172033;
-  --muted: #667085;
-  --line: #e2e8f0;
-  --accent: #2563eb;
-  --accent-soft: #eaf1ff;
-  --green: #0a7a55;
-  --green-soft: #e6f7f1;
-  --amber: #b45309;
-  --amber-soft: #fff3df;
-  --red: #c0392b;
-  --red-soft: #fdecea;
+  /* Dark is the default palette for standalone/browser views, independent of
+     the OS/browser color-scheme preference. */
+  --bg: #111827;
+  --surface: #192233;
+  --surface-soft: #202c40;
+  --text: #ecf2ff;
+  --muted: #9aa9c1;
+  --line: #2d3b54;
+  --accent: #79a8ff;
+  --accent-soft: #1d3155;
+  --green: #42d3a5;
+  --green-soft: #153b32;
+  --amber: #ffc36b;
+  --amber-soft: #3d2d15;
+  --red: #ff9285;
+  --red-soft: #402224;
   /* Independent branches are informational (not merged / no follow-up), not an
      error, so they use a calm violet instead of the red reserved for problems. */
-  --violet: #6d5ad8;
-  --violet-soft: #efecfb;
+  --violet: #ab9df2;
+  --violet-soft: #2a2447;
   font-family: Inter, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {

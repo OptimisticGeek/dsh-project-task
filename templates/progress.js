@@ -3682,11 +3682,15 @@
     if (next) frag.append(next)
     if (!doing && !next) {
       var actionEmpty = make('section', 'sec sec-overview-empty')
-      actionEmpty.append(emptyNote(c.poolTasks.length
-        ? t('当前版本范围暂无任务；可在「需求池」查看暂未归属版本的需求。')
-        : (state.onlySession && state.sessionId && c.total === 0
-            ? t('当前会话暂无推进记录') + ' ' + t('当前会话没有持有或创建的任务；取消勾选「仅当前会话」可查看整个项目。')
-            : t('当前没有进行中的任务或待开始任务。'))))
+      var emptyText
+      if (state.onlySession && state.sessionId && c.total === 0 && c.g.cancelled === 0) {
+        emptyText = t('当前会话暂无推进记录') + ' ' + t('当前会话没有持有或创建的任务；取消勾选「仅当前会话」可查看整个项目。')
+      } else if (c.total === 0 && c.poolTasks.length) {
+        emptyText = t('当前版本范围暂无任务；可在「需求池」查看暂未归属版本的需求。')
+      } else {
+        emptyText = t('当前没有进行中的任务或待开始任务。')
+      }
+      actionEmpty.append(emptyNote(emptyText))
       frag.append(actionEmpty)
     }
     frag.append(renderMilestones(c))
