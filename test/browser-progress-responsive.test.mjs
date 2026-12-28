@@ -188,7 +188,7 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
 
     for (const viewport of VIEWPORTS) {
       await page.setViewport(viewport.width, viewport.height)
-      for (const key of ['overview', 'progress', 'coordination', 'decision']) {
+      for (const key of ['overview', 'versions', 'pool', 'coordination', 'decision']) {
         await clickView(key)
         const g = await geometry()
         const where = `${viewport.name} ${key}`
@@ -228,17 +228,9 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
           assert.ok(g.nowProgress.height <= g.nowProgress.lineHeight * 3 + 1, `${where}: progress body is capped at three lines (${g.nowProgress.height}/${g.nowProgress.lineHeight})`)
           assert.ok(g.nowProgress.scrollHeight > g.nowProgress.clientHeight, `${where}: long progress is actually clamped with ellipsis`)
           assert.equal(g.nowOwner.title, `负责人 ${active.holderLabel}`)
-          assert.equal(g.conclBad.title, blocked.reason, `${where}: conclusion reason tooltip keeps the complete reason`)
-        }
-        if (key === 'decision') {
-          // T-0406: stuck reasons live on the decision card as wrapping full
-          // text — rendered, never truncated, no horizontal scroll.
-          assert.ok(g.blockText, `${where}: decision card renders the stuck reason`)
-          assert.ok(g.blockText.width >= 150, `${where}: reason is not squeezed`)
-        }
-        if (key === 'progress') {
-          // T-0397: 近期完成与里程碑摘要住 progress tab — truncation geometry
-          // is asserted where the rows actually render.
+          // Merged delivery section: recent completions and milestone rows now
+          // render on the single 总览 tab, so their truncation geometry is
+          // asserted where they actually live.
           assert.equal(g.doneTitle.title, done.title, `${where}: completed title tooltip has the full title`)
           assert.equal(g.doneTitle.webkitLineClamp, '2')
           assert.ok(g.doneTitle.height <= g.doneTitle.lineHeight * 2 + 1, `${where}: completed title is capped at two lines`)
@@ -248,10 +240,17 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
           assert.equal(g.doneEvidence.textOverflow, 'ellipsis')
           assert.ok(g.doneEvidence.scrollWidth > g.doneEvidence.clientWidth, `${where}: long evidence is ellipsized`)
           assert.ok(g.milestoneName.title.includes(longMilestone), `${where}: milestone tooltip keeps its full name`)
-          assert.ok(g.unitTitle, `${where}: 进度 renders the expanded milestone body`)
+          assert.ok(g.unitTitle, `${where}: overview renders the expanded milestone body`)
           assert.ok(g.unitTitle.title.length > 0, `${where}: body task title keeps its full tooltip`)
           assert.equal(g.unitTitle.whiteSpace, 'nowrap')
           assert.equal(g.unitTitle.textOverflow, 'ellipsis')
+          assert.equal(g.conclBad, null, `${where}: the duplicate conclusion card is removed`)
+        }
+        if (key === 'decision') {
+          // T-0406: stuck reasons live on the decision card as wrapping full
+          // text — rendered, never truncated, no horizontal scroll.
+          assert.ok(g.blockText, `${where}: decision card renders the stuck reason`)
+          assert.ok(g.blockText.width >= 150, `${where}: reason is not squeezed`)
         }
         if (key === 'coordination') {
           assert.equal(g.unitTitle, null, `${where}: coordination shows no milestone task list`)

@@ -33,10 +33,12 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
   try {
     const root = await initProject(world, 'browser-decision-card')
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    assert.equal(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '拍板验收', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester']).status, 0)
+    const milestone = JSON.parse(runCli(world, root, ['milestone', 'create', '--name', '拍板事项', '--description', '拍板事项验收', '--deliverable', '可验收交付物', '--by', 'tester', '--json']).stdout).milestone
 
     // D1: blocked WITH a structured decision card (and marker-laden reason —
     // the card must win over the markers).
-    const withCard = JSON.parse(runCli(world, root, ['create', '--title', '接口方案待拍板', '--json']).stdout).task.id
+    const withCard = JSON.parse(runCli(world, root, ['create', '--title', '接口方案待拍板', '--milestone', milestone.code, '--json']).stdout).task.id
     assert.equal(runCli(world, root, ['start', withCard]).status, 0)
     assert.equal(runCli(world, root, [
       'block', withCard,
@@ -47,7 +49,7 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
 
     // D2: blocked waiting on the boss WITHOUT a card — aggregates with a
     // waiting label but no chips.
-    const noCard = JSON.parse(runCli(world, root, ['create', '--title', '范围待确认', '--json']).stdout).task.id
+    const noCard = JSON.parse(runCli(world, root, ['create', '--title', '范围待确认', '--milestone', milestone.code, '--json']).stdout).task.id
     assert.equal(runCli(world, root, ['start', noCard]).status, 0)
     assert.equal(runCli(world, root, ['block', noCard, '--reason', '范围口径需老板确认', '--waiting-on', 'boss']).status, 0)
 
@@ -200,13 +202,15 @@ test('real browser: card-less blocked tasks render derived or generic action chi
   try {
     const root = await initProject(world, 'browser-decision-derived')
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    assert.equal(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '派生方案验收', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester']).status, 0)
+    const milestone = JSON.parse(runCli(world, root, ['milestone', 'create', '--name', '派生方案', '--description', '派生方案验收', '--deliverable', '可验收交付物', '--by', 'tester', '--json']).stdout).milestone
 
     // Lettered options inside the reason → parsed derived chips.
-    const lettered = JSON.parse(runCli(world, root, ['create', '--title', '收口方式待拍板', '--json']).stdout).task.id
+    const lettered = JSON.parse(runCli(world, root, ['create', '--title', '收口方式待拍板', '--milestone', milestone.code, '--json']).stdout).task.id
     assert.equal(runCli(world, root, ['start', lettered]).status, 0)
     assert.equal(runCli(world, root, ['block', lettered, '--reason', '待老板拍板收口方式：A) 按证据关闭；B) 跑验收 smoke 后关闭', '--waiting-on', 'boss']).status, 0)
     // Unparseable reason → generic fallback chips.
-    const plain = JSON.parse(runCli(world, root, ['create', '--title', '等客户确认', '--json']).stdout).task.id
+    const plain = JSON.parse(runCli(world, root, ['create', '--title', '等客户确认', '--milestone', milestone.code, '--json']).stdout).task.id
     assert.equal(runCli(world, root, ['start', plain]).status, 0)
     assert.equal(runCli(world, root, ['block', plain, '--reason', '待老板拍板：等客户书面确认口径', '--waiting-on', 'boss']).status, 0)
 

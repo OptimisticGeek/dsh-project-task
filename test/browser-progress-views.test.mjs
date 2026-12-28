@@ -104,7 +104,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
         text: panel ? panel.innerText.replace(/\\s+/g, ' ').trim() : '',
         doneIds: [...document.querySelectorAll('.view-panel a.done-row .t-id')].map((node) => node.textContent),
         versions: [...document.querySelectorAll('.view-panel .done-version')].map((node) => node.textContent),
-        missingVersion: [...document.querySelectorAll('.view-panel .done-version--missing')].map((node) => node.textContent),
+        missingVersion: [...document.querySelectorAll('.view-panel .done-version-missing')].map((node) => node.textContent),
         unitRows: [...document.querySelectorAll('.view-panel a.trow .t-id')].map((node) => node.textContent),
         nextSection: !!document.querySelector('.view-panel .sec-next'),
         nextRows: [...document.querySelectorAll('.view-panel .sec-next a.next-row .t-id')].map((node) => node.textContent),
@@ -122,8 +122,8 @@ test('real browser: project progress exposes exactly three distinct perspectives
     let view = await snapshot()
     assert.equal(view.title, 'browser-progress-views')
     // T-0405: the 拍板 tab widens to ALL blocked items, so its badge counts them.
-    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '版本', '进度', '协作', '拍板1', '分支'], 'six non-overlapping perspectives are offered')
-    assert.deepEqual(view.tabs.map((tab) => tab.key), ['overview', 'versions', 'progress', 'coordination', 'decision', 'branches'])
+    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '版本', '需求池', '协作', '拍板1', '分支'], 'six non-overlapping perspectives are offered (进度 merged into 总览, 需求池 isolated)')
+    assert.deepEqual(view.tabs.map((tab) => tab.key), ['overview', 'versions', 'pool', 'coordination', 'decision', 'branches'])
     assert.equal(view.tablistRole, 'tablist')
     assert.equal(view.tablistLabel, '观测视角')
     assert.ok(view.tabs.every((tab) => tab.role === 'tab' && tab.controls === 'viewPanel'))
@@ -133,24 +133,18 @@ test('real browser: project progress exposes exactly three distinct perspectives
     assert.equal(view.panelLabelledBy, 'viewTab-overview')
     assert.equal(view.view, 'overview')
     assert.equal(view.url, `/progress?id=${encodeURIComponent(projectId)}`, 'default overview keeps a clean shareable URL')
-    assert.deepEqual(view.sections, ['正在做', '接下来'], 'overview is the action surface; 卡点 lives on the 拍板 tab only (T-0406)')
+    assert.deepEqual(view.sections, ['正在做', '接下来', '版本', '近期完成'], 'merged overview carries action queues and delivery progress exactly once')
     const jumpCount = await page.evaluate("document.querySelectorAll('.counts .count-jump').length")
     assert.ok(jumpCount >= 4, 'header count chips are clickable jump entries (T-0401)')
     assert.equal(view.hasBranchPanel, false, 'no repository snapshot means no fabricated branch panel')
-    assert.match(view.concl[0], /现在怎么样/)
-    assert.match(view.concl[0], /刚完成/)
-    assert.ok(view.concl[0].includes(ids.evidenceMissing))
+    assert.deepEqual(view.concl, [], 'the duplicate conclusion card is removed from the overview')
     assert.ok(view.text.includes(progressText), 'overview shows the active task latest progress')
     assert.equal(view.nextSection, true, 'overview owns the ready-task queue now that milestones carry no tasks')
     assert.deepEqual(view.nextRows, [ids.readyP0, ids.designReady], 'ready tasks are listed by priority outside milestones')
-    assert.equal(view.unitRows.length, 0, 'overview carries no milestone task bodies since T-0397')
-    await clickView('progress')
-    view = await snapshot()
-    assert.deepEqual(view.sections, ['里程碑', '近期完成'], 'progress view carries the delivery narrative')
-    assert.equal(view.unitRows.length, 5, 'the expanded blocked milestone lists its first five tasks on 进度 (T-0367)')
+    assert.equal(view.unitRows.length, 5, 'the merged overview expanded blocked milestone lists its first five tasks (T-0367)')
     assert.equal(view.unitRows[0], ids.active, 'doing work leads the expanded body')
     assert.deepEqual(view.doneIds, [ids.evidenceMissing, ids.implDone, ids.designDone, ids.baseDone], 'overview recent completions are newest-first')
-    assert.deepEqual(view.versions, ['v-impl', 'v-design', 'v-base'], 'overview shows delivery version badges where recorded')
+    assert.deepEqual(view.versions, ['v1.0.0', 'v1.0.0', 'v1.0.0', 'v1.0.0'], 'recent completions show the owning version number, not raw done tags')
     const milestones = await page.evaluate(`(() => ({
       rows: [...document.querySelectorAll('.view-panel .sec-milestones .mrow')].map((row) => ({
         cls: row.className,
@@ -218,7 +212,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
     assert.equal(coordination.readyTitle, '待接手')
     assert.deepEqual(coordination.ready, [ids.readyP0, ids.designReady])
     assert.deepEqual(coordination.recentIds, [ids.evidenceMissing, ids.implDone, ids.designDone, ids.baseDone])
-    assert.deepEqual(view.versions, ['未记录版本', 'v-impl', 'v-design', 'v-base'], 'coordination marks the missing delivery version instead of hiding it')
+    assert.deepEqual(view.versions, ['v1.0.0', 'v1.0.0', 'v1.0.0', 'v1.0.0'], 'coordination recent rows show the owning version number')
     assert.deepEqual(view.missingVersion, ['未记录版本'])
     // T-0406: blocked work needing coordination now lives on the 拍板 tab —
     // verify visibility there, then return to coordination for the roving test.
@@ -267,11 +261,11 @@ test('real browser: project progress exposes exactly three distinct perspectives
       labelledBy: document.querySelector('#viewPanel')?.getAttribute('aria-labelledby'),
     })`)
     assert.deepEqual(restored, { selected: 'viewTab-coordination', sections: ['活跃持有者', '待接手', '近期完成 · 待核验'], labelledBy: 'viewTab-coordination' })
-    for (const retired of ['not-a-real-view', 'outcome', 'delivery', 'execution']) {
+    for (const retired of ['not-a-real-view', 'progress', 'outcome', 'delivery', 'execution']) {
       await deep.goto(`${url}&view=${retired}`)
       await deep.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.counts')", { label: `${retired} falls back to overview` })
       assert.equal(await deep.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '总览')
-      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '版本', '进度', '协作', '拍板1', '分支'])
+      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '版本', '需求池', '协作', '拍板1', '分支'])
     }
 
     // Both perspectives stay within a narrow right-sidebar width without horizontal scrolling.

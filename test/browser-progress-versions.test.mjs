@@ -176,7 +176,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     const page = await browser.newPage()
     await page.setViewport(1024, 1200)
     await page.goto(base)
-    await page.waitFor("document.querySelector('.counts') && document.querySelector('.view-panel') && document.querySelector('.hero-ver')", { label: 'overview with active version card rendered' })
+    await page.waitFor("document.querySelector('.counts') && document.querySelector('.view-panel') && document.querySelector('.vhead--current')", { label: 'overview with current version progress rendered' })
     await page.evaluate("window.__sameDocument = 'kept'")
     await page.screenshot(path.join(shots, 'overview-default.png'))
     // Light-theme evidence: the same page under prefers-color-scheme: light.
@@ -191,29 +191,25 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       ctxProject: document.getElementById('ctxProjName')?.textContent || '',
       ctxVersion: document.getElementById('ctxVersion')?.textContent || '',
-      heroVersion: document.querySelector('.hero-ver')?.innerText.replace(/\\s+/g, ' ').trim() || '',
-      heroMore: document.querySelector('.hero-ver__more')?.textContent || '',
       url: location.pathname + location.search,
     }))()`)
-    assert.deepEqual(overview.tabs, ['总览', '版本', '进度', '协作', '拍板1', '分支'], 'six tabs in the approved order; the decision badge counts blocked work')
+    assert.deepEqual(overview.tabs, ['总览', '版本', '需求池', '协作', '拍板1', '分支'], 'six tabs in the approved order; the decision badge counts blocked work')
     assert.equal(overview.tabsFit, true)
     assert.ok(overview.overflow <= 0)
     assert.equal(overview.ctxProject, 'browser-progress-versions', 'context bar carries the project name')
     assert.match(overview.ctxVersion, /当前版本.*v1\.0\.0/, 'context bar carries the active version badge')
     assert.equal(overview.url, `/progress?id=${encodeURIComponent(projectId)}`, 'default overview keeps a clean shareable URL')
-    assert.match(overview.heroVersion, /当前激活版本/)
-    assert.match(overview.heroVersion, /v1\.0\.0/)
-    assert.match(overview.heroVersion, /首个正式版本/)
-    assert.match(overview.heroVersion, /交付版本优先的进度页与版本说明体系/, 'hero card carries the goal summary')
-    assert.match(overview.heroVersion, /2\/8 完成 · 25%/, 'hero card shows task completion')
-    assert.match(overview.heroVersion, /0\/3 已验收/, 'hero card shows milestone acceptance')
-    assert.match(overview.heroVersion, /未就绪/, 'hero card shows release readiness')
-    assert.match(overview.heroVersion, /还差 2 项/)
-    assert.equal(overview.heroMore, '查看版本说明')
-
-    // The hero button jumps to the 版本 tab and selects the active version.
-    await page.click('.hero-ver__more')
-    await page.waitFor("document.querySelector('#viewTab-versions')?.getAttribute('aria-selected') === 'true' && document.querySelector('#versionDetail')", { label: 'versions tab opened from the hero card' })
+    // The 版本 tab owns version details; progress figures live once in the
+    // current-version progress header rather than a duplicate hero card.
+    const currentProgress = await page.evaluate(`(() => {
+      const head = document.querySelector('.vhead--current');
+      return head ? { text: head.innerText.replace(/\\s+/g, ' ').trim(), expanded: head.querySelector('.vtoggle')?.getAttribute('aria-expanded') } : null;
+    })()`)
+    assert.ok(currentProgress && currentProgress.text.includes('v1.0.0'), 'current version is promoted in the progress section')
+    assert.equal(currentProgress.expanded, 'true', 'the current version is expanded by default')
+    await page.click('#viewTab-versions')
+    await page.waitFor("document.querySelector('#viewTab-versions')?.getAttribute('aria-selected') === 'true' && document.querySelector('#versionDetail')", { label: 'versions tab opened' })
+    await page.evaluate("document.getElementById('viewTab-versions')?.focus()")
     const opened = await page.evaluate(`({
       url: location.pathname + location.search,
       focus: document.activeElement?.id || '',
@@ -921,7 +917,7 @@ test('real browser: loading skeleton, fatal error card, and polling failure keep
       retry: document.getElementById('retry')?.textContent || '',
       countsStillThere: Boolean(document.querySelector('.counts')),
       nowText: document.querySelector('.sec-now')?.innerText.replace(/\\s+/g, ' ').trim() || '',
-      heroVersion: document.querySelector('.hero-ver__code')?.textContent || '',
+      ctxVersion: document.getElementById('ctxVersion')?.textContent || '',
     }))()`)
     assert.equal(afterPollFail.title, '暂时读不到最新进度')
     assert.match(afterPollFail.text, /模拟：本机只读服务暂时不可用/)
@@ -931,7 +927,7 @@ test('real browser: loading skeleton, fatal error card, and polling failure keep
     assert.equal(afterPollFail.retry, '重试')
     assert.equal(afterPollFail.countsStillThere, true, 'old data stays visible while the poll is failing')
     assert.match(afterPollFail.nowText, /旧数据在轮询失败时必须保留/)
-    assert.equal(afterPollFail.heroVersion, 'v3.0.0')
+    assert.match(afterPollFail.ctxVersion, /v3\.0\.0/)
     await page.evaluate("window.scrollTo(0, 0)")
     await page.screenshot(path.join(shots, 'progress-poll-error.png'))
 
@@ -939,8 +935,10 @@ test('real browser: loading skeleton, fatal error card, and polling failure keep
     mode.value = 'ok'
     await page.click('#retry')
     await page.waitFor("document.getElementById('error')?.hidden === true && Boolean(document.querySelector('.counts'))", { label: 'retry clears the poll error', timeout: 8000 })
-    const recovered = await page.evaluate("({ counts: Boolean(document.querySelector('.counts')), hero: document.querySelector('.hero-ver__code')?.textContent || '', errorHidden: document.getElementById('error')?.hidden })")
-    assert.deepEqual(recovered, { counts: true, hero: 'v3.0.0', errorHidden: true })
+    const recovered = await page.evaluate("({ counts: Boolean(document.querySelector('.counts')), hero: document.getElementById('ctxVersion')?.textContent || '', errorHidden: document.getElementById('error')?.hidden })")
+    assert.equal(recovered.counts, true)
+    assert.match(recovered.hero, /v3\.0\.0/)
+    assert.equal(recovered.errorHidden, true)
 
     // 3. Initial load fails: a prominent full-page error card with retry, then
     // retry recovers into the normal page.
@@ -971,8 +969,10 @@ test('real browser: loading skeleton, fatal error card, and polling failure keep
     mode.value = 'ok'
     await fatal.click('#retry')
     await fatal.waitFor("document.getElementById('error')?.hidden === true && Boolean(document.querySelector('.counts')) && Boolean(document.querySelector('.view-panel'))", { label: 'fatal error recovers via retry', timeout: 8000 })
-    const fatalRecovered = await fatal.evaluate("({ err: document.getElementById('error')?.hidden, hero: document.querySelector('.hero-ver__code')?.textContent || '', now: document.querySelector('.sec-now')?.innerText.includes('旧数据在轮询失败时必须保留') || false })")
-    assert.deepEqual(fatalRecovered, { err: true, hero: 'v3.0.0', now: true })
+    const fatalRecovered = await fatal.evaluate("({ err: document.getElementById('error')?.hidden, hero: document.getElementById('ctxVersion')?.textContent || '', now: document.querySelector('.sec-now')?.innerText.includes('旧数据在轮询失败时必须保留') || false })")
+    assert.equal(fatalRecovered.err, true)
+    assert.match(fatalRecovered.hero, /v3\.0\.0/)
+    assert.equal(fatalRecovered.now, true)
     await fatal.close()
   } finally {
     if (browser) await browser.close().catch(() => {})

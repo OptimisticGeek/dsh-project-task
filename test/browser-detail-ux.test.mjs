@@ -941,11 +941,12 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     invoke(BOB_NAME, BOB_SESSION, ['note', 'progress', bobDoing, '他人正在处理自己的任务。'], 'bob progress')
     return { aliceDoing, bobDoing, milestoneCode }
   }, async ({ origin, projectId, page, aliceDoing, bobDoing, milestoneCode }) => {
-    const expectedProgress = `/progress?id=${encodeURIComponent(projectId)}&session=${encodeURIComponent(ALICE_MAIN)}&view=coordination&onlySession=0&onlyExecutor=0`
+    const expectedProgress = `/progress?id=${encodeURIComponent(projectId)}&session=${encodeURIComponent(ALICE_MAIN)}&view=coordination`
+    const expectedFilteredProgress = `${expectedProgress}&onlySession=1`
     const progressStart = `/progress?id=${encodeURIComponent(projectId)}&session=${encodeURIComponent(ALICE_MAIN)}&view=coordination`
     await page.setViewport(1280, 1100)
     await page.goto(origin + progressStart)
-    await page.waitFor("document.querySelector('.counts') && document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true' && document.querySelector('#onlyExecutor')?.checked === true && document.querySelector('#onlySession')?.checked === true", { label: 'progress session coordination view loaded', timeout: 9000 })
+    await page.waitFor("document.querySelector('.counts') && document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true' && document.querySelector('#onlySession')?.checked === false && document.body.innerText.includes('他人负责的进行中任务')", { label: 'progress session coordination view loaded', timeout: 9000 })
 
     const linkState = () => page.evaluate(`(() => {
       const links = [...document.querySelectorAll('a[href^="/detail?"]')].map((a) => a.getAttribute('href'))
@@ -962,7 +963,6 @@ test('P2 personal context: progress links carry session/view/filter state, detai
         alice: read(selected(${JSON.stringify(aliceDoing)})),
         bob: read(selected(${JSON.stringify(bobDoing)})),
         sessionChecked: document.querySelector('#onlySession')?.checked,
-        executorChecked: document.querySelector('#onlyExecutor')?.checked,
         url: location.pathname + location.search,
       }
     })()`)
@@ -972,29 +972,22 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     assert.equal(links.alice.id, projectId)
     assert.equal(links.alice.session, ALICE_MAIN, 'progress detail links carry the session identity')
     assert.equal(links.alice.view, 'coordination', 'the active perspective travels with the detail link')
-    assert.equal(links.alice.onlySession, null, 'default checked filters stay clean in the URL')
+    assert.equal(links.alice.onlySession, null, 'the default-off session filter stays clean in the URL')
     assert.equal(links.alice.onlyExecutor, null)
-    assert.equal(links.bobHref, '', 'Bob\'s task is outside Alice\'s default session/mine filters')
+    assert.ok(links.bobHref.endsWith('#' + bobDoing), 'the default view is the whole project, so Bob\'s task link is present')
     assert.equal(links.aliceHref.includes('&onlySession='), false)
 
-    // Turn both personal filters off; the generated detail link must capture
-    // those non-default flags, including whole-project tasks such as Bob's.
-    await page.click('#onlyExecutor')
-    await page.waitFor("document.querySelector('#onlyExecutor')?.checked === false", { label: 'executor filter off' })
+    // Opt into 仅当前会话; the generated detail link captures the non-default
+    // flag, and Bob's other-session task drops out of the scoped view.
     await page.click('#onlySession')
-    await page.waitFor("document.querySelector('#onlySession')?.checked === false", { label: 'session filter off' })
+    await page.waitFor("document.querySelector('#onlySession')?.checked === true", { label: 'session filter on' })
     links = await linkState()
-    assert.equal(links.sessionChecked, false)
-    assert.equal(links.executorChecked, false)
-    assert.equal(links.alice.onlySession, '0')
-    assert.equal(links.alice.onlyExecutor, '0')
+    assert.equal(links.sessionChecked, true)
+    assert.equal(links.alice.onlySession, '1')
+    assert.equal(links.alice.onlyExecutor, null)
     assert.equal(links.alice.view, 'coordination')
-    assert.deepEqual(links.alice.keys, ['id', 'session', 'view', 'onlySession', 'onlyExecutor'])
-    assert.equal(links.bob.session, ALICE_MAIN)
-    assert.equal(links.bob.view, 'coordination')
-    assert.equal(links.bob.onlySession, '0')
-    assert.equal(links.bob.onlyExecutor, '0')
-    assert.ok(links.bobHref.endsWith('#' + bobDoing))
+    assert.deepEqual(links.alice.keys, ['id', 'session', 'view', 'onlySession'])
+    assert.equal(links.bob, null, 'the explicit session filter excludes the other owner\'s task link')
 
     // Open my own task from that contextual link.
     await page.goto(origin + links.aliceHref)
@@ -1045,32 +1038,31 @@ test('P2 personal context: progress links carry session/view/filter state, detai
     assert.equal(view.ctxBadge, '仅本机 · 只读', 'the read-only badge is persistent ctxbar chrome across views')
     assert.equal(view.backText, '← 项目进度')
     assert.equal(view.backTitle, '返回项目进度并保留当前会话与视角')
-    assert.equal(view.backHref, expectedProgress, 'back link preserves session, perspective and both filter states')
+    assert.equal(view.backHref, expectedFilteredProgress, 'back link preserves session, perspective and the explicit session filter')
     assert.ok(view.overflow <= 0)
 
     // Following the fixed return link restores the progress page in the same
-    // personal context, with both non-default filters still off.
+    // personal context, with the explicit session filter still on.
     await page.click('.context-progress-link')
-    await page.waitFor("location.pathname === '/progress' && document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true' && document.querySelector('#onlyExecutor')?.disabled === false && document.querySelector('#onlySession')?.checked === false && document.body.innerText.includes('他人负责的进行中任务')", { label: 'progress restores personal view and filters', timeout: 9000 })
+    await page.waitFor("location.pathname === '/progress' && document.querySelector('#viewTab-coordination')?.getAttribute('aria-selected') === 'true' && document.querySelector('#onlySession')?.checked === true && document.body.innerText.includes('我负责的交付任务')", { label: 'progress restores personal view and filters', timeout: 9000 })
     const restored = await page.evaluate(`({
       url: location.pathname + location.search,
       selected: document.querySelector('.view-tab[aria-selected="true"]')?.id,
       sessionChecked: document.querySelector('#onlySession')?.checked,
-      executorChecked: document.querySelector('#onlyExecutor')?.checked,
+      executorExists: Boolean(document.querySelector('#onlyExecutor') || document.querySelector('#executorToggle')),
       sessionLabel: document.querySelector('#onlySessionText')?.textContent,
-      executorLabel: document.querySelector('#onlyExecutorText')?.textContent,
-      wholeProjectVisible: document.body.innerText.includes('他人负责的进行中任务') && document.body.innerText.includes('我负责的交付任务'),
+      sessionVisible: document.body.innerText.includes('我负责的交付任务'),
     })`)
-    assert.equal(restored.url, expectedProgress)
+    assert.equal(restored.url, expectedFilteredProgress)
     assert.equal(restored.selected, 'viewTab-coordination')
-    assert.equal(restored.sessionChecked, false)
-    assert.equal(restored.executorChecked, false)
-    assert.equal(restored.wholeProjectVisible, true, 'returned filters show both my task and the other owner\'s task')
+    assert.equal(restored.sessionChecked, true)
+    assert.equal(restored.executorExists, false)
+    assert.equal(restored.sessionVisible, true, 'returned session scope shows my task')
     links = await linkState()
-    assert.deepEqual(links.alice.keys, ['id', 'session', 'view', 'onlySession', 'onlyExecutor'], 'a second detail visit keeps the restored context')
-    assert.equal(links.alice.onlySession, '0')
-    assert.equal(links.alice.onlyExecutor, '0')
-    assert.equal(links.bob.session, ALICE_MAIN)
+    assert.deepEqual(links.alice.keys, ['id', 'session', 'view', 'onlySession'], 'a second detail visit keeps the restored context')
+    assert.equal(links.alice.onlySession, '1')
+    assert.equal(links.alice.onlyExecutor, null)
+    assert.equal(links.bob, null, 'the restored explicit session scope still excludes the other owner\'s task')
 
     // Another person's long owner label in a narrow task view: name and
     // session suffix stay intact, with ellipsis and a complete tooltip if needed.
@@ -1206,10 +1198,12 @@ test('P2 delivery evidence: human outcomes lead the conclusion, raw technical no
   const evidence = `提交 deadbeef。${libNote}。${cssNote}。${outcome}。${command}。${docs}。`
   const headEvidence = '用户可以一眼看到交付结果，不再被占位版本干扰。真实浏览器验收通过。'
   await withDetailWorld('detail-evidence-human', async ({ cli }) => {
-    const human = cli(['create', '--title', '人话摘要优先验收任务', '--priority', 'P1', '--notes', '先讲用户结果，再列验收记录。'], 'create human-first task').task.id
+    cli(['version', 'create', 'v1.0.0', '--name', '证据验收版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    const milestone = cli(['milestone', 'create', '--name', '证据验收里程碑', '--description', '证据验收范围', '--deliverable', '可验收交付物'], 'create milestone').milestone
+    const human = cli(['create', '--title', '人话摘要优先验收任务', '--priority', 'P1', '--milestone', milestone.code, '--notes', '先讲用户结果，再列验收记录。'], 'create human-first task').task.id
     cli(['start', human], 'start human-first task')
     cli(['done', human, '--version', 'v-human-first', '--evidence', evidence], 'done with meaningful version')
-    const placeholder = cli(['create', '--title', '低信息版本降噪任务', '--priority', 'P2', '--notes', '没有真实发布版本时不要显示 HEAD。'], 'create placeholder-version task').task.id
+    const placeholder = cli(['create', '--title', '低信息版本降噪任务', '--priority', 'P2', '--milestone', milestone.code, '--notes', '没有真实发布版本时不要显示 HEAD。'], 'create placeholder-version task').task.id
     cli(['start', placeholder], 'start placeholder task')
     cli(['done', placeholder, '--version', 'HEAD', '--evidence', headEvidence], 'done with HEAD placeholder')
     return { human, placeholder }
@@ -1308,9 +1302,10 @@ test('P2 delivery evidence: human outcomes lead the conclusion, raw technical no
     assert.equal(view.stripText.includes('HEAD'), false)
     assert.match(view.technical, /完成信息 \d{4}-\d{2}-\d{2} \d{2}:\d{2}/, 'technical audit row keeps the timestamp')
     assert.equal(view.technical.includes('HEAD'), false, 'low-information placeholder is omitted from completion info')
-    // org v2: the org row label is 「里程碑 / 版本」; the version-less task shows
-    // its 需求池 affiliation and never an empty or placeholder version value.
-    assert.ok(view.technical.includes('需求池'), 'the default milestone shows as 需求池 in the org affiliation')
+    // org v2: the org row label is 「里程碑 / 版本」; under the demand-pool
+    // boundary finished work belongs to a version milestone and shows that
+    // affiliation instead of an empty or placeholder version value.
+    assert.ok(view.technical.includes('v1.0.0'), 'the org affiliation shows the version milestone label/code')
     assert.equal(view.technical.includes('收件箱'), false, 'the retired inbox wording is gone from the technical rows')
     assert.equal(view.technical.includes('版本 HEAD'), false, 'no placeholder version value is shown')
     assert.equal(view.pageText.includes('HEAD'), false, 'the visible detail page never calls HEAD a delivered version')
@@ -1332,7 +1327,8 @@ test('P2 delivery evidence: human outcomes lead the conclusion, raw technical no
       recent: [...document.querySelectorAll('.done-row')].map((node) => node.innerText.replace(/\\s+/g, ' ').trim()),
       visibleHead: document.body.innerText.includes('HEAD'),
     })`)
-    assert.ok(progressView.versions.includes('v-human-first'), 'meaningful delivery versions remain visible on progress rows')
+    assert.ok(progressView.versions.includes('v1.0.0'), 'progress rows show the owning version number')
+    assert.equal(progressView.versions.some((label) => label.includes('v-human-first')), false, 'raw completion tags are not used as the version label')
     assert.equal(progressView.versions.includes('HEAD'), false, 'HEAD never appears as a delivered version on progress rows')
     assert.equal(progressView.visibleHead, false)
     assert.ok(progressView.recent.some((row) => row.includes('低信息版本降噪任务') && row.includes('用户可以一眼看到交付结果')))

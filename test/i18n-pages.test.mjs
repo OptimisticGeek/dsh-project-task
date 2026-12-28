@@ -24,7 +24,9 @@ test('real browser: an en locale switches page chrome to English while task data
   try {
     const root = await initProject(world, 'i18n-pages')
     const run = (args, label) => json(runCli(world, root, [...args, '--by', 'tester', '--json']), label || args.join(' '))
-    const taskId = run(['create', '--title', '交付界面文案验证', '--priority', 'P2']).task.id
+    run(['version', 'create', 'v1.0.0', '--name', '英文界面验收', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    const milestone = run(['milestone', 'create', '--name', '英文界面验证', '--description', '英文界面验收', '--deliverable', '可验收交付物'], 'create milestone').milestone
+    const taskId = run(['create', '--title', '交付界面文案验证', '--priority', 'P2', '--milestone', milestone.code]).task.id
     run(['start', taskId], 'start task')
     run(['note', 'decision', taskId, '采用英文 chrome 与中文数据并存的验收口径'], 'note decision')
 
@@ -44,7 +46,7 @@ test('real browser: an en locale switches page chrome to English while task data
       return {
         title: document.documentElement.lang,
         docTitle: document.title,
-        en: ['How is it going?', 'Progress'].every((word) => text.includes(word)),
+        en: ['Doing now', 'Version', 'Recently completed', 'Latest progress'].every((word) => text.includes(word)),
         zhChrome: ['里程碑', '现在怎么样？', '进行中', '待开始', '阻塞', '已完成'].filter((word) => text.includes(word)),
         dataVerbatim: text.includes('交付界面文案验证'),
       };
@@ -56,8 +58,8 @@ test('real browser: an en locale switches page chrome to English while task data
     assert.equal(progressView.dataVerbatim, true, 'task titles stay verbatim under an en locale (decisions moved off the progress page)')
     await progress.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
     await progress.waitFor("document.querySelector('.sec-milestones')", { label: 'milestones section in en' })
-    const progressEn = await progress.evaluate(`document.body.innerText.includes('Milestones')`)
-    assert.equal(progressEn, true, 'milestones chrome renders in English on the 进度 view (T-0397)')
+    const progressEn = await progress.evaluate(`document.body.innerText.includes('Version')`)
+    assert.equal(progressEn, true, 'version progress chrome renders in English on the merged overview')
 
     const detail = await browser.newPage()
     await detail.goto(`${origin}/detail?id=${encodeURIComponent(projectId)}#${taskId}`)

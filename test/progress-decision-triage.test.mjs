@@ -28,8 +28,10 @@ test('real browser: awaiting-decision triage order and read-first single-line ro
   try {
     const root = await initProject(world, 'decision-triage')
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    assert.equal(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '决策验收', '--description', '目标/范围/验收口径', '--activate']).status, 0)
+    const milestone = JSON.parse(runCli(world, root, ['milestone', 'create', '--name', '决策分诊', '--description', '决策分诊验收', '--deliverable', '可验收交付物', '--json']).stdout).milestone
     const blocked = (title, extra = []) => {
-      const id = JSON.parse(runCli(world, root, ['create', '--title', title, '--json']).stdout).task.id
+      const id = JSON.parse(runCli(world, root, ['create', '--title', title, '--milestone', milestone.code, '--json']).stdout).task.id
       assert.equal(runCli(world, root, ['start', id]).status, 0)
       assert.equal(runCli(world, root, ['block', id, '--reason', '需要处置决策', ...extra]).status, 0)
       return id

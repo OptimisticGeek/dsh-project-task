@@ -37,7 +37,9 @@ test('real browser: a workspace without its own .git shows each nested primary r
     initRepo(apiRepo, apiBranch)
     initRepo(workerRepo, workerBranch)
     gitAt(workerRepo, 'worktree', 'add', '--quiet', '-b', 'feature/worker-side', path.join(root, 'worker-side'), 'main')
-    const created = runCli(world, root, ['create', '--title', '多仓工作区进度验收', '--priority', 'P1', '--by', 'tester', '--json'])
+    assert.equal(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '多仓工作区验收', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester']).status, 0)
+    const milestone = JSON.parse(runCli(world, root, ['milestone', 'create', '--name', '多仓工作区', '--description', '多仓工作区验收', '--deliverable', '可验收交付物', '--by', 'tester', '--json']).stdout).milestone
+    const created = runCli(world, root, ['create', '--title', '多仓工作区进度验收', '--priority', 'P1', '--milestone', milestone.code, '--by', 'tester', '--json'])
     assert.equal(created.status, 0, created.stderr || created.stdout)
 
     const registry = await readRegistry(world)

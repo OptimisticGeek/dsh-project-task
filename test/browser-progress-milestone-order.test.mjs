@@ -81,7 +81,7 @@ test('real browser: overview alone shows at most five milestone summary rows ord
     browser = await launchBrowser({ width: 880, height: 900, language: 'zh-CN' })
     const page = await browser.newPage()
     await page.setViewport(880, 900)
-    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
     await page.waitFor("document.querySelectorAll('.mrow').length === 5 && document.querySelector('.view-panel .ms-more')", { label: 'five milestone summaries rendered with a More button' })
     const expectedCodes = [
       codes['doing:new'], codes['doing:old'],
@@ -105,7 +105,7 @@ test('real browser: overview alone shows at most five milestone summary rows ord
     assert.deepEqual(overview.map((item) => item.state.match(/mrow--(doing|open|blocked|done)/)?.[1]), ['doing', 'doing', 'open', 'open', 'blocked'], 'first five: doing → open → blocked; completed milestones are pushed below them')
     // org v2: the milestone list is grouped per version, so the More control
     // points at the version-scoped list id (msList-<view>-<versionCode>).
-    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-progress-v1.0.0', type: 'button' }, 'overview shows a More control for the remaining milestones')
+    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-overview-v1.0.0', type: 'button' }, 'merged overview shows a More control for the remaining milestones')
     const frontier = await page.evaluate("document.querySelector('.mrow--frontier .mname')?.textContent.split(' ')[0]")
     assert.equal(frontier, codes['doing:new'], 'current marker follows the sorted order (newest doing milestone)')
     assert.equal(await page.evaluate("document.querySelector('.mrow .mstate')?.textContent"), '进行中')
@@ -115,28 +115,23 @@ test('real browser: overview alone shows at most five milestone summary rows ord
     await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
     await page.waitFor("document.querySelector('.sec-next')", { label: 'overview ready queue' })
     assert.equal(await page.evaluate("document.querySelector('.sec-next')?.innerText.includes('里程碑-open-new 的任务')"), true, 'the ready task is carried by the Up next queue, not by the milestone card')
-    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
-    await page.waitFor("document.querySelector('.sec-milestones .mrow')", { label: 'back on progress' })
-
-    await expand('.view-panel .ms-more', '.mrow', 8, 'msList-progress-v1.0.0')
+    await expand('.view-panel .ms-more', '.mrow', 8, 'msList-overview-v1.0.0')
     assert.deepEqual((await readList('.mrow .mname')).map((item) => item.code), expectedCodes, 'More milestones reveals all eight in the required order')
-    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-progress-v1.0.0', type: 'button' })
+    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-overview-v1.0.0', type: 'button' })
     assert.equal(await page.evaluate("document.querySelectorAll('.sec-milestones .mbody').length"), 4, 'revealing the remaining milestones expands the other doing/blocked bodies too')
 
     // A silent poll refresh while expanded must not fall back to five.
     const liveProgress = '里程碑展开后经过轮询刷新仍保留全部'
     run(['note', 'progress', fixtures['doing:new'].taskId, liveProgress], 'progress update while milestones are expanded')
-    await page.click('#viewTab-overview')
     await page.waitFor(`document.querySelector('.view-panel .sec-now')?.innerText.includes(${JSON.stringify(liveProgress)})`, { label: 'overview refreshed by polling', timeout: 9000 })
-    await page.click('#viewTab-progress')
     await page.waitFor("document.querySelectorAll('.view-panel .sec-milestones .mrow').length === 8", { label: 'expanded milestone list survives the refresh' })
     assert.equal((await readList('.mrow .mname')).length, 8, 'expanded milestone list survives a silent refresh')
-    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-progress-v1.0.0', type: 'button' })
+    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '收起里程碑', expanded: 'true', controls: 'msList-overview-v1.0.0', type: 'button' })
 
     await page.click('.view-panel .ms-more')
     await page.waitFor("document.querySelectorAll('.mrow').length === 5 && document.querySelector('.view-panel .ms-more')?.getAttribute('aria-expanded') === 'false'", { label: 'milestones collapse back to five' })
     assert.deepEqual((await readList('.mrow .mname')).map((item) => item.code), expectedCodes.slice(0, 5), 'collapsing returns to the top five')
-    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-progress-v1.0.0', type: 'button' })
+    assert.deepEqual(await moreButton('.view-panel .ms-more'), { text: '更多里程碑（余 3 个）', expanded: 'false', controls: 'msList-overview-v1.0.0', type: 'button' })
 
     // Coordination shows no milestone panel at all.
     await page.click('#viewTab-coordination')
@@ -147,8 +142,8 @@ test('real browser: overview alone shows at most five milestone summary rows ord
     // The five-item page and its More control stay readable at narrow sidebar widths as well as wide screens.
     for (const width of [360, 760, 1200]) {
       await page.setViewport(width, 900)
-      await page.click('#viewTab-progress')
-      await page.waitFor("document.querySelector('#viewTab-progress')?.getAttribute('aria-selected') === 'true'", { label: `progress selected at ${width}px` })
+      await page.click('#viewTab-overview')
+      await page.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true'", { label: `overview selected at ${width}px` })
       const layout = await page.evaluate(`(() => {
         const button = document.querySelector('.view-panel .ms-more');
         const box = button ? button.getBoundingClientRect() : null;

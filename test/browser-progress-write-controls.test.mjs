@@ -31,25 +31,27 @@ test('real browser: quick-write controls send task-dedicated instructions and ap
   try {
     const root = await initProject(world, 'browser-write-controls')
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
-    assert.equal(runCli(world, root, ['create', '--title', '种子任务']).status, 0)
-    const blocked = JSON.parse(runCli(world, root, ['create', '--title', '待授权卡点', '--json']).stdout).task.id
+    assert.equal(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '写控件验收', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester']).status, 0)
+    const milestone = JSON.parse(runCli(world, root, ['milestone', 'create', '--name', '写控件', '--description', '写控件验收', '--deliverable', '可验收交付物', '--by', 'tester', '--json']).stdout).milestone
+    assert.equal(runCli(world, root, ['create', '--title', '种子任务', '--milestone', milestone.code]).status, 0)
+    const blocked = JSON.parse(runCli(world, root, ['create', '--title', '待授权卡点', '--milestone', milestone.code, '--json']).stdout).task.id
     assert.equal(runCli(world, root, ['start', blocked]).status, 0)
     assert.equal(runCli(world, root, ['block', blocked, '--reason', '等老板拍板']).status, 0)
 
     // T-0379 (R18): a blocked task whose reason carries decision markers.
-    const marked = JSON.parse(runCli(world, root, ['create', '--title', '接口方案待拍板', '--json']).stdout).task.id
+    const marked = JSON.parse(runCli(world, root, ['create', '--title', '接口方案待拍板', '--milestone', milestone.code, '--json']).stdout).task.id
     assert.equal(runCli(world, root, ['start', marked]).status, 0)
     assert.equal(runCli(world, root, ['block', marked, '--reason', '等老板拍板接口方案【决策点：接口改动走哪个方案】【候选：加字段｜新端点】【推荐：A】']).status, 0)
 
     // T-0379 (R18): a doing task with written progress (H1 chips).
-    const doing = JSON.parse(runCli(world, root, ['create', '--title', '实现中的任务', '--json']).stdout).task.id
+    const doing = JSON.parse(runCli(world, root, ['create', '--title', '实现中的任务', '--milestone', milestone.code, '--json']).stdout).task.id
     assert.equal(runCli(world, root, ['start', doing]).status, 0)
     assert.equal(runCli(world, root, ['note', 'progress', doing, '进行中：构建方案对比']).status, 0)
 
     // T-0379 (R18): a quiet doing task (H3 nudge chip). PTASK_DOING_STALE_MS=1
     // makes the display stale immediately; lease reclaim uses the separate
     // PTASK_RECLAIM_AFTER_MS (default 360 min), so nothing is reclaimed here.
-    const staleTask = JSON.parse(runCli(world, root, ['create', '--title', '静默中的任务', '--json']).stdout).task.id
+    const staleTask = JSON.parse(runCli(world, root, ['create', '--title', '静默中的任务', '--milestone', milestone.code, '--json']).stdout).task.id
     assert.equal(runCli(world, root, ['start', staleTask]).status, 0)
     assert.equal(runCli(world, root, ['note', 'progress', staleTask, '进行中：等待联调']).status, 0)
     process.env.PTASK_DOING_STALE_MS = '1'

@@ -27,7 +27,9 @@ test('real browser: live progress shows current write-back and recently complete
   try {
     const root = await initProject(world, 'browser-progress-observability')
     const run = (args, label) => json(runCli(world, root, [...args, '--by', 'tester', '--json']), label || args.join(' '))
-    const create = (title, priority = 'P2') => run(['create', '--title', title, '--priority', priority]).task.id
+    run(['version', 'create', 'v1.0.0', '--name', '可观测性验收', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    const milestone = run(['milestone', 'create', '--name', '可观测性验收', '--description', '进度可观测性验收', '--deliverable', '可验收交付物'], 'create milestone').milestone
+    const create = (title, priority = 'P2') => run(['create', '--title', title, '--priority', priority, '--milestone', milestone.code]).task.id
     const ids = {
       active: create('正在交付可观测性', 'P1'),
       doneA: create('刚完成：当前进展卡片'),
@@ -124,9 +126,9 @@ test('real browser: live progress shows current write-back and recently complete
         ctx: document.querySelector('#ctxMeta')?.innerText.replace(/\\s+/g, ' ').trim() || '',
         now: text('a.now-row'),
         done,
-        more: document.querySelector('.done-more') ? {
-          text: document.querySelector('.done-more').innerText.trim(),
-          expanded: document.querySelector('.done-more').getAttribute('aria-expanded'),
+        more: document.querySelector('.sec-recent .done-more') ? {
+          text: document.querySelector('.sec-recent .done-more').innerText.trim(),
+          expanded: document.querySelector('.sec-recent .done-more').getAttribute('aria-expanded'),
         } : null,
         hint: document.querySelector('.sec-recent .sec-hint')?.textContent || '',
         nextSection: !!document.querySelector('.view-panel .sec-next'),
@@ -138,16 +140,14 @@ test('real browser: live progress shows current write-back and recently complete
     })()`)
 
     let view = await snapshot()
-    const sectionOrder = ['正在做', '接下来']
+    const sectionOrder = ['正在做', '接下来', '版本', '近期完成']
     for (const name of sectionOrder) assert.ok(view.sections.includes(name), `overview contains ${name}`)
     const sectionIndexes = sectionOrder.map((name) => view.sections.indexOf(name))
-    assert.ok(sectionIndexes.every((value, index) => index === 0 || sectionIndexes[index - 1] < value), 'overview order is current work → ready queue (delivery narrative lives on 进度 since T-0397)')
-    assert.equal(view.sections.includes('里程碑'), false, 'milestones moved to the 进度 view (T-0397)')
-    assert.equal(view.sections.includes('近期完成'), false, 'recent completions moved to the 进度 view (T-0397)')
+    assert.ok(sectionIndexes.every((value, index) => index === 0 || sectionIndexes[index - 1] < value), 'merged overview order is current work → ready queue → milestones → recent completions')
     assert.equal(view.nextSection, true, 'overview owns the ready-task queue now that milestones are summary-only')
     assert.equal(view.sections.includes('接下来'), true, 'Up next appears in overview')
     assert.deepEqual(view.nextIds, [ids.ready], 'the ready task is listed in Up next, not inside a milestone card')
-    assert.ok(view.concl.some((row) => /刚完成/.test(row) && row.includes(ids.doneA) && row.includes('刚完成：当前进展卡片')), 'the conclusion also surfaces the newest completed task above the list')
+    assert.deepEqual(view.concl, [], 'the duplicate conclusion card is removed; recent completions appear once in 近期完成')
     assert.match(view.ctx, /最近写回 (刚刚|\d+ 分钟前|\d+ 小时前|\d{2}:\d{2})/, 'observation surface shows when the project last wrote back')
     assert.equal(view.now.length, 1)
     assert.match(view.now[0], new RegExp(ids.active))
@@ -155,16 +155,21 @@ test('real browser: live progress shows current write-back and recently complete
     assert.match(view.now[0], /最新写回/, 'per-task label renamed so 最新进展 names only the timeline module (T-0409)')
     assert.match(view.now[0], /负责人 tester/)
     assert.match(view.now[0], /更新|刚刚|分钟前|小时前|天前|\d{2}:\d{2}/, 'the active card shows freshness for its latest write-back')
-    assert.ok(view.feedSection && view.feedItems >= 1, 'the 最新进展 timeline renders writebacks newest-first (T-0409)')
+    assert.ok(view.feedSection, 'the 最新进展 timeline header exists')
+    assert.equal(view.feedItems, 0, '最新进展 is collapsed by default to avoid duplicating the action cards')
+    await page.click('.pf-toggle')
+    await page.waitFor("document.querySelectorAll('.sec-progress-feed .pf-item').length >= 1", { label: 'latest progress expands on demand' })
+    view = await snapshot()
+    assert.ok(view.feedItems >= 1, 'the 最新进展 timeline renders writebacks when expanded')
 
-    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
-    await page.waitFor("document.querySelector('.sec-recent .done-list')", { label: 'recent completions on 进度' })
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.waitFor("document.querySelector('.sec-recent .done-list')", { label: 'recent completions in the merged overview' })
     view = await snapshot()
     assert.equal(view.hint, '近 24 小时 · 6 项', 'six completions fall inside the wall-clock window')
     assert.equal(view.done.length, 5, 'first five recent completions are visible without interaction')
     assert.deepEqual(view.done.map((item) => item.id), [ids.doneA, ids.doneB, ids.doneC, ids.oldHistorical, ids.doneD], 'newest completion first, independent of the legacy historical fold')
     assert.equal(view.done[0].title, '刚完成：当前进展卡片')
-    assert.equal(view.done[0].version, 'v-obs-a')
+    assert.equal(view.done[0].version, 'v1.0.0', 'recent completion shows its owning version number')
     assert.equal(view.done[0].evidence, '近期完成证据甲：页面展示当前进展')
     assert.match(view.done[0].when, /刚刚|分钟前/, 'completion time is shown as recency')
     assert.ok(view.done.every((item) => item.target === '_blank' && item.href.includes('/detail?id=') && item.href.endsWith('#' + item.id)), 'each completed row is a detail deep link')
@@ -176,13 +181,13 @@ test('real browser: live progress shows current write-back and recently complete
     assert.ok(view.overflow <= 0, 'wide right-sidebar layout has no horizontal overflow')
     if (shots) await page.screenshot(path.join(shots, 'progress-observability-880.png'))
 
-    await page.click('.done-more')
-    await page.waitFor("document.querySelectorAll('a.done-row').length === 6 && document.querySelector('.done-more')?.getAttribute('aria-expanded') === 'true'", { label: 'expand remaining recent completions' })
+    await page.click('.sec-recent .done-more')
+    await page.waitFor("document.querySelectorAll('.sec-recent a.done-row').length === 6 && document.querySelector('.sec-recent .done-more')?.getAttribute('aria-expanded') === 'true'", { label: 'expand remaining recent completions' })
     view = await snapshot()
     assert.deepEqual(view.done.map((item) => item.id), [ids.doneA, ids.doneB, ids.doneC, ids.oldHistorical, ids.doneD, ids.doneE], 'expanded list keeps completion-time order')
     assert.deepEqual(view.more, { text: '收起', expanded: 'true' })
-    await page.click('.done-more')
-    await page.waitFor("document.querySelectorAll('a.done-row').length === 5 && document.querySelector('.done-more')?.getAttribute('aria-expanded') === 'false'", { label: 'collapse recent completions' })
+    await page.click('.sec-recent .done-more')
+    await page.waitFor("document.querySelectorAll('.sec-recent a.done-row').length === 5 && document.querySelector('.sec-recent .done-more')?.getAttribute('aria-expanded') === 'false'", { label: 'collapse recent completions' })
 
     // The page must stay observant while it is open: a new progress note and
     // a newly completed task appear through polling, without a reload.
@@ -192,8 +197,7 @@ test('real browser: live progress shows current write-back and recently complete
     await page.waitFor(`document.querySelector('a.now-row')?.innerText.includes(${JSON.stringify(liveProgress)})`, { label: 'live progress refresh', timeout: 9000 })
     run(['start', ids.ready], 'start ready')
     run(['done', ids.ready, '--version', 'v-live', '--evidence', '实时完成证据：观测列表自动刷新'], 'done ready')
-    await page.click('#viewTab-progress')
-    await page.waitFor(`(() => { const first = document.querySelector('a.done-row'); return !!first && first.querySelector('.t-id')?.textContent === ${JSON.stringify(ids.ready)} && first.innerText.includes('实时完成证据') && first.innerText.includes('v-live'); })()`, { label: 'newly completed task enters recent list', timeout: 9000 })
+    await page.waitFor(`(() => { const first = document.querySelector('a.done-row'); return !!first && first.querySelector('.t-id')?.textContent === ${JSON.stringify(ids.ready)} && first.innerText.includes('实时完成证据') && first.innerText.includes('v1.0.0'); })()`, { label: 'newly completed task enters recent list', timeout: 9000 })
     view = await snapshot()
     assert.equal(view.done[0].id, ids.ready, 'a task completed while watching becomes the newest recent completion')
     assert.match(view.done[0].when, /刚刚|分钟前/)

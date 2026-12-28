@@ -64,37 +64,12 @@ test('real browser: progress page surfaces boss instruction channel state; absen
     await sleep(4300)
     await page.goto(url)
     await page.waitFor("document.querySelector('.view-panel') && document.querySelector('.counts')", { label: 'progress page re-rendered' })
-    const phase2 = await page.evaluate(`(() => {
-      const section = document.querySelector('.sec-inbox');
-      if (!section) return { section: false };
-      return {
-        section: true,
-        title: section.querySelector('.sec-title')?.textContent,
-        counts: Array.from(section.querySelectorAll('.inbox-count')).map((node) => node.textContent),
-        warn: Boolean(section.querySelector('.inbox-warn')),
-        items: [...section.querySelectorAll('.inbox-item')].map((node) => ({
-          text: node.textContent,
-          cls: node.className,
-          taskLink: node.querySelector('.inbox-task')?.textContent || null,
-          taskHref: node.querySelector('.inbox-task')?.getAttribute('href') || null,
-        })),
-      };
-    })()`)
-    assert.equal(phase2.section, true, 'inbox section rendered')
-    assert.equal(phase2.title, '我的拍板')
-    assert.deepEqual(phase2.counts, ['共 3 条', '未读 1 条', '已读 1 条', '完成 1 条'], 'count pills replace the dense comma-run (T-0395)')
-    assert.equal(phase2.warn, true, 'unread warning shown')
-    // R8: unread first (top priority), then newest read/completed; statuses marked.
-    assert.match(phase2.items[0].text, /加急：检查导出功能/)
-    assert.match(phase2.items[0].cls, /inbox-item--unread/)
-    // R3: the done instruction links to the task that handled it.
-    assert.match(phase2.items[1].text, /补充安装文档/)
-    assert.match(phase2.items[1].cls, /inbox-item--done/)
-    assert.match(phase2.items[1].taskLink, new RegExp(`→ ${handled.task.id}`))
-    assert.match(phase2.items[1].taskLink, /检查导出功能/, 'task title shown beside the id (T-0396)')
-    assert.match(phase2.items[1].text, /处理 /, 'handled timestamp shown on the handled item (T-0396)')
-    assert.ok(phase2.items[1].taskHref, 'task link has an href')
-    assert.match(phase2.items[2].text, /下周汇报进展/)
+    const phase2 = await page.evaluate(`(() => ({
+      section: Boolean(document.querySelector('.sec-inbox')),
+      titleInBody: document.body.innerText.includes('我的拍板'),
+    }))()`)
+    assert.equal(phase2.section, false, '我的拍板/instruction channel section is removed from the overview')
+    assert.equal(phase2.titleInBody, false, 'the removed section leaves no visible heading, even when BOSS-INBOX.md has items')
 
     const api2 = await page.evaluate(`fetch('/api/progress?id=${encodeURIComponent(projectId)}', { headers: { Accept: 'application/json' } }).then((r) => r.json())`)
     assert.equal(api2.bossInbox.exists, true)

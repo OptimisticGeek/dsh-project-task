@@ -74,7 +74,8 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
       await page.waitFor(`document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-expanded') === '${expectedExpanded}'`, { label: `${selector} expanded=${expectedExpanded}` })
     }
 
-    // Overview: action queues each start from five; milestone is one summary row.
+    // Overview: action queues each start from five; the current version's
+    // milestone is expanded in the merged delivery section.
     let view = await state()
     assert.equal(view.view, 'overview')
     assert.equal(view.doing.length, 5, 'Doing now shows at most five rows by default')
@@ -85,17 +86,10 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
     assert.equal(view.next.length, 5, 'Up next shows at most five rows by default')
     assert.ok(view.next.every((id) => ready.includes(id)), 'Up next only contains ready tasks')
     assert.deepEqual(view.nextMore, { text: '更多接下来（余 3 条）', expanded: 'false', controls: 'nextList', type: 'button' })
-    assert.equal(view.milestoneRows, 0, 'overview carries no milestone rows since T-0397')
-    assert.equal(view.overflow, 0)
-    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
-    await page.waitFor("document.querySelector('.sec-milestones .mrow')", { label: 'milestone on progress view' })
-    view = await state()
+    assert.equal(view.milestoneRows, 1, 'overview carries the current version milestone progress')
+    assert.ok(view.milestoneTaskUi > 0, 'the expanded milestone body exists in the merged overview')
     assert.deepEqual(view.unit, doing.slice().reverse().slice(0, 5), 'the expanded milestone body lists tasks by status then last-update desc, capped at five')
-    assert.equal(view.milestoneRows, 1)
-    assert.ok(view.milestoneTaskUi > 0, 'the expanded milestone body exists (T-0367)')
-    await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}`)
-    await page.waitFor("document.querySelector('.view-panel .sec-now')", { label: 'back on overview' })
-    view = await state()
+    assert.equal(view.overflow, 0)
 
     await clickMore('.view-panel .sec-now .list-more', 'true')
     await clickMore('.view-panel .sec-next .list-more', 'true')
@@ -104,7 +98,7 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
     assert.equal(view.doingMore.text, '收起正在做')
     assert.deepEqual(new Set(view.next), new Set(ready), 'More up next reveals all eight ready tasks')
     assert.equal(view.nextMore.text, '收起接下来')
-    assert.equal(view.milestoneRows, 0, 'queue expansion never touches the milestone area on overview (T-0397)')
+    assert.equal(view.milestoneRows, 1, 'queue expansion never touches the milestone area')
 
     // Silent polling keeps both expanded lists open and refreshes their content.
     const liveProgress = '轮询刷新后仍保留正在做与接下来列表的展开状态'

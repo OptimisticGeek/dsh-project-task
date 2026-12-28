@@ -59,13 +59,15 @@ test('real browser: a non-git project with nested Git repositories shows one fla
     git(webDir, ['merge', '--quiet', '--no-ff', '--no-edit', '-m', 'merge web topic', 'feature/web-topic'])
     git(webDir, ['checkout', '--quiet', 'main'])
 
-    runCli(world, root, ['create', '--title', '多仓分支状态验收', '--priority', 'P1', '--by', 'tester', '--json'])
     const cli = (args, label) => {
       const result = runCli(world, root, [...args, '--by', 'tester', '--json'])
       assert.equal(result.status, 0, `${label}: ${result.stderr || result.stdout}`)
       return JSON.parse(result.stdout)
     }
-    const apiTask = cli(['create', '--title', 'api 交付项', '--priority', 'P1'], 'create api delivery').task.id
+    cli(['version', 'create', 'v1.0.0', '--name', '分支状态验收', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    const milestone = cli(['milestone', 'create', '--name', '分支交付', '--description', '分支交付验收', '--deliverable', '可验收交付物'], 'create milestone').milestone
+    cli(['create', '--title', '多仓分支状态验收', '--priority', 'P1', '--milestone', milestone.code], 'create seed task')
+    const apiTask = cli(['create', '--title', 'api 交付项', '--priority', 'P1', '--milestone', milestone.code], 'create api delivery').task.id
     cli(['start', apiTask], `start ${apiTask}`)
     cli(['done', apiTask, '--version', apiOpenCommit.slice(0, 7), '--evidence', 'api 交付项已验证'], `done ${apiTask}`)
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
@@ -131,7 +133,7 @@ test('real browser: a non-git project with nested Git repositories shows one fla
     assert.equal(view.exists, true)
     assert.equal(view.title, '分支')
     assert.equal(view.aria, '分支')
-    assert.deepEqual(view.tabs, ['总览', '版本', '进度', '协作', '拍板', '分支2'], 'branch tab carries the red risk badge (T-0398)')
+    assert.deepEqual(view.tabs, ['总览', '版本', '需求池', '协作', '拍板', '分支2'], 'branch tab carries the red risk badge (T-0398)')
     assert.deepEqual(view.sections, ['分支'], 'branch status is its own tab since T-0398')
     assert.equal(view.branchIndex, view.childClasses.length - 1, 'branch status is the only section on its tab')
     assert.deepEqual(view.counts, ['独立分支 2'], 'top chips aggregate independent branches across every nested repository; merged-into-default branches are no longer counted')
@@ -163,7 +165,8 @@ test('real browser: a non-git project with nested Git repositories shows one fla
     assert.ok(api.items[0].attribution.links[0].href.startsWith('/detail?') && api.items[0].attribution.links[0].href.endsWith('#' + apiTask))
     assert.deepEqual(api.items[0].attribution.commits, [], 'the api task accounts for its branch commits, so no unknown commit is listed')
     assert.deepEqual(api.items[0].attribution.notes, ['无（1 个分支独有提交均已关联任务）'])
-    assert.equal(api.items[0].text.includes('api 交付项'), false, 'task title stays out of branch card visible text; only the linked ID is shown')
+    assert.equal(api.items[0].text.includes('api 交付项'), true, 'branch task attribution names the task title alongside its version')
+    assert.ok(api.items[0].text.includes('v1.0.0'), 'branch task attribution names the owning version')
     assert.equal(api.items[1].name, 'main', 'the default branch is rendered as its own card in the flat list')
 
     const web = view.panels[1]

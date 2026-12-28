@@ -461,10 +461,10 @@ test('real browser: task, milestone and overview views render, navigate, go back
       tasks: [...document.querySelectorAll('a.trow')].map((item) => item.getAttribute('href')),
       overflow: document.documentElement.scrollWidth - window.innerWidth,
     })`)
-    assert.equal(progressLinks.overview, `/detail?id=${encodeURIComponent(projectId)}&view=progress#overview`)
-    assert.equal(progressLinks.milestone, `/detail?id=${encodeURIComponent(projectId)}&view=progress#${milestoneCode}`)
+    assert.equal(progressLinks.overview, `/detail?id=${encodeURIComponent(projectId)}#overview`)
+    assert.equal(progressLinks.milestone, `/detail?id=${encodeURIComponent(projectId)}#${milestoneCode}`)
     assert.match(progressLinks.milestoneText, /交付导航/)
-    assert.ok(progressLinks.tasks.includes(`/detail?id=${encodeURIComponent(projectId)}&view=progress#${doing.id}`), 'progress page links the active task to detail')
+    assert.ok(progressLinks.tasks.includes(`/detail?id=${encodeURIComponent(projectId)}#${doing.id}`), 'progress page links the active task to detail')
     assert.ok(progressLinks.overflow <= 0)
 
     // 详情链接在新标签打开（不遮挡、较完整展示），不再是同页跳转或弹框

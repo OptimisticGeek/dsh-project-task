@@ -34,16 +34,18 @@ test('real browser: blocker rows show structured waiting info; legacy rows uncha
     const run = (args, label) => json(runCli(world, root, [...args, '--by', 'tester', '--json']), label || args.join(' '))
     const past = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10)
     const future = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
+    run(['version', 'create', 'v1.0.0', '--name', '阻塞等待验收', '--description', '目标/范围/验收口径', '--activate'])
+    const milestone = run(['milestone', 'create', '--name', '阻塞等待', '--description', '阻塞等待验收', '--deliverable', '可验收交付物']).milestone
 
-    const clientTask = run(['create', '--title', '等客户确认口径', '--priority', 'P1']).task.id
+    const clientTask = run(['create', '--title', '等客户确认口径', '--priority', 'P1', '--milestone', milestone.code]).task.id
     run(['start', clientTask])
     run(['block', clientTask, '--reason', '等客户确认交付口径', '--waiting-on', 'client', '--owner', '小王', '--review-on', past])
 
-    const bossTask = run(['create', '--title', '等老板拍板预算', '--priority', 'P1']).task.id
+    const bossTask = run(['create', '--title', '等老板拍板预算', '--priority', 'P1', '--milestone', milestone.code]).task.id
     run(['start', bossTask])
     run(['block', bossTask, '--reason', '等老板拍板预算', '--waiting-on', 'boss', '--review-on', future])
 
-    const legacyTask = run(['create', '--title', '旧式阻塞无结构', '--priority', 'P2']).task.id
+    const legacyTask = run(['create', '--title', '旧式阻塞无结构', '--priority', 'P2', '--milestone', milestone.code]).task.id
     run(['start', legacyTask])
     run(['block', legacyTask, '--reason', '等环境恢复'])
 

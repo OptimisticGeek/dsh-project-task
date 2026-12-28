@@ -9,12 +9,12 @@
   'use strict'
   var params = new URLSearchParams(location.search)
   var projectId = params.get('id') || ''
-  // Filters are on by default. Detail links carry explicit `0` flags when a
-  // personal filter is off so returning from a task restores the same view.
-  function queryFlag(name) {
-    if (!params.has(name)) return true
+  // Default view is the whole project. "仅当前会话" is an explicit opt-in
+  // narrower scope: missing/0/false all mean off, so a session link never
+  // hides the shared project progress on open.
+  function queryFlagOn(name) {
     var value = String(params.get(name) || '').trim().toLowerCase()
-    return !(value === '0' || value === 'false' || value === 'off')
+    return value === '1' || value === 'true' || value === 'on'
   }
   // Fixed periodic refresh; no visible sync-status copy is rendered.
   var POLL_VISIBLE = 3000
@@ -95,6 +95,19 @@
     // org v2 version domain (版本 → 里程碑 → 任务; the stage layer is retired).
     '版本': 'Version', '规划中': 'Planning', '已发版': 'Released', '已归档': 'Archived',
     '需求池（未归版本）': 'Requirement pool (unversioned)', '查看版本说明': 'View version notes',
+    '需求池': 'Requirement pool',
+    '需求池：暂不归属版本的临时想法、临时需求、创意与搁置项；不计入版本进度': 'Requirement pool: temporary ideas, requests, or parked items not assigned to a version; excluded from version progress',
+    '需求池收存临时想法、临时需求、创意或搁置任务，不计入版本进度；版本迭代时用 ptask update 认领到版本里程碑。': 'The requirement pool keeps temporary ideas, requests, creative notes, or parked tasks outside version progress; claim an item into a version milestone with ptask update when it is ready.',
+    '需求池暂无条目': 'No items in the requirement pool yet',
+    '共 {n} 条 · 不计入版本进度': '{n} item(s) · excluded from version progress',
+    '当前版本范围暂无任务；可在「需求池」查看暂未归属版本的需求。': 'No tasks in the current version scope; check 需求池 for items not yet assigned to a version.',
+    '当前没有进行中的任务或待开始任务。': 'No task is in progress or ready to start right now.',
+    '当前版本范围暂无任务': 'No tasks in the current version scope',
+    '未开始版本': 'Not started versions', '已开始版本': 'Started versions',
+    '当前版本优先展开；其他版本按未开始/已开始分组收起': 'Current version expanded first; other versions grouped as not started / started and collapsed by default',
+    '展开版本 {code}': 'Expand version {code}', '收起版本 {code}': 'Collapse version {code}',
+    '未归属版本': 'Unversioned', '展开最新进展': 'Show latest progress',
+    '已完成版本已收起，可在「版本」查看': 'Completed versions are hidden in overview; see the 版本 tab',
     '还差 {n} 项': '{n} left', '已达成': 'Achieved', '需要关注与拍板': 'Needs attention or a decision',
     '另有 {n} 项待关注，见执行或协作视角。': '{n} more need attention; see Execution or Coordination.',
     '还没有里程碑；以下按任务队列交付。': 'No milestones yet; delivery is tracked by the task queue below.',
@@ -116,34 +129,23 @@
     '更多正在做（余 {n} 条）': 'More in progress ({n} left)', '收起正在做': 'Show fewer in progress',
     '更多接下来（余 {n} 条）': 'More up next ({n} left)', '收起接下来': 'Show fewer up next',
     '更多里程碑（余 {n} 个）': 'More milestones ({n} left)', '收起里程碑': 'Show fewer milestones',
-    '仅看我的': 'My work only', '仅当前会话': 'Current session only',
+    '仅当前会话': 'Current session only',
     '仅查看会话 {s} 的推进情况；取消勾选查看整个项目': 'Show only progress for session {s}; uncheck to view the whole project',
     '当前链接未携带会话标识；请使用带 session 参数的会话链接打开': 'This link has no session id; open a session link carrying the session parameter',
-    '仅显示我负责或完成的任务，以及尚未认领、可认领的剩余任务；取消勾选查看所有人的任务': 'Show tasks I own or completed plus unclaimed tasks available to claim; uncheck to view everyone',
-    '当前链接无法识别当前用户；请使用当前会话的进度链接打开': 'The current user cannot be identified from this link; open the progress link of the active session',
     '我': 'Me', '我 · {s}': 'Me · {s}',
     '当前会话暂无推进记录': 'No progress recorded for this session yet',
     '当前会话没有持有或创建的任务；取消勾选「仅当前会话」可查看整个项目。': 'This session has not claimed or created any tasks yet; uncheck Current session only to view the whole project.',
-    '还没有属于你的任务': 'No tasks for you yet',
-    '没有你负责或完成的任务，也没有剩余可认领任务；取消勾选「仅看我的」可查看全部任务。': 'There are no tasks you own or completed, and no unclaimed tasks left to pick up; uncheck My work only to view every task.',
     '当前筛选下暂无任务': 'No tasks match the current filters',
     '取消上方筛选可查看整个项目。': 'Turn off the filters above to view the whole project.',
     '当前范围暂无任务': 'No tasks in this range',
     '当前显示：{scope}': 'Now showing: {scope}',
-    '当前会话 · 仅看我的': 'Current session · My work only',
     '当前会话': 'Current session',
     '全项目': 'Whole project',
     '当前会话暂无任务': 'No tasks in the current session',
-    '当前用户名下暂无任务': 'No tasks under the current user',
     '打开时当前会话暂无任务；已取消「仅当前会话」，现显示与你相关的任务。': 'The current session had no tasks when opened. "Current session only" was turned off; tasks related to you are shown.',
     '打开时当前会话暂无任务；已显示全项目。': 'The current session had no tasks when opened. The whole project is shown.',
-    '打开时当前用户名下暂无任务；已取消「仅看我的」，显示全项目。': 'The current user had no tasks when opened. "My work only" was turned off; the whole project is shown.',
-    '打开时会话与当前用户范围内均暂无任务；已取消两项筛选，显示全项目。': 'Neither the current session nor the current user had tasks when opened. Both filters were turned off; the whole project is shown.',
     '当前会话暂无任务；已显示全项目。': 'No tasks in the current session; showing the whole project.',
-    '当前用户名下暂无任务；已显示全项目。': 'No tasks under the current user; showing the whole project.',
-    '会话与当前用户范围内均暂无任务；已显示全项目。': 'No tasks in either the current session or the current user range; showing the whole project.',
     '当前会话暂无任务；将「仅当前会话」重新勾选即可恢复。': 'No tasks in the current session. Re-check "Current session only" to restore it.',
-    '当前用户名下暂无任务；将「仅看我的」重新勾选即可恢复。': 'No tasks under the current user. Re-check "My work only" to restore it.',
     '已合并进主分支': 'Merged into main', '已合并进其他分支': 'Merged into another branch', '仅本地已合并': 'Local merge only', '未合并': 'Unmerged', '待核验': 'Needs verification',
     '分支': 'Branches',
     '独立分支': 'Independent branch',
@@ -330,37 +332,39 @@
     return head.length > max ? head.slice(0, max - 1) + '…' : head
   }
   var VIEWS = [
-    { key: 'overview', label: '总览', title: '总览：现在要处理什么——结论、我的指令、卡点、正在做、接下来' },
+    { key: 'overview', label: '总览', title: '总览：行动队列、版本与里程碑进度、近期完成；进度已融合进总览，不再单独设进度 tab' },
     { key: 'versions', label: '版本', title: '版本：版本列表、版本说明、发版核对、里程碑验收、版本任务与里程碑版本文档' },
-    { key: 'progress', label: '进度', title: '进度：走到哪里、交付了什么——里程碑、近期完成' },
+    { key: 'pool', label: '需求池', title: '需求池：暂不归属版本的临时想法、临时需求、创意与搁置项；不计入版本进度' },
     { key: 'coordination', label: '协作', title: '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验' },
     { key: 'decision', label: '拍板', title: '拍板：等你裁决的事项与推荐选项；仅在有非健康条目时显示角标' },
     { key: 'branches', label: '分支', title: '分支：交付去向与活跃状态；仅在有非健康条目时显示角标' },
   ]
+  var requestedView = params.get('view') || 'overview'
+  // 「进度」与「总览」已融合：旧链接的 view=progress 落到总览。
+  if (requestedView === 'progress') requestedView = 'overview'
+  var initialView = VIEWS.some(function (item) { return item.key === requestedView }) ? requestedView : 'overview'
 
   var state = {
     data: null, selected: projectId, blockersOpen: false,
     recentOpen: false, moreOpen: new Set(), mOpen: new Map(), feedExpanded: new Set(), adecOpen: new Set(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
-    view: VIEWS.some(function (item) { return item.key === (params.get('view') || 'overview') }) ? (params.get('view') || 'overview') : 'overview',
+    view: initialView,
     versionCode: String(params.get('version') || '').trim(),
     docOpen: new Set(),
     archOpen: new Set(),
+    versionOpen: new Map(),
+    feedOpen: false,
     sessionId: String(params.get('session') || params.get('sessionId') || '').trim(),
     currentUser: null,
-    // Session links default to the current session only; without a session
-    // parameter the checkbox stays unavailable and this flag has no effect.
-    onlySession: queryFlag('onlySession'),
-    executorOnly: queryFlag('onlyExecutor'),
-    autoFallbackDone: false,
-    fallbackNotice: '',
+    // Project progress is always shown by default; the session-only filter is
+    // an explicit opt-in and is unavailable without a session parameter.
+    onlySession: queryFlagOn('onlySession'),
   }
   function detailUrl(target) {
     var query = new URLSearchParams()
     query.set('id', state.selected)
     if (state.sessionId) query.set('session', state.sessionId)
     if (state.view && state.view !== 'overview') query.set('view', state.view)
-    if (state.sessionId && !state.onlySession) query.set('onlySession', '0')
-    if (state.currentUser && !state.executorOnly) query.set('onlyExecutor', '0')
+    if (state.sessionId && state.onlySession) query.set('onlySession', '1')
     return '/detail?' + query.toString() + '#' + encodeURIComponent(target)
   }
   function detailLink(text, target, aria, cls) {
@@ -432,17 +436,59 @@
     var d = state.data
     if (!d) return d
     var bySession = state.onlySession && !!state.sessionId
-    var byExecutor = state.executorOnly && !!state.currentUser
-    if (!bySession && !byExecutor) return d
+    if (!bySession) return d
     var tasks = (d.tasks || []).filter(function (task) {
       if (bySession && !taskMatchesSession(task, state.sessionId)) return false
-      if (byExecutor && !isMineTask(task, state.currentUser) && !isClaimableTask(task)) return false
       return true
     })
     return Object.assign({}, d, { tasks: tasks })
   }
   function isSelfTask(task) {
     return !!state.currentUser && !!task && ((!!task.holder && sameActor(task.holder, state.currentUser)) || (task.group === 'done' && !!task.doneBy && sameActor(task.doneBy, state.currentUser)))
+  }
+  function displayVersion(code) {
+    return String(code == null ? '' : code).trim().replace(/^V(?=\d+\.\d+)/, 'v')
+  }
+  function progressPercent(done, total) {
+    var d0 = Math.max(0, Number(done) || 0)
+    var t0 = Math.max(0, Number(total) || 0)
+    if (t0 <= 0) return 0
+    if (d0 >= t0) return 100
+    return Math.min(99, Math.round((d0 / t0) * 100))
+  }
+  var POOL_MILESTONE = 'default'
+  function isPoolTask(task) {
+    return !!task && (task.milestoneCode === POOL_MILESTONE || (!task.milestoneCode && !task.versionCode))
+  }
+  function stripPoolItem(item, poolIds) {
+    if (!item || typeof item !== 'object') return item
+    var copy = Object.assign({}, item)
+    if (item.attribution && typeof item.attribution === 'object') {
+      copy.attribution = Object.assign({}, item.attribution, {
+        linkedTasks: (item.attribution.linkedTasks || []).filter(function (task) { return !poolIds[task.id] }),
+        pendingTasks: (item.attribution.pendingTasks || []).filter(function (task) { return !poolIds[task.id] }),
+      })
+    }
+    if (item.pushDetail && typeof item.pushDetail === 'object') {
+      copy.pushDetail = Object.assign({}, item.pushDetail, {
+        linkedTasks: (item.pushDetail.linkedTasks || []).filter(function (task) { return !poolIds[task.id] }),
+      })
+    }
+    return copy
+  }
+  function stripPoolPanel(panel, poolIds) {
+    if (!panel || typeof panel !== 'object') return panel
+    var copy = Object.assign({}, panel)
+    if (Array.isArray(panel.items)) copy.items = panel.items.map(function (item) { return stripPoolItem(item, poolIds) })
+    if (panel.trunk) copy.trunk = stripPoolItem(panel.trunk, poolIds)
+    return copy
+  }
+  function stripPoolFromBranchGraph(graph, poolIds) {
+    if (!graph || !Object.keys(poolIds).length) return graph
+    var copy = Object.assign({}, graph)
+    if (graph.repo) copy.repo = stripPoolPanel(graph.repo, poolIds)
+    if (Array.isArray(graph.repositories)) copy.repositories = graph.repositories.map(function (panel) { return stripPoolPanel(panel, poolIds) })
+    return copy
   }
 
   // ===== 派生（与 lib/progress-data.js 口径一致：叶子、含归档、排除取消） =====
@@ -474,38 +520,57 @@
     })
   }
   function compute(d) {
-    var leaves = leafTasks(d)
+    // Demand-pool entries (default milestone) are a separate concern: every
+    // project/version signal on the page excludes them so they never distort
+    // progress, decisions, blockers or action queues; only the 需求池 tab
+    // renders them.
+    var allTasks = (d && d.tasks) || []
+    var poolTasks = allTasks.filter(isPoolTask)
+    var projectTasks = allTasks.filter(function (task) { return !isPoolTask(task) })
+    var poolIds = {}
+    poolTasks.forEach(function (task) { poolIds[task.id] = true })
+    // Branch attribution lives outside the task lists: strip every demand-pool
+    // task there too, including pool rows hidden by the session filter.
+    var allPoolIds = {}
+    ;(((state.data || d) && (state.data || d).tasks) || []).forEach(function (task) {
+      if (isPoolTask(task)) allPoolIds[task.id] = true
+    })
+    var projectData = Object.assign({}, d, { tasks: projectTasks })
+    var leaves = leafTasks(projectData)
     var user = state.currentUser
-    // T-0409: the feed follows the page's scope filters (only current session /
-    // only my work) like the milestone lists — a narrowed view must not leak
-    // other people's writebacks; the unfiltered view shows everything.
+    // The progress feed follows the page's scope filter like every task list.
+    // Demand-pool items and completion echoes (duplicated by 近期完成) stay out.
     var feedRaw = d.progressFeed
-    var progressFeed = feedRaw
-    if (feedRaw && ((state.onlySession && !!state.sessionId) || (state.executorOnly && !!state.currentUser))) {
+    var progressFeed = feedRaw || null
+    if (feedRaw) {
       var scopeIds = {}
-      ;(d.tasks || []).forEach(function (task) { scopeIds[task.id] = true })
-      var scopedItems = feedRaw.items.filter(function (item) { return !!scopeIds[item.taskId] })
+      projectTasks.forEach(function (task) { scopeIds[task.id] = true })
+      var scopedItems = (feedRaw.items || []).filter(function (item) {
+        if (!item || poolIds[item.taskId] || item.milestoneCode === POOL_MILESTONE) return false
+        if (item.taskGroup === 'done' || item.taskGroup === 'cancelled') return false
+        return !!scopeIds[item.taskId]
+      })
       var scopedMilestones = {}
       Object.keys(feedRaw.byMilestone || {}).forEach(function (code) {
         var move = feedRaw.byMilestone[code]
-        if (move && scopeIds[move.taskId]) scopedMilestones[code] = move
+        if (code !== POOL_MILESTONE && move && scopeIds[move.taskId]) scopedMilestones[code] = move
       })
       progressFeed = { total: scopedItems.length, capped: feedRaw.capped, items: scopedItems, byMilestone: scopedMilestones }
     }
     // Branches are repository subjects, independent of task lists and of the
-    // "only my work / only this session" task filters (visibleData removes
-    // tasks, never branch facts).
-    var branchGraph = d.branchGraph || null
+    // session task filter (visibleData removes tasks, never branch facts); only
+    // demand-pool task references are stripped from attribution rows.
+    var branchGraph = stripPoolFromBranchGraph(d.branchGraph || null, allPoolIds)
     var g = { doing: 0, open: 0, blocked: 0, done: 0, cancelled: 0 }
     leaves.forEach(function (x) { if (Object.prototype.hasOwnProperty.call(g, x.group)) g[x.group] += 1 })
     var total = g.doing + g.open + g.blocked + g.done
-    var rate = total > 0 ? Math.round((g.done / total) * 100) : 0
+    var rate = progressPercent(g.done, total)
     var blocked = leaves.filter(function (x) { return x.group === 'blocked' }).slice().sort(function (a, b) { return taskFocusRank(a, user) - taskFocusRank(b, user) })
     var stale = leaves.filter(function (x) { return x.group === 'doing' && x.stale }).slice().sort(function (a, b) { return taskFocusRank(a, user) - taskFocusRank(b, user) })
     var ms = (d.milestones || []).filter(function (m) { return m.code !== 'default' }).slice()
       .sort(function (a, b) { return (a.order || 0) - (b.order || 0) })
     var msStates = ms.map(function (m) {
-      var tasks = leafTasks(d).filter(function (x) { return x.milestoneCode === m.code })
+      var tasks = leaves.filter(function (x) { return x.milestoneCode === m.code })
       return { milestone: m, tasks: tasks, state: derivedState(tasks) }
     })
     var orderedStates = sortMilestones(msStates)
@@ -554,8 +619,15 @@
     // and stay out; a small future tolerance avoids dropping a write that is
     // only a clock tick ahead of the browser.
     var nowMs = Date.now()
+    var completedVersion = {}
+    ;(d.versions || []).forEach(function (v) {
+      if (v && (v.status === 'released' || v.status === 'archived')) completedVersion[v.code] = true
+    })
     var recentDone = leaves.filter(function (x) {
       if (x.group !== 'done') return false
+      // Completion records of already released versions stay out of the
+      // overview; completed versions are hidden there and remain on 版本.
+      if (x.versionCode && completedVersion[x.versionCode]) return false
       var doneMs = Date.parse(String(x.doneAt || ''))
       if (!isFinite(doneMs)) return false
       var elapsed = nowMs - doneMs
@@ -568,7 +640,10 @@
       if (byTime !== 0) return byTime
       return String(a.id).localeCompare(String(b.id))
     })
-    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph, bossInbox: d.bossInbox || null, awaitingDecision: d.awaitingDecision || [], progressFeed: progressFeed, versions: versions, versionGroups: versionGroups, unversionedItems: unversionedItems, currentVersion: d.currentVersion || null }
+    var visibleIds = {}
+    projectTasks.forEach(function (task) { visibleIds[task.id] = true })
+    var awaitingDecision = (d.awaitingDecision || []).filter(function (item) { return !!item && !poolIds[item.id] && !!visibleIds[item.id] })
+    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph, bossInbox: d.bossInbox || null, awaitingDecision: awaitingDecision, progressFeed: progressFeed, versions: versions, versionGroups: versionGroups, unversionedItems: unversionedItems, currentVersion: d.currentVersion || null, poolTasks: poolTasks, poolIds: poolIds }
   }
   function msState(m) {
     var s = m.effectiveStatus || m.status
@@ -623,8 +698,8 @@
       if (activeVer && activeVer.code) {
         verNode.hidden = false
         verNode.append(make('span', 'ctx-version__label', t('当前版本')))
-        verNode.append(make('span', 'ctx-version__code', activeVer.code))
-        verNode.title = t('当前激活版本') + ' ' + activeVer.code
+        verNode.append(make('span', 'ctx-version__code', displayVersion(activeVer.code)))
+        verNode.title = t('当前激活版本') + ' ' + displayVersion(activeVer.code)
       } else {
         verNode.hidden = true
         verNode.removeAttribute('title')
@@ -672,11 +747,7 @@
     var sessionInput = el('onlySession')
     var sessionWrap = el('scopeToggle')
     var sessionText = el('onlySessionText')
-    var executorInput = el('onlyExecutor')
-    var executorWrap = el('executorToggle')
-    var executorText = el('onlyExecutorText')
     var hasSession = !!state.sessionId
-    var hasUser = !!state.currentUser
     if (sessionInput) {
       var sessionOn = hasSession && state.onlySession
       sessionInput.checked = sessionOn
@@ -689,29 +760,28 @@
       if (sessionText) sessionText.textContent = t('仅当前会话')
       sessionInput.setAttribute('aria-label', t('仅当前会话'))
     }
-    if (executorInput) {
-      var executorOn = hasUser && state.executorOnly
-      executorInput.checked = executorOn
-      executorInput.disabled = !hasUser
-      if (executorWrap) {
-        executorWrap.classList.toggle('is-checked', executorOn)
-        executorWrap.classList.toggle('is-disabled', !hasUser)
-        executorWrap.title = hasUser ? t('仅显示我负责或完成的任务，以及尚未认领、可认领的剩余任务；取消勾选查看所有人的任务') : t('当前链接无法识别当前用户；请使用当前会话的进度链接打开')
-      }
-      if (executorText) executorText.textContent = t('仅看我的')
-      executorInput.setAttribute('aria-label', t('仅看我的'))
-    }
   }
 
   function bar(c) {
     var b = make('div', 'pbar')
     b.setAttribute('role', 'img')
     b.setAttribute('aria-label', t('已完成') + ' ' + c.g.done + '，' + t('进行中') + ' ' + c.g.doing + '，' + t('阻塞') + ' ' + c.g.blocked + '，' + t('待开始') + ' ' + c.g.open + '，' + t('已取消') + ' ' + c.g.cancelled)
-    var segs = [[c.g.done, 'var(--green)'], [c.g.doing, 'var(--accent)'], [c.g.blocked, 'var(--red)'], [c.g.open, 'var(--muted)']]
+    // Every status gets its own colour segment, including 已取消, over the
+    // full leaf count so the bar reflects the real composition of the work.
+    var segs = [
+      [c.g.done, 'var(--green)', 'done'],
+      [c.g.doing, 'var(--accent)', 'doing'],
+      [c.g.blocked, 'var(--red)', 'blocked'],
+      [c.g.open, 'var(--amber)', 'open'],
+      [c.g.cancelled, 'var(--violet)', 'cancelled'],
+    ]
+    var barTotal = segs.reduce(function (sum, item) { return sum + (Number(item[0]) || 0) }, 0)
     segs.forEach(function (s) {
-      if (s[0] <= 0 || c.total <= 0) return
-      var seg = make('span', 'pseg')
-      seg.style.width = (s[0] / c.total) * 100 + '%'
+      if (s[0] <= 0 || barTotal <= 0) return
+      var seg = make('span', 'pseg pseg--' + s[2])
+      seg.dataset.status = s[2]
+      seg.title = t({ done: '已完成', doing: '进行中', blocked: '阻塞', open: '待开始', cancelled: '已取消' }[s[2]]) + ' ' + s[0]
+      seg.style.width = (s[0] / barTotal) * 100 + '%'
       seg.style.background = s[1]
       b.append(seg)
     })
@@ -913,7 +983,7 @@
     head.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
     card.append(head)
     var titleRow = make('div', 'hero-ver__title')
-    titleRow.append(make('span', 'hero-ver__code', v.code))
+    titleRow.append(make('span', 'hero-ver__code', displayVersion(v.code)))
     titleRow.append(make('span', 'hero-ver__name', v.name || v.code))
     card.append(titleRow)
     var desc = String(v.description || '').replace(/\s+/g, ' ').trim()
@@ -923,7 +993,7 @@
     var p = v.progress || {}
     var total = Math.max(0, Number(p.total) || 0)
     var done = Math.max(0, Number(p.done) || 0)
-    var pct = total > 0 ? Math.round((done / total) * 100) : 0
+    var pct = progressPercent(done, total)
     var msTotal = Math.max(0, Number(v.milestoneCount) || 0)
     var msDone = Math.max(0, Number(v.doneMilestoneCount) || 0)
     var awaiting = Math.max(0, Number(v.awaitingAcceptanceCount) || 0)
@@ -1013,11 +1083,6 @@
     })
     summary.append(counts)
     main.append(summary)
-    var versionCard = renderHeroVersion(c)
-    if (versionCard) {
-      main.append(versionCard)
-      hero.classList.add('hero--with-version')
-    }
     hero.append(main)
     return hero
   }
@@ -1218,13 +1283,26 @@
     var countBits = [t('共 {n} 条', { n: feed.total })]
     if (feed.total > feed.capped) countBits.push(t('仅显示最近 {n} 条', { n: feed.capped }))
     head.append(make('span', 'pf-count', countBits.join(' · ')))
+    var open = state.feedOpen === true
+    var toggle = make('button', 'pf-toggle', open ? t('收起进展') : t('展开最新进展'))
+    toggle.type = 'button'
+    toggle.setAttribute('aria-expanded', String(open))
+    toggle.setAttribute('aria-controls', 'pfBody')
+    toggle.addEventListener('click', function () {
+      state.feedOpen = !state.feedOpen
+      render()
+    })
+    head.append(toggle)
     sec.append(head)
     if (!feed.items.length) {
       sec.append(emptyNote(t('暂无进展写回——任务开工或写回进度（ptask note progress）后，将按时间倒序出现在这里。')))
       return sec
     }
-    var open = state.moreOpen.has(state.view + ':progressFeed')
-    var items = open ? feed.items : feed.items.slice(0, PROGRESS_FEED_PAGE_SIZE)
+    if (!open) return sec
+    var bodyBox = make('div', 'pf-body')
+    bodyBox.id = 'pfBody'
+    var listOpen = state.moreOpen.has(state.view + ':progressFeed')
+    var items = listOpen ? feed.items : feed.items.slice(0, PROGRESS_FEED_PAGE_SIZE)
     var ol = make('ol', 'pf-list')
     ol.id = 'pfList'
     var lastDay = null
@@ -1238,14 +1316,15 @@
       }
       ol.append(progressFeedCard(item, index % 2 === 0 ? 'left' : 'right', index === 0))
     })
-    sec.append(ol)
-    if (open || feed.items.length <= PROGRESS_FEED_PAGE_SIZE) {
-      if (open || feed.total > feed.capped) {
-        sec.append(make('div', 'pf-end', t('已显示全部 {n} 条进展', { n: feed.items.length })))
+    bodyBox.append(ol)
+    if (listOpen || feed.items.length <= PROGRESS_FEED_PAGE_SIZE) {
+      if (listOpen || feed.total > feed.capped) {
+        bodyBox.append(make('div', 'pf-end', t('已显示全部 {n} 条进展', { n: feed.items.length })))
       }
     } else {
-      sec.append(moreButton(state.view + ':progressFeed', 'pfList', t('更多进展（余 {n} 条）', { n: feed.items.length - PROGRESS_FEED_PAGE_SIZE }), t('收起进展')))
+      bodyBox.append(moreButton(state.view + ':progressFeed', 'pfList', t('更多进展（余 {n} 条）', { n: feed.items.length - PROGRESS_FEED_PAGE_SIZE }), t('收起进展')))
     }
+    sec.append(bodyBox)
     return sec
   }
   function progressFeedCard(item, side, latest) {
@@ -1351,7 +1430,9 @@
     a.append(head)
     var evidence = task.doneEvidence ? String(task.doneEvidence).replace(/\s+/g, ' ').trim() : ''
     var verify = !!(opts && opts.verify)
-    var versionLabel = task.doneVersionLabel !== undefined ? task.doneVersionLabel : task.doneVersion
+    // Recent completions name the task's version membership (e.g. v0.3.0),
+    // not a raw commit hash from doneVersion.
+    var versionLabel = task.versionCode ? displayVersion(task.versionCode) : (task.doneVersionLabel !== undefined ? task.doneVersionLabel : task.doneVersion)
     if (versionLabel || evidence || verify) {
       var sub = make('div', 'done-sub')
       if (versionLabel) {
@@ -1360,6 +1441,9 @@
         sub.append(version)
       } else if (verify) {
         sub.append(make('span', 'done-version done-version--missing', t('未记录版本')))
+      }
+      if (versionLabel && verify && !task.doneVersionLabel) {
+        sub.append(make('span', 'done-version-missing', t('未记录版本')))
       }
       if (evidence) {
         var ev = make('span', 'done-evidence', evidence)
@@ -1450,20 +1534,88 @@
     return a
   }
   // 版本头（org v2 两级时间轴的顶层）：code＋name＋状态徽标＋进度（done/total · %）
-  // ＋description（可折叠）；当前版本（唯一 active，发布火车）以 --active 视觉强调。
+  // ＋description（可折叠）＋展开/收起按钮。当前版本以 --current 视觉强调并默认展开；
+  // 其他版本默认收起，按「未开始（创建时间倒序）/已开始（发布时间倒序）」分组排列。
   var VERSION_STATUS_TEXT = { planning: t('规划中'), active: t('进行中'), released: t('已发版'), archived: t('已归档') }
-  function versionHeader(version) {
-    var head = make('div', 'vhead' + (version && version.active ? ' vhead--active' : ''))
+  function versionCreatedMs(v) {
+    var ms = Date.parse(String((v && v.createdAt) || ''))
+    return isFinite(ms) ? ms : 0
+  }
+  function versionReleasedMs(v) {
+    var ms = Date.parse(String((v && v.releasedAt) || ''))
+    return isFinite(ms) ? ms : 0
+  }
+  function compareVersionCreatedDesc(a, b) {
+    var diff = versionCreatedMs(b) - versionCreatedMs(a)
+    if (diff !== 0) return diff
+    var order = (Number(b && b.order) || 0) - (Number(a && a.order) || 0)
+    if (order !== 0) return order
+    return String((b && b.code) || '').localeCompare(String((a && a.code) || ''))
+  }
+  function compareVersionReleasedDesc(a, b) {
+    var diff = versionReleasedMs(b) - versionReleasedMs(a)
+    if (diff !== 0) return diff
+    return compareVersionCreatedDesc(a, b)
+  }
+  function currentProgressVersion(list) {
+    var arr = (list || []).filter(function (v) { return v && v.code })
+    if (!arr.length) return null
+    var active = arr.filter(versionIsActive).sort(compareVersionCreatedDesc)
+    if (active.length) return active[0]
+    // Completed versions are hidden from the overview progress section, so
+    // without an active version the newest not-started version is promoted.
+    var planning = arr.filter(function (v) { return (v.status || 'planning') === 'planning' }).sort(compareVersionCreatedDesc)
+    if (planning.length) return planning[0]
+    return null
+  }
+  function progressVersionOrder(c) {
+    var list = versionListOf(c)
+    // Completed (released/archived) versions are no longer shown in 总览; they
+    // stay available on the 版本 tab.
+    var activeList = list.filter(function (v) { return v.status !== 'released' && v.status !== 'archived' })
+    var current = currentProgressVersion(activeList)
+    var rest = activeList.filter(function (v) { return !current || v.code !== current.code })
+    var notStarted = rest.filter(function (v) { return (v.status || 'planning') === 'planning' }).sort(compareVersionCreatedDesc)
+    var started = rest.filter(function (v) { return (v.status || 'planning') !== 'planning' }).sort(compareVersionReleasedDesc)
+    var groups = []
+    if (notStarted.length) groups.push({ key: 'planned', label: t('未开始版本'), versions: notStarted })
+    if (started.length) groups.push({ key: 'started', label: t('已开始版本'), versions: started })
+    return { current: current, groups: groups }
+  }
+  function versionHeader(version, opts) {
+    opts = opts || {}
+    var current = opts.current === true
+    var expanded = opts.expanded === true
+    var head = make('div', 'vhead' + (version && version.active ? ' vhead--active' : '') + (current ? ' vhead--current' : ''))
+    if (version && version.code) head.dataset.versionCode = version.code
     var top = make('div', 'vhead-top')
-    if (version && version.code) top.append(make('span', 'vhead-code', version.code))
+    if (version && version.code) top.append(make('span', 'vhead-code', displayVersion(version.code)))
     top.append(make('span', 'vhead-name', (version && (version.name || version.code)) || ''))
+    if (current) top.append(make('span', 'vhead-current', t('当前版本')))
     if (version && version.status) {
       top.append(make('span', 'vhead-status vhead-status--' + version.status, VERSION_STATUS_TEXT[version.status] || version.status))
     }
     var progress = (version && version.progress) || {}
     var total = Number(progress.total) || 0
     if (total > 0) {
-      top.append(make('span', 'vhead-fig', t('{done}/{total} 完成 · {p}%', { done: Number(progress.done) || 0, total: total, p: Number(progress.percent) || 0 })))
+      var done = Number(progress.done) || 0
+      var pct = progressPercent(done, total)
+      top.append(make('span', 'vhead-fig', t('{done}/{total} 完成 · {p}%', { done: done, total: total, p: pct })))
+    }
+    if (version && version.code) {
+      var toggle = make('button', 'vtoggle', expanded ? '▾' : '▸')
+      toggle.type = 'button'
+      toggle.setAttribute('aria-expanded', String(expanded))
+      toggle.setAttribute('aria-controls', 'vbody-' + version.code)
+      toggle.setAttribute('aria-label', t(expanded ? '收起版本 {code}' : '展开版本 {code}', { code: version.code }))
+      toggle.title = t(expanded ? '收起版本 {code}' : '展开版本 {code}', { code: version.code })
+      toggle.addEventListener('click', function () {
+        state.versionOpen.set(version.code, !expanded)
+        render()
+        var again = document.querySelector('.vhead[data-version-code="' + version.code + '"] .vtoggle')
+        if (again) again.focus()
+      })
+      top.append(toggle)
     }
     head.append(top)
     var desc = String((version && version.description) || '').trim()
@@ -1486,21 +1638,15 @@
     }
   }
   // 里程碑区回答“有哪些里程碑、各自推进到哪里、里面有哪些任务”：org v2 两级结构
-  // ——先按版本分组（版本头：code/name/状态徽标/进度/说明），版本内一行里程碑摘要
-  // 加可展开任务清单（默认 5 条，按状态→最后更新时间排序）；里程碑详情页仍提供
-  // 完整视图，两个入口共用同一份推导口径。阶段层已退役（2026-12-28 拍板）。
+  // ——版本头（code/name/状态徽标/进度/说明/折叠）＋版本内里程碑摘要与可展开任务清单。
   function renderMilestones(c) {
     var sec = make('section', 'sec sec-milestones')
-    sec.append(make('h2', 'sec-title', t('里程碑')))
-    var groups = c.versionGroups || []
-    var unversioned = c.unversionedItems || []
-    if (!groups.length && !unversioned.length) {
-      sec.append(make('div', 'mnote', t('暂无含任务的里程碑')))
-      return sec
-    }
-    var appendList = function (listId, items) {
-      var list = make('div', 'mlist')
-      list.id = listId
+    var headRow = make('div', 'sec-head')
+    headRow.append(make('h2', 'sec-title', t('版本')))
+    var order = progressVersionOrder(c)
+    if (order.current || order.groups.length) headRow.append(make('span', 'sec-hint', t('当前版本优先展开；其他版本按未开始/已开始分组收起')))
+    sec.append(headRow)
+    var appendRows = function (list, items) {
       var shown = 0
       items.forEach(function (item) {
         var m = item.milestone
@@ -1517,8 +1663,6 @@
         var mileName = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'mname')
         mileName.title = m.code + ' ' + (m.name || m.code)
         head.append(mileName)
-        // T-0388: acceptance gap vs. work-group distinction — planned checkpoints
-        // keep the normal look; groups recede; 待验收 flags the missing acceptance.
         if (m.awaitingAcceptance) head.append(make('span', 'maccept', t('待验收')))
         if (!m.planned) head.append(make('span', 'mgroup', t('工作分组')))
         if (isFrontier) head.append(make('span', 'mnow', t('当前')))
@@ -1541,9 +1685,6 @@
         var figBits = [t('{done}/{total} 完成', { done: doneCount, total: tasks.length })]
         if (m.updatedAt) figBits.push(formatWhen(m.updatedAt))
         card.append(make('div', 'mfig', figBits.join(' · ')))
-        // T-0409 (§14, boss-approved): in-progress milestone cards carry a
-        // 「最新动线」 line — the milestone's newest progress writeback with its
-        // source task, so "is this milestone still alive" reads without drilling.
         var move = st === 'doing' && c.progressFeed && c.progressFeed.byMilestone ? c.progressFeed.byMilestone[m.code] : null
         if (move) {
           var moveRow = make('div', 'mmove')
@@ -1577,22 +1718,60 @@
           list.append(body)
         }
       })
-      sec.append(list)
       return shown
     }
-    var shownTotal = 0
-    groups.forEach(function (group) {
-      var listId = 'msList-' + state.view + '-' + group.version.code
-      sec.append(versionHeader(group.version))
-      var page = versionPageState(group.version, group.items)
-      shownTotal += appendList(listId, page.visible)
-      if (page.hidden) sec.append(moreButton(page.key, listId, t('更多里程碑（余 {n} 个）', { n: page.hidden }), t('收起里程碑'), 'ms-more'))
-    })
-    if (unversioned.length) {
-      sec.append(versionHeader({ code: null, name: t('需求池（未归版本）'), status: null, progress: null, description: '', active: false }))
-      shownTotal += appendList('msList-' + state.view + '-unversioned', unversioned)
+    var appendVersionBlock = function (parent, version, isCurrent) {
+      var items = sortMilestones((c.msStates || []).filter(function (item) {
+        return item.milestone.versionCode === version.code && item.tasks.length > 0
+      }))
+      var block = make('div', 'vblock' + (isCurrent ? ' vblock--current' : ''))
+      block.dataset.versionCode = version.code
+      block.dataset.versionCurrent = isCurrent ? 'true' : 'false'
+      var expanded = state.versionOpen.has(version.code) ? state.versionOpen.get(version.code) === true : !!isCurrent
+      block.append(versionHeader(version, { current: isCurrent, expanded: expanded }))
+      var body = make('div', 'vbody')
+      body.id = 'vbody-' + version.code
+      body.hidden = !expanded
+      if (expanded) {
+        if (!items.length) {
+          body.append(make('div', 'mnote', t('暂无含任务的里程碑')))
+        } else {
+          var page = versionPageState(version, items)
+          var list = make('div', 'mlist')
+          list.id = 'msList-' + state.view + '-' + version.code
+          appendRows(list, page.visible)
+          body.append(list)
+          if (page.hidden) body.append(moreButton(page.key, list.id, t('更多里程碑（余 {n} 个）', { n: page.hidden }), t('收起里程碑'), 'ms-more'))
+        }
+      }
+      block.append(body)
+      parent.append(block)
     }
-    if (!shownTotal) sec.append(make('div', 'mnote', t('暂无含任务的里程碑')))
+    var hasAny = false
+    if (order.current) {
+      appendVersionBlock(sec, order.current, true)
+      hasAny = true
+    }
+    order.groups.forEach(function (group) {
+      var wrap = make('div', 'vgroup')
+      wrap.dataset.versionGroup = group.key
+      wrap.append(make('h3', 'vgroup-label', group.label))
+      group.versions.forEach(function (version) { appendVersionBlock(wrap, version, false) })
+      sec.append(wrap)
+      hasAny = true
+    })
+    var unversioned = c.unversionedItems || []
+    if (unversioned.length) {
+      var wrap = make('div', 'vgroup vgroup--unversioned')
+      wrap.append(versionHeader({ code: null, name: t('未归属版本'), status: null, progress: null, description: '', active: false }, {}))
+      var list = make('div', 'mlist')
+      list.id = 'msList-' + state.view + '-unversioned'
+      appendRows(list, unversioned)
+      wrap.append(list)
+      sec.append(wrap)
+      hasAny = true
+    }
+    if (!hasAny) sec.append(make('div', 'mnote', (c.versions || []).length ? t('已完成版本已收起，可在「版本」查看') : t('暂无含任务的里程碑')))
     return sec
   }
 
@@ -1718,7 +1897,7 @@
     btn.setAttribute('aria-controls', 'versionDetail')
     btn.title = t('查看版本 {code} 的详情', { code: v.code })
     var top = make('div', 'ver-item__top')
-    top.append(make('span', 'ver-item__code', v.code))
+    top.append(make('span', 'ver-item__code', displayVersion(v.code)))
     if (active) top.append(make('span', 'ver-item__active', t('当前激活')))
     top.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
     btn.append(top)
@@ -1728,7 +1907,7 @@
     var p = v.progress || {}
     var total = Math.max(0, Number(p.total) || 0)
     var done = Math.max(0, Number(p.done) || 0)
-    var pct = total > 0 ? Math.round((done / total) * 100) : 0
+    var pct = progressPercent(done, total)
     var msTotal = Math.max(0, Number(v.milestoneCount) || 0)
     var msDone = Math.max(0, Number(v.doneMilestoneCount) || 0)
     var docs = docsOf(v)
@@ -1765,7 +1944,7 @@
     var status = v.status || (active ? 'active' : 'planning')
     var head = make('div', 'ver-head')
     var top = make('div', 'ver-head__top')
-    var code = make('span', 'ver-head__code', v.code)
+    var code = make('span', 'ver-head__code', displayVersion(v.code))
     code.id = 'versionDetailCode'
     top.append(code)
     top.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
@@ -1786,7 +1965,7 @@
     var p = v.progress || {}
     var total = Math.max(0, Number(p.total) || 0)
     var done = Math.max(0, Number(p.done) || 0)
-    var pct = total > 0 ? Math.round((done / total) * 100) : 0
+    var pct = progressPercent(done, total)
     var msTotal = Math.max(0, Number(v.milestoneCount) || 0)
     var msDone = Math.max(0, Number(v.doneMilestoneCount) || 0)
     meta.append(make('span', '', t('任务 {done}/{total} 完成', { done: done, total: total }) + (total > 0 ? ' · ' + pct + '%' : '')))
@@ -2081,7 +2260,7 @@
     if (archived.exists && archived.milestoneDocs.length) {
       var archBox = make('div', 'sv-archived')
       var archHead = make('div', 'sv-archived__head')
-      var archLabel = make('span', 'sv-archived__label', t('已归档里程碑文档 {n} 份（可恢复副本位于 docs/versions/archive/{v}/）', { n: archived.milestoneDocs.length, v: v.code }))
+      var archLabel = make('span', 'sv-archived__label', t('已归档里程碑文档 {n} 份（可恢复副本位于 docs/versions/archive/{v}/）', { n: archived.milestoneDocs.length, v: displayVersion(v.code) }))
       archHead.append(archLabel)
       var archOpen = state.archOpen.has(v.code)
       var archBtn = make('button', 'sv-archived__toggle', archOpen ? t('收起归档副本') : t('查看归档副本'))
@@ -2225,87 +2404,15 @@
     showError(t('缺少项目标识'), t('本页只展示当前项目，需通过 ptask progress link 生成的带 id 的链接打开；不提供项目切换。'))
   }
 
-  function hasVisibleScope() {
-    var cc = compute(visibleData())
-    return !(cc.total === 0 && cc.g.cancelled === 0)
-  }
-
-  // A session link is a personal observation window. When it opens on an
-  // empty range, widen the scope once: first across the user's sessions, then
-  // to the whole project. This is deliberately a one-shot on first render;
-  // later manual checkbox choices are never overridden or reset by polling.
-  function autoFallbackIfEmpty() {
-    var raw = compute(state.data)
-    if (raw.total === 0 && raw.g.cancelled === 0) {
-      state.onlySession = false
-      state.executorOnly = false
-      state.fallbackNotice = ''
-      return
-    }
-    if (hasVisibleScope()) return
-    var sessionWasOn = state.onlySession && !!state.sessionId
-    var executorWasOn = state.executorOnly && !!state.currentUser
-    if (sessionWasOn) {
-      state.onlySession = false
-      if (hasVisibleScope()) {
-        state.fallbackNotice = executorWasOn
-          ? t('打开时当前会话暂无任务；已取消「仅当前会话」，现显示与你相关的任务。')
-          : t('打开时当前会话暂无任务；已显示全项目。')
-        return
-      }
-    }
-    if (executorWasOn) {
-      state.executorOnly = false
-      if (hasVisibleScope()) {
-        state.fallbackNotice = sessionWasOn
-          ? t('打开时会话与当前用户范围内均暂无任务；已取消两项筛选，显示全项目。')
-          : t('打开时当前用户名下暂无任务；已取消「仅看我的」，显示全项目。')
-        return
-      }
-    }
-    // No tasks anywhere in the project: the regular project-empty state is
-    // the truthful result, not a filter problem.
-    state.fallbackNotice = ''
-  }
-
-  function renderFallbackNotice() {
-    if (!state.fallbackNotice) return null
-    var note = make('div', 'scope-notice')
-    note.id = 'scopeNotice'
-    note.setAttribute('role', 'status')
-    note.setAttribute('aria-live', 'polite')
-    note.append(make('span', 'scope-notice-text', state.fallbackNotice))
-    note.append(make('span', 'scope-notice-scope', t('当前显示：{scope}', { scope: displayScopeLabel() })))
-    return note
-  }
-
-  function displayScopeLabel() {
-    var scopedSession = state.onlySession && !!state.sessionId
-    var scopedUser = state.executorOnly && !!state.currentUser
-    if (scopedSession && scopedUser) return t('当前会话 · 仅看我的')
-    if (scopedSession) return t('当前会话')
-    if (scopedUser) return t('仅看我的')
-    return t('全项目')
-  }
-
   function renderEmptyData(c) {
     var box = el('body')
     box.replaceChildren()
-    var bySessionHere = state.onlySession && !!state.sessionId
-    var byExecutorHere = state.executorOnly && !!state.currentUser
-    box.append(renderHero(c, (bySessionHere || byExecutorHere) ? '当前范围暂无任务' : '尚无任务'))
-    var empty = make('div', 'empty')
     var bySession = state.onlySession && !!state.sessionId
-    var byExecutor = state.executorOnly && !!state.currentUser
-    if (bySession && byExecutor) {
-      empty.append(make('strong', '', t('当前筛选下暂无任务')))
-      empty.append(make('div', '', t('请先取消「仅当前会话」，查看本人在其他会话的任务；若仍为空，再取消「仅看我的」查看全项目。')))
-    } else if (bySession) {
+    box.append(renderHero(c, bySession ? '当前范围暂无任务' : '尚无任务'))
+    var empty = make('div', 'empty')
+    if (bySession) {
       empty.append(make('strong', '', t('当前会话暂无推进记录')))
       empty.append(make('div', '', t('当前会话没有持有或创建的任务；取消勾选「仅当前会话」可查看整个项目。')))
-    } else if (byExecutor) {
-      empty.append(make('strong', '', t('还没有属于你的任务')))
-      empty.append(make('div', '', t('没有你负责或完成的任务，也没有剩余可认领任务；取消勾选「仅看我的」可查看全部任务。')))
     } else {
       empty.append(make('strong', '', t('这个项目还没有任务')))
       empty.append(make('div', '', t('告诉 Agent 想做什么，或运行 ptask create …；进度会随真实写回更新。')))
@@ -2320,21 +2427,20 @@
     if (!state.selected) { box.replaceChildren(); renderMissingId(); return }
     if (!state.data) { renderSkeleton(); return }
     state.currentUser = deriveCurrentUser(state.data.tasks, state.sessionId)
-    if (!state.autoFallbackDone) {
-      state.autoFallbackDone = true
-      autoFallbackIfEmpty()
-    }
     renderScopeToggle()
     var c = compute(visibleData())
     bossWriteRepopulateObjects()
     bossWriteSyncBadge((c.awaitingDecision || []).length)
     renderCtx(c)
     box.replaceChildren()
-    if (c.total === 0 && c.g.cancelled === 0) { renderEmptyData(c); return }
-    var notice = renderFallbackNotice()
-    if (notice) box.append(notice)
-    box.append(renderHero(c))
-    box.append(renderViewBar())
+    var hasAnyTask = (state.data.tasks || []).length > 0
+    var hasAnyVersion = (state.data.versions || []).length > 0
+    if (!hasAnyTask && !hasAnyVersion) { renderEmptyData(c); return }
+    var heroEmptyLabel = c.poolTasks.length && c.total === 0
+      ? '当前版本范围暂无任务'
+      : (state.onlySession && state.sessionId && c.total === 0 && c.g.cancelled === 0 ? '当前范围暂无任务' : undefined)
+    box.append(renderHero(c, heroEmptyLabel))
+    box.append(renderViewBar(c))
     box.append(renderActiveView(c))
     queuePfClampCheck()
   }
@@ -2528,7 +2634,7 @@
   function bossWriteFindTask(id) {
     if (!id || !state.data) return null
     var tasks = state.data.tasks || []
-    for (var i = 0; i < tasks.length; i += 1) if (tasks[i].id === id) return tasks[i]
+    for (var i = 0; i < tasks.length; i += 1) if (tasks[i].id === id) return isPoolTask(tasks[i]) ? null : tasks[i]
     return null
   }
 
@@ -2664,11 +2770,13 @@
     var upper = token.toUpperCase()
     var out = []
     ;(data.tasks || []).forEach(function (task) {
+      if (isPoolTask(task)) return
       if (out.length >= 5) return
       var hit = idLike ? String(task.id || '').toUpperCase().indexOf(upper) === 0 : (task.title || '').indexOf(token) === 0
       if (hit) out.push({ id: task.id, title: task.title || '' })
     })
     ;(data.milestones || []).forEach(function (milestone) {
+      if (!milestone || milestone.code === POOL_MILESTONE) return
       if (out.length >= 5) return
       var hit = idLike ? String(milestone.code || '').toUpperCase().indexOf(upper) === 0 : (milestone.name || '').indexOf(token) === 0
       if (hit) out.push({ id: milestone.code, title: milestone.name || '' })
@@ -2810,16 +2918,16 @@
     var data = state.data || {}
     var tasks = data.tasks || []
     if (type === 'milestone') {
-      return (data.milestones || []).filter(function (m) { return m && m.code }).map(function (m) {
+      return (data.milestones || []).filter(function (m) { return m && m.code && m.code !== POOL_MILESTONE }).map(function (m) {
         return { id: m.code, title: m.name || '' }
       })
     }
     if (type === 'blocked') {
-      return tasks.filter(function (task) { return task.status === 'blocked' }).map(function (task) {
+      return tasks.filter(function (task) { return !isPoolTask(task) && task.status === 'blocked' }).map(function (task) {
         return { id: task.id, title: task.title || '' }
       })
     }
-    return tasks.filter(function (task) { return task.status === 'open' || task.status === 'doing' }).map(function (task) {
+    return tasks.filter(function (task) { return !isPoolTask(task) && (task.status === 'open' || task.status === 'doing') }).map(function (task) {
       return { id: task.id, title: task.title || '' }
     })
   }
@@ -3071,6 +3179,37 @@
       default: return t('记录的提交 {v} 不在本分支独有历史中', { v: version })
     }
   }
+  function branchTaskLookup(id) {
+    var tasks = (state.data && state.data.tasks) || []
+    for (var i = 0; i < tasks.length; i += 1) if (tasks[i] && tasks[i].id === id) return tasks[i]
+    return null
+  }
+  // Branch task rows name the version and task that are carried/unpushed on
+  // this branch; the anchor text stays the bare task id for quick copying.
+  function branchTaskRef(ref, opts) {
+    opts = opts || {}
+    var live = branchTaskLookup(ref && ref.id)
+    var rawVersion = live && live.versionCode ? live.versionCode : (ref && ref.version)
+    var version = ''
+    if (rawVersion) {
+      var textVersion = String(rawVersion)
+      version = /^[vV]\d+\.\d+/.test(textVersion) || textVersion.length <= 12 ? displayVersion(textVersion) : ''
+    }
+    var title = (live && live.title) || (ref && ref.title) || ''
+    var entry = make('span', 'bt-task-ref')
+    if (version) entry.append(make('span', 'bt-task-version', version))
+    var aria = title ? t('打开任务 {id} 详情：{title}', { id: ref.id, title: title }) : t('打开任务 {id} 详情', { id: ref.id })
+    var link = detailLink(ref.id, ref.id, aria, opts.pending ? 'bt-task bt-task--pending' : 'bt-task')
+    link.title = aria
+    entry.append(link)
+    if (title) {
+      var titleEl = make('span', 'bt-task-title', title)
+      titleEl.title = title
+      entry.append(titleEl)
+    }
+    if (opts.why) entry.append(make('span', 'bt-pending__why', opts.why))
+    return entry
+  }
   function renderBranchAttribution(item) {
     var box = make('div', 'bt-attrib')
     var info = item.attribution
@@ -3083,8 +3222,7 @@
     var linkedValue = make('span', 'bt-attrib__value')
     if (info.linkedTasks.length) {
       info.linkedTasks.forEach(function (task) {
-        var aria = task.title ? t('打开任务 {id} 详情：{title}', { id: task.id, title: task.title }) : t('打开任务 {id} 详情', { id: task.id })
-        linkedValue.append(detailLink(task.id, task.id, aria, 'bt-task'))
+        linkedValue.append(branchTaskRef(task))
       })
     } else {
       linkedValue.append(make('span', 'bt-attrib__none', t('暂无已确认任务')))
@@ -3097,10 +3235,7 @@
       var pendingValue = make('span', 'bt-attrib__value')
       info.pendingTasks.forEach(function (task) {
         var entry = make('span', 'bt-pending')
-        var aria = task.title ? t('打开任务 {id} 详情：{title}', { id: task.id, title: task.title }) : t('打开任务 {id} 详情', { id: task.id })
-        var link = detailLink(task.id, task.id, aria, 'bt-task bt-task--pending')
-        if (task.title) link.title = aria
-        entry.append(link, make('span', 'bt-pending__why', pendingReasonText(task)))
+        entry.append(branchTaskRef(task, { pending: true, why: pendingReasonText(task) }))
         pendingValue.append(entry)
       })
       pending.append(pendingValue)
@@ -3144,8 +3279,7 @@
     var tasksValue = make('span', 'bt-attrib__value')
     if (info.linkedTasks.length) {
       info.linkedTasks.forEach(function (task) {
-        var aria = task.title ? t('打开任务 {id} 详情：{title}', { id: task.id, title: task.title }) : t('打开任务 {id} 详情', { id: task.id })
-        tasksValue.append(detailLink(task.id, task.id, aria, 'bt-task'))
+        tasksValue.append(branchTaskRef(task))
       })
     } else {
       tasksValue.append(make('span', 'bt-attrib__none', t('未推送提交均无关联任务')))
@@ -3463,34 +3597,104 @@
     return frag
   }
 
-  function renderOverview(c) {
-    var frag = document.createDocumentFragment()
-    frag.append(renderConcl(c))
-    // R1: the boss's own instruction channel status goes right below the
-    // conclusion line — it is the boss's input channel, not task work.
-    var inbox = renderBossInbox(c)
-    if (inbox) frag.append(inbox)
-    var doing = renderDoing(c)
-    if (doing) frag.append(doing)
-    // T-0409: 最新进展 cross-task timeline sits between 正在做 and 接下来
-    // (boss decision 2026-12-26): per-task "point" view then cross-task "line".
-    var feedSec = renderProgressFeed(c)
-    if (feedSec) frag.append(feedSec)
-    // T-0398: awaiting-decision moved to its own 拍板 tab; T-0406: the 卡点
-    // list left the overview too — the 拍板 tab is the single stuck-item board.
-    var next = renderNext(c)
-    if (next) frag.append(next)
-    // T-0397: 里程碑/近期完成/分支状态拆去「进度」tab——总览只留行动面。
-    return frag
+  // 需求池 tab：仅此处渲染 default 需求池条目（暂不归属版本的临时想法、需求、
+  // 创意与搁置项）；其他 tab 的项目/版本信号全部排除它们。
+  var POOL_GROUPS = [
+    { key: 'doing', label: '进行中' },
+    { key: 'open', label: '待开始' },
+    { key: 'blocked', label: '阻塞' },
+    { key: 'cancelled', label: '已取消' },
+    { key: 'done', label: '已完成' },
+  ]
+  function beforePoolTask(left, right) {
+    var lr = TASK_GROUP_RANK[left.group] === undefined ? 9 : TASK_GROUP_RANK[left.group]
+    var rr = TASK_GROUP_RANK[right.group] === undefined ? 9 : TASK_GROUP_RANK[right.group]
+    if (lr !== rr) return lr - rr
+    var lt = String(left.updatedAt || left.createdAt || '')
+    var rt = String(right.updatedAt || right.createdAt || '')
+    if (lt !== rt) return rt.localeCompare(lt)
+    return String(left.id || '').localeCompare(String(right.id || ''))
+  }
+  function poolTaskRow(task) {
+    var a = make('a', 'trow pool-row')
+    a.href = detailUrl(task.id)
+    a.target = '_blank'
+    a.rel = 'noopener'
+    a.title = t('打开任务详情')
+    a.setAttribute('aria-label', t('打开任务 {id} 详情', { id: task.id }))
+    a.append(make('span', 't-dot t-dot--' + task.group))
+    a.append(make('span', 't-id', task.id))
+    var rowTitle = make('span', 't-title', task.title || task.id)
+    rowTitle.title = task.title || task.id
+    a.append(rowTitle)
+    var meta = make('span', 'pool-meta')
+    if (task.priority) meta.append(make('span', 'pool-pri', task.priority))
+    meta.append(make('span', 'pool-status pool-status--' + task.group, task.statusLabel || VERSION_TASK_STATUS[task.group] || task.group || ''))
+    if (task.updatedAt && formatWhen(task.updatedAt)) {
+      var when = make('time', 'pool-when', formatWhen(task.updatedAt))
+      when.dateTime = task.updatedAt
+      when.title = dayTime(task.updatedAt)
+      meta.append(when)
+    }
+    a.append(meta)
+    if (task.group === 'blocked' && (task.reason || task.title)) {
+      var reason = make('span', 'pool-reason', task.reason || task.title)
+      reason.title = task.reason || task.title || ''
+      a.append(reason)
+    }
+    return a
+  }
+  function renderPool(c) {
+    var sec = make('section', 'sec sec-pool')
+    var head = make('div', 'sec-head')
+    head.append(make('h2', 'sec-title', t('需求池')))
+    head.append(make('span', 'sec-hint', t('共 {n} 条 · 不计入版本进度', { n: c.poolTasks.length })))
+    sec.append(head)
+    sec.append(make('p', 'pool-hint', t('需求池收存临时想法、临时需求、创意或搁置任务，不计入版本进度；版本迭代时用 ptask update 认领到版本里程碑。')))
+    if (!c.poolTasks.length) {
+      sec.append(emptyNote(t('需求池暂无条目')))
+      return sec
+    }
+    var sorted = c.poolTasks.slice().sort(beforePoolTask)
+    POOL_GROUPS.forEach(function (group) {
+      var items = sorted.filter(function (task) { return task.group === group.key })
+      if (!items.length) return
+      var box = make('div', 'pool-group')
+      box.dataset.poolGroup = group.key
+      var heading = make('div', 'pool-group-head')
+      heading.append(make('span', 'pool-group-title', t(group.label)))
+      heading.append(make('span', 'pool-group-count', String(items.length)))
+      box.append(heading)
+      var list = make('div', 'pool-list')
+      items.forEach(function (task) { list.append(poolTaskRow(task)) })
+      box.append(list)
+      sec.append(box)
+    })
+    return sec
   }
 
-  // T-0397: 进度 tab — the delivery narrative split out of 总览 (milestones,
-  // recent completions, branch state). One scroll, ordered by narrative.
-  function renderProgress(c) {
+  // 总览 = 行动队列（正在做/接下来）+ 交付进度（按版本分组的里程碑进度与
+  // 近期完成）+ 可折叠的最新进展。原「进度」tab 已融合进来，不再重复展示；
+  // 重复的结论卡与顶部版本卡已移除（概览数字只在顶部摘要出现一次）。
+  function renderOverview(c) {
     var frag = document.createDocumentFragment()
+    var doing = renderDoing(c)
+    if (doing) frag.append(doing)
+    var next = renderNext(c)
+    if (next) frag.append(next)
+    if (!doing && !next) {
+      var actionEmpty = make('section', 'sec sec-overview-empty')
+      actionEmpty.append(emptyNote(c.poolTasks.length
+        ? t('当前版本范围暂无任务；可在「需求池」查看暂未归属版本的需求。')
+        : (state.onlySession && state.sessionId && c.total === 0
+            ? t('当前会话暂无推进记录') + ' ' + t('当前会话没有持有或创建的任务；取消勾选「仅当前会话」可查看整个项目。')
+            : t('当前没有进行中的任务或待开始任务。'))))
+      frag.append(actionEmpty)
+    }
     frag.append(renderMilestones(c))
     frag.append(renderRecentDone(c))
-    // T-0398: branch panel moved to its own 分支 tab.
+    var feedSec = renderProgressFeed(c)
+    if (feedSec) frag.append(feedSec)
     return frag
   }
 
@@ -3594,7 +3798,7 @@
       if (tab) tab.focus()
     }
   }
-  function renderViewBar() {
+  function renderViewBar(c) {
     var nav = make('div', 'views')
     nav.setAttribute('role', 'tablist')
     nav.setAttribute('aria-label', t('观测视角'))
@@ -3611,7 +3815,7 @@
       // T-0398: status badges — only shown when the tab holds non-healthy
       // entries (boss rule): 待拍板 counts awaiting decisions (amber),
       // 分支 counts unmerged/local-only branches (red). Healthy => no badge.
-      var badge = tabBadgeFor(item.key)
+      var badge = tabBadgeFor(item.key, c)
       if (badge) {
         var badgeEl = make('span', 'tab-badge ' + badge.cls, String(badge.count))
         badgeEl.setAttribute('aria-label', t('{n} 项待处理', { n: badge.count }))
@@ -3634,14 +3838,15 @@
   }
   // T-0398: tab status badges. Returns null when the tab's entries are all
   // healthy/normal — badges only surface non-healthy counts.
-  function tabBadgeFor(key) {
+  function tabBadgeFor(key, c) {
     var data = state.data || {}
     if (key === 'decision') {
-      var n = (data.awaitingDecision || []).length
+      // The badge counts the same demand-pool-free blocked set as the page.
+      var n = ((c && c.awaitingDecision) || []).length
       return n > 0 ? { count: n, cls: 'tab-badge--amber' } : null
     }
     if (key === 'branches') {
-      var counts = (data.branchGraph || {}).counts || {}
+      var counts = ((c && c.branchGraph) || data.branchGraph || {}).counts || {}
       var risk = Number(counts.unmerged || 0) + Number(counts.local_only || 0)
       return risk > 0 ? { count: risk, cls: 'tab-badge--red' } : null
     }
@@ -3654,7 +3859,7 @@
     panel.setAttribute('aria-labelledby', 'viewTab-' + state.view)
     if (state.view === 'coordination') panel.append(renderCoordination(c))
     else if (state.view === 'versions') panel.append(renderVersions(c))
-    else if (state.view === 'progress') panel.append(renderProgress(c))
+    else if (state.view === 'pool') panel.append(renderPool(c))
     else if (state.view === 'decision') panel.append(renderDecision(c))
     else if (state.view === 'branches') panel.append(renderBranches(c))
     else panel.append(renderOverview(c))
@@ -3737,16 +3942,6 @@
     onlySessionInput.addEventListener('change', function () {
       if (!state.sessionId) { onlySessionInput.checked = false; return }
       state.onlySession = !!onlySessionInput.checked
-      state.fallbackNotice = ''
-      render()
-    })
-  }
-  var onlyExecutorInput = el('onlyExecutor')
-  if (onlyExecutorInput) {
-    onlyExecutorInput.addEventListener('change', function () {
-      if (!state.currentUser) { onlyExecutorInput.checked = false; return }
-      state.executorOnly = !!onlyExecutorInput.checked
-      state.fallbackNotice = ''
       render()
     })
   }

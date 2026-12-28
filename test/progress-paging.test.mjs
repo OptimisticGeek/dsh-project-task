@@ -16,8 +16,11 @@ test('real browser: with no milestones the 82 ready tasks are shown through the 
       assert.equal(result.status, 0, `${label || args.join(' ')}: ${result.stderr || result.stdout}`)
       return JSON.parse(result.stdout)
     }
-    // 82 tasks: above the 80-task limit, so the timeline pages at 60 rows.
-    for (let index = 0; index < 82; index += 1) run(['create', '--title', `分页夹具任务 ${index}`, '--priority', 'P3'], `create ${index}`)
+    // 82 ready tasks assigned to a real version milestone so they live in the
+    // project scope (the demand pool is isolated on its own tab).
+    run(['version', 'create', 'v1.0.0', '--name', '分页验收', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    const milestone = run(['milestone', 'create', '--name', '分页里程碑', '--description', '分页验收', '--deliverable', '可验收交付物'], 'create milestone').milestone
+    for (let index = 0; index < 82; index += 1) run(['create', '--title', `分页夹具任务 ${index}`, '--priority', 'P3', '--milestone', milestone.code], `create ${index}`)
 
     process.env.PTASK_DB_PATH = `${world.home}/.config/ptask/ptask.sqlite`
     const registry = await readRegistry(world)
@@ -47,11 +50,11 @@ test('real browser: with no milestones the 82 ready tasks are shown through the 
       };
     })()`)
     let view = await read()
-    assert.deepEqual(view.sections, ['接下来'], 'overview is the ready queue only; 里程碑/近期完成 moved to 进度 since T-0397')
-    assert.equal(view.milestoneRows, 0, 'no invented milestones')
-    assert.equal(view.milestoneNote, '', 'the empty-milestone note lives on 进度 now')
-    assert.equal(view.flatRows, 0, 'no flat task list under 里程碑')
-    assert.equal(view.embeddedTaskUi, 0)
+    assert.deepEqual(view.sections, ['接下来', '版本', '近期完成'], 'merged overview carries the ready queue plus delivery progress')
+    assert.equal(view.milestoneRows, 1, 'the current version milestone is expanded in the merged overview')
+    assert.equal(view.milestoneNote, '', 'there is a real milestone with tasks')
+    assert.equal(view.flatRows, 5, 'the expanded milestone body pages at five task rows')
+    assert.ok(view.embeddedTaskUi > 0)
     assert.equal(view.nextRows, 5, 'the ready queue starts with five rows')
     assert.equal(view.nextTitles.every((title) => title.startsWith('分页夹具任务 ')), true)
     assert.deepEqual(view.more, { text: '更多接下来（余 77 条）', expanded: 'false', controls: 'nextList' })
@@ -63,17 +66,17 @@ test('real browser: with no milestones the 82 ready tasks are shown through the 
     view = await read()
     assert.equal(view.nextRows, 82, 'More discloses all ready tasks through the queue, not through milestones')
     assert.equal(view.more.text, '收起接下来')
-    assert.deepEqual(view.sections, ['接下来'])
-    assert.equal(view.flatRows, 0)
-    assert.equal(view.embeddedTaskUi, 0)
+    assert.deepEqual(view.sections, ['接下来', '版本', '近期完成'])
+    assert.equal(view.flatRows, 5)
+    assert.ok(view.embeddedTaskUi > 0)
     await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}&view=progress`)
     await page.waitFor("document.querySelector('.counts')", { label: 'progress view rendered' })
     view = await read()
-    assert.deepEqual(view.sections, ['里程碑', '近期完成'], 'progress view carries the milestone note and recent completions')
-    assert.equal(view.milestoneNote, '暂无含任务的里程碑', 'the empty-milestone note lives on 进度 now')
-    assert.equal(view.milestoneRows, 0)
-    assert.equal(view.flatRows, 0)
-    assert.equal(view.embeddedTaskUi, 0)
+    assert.deepEqual(view.sections, ['接下来', '版本', '近期完成'], 'legacy view=progress maps to the merged overview')
+    assert.equal(view.milestoneNote, '')
+    assert.equal(view.milestoneRows, 1)
+    assert.equal(view.flatRows, 5)
+    assert.ok(view.embeddedTaskUi > 0)
     assert.ok(view.overflow <= 0, 'expanded queue still has no horizontal overflow')
     console.log(`PAGING rows=${view.nextRows} counts="${view.counts}"`)
   } finally {

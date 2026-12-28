@@ -24,15 +24,17 @@ test('real browser: history reference, pinned templates, parse preview, suggesti
   try {
     const root = await initProject(world, 'browser-quick-reply-p3')
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    assert.equal(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '快捷回复验收', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester']).status, 0)
+    const milestone = JSON.parse(runCli(world, root, ['milestone', 'create', '--name', '快捷回复', '--description', '快捷回复验收', '--deliverable', '可验收交付物', '--by', 'tester', '--json']).stdout).milestone
 
     // Past task with a recorded decision — corpus material for similar cases.
-    const past = JSON.parse(runCli(world, root, ['create', '--title', '接口方案二改造实施', '--json']).stdout).task.id
+    const past = JSON.parse(runCli(world, root, ['create', '--title', '接口方案二改造实施', '--milestone', milestone.code, '--json']).stdout).task.id
     assert.equal(runCli(world, root, ['start', past]).status, 0)
     assert.equal(runCli(world, root, ['note', 'decision', past, '同意按方案二（加字段）推进']).status, 0)
     assert.equal(runCli(world, root, ['done', past, '--evidence', 'Fixture: decision recorded', '--version', 't-fixture']).status, 0)
 
     // Blocked task with marker-laden reason — similar-case matching target.
-    const blocked = JSON.parse(runCli(world, root, ['create', '--title', '接口方案待拍板', '--json']).stdout).task.id
+    const blocked = JSON.parse(runCli(world, root, ['create', '--title', '接口方案待拍板', '--milestone', milestone.code, '--json']).stdout).task.id
     assert.equal(runCli(world, root, ['start', blocked]).status, 0)
     assert.equal(runCli(world, root, ['block', blocked, '--reason', '等老板拍板接口方案【决策点：接口方案怎么走】【候选：加字段｜新端点】【推荐：A】']).status, 0)
 
