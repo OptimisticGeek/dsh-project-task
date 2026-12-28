@@ -66,6 +66,7 @@ test('real browser: unpushed tasks form a version timeline and commits are attri
       { name: 'main', isDefault: true, state: 'default', tip: main, tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: [] },
       {
         name: 'feature/timeline', state: 'unmerged', tip: feature, tipAt: iso, active: true, local: true, remoteTracked: true, remote: true, mergedInto: [], contains: [],
+        dirty: { total: 3, tracked: 2, untracked: 1 },
         push: { hasRemoteTwin: true, ahead: 4, behind: 0 },
         pushDetail: {
           linkedTasks: [
@@ -120,6 +121,7 @@ test('real browser: unpushed tasks form a version timeline and commits are attri
       if (!item) return { exists: false };
       const push = item.querySelector('.bt-push');
       const attrib = item.querySelector('.bt-attrib:not(.bt-push)');
+      const rect = (node) => { const box = node?.getBoundingClientRect(); return box ? { top: box.top, bottom: box.bottom, left: box.left, right: box.right } : null };
       const commitRow = (line) => ({
         version: line.querySelector('.bt-commit__version')?.textContent || '',
         versionCls: line.querySelector('.bt-commit__version')?.className || '',
@@ -145,6 +147,17 @@ test('real browser: unpushed tasks form a version timeline and commits are attri
         unpushedCommits: [...push.querySelectorAll('.bt-commit')].map(commitRow),
         attributionCommits: [...attrib.querySelectorAll('.bt-commit')].map(commitRow),
         hint: push.querySelector('.bt-commit-hint')?.textContent || '',
+        spacing: {
+          factsGap: getComputedStyle(item.querySelector('.bt-facts')).rowGap,
+          pushFact: rect(item.querySelector('.bt-facts .bt-fact--push')),
+          dirtyFact: rect(item.querySelector('.bt-facts .bt-fact--dirty')),
+          attribGap: getComputedStyle(attrib).rowGap,
+          tasksRow: rect(push.querySelector('.bt-attrib__row--tasks')),
+          commitsRow: rect(push.querySelector('.bt-attrib__row--unknown')),
+          commitsBorderTop: getComputedStyle(push.querySelector('.bt-attrib__row--unknown')).borderTopWidth,
+          commitsPaddingTop: getComputedStyle(push.querySelector('.bt-attrib__row--unknown')).paddingTop,
+          labelWeight: getComputedStyle(push.querySelector('.bt-attrib__label')).fontWeight,
+        },
         overflow: document.documentElement.scrollWidth - window.innerWidth,
         timelineOverflow: (() => { const tl = push.querySelector('.bt-task-timeline'); return tl ? tl.scrollWidth - tl.clientWidth : 0; })(),
         timelineRect: (() => { const tl = push.querySelector('.bt-task-timeline'); const r = tl?.getBoundingClientRect(); const card = item.querySelector('.bt-card')?.getBoundingClientRect(); return r && card ? { left: r.left, right: r.right, cardLeft: card.left, cardRight: card.right } : null; })(),
@@ -166,6 +179,17 @@ test('real browser: unpushed tasks form a version timeline and commits are attri
     assert.deepEqual(view.attributionCommits.map((c) => c.version), ['v0.1.0', 'v0.2.0', '未归属版本'], 'attribution commit records use the same time-window rules')
     assert.match(view.hint, /版本激活～发版时段/)
     assert.equal(view.overflow, 0)
+    // Uncommitted (working tree) and unpushed facts get their own rows; the
+    // task timeline and commit list are separated with a clear divider/space.
+    assert.notEqual(view.spacing.pushFact, null)
+    assert.notEqual(view.spacing.dirtyFact, null)
+    assert.ok(view.spacing.dirtyFact.top >= view.spacing.pushFact.bottom - 1, '未提交改动 fact sits on its own row below the 未推送 push fact')
+    assert.equal(view.spacing.commitsBorderTop, '1px', '未推送提交记录 is separated from 未推送任务 by a divider')
+    assert.ok(parseFloat(view.spacing.commitsPaddingTop) >= 6, '未推送提交记录 has clear top padding under the divider')
+    assert.ok(view.spacing.commitsRow.top - view.spacing.tasksRow.bottom >= 8, 'clear vertical gap between the unpushed tasks block and the unpushed commits block')
+    assert.ok(parseFloat(view.spacing.attribGap) >= 8, 'branch attribution/push blocks use a comfortable row gap')
+    assert.equal(parseFloat(view.spacing.factsGap) >= 5, true)
+    assert.equal(Number(view.spacing.labelWeight) >= 600, true, 'section labels are emphasized')
 
     // Portrait / landscape readability: timeline stays inside the card and no
     // horizontal overflow at narrow and wide widths; groups stack vertically.

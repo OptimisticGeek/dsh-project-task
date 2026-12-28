@@ -44,7 +44,7 @@ async function withRoot(runTest) {
   }
 }
 
-test('version create auto-numbers from v0.1.0, validates v{x.y.z} codes and carries a default milestone', async () => {
+test('version create auto-numbers from v0.1.0, validates v{x.y.z} codes and creates no empty default milestone', async () => {
   await withRoot(async (root) => {
     // Auto numbering: a fresh project starts at v0.1.0; the next automatic
     // minor is v0.2.0 (explicit codes always win).
@@ -52,10 +52,10 @@ test('version create auto-numbers from v0.1.0, validates v{x.y.z} codes and carr
     assert.equal(first.status, 0, first.stderr)
     assert.equal(first.data.version.code, 'v0.1.0')
     assert.equal(first.data.version.status, 'planning')
-    assert.equal(first.data.milestone.name, '默认里程碑', 'every version ships with a default milestone')
-    assert.equal(first.data.milestone.versionCode, 'v0.1.0')
-    assert.equal(first.data.milestone.versionSeq, 1)
-    assert.equal(first.data.milestone.acceptMode, 'user')
+    assert.equal(first.data.milestone, undefined, 'no implicit placeholder milestone is created')
+    const firstListed = json(root, ['milestone', 'list', '--version', 'v0.1.0'])
+    assert.equal(firstListed.status, 0, firstListed.stderr)
+    assert.equal(firstListed.data.milestones.length, 0, 'a fresh version has no milestones until one is created')
 
     const second = json(root, ['version', 'create', 'v1.1.0', '--name', '第二版', '--description', '目标/范围/验收口径'])
     assert.equal(second.status, 0, second.stderr)
@@ -138,15 +138,17 @@ test('version flow enforces the single active release train and the lifecycle ga
     assert.equal(revive.status, 5, 'archived is terminal')
 
     // Delete: milestones block it, the v0.1.0 baseline never can.
+    const deleteBlocker = json(root, ['milestone', 'create', '--name', '待删除里程碑', '--version', 'v1.0.0', '--description', '目标', '--deliverable', '交付物'])
+    assert.equal(deleteBlocker.status, 0, deleteBlocker.stderr)
+    const blockerCode = deleteBlocker.data.milestone.code
     const blocked = json(root, ['version', 'delete', 'v1.0.0'])
-    assert.equal(blocked.status, 4, 'v1.0.0 still owns its default milestone')
+    assert.equal(blocked.status, 4, 'v1.0.0 still owns an explicit milestone')
     assert.match(blocked.stderr, /还有.*里程碑/)
     const baseline = json(root, ['version', 'delete', DEFAULT_VERSION])
     assert.equal(baseline.status, 5)
     assert.match(baseline.stderr, /基线版本 v0\.1\.0 不能删除/)
-    // Move the milestone out, then the version deletes cleanly.
-    json(root, ['milestone', 'create', '--name', '迁移目标', '--version', 'v1.1.0', '--description', '目标', '--deliverable', '交付物'])
-    assert.equal(json(root, ['milestone', 'delete', 'M-0001', '--force']).status, 0, 'delete the version default milestone')
+    // Delete its milestone, then the version deletes cleanly.
+    assert.equal(json(root, ['milestone', 'delete', blockerCode, '--force']).status, 0, 'delete the explicit milestone')
     const deleted = json(root, ['version', 'delete', 'v1.0.0'])
     assert.equal(deleted.status, 0, deleted.stderr)
     const after = json(root, ['version', 'list'])
@@ -183,7 +185,7 @@ test('milestone create gates: version membership, goal and deliverable are hard;
     const full = json(root, ['milestone', 'create', '--name', '有标准', '--description', '目标与范围', '--deliverable', '交付物', '--criteria', '标准一,标准二'])
     assert.equal(full.data.warning, '')
     assert.deepEqual(full.data.milestone.acceptanceCriteria, ['标准一', '标准二'])
-    assert.equal(full.data.milestone.versionSeq, 3, 'version default milestone seq 1, 无标准 seq 2, 有标准 seq 3')
+    assert.equal(full.data.milestone.versionSeq, 2, 'no default placeholder: 无标准 seq 1, 有标准 seq 2')
   })
 })
 
@@ -216,7 +218,7 @@ test('task create/update --milestone take code, label and name; filters accept a
     const code = ms.data.milestone.code
     // The derived label lives on the decorated read view, not the raw create payload.
     const label = json(root, ['milestone', 'list']).data.milestones.find((entry) => entry.code === code).milestoneLabel
-    assert.equal(label, 'v1.0.0-M2')
+    assert.equal(label, 'v1.0.0-M1')
 
     // create/update resolve the milestone code exactly.
     const created = json(root, ['create', '--title', '挂里程碑', '--milestone', code])

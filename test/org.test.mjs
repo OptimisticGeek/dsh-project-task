@@ -38,10 +38,9 @@ test('milestone create carries version membership, goal and deliverable; the inb
       { name: 'Q4', versionCode, description: '目标与范围', deliverable: '可验收交付物', acceptanceCriteria: '标准一,标准二' },
       'tester',
     )
-    // The version's auto default milestone consumed M-0001/seq 1.
-    assert.equal(created.result.milestone.code, 'M-0002')
+    assert.equal(created.result.milestone.code, 'M-0001', 'no auto default milestone consumes an id')
     assert.equal(created.result.milestone.versionCode, versionCode)
-    assert.equal(created.result.milestone.versionSeq, 2, 'the version default milestone holds seq 1')
+    assert.equal(created.result.milestone.versionSeq, 1)
     assert.equal(created.result.milestone.acceptMode, 'self')
     assert.equal(created.result.warning, '', 'criteria provided → no warning')
 

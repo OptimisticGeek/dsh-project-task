@@ -111,11 +111,11 @@ test('milestone create surfaces version membership; update --milestone names the
     assert.equal(research.status, 0, research.stderr)
     assert.equal(research.data.milestone.versionCode, 'v1.0.0')
     assert.equal(research.data.milestone.name, '调研')
-    assert.match(research.data.message, /v1\.0\.0-M2/, 'the message carries the derived version label')
+    assert.match(research.data.message, /v1\.0\.0-M1/, 'the message carries the derived version label')
     const implementation = json(root, ['milestone', 'create', '--name', '实现', '--description', '目标', '--deliverable', '交付物'])
     assert.equal(implementation.status, 0, implementation.stderr)
     assert.equal(implementation.data.milestone.name, '实现')
-    assert.equal(implementation.data.milestone.versionSeq, 3, 'the version default milestone holds seq 1, 调研 seq 2')
+    assert.equal(implementation.data.milestone.versionSeq, 2, '调研 seq 1, 实现 seq 2 (no empty default milestone)')
 
     const target = implementation.data.milestone.code
     const id = json(root, ['create', '--title', '换里程碑任务']).data.task.id

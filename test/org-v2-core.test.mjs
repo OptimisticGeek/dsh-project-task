@@ -90,15 +90,13 @@ test('version codes follow v{x.y.z} and nextVersionCode bumps the minor from the
   assert.equal(nextVersionCode([{ code: 'v2.3.4' }]), 'v2.4.0', 'minor bump resets the patch')
 })
 
-test('createVersion auto-codes, requires a name, and carries a default milestone', async () => {
+test('createVersion auto-codes, requires a name, and does not create an empty default milestone', async () => {
   const root = path.join(process.env.TEST_HOME_ROOT || process.env.USERPROFILE, 'org-v2-create')
   const store = orgStoreFor(root, {})
   await store.mutate('seed', 'test', (org) => { org.versions = []; org.milestones = [org.milestones.find((entry) => entry.code === DEFAULT_MILESTONE)] })
   const first = await store.createVersion({ name: '层级模型重构', description: '目标/范围/验收口径' }, 'test')
   assert.equal(first.result.version.code, 'v0.1.0')
-  assert.equal(first.result.milestone.name, '默认里程碑')
-  assert.equal(first.result.milestone.versionCode, 'v0.1.0')
-  assert.equal(first.result.milestone.versionSeq, 1)
+  assert.equal(first.result.milestone, undefined, 'no implicit placeholder milestone is created')
   const explicit = await store.createVersion({ code: 'V4.10.0', name: '显式版本', description: '目标/范围/验收口径' }, 'test')
   assert.equal(explicit.result.version.code, 'v4.10.0')
   await assert.rejects(() => store.createVersion({ name: '重复编码', code: 'v4.10.0', description: '目标/范围/验收口径' }, 'test'), (error) => error.code === 'CONFLICT')
@@ -108,7 +106,7 @@ test('createVersion auto-codes, requires a name, and carries a default milestone
   await assert.rejects(() => store.createVersion({ name: '旧格式', code: 'v4.10', description: '目标/范围/验收口径' }, 'test'), (error) => error.code === 'INVALID')
   const after = await store.read()
   assert.equal(after.versions.length, 2)
-  assert.equal(after.milestones.length, 3)
+  assert.equal(after.milestones.length, 1, 'only the inbox default milestone remains')
   validateOrg(after)
 })
 
@@ -144,7 +142,7 @@ test('createMilestone gates on explicit goal + deliverable and version membershi
   // Explicit planning version passes; seq continues inside the version.
   const created = await store.createMilestone({ name: '里程碑甲', versionCode: 'v1.0.0', description: '目标与范围', deliverable: '可验收交付物', acceptanceCriteria: '标准1,标准2' }, 'test')
   assert.equal(created.result.milestone.versionCode, 'v1.0.0')
-  assert.equal(created.result.milestone.versionSeq, 2)
+  assert.equal(created.result.milestone.versionSeq, 1)
   assert.equal(created.result.warning, '')
   const noCriteria = await store.createMilestone({ name: '里程碑乙', versionCode: 'v1.0.0', description: '目标', deliverable: '交付物' }, 'test')
   assert.match(noCriteria.result.warning, /验收标准/)
@@ -180,19 +178,18 @@ test('moving a milestone between versions renumbers it without counting its own 
   await store.mutate('seed', 'test', (org) => { org.versions = []; org.milestones = [org.milestones.find((entry) => entry.code === DEFAULT_MILESTONE)] })
   await store.createVersion({ code: 'v1.0.0', name: '一', description: '目标/范围/验收口径' }, 'test')
   const moved = await store.createMilestone({ name: '将被移动', versionCode: 'v1.0.0', description: '目标', deliverable: '交付物' }, 'test')
-  assert.equal(moved.result.milestone.versionSeq, 2)
+  assert.equal(moved.result.milestone.versionSeq, 1)
   await store.createVersion({ code: 'v1.1.0', name: '二', description: '目标/范围/验收口径' }, 'test')
-  // v1.1.0's auto milestone holds seq 1; the moved milestone must become seq 2,
-  // not 3 — its old v1.0.0 seq must not inflate the target version.
+  // v1.1.0 has no auto milestone; the moved milestone becomes its seq 1.
   const after = await store.updateMilestone(moved.result.milestone.code, { versionCode: 'v1.1.0' }, 'test')
   assert.equal(after.result.milestone.versionCode, 'v1.1.0')
-  assert.equal(after.result.milestone.versionSeq, 2)
+  assert.equal(after.result.milestone.versionSeq, 1)
   const org = await store.read()
   validateOrg(org)
   const v11 = org.versions.find((entry) => entry.code === 'v1.1.0')
   assert.equal(v11 !== null, true)
   const seqs = org.milestones.filter((entry) => entry.versionCode === 'v1.1.0').map((entry) => entry.versionSeq).sort()
-  assert.deepEqual(seqs, [1, 2])
+  assert.deepEqual(seqs, [1])
 })
 
 test('milestone dependencies validate without false cycles, and real cycles are rejected', async () => {

@@ -112,7 +112,7 @@ test('versioned projects refuse completing tasks still in the demand pool, and a
   await withRoot(async (root) => {
     const version = json(root, ['version', 'create', 'v0.1.0', '--name', '基线', '--description', '目标/范围/验收口径', '--activate'])
     assert.equal(version.status, 0, version.stderr)
-    const target = version.data.milestone.code
+    const target = json(root, ['milestone', 'create', '--name', '版本交付', '--version', 'v0.1.0', '--description', '目标', '--deliverable', '交付物']).data.milestone.code
     const created = json(root, ['create', '--title', '需求池待办'])
     const id = created.data.task.id
     assert.equal(json(root, ['start', id]).status, 0)

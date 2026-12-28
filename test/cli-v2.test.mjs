@@ -83,13 +83,13 @@ test('milestone / version / context / pre / res / cause commands work; tag and s
     assert.equal(version.data.version.code, 'v1.0.0')
     const milestone = json(root, ['milestone', 'create', '--name', 'Q4', '--version', 'v1.0.0', '--description', '目标与范围', '--deliverable', '可验收交付物'])
     assert.equal(milestone.status, 0, milestone.stderr)
-    assert.equal(milestone.data.milestone.code, 'M-0002', 'the version default milestone holds M-0001')
+    assert.equal(milestone.data.milestone.code, 'M-0001', 'versions no longer consume a milestone id for an empty default')
     assert.equal(milestone.data.milestone.versionCode, 'v1.0.0')
-    assert.equal(milestone.data.milestone.versionSeq, 2)
+    assert.equal(milestone.data.milestone.versionSeq, 1)
     const versions = json(root, ['version', 'list'])
     assert.equal(versions.data.versions.find((entry) => entry.code === 'v1.0.0').status, 'planning')
     const listed = json(root, ['milestone', 'list', '--version', 'v1.0.0'])
-    assert.equal(listed.data.milestones.length, 2, 'version default milestone + Q4')
+    assert.equal(listed.data.milestones.length, 1, 'only the explicitly created milestone is listed')
 
     // The stage command family is retired with a guided refusal.
     const stageCmd = run(root, ['stage', 'list', '--json'])

@@ -87,10 +87,11 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
     const projectId = Object.keys((await readRegistry(world)).projects)[0]
 
-    // v1.0.0 is the active release train; it also gets a default milestone
-    // automatically, which stays visible (unfinished, no tasks yet).
+    // v1.0.0 is the active release train; an explicitly created empty milestone
+    // covers the empty-task/empty-document states (versions no longer auto-create one).
     const structuredDescription = '背景：旧进度页信息分散。现状：版本、任务与文档需要来回切换。痛点：长段落难扫读，里程碑文档找不到。目标：交付版本优先的进度页与版本说明体系。范围：进度页模板、样式与数据投影。验收口径：版本页可用；安全渲染；里程碑折叠展示任务与文档。'
     run(['version', 'create', 'v1.0.0', '--name', '首个正式版本', '--description', structuredDescription, '--activate'], 'create v1.0.0')
+    const defaultMilestone = run(['milestone', 'create', '--name', '空里程碑', '--description', '预留的空里程碑', '--deliverable', '待补充交付物'], 'create empty milestone').milestone
     const msA = run(['milestone', 'create', '--name', '版本页交付', '--description', '版本优先的六标签页与版本页', '--deliverable', '可验收的版本标签页', '--criteria', '版本页可用,安全渲染'], 'create msA').milestone
     const msB = run(['milestone', 'create', '--name', '发版说明', '--description', '完成发版核对与版本说明', '--deliverable', '完整的版本说明与里程碑版本文档清单'], 'create msB').milestone
     const create = (title, milestone, priority = 'P1') => run(['create', '--title', title, '--priority', priority, '--milestone', milestone.code], `create ${title}`).task.id
@@ -115,9 +116,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     // A second, planning-only version (no tasks, no docs yet).
     run(['version', 'create', 'v1.1.0', '--name', '后续计划', '--description', '下一轮的版本说明与验收能力'], 'create v1.1.0')
 
-    const listed = run(['milestone', 'list'], 'milestone list')
-    const defaultMilestone = listed.milestones.find((entry) => entry.versionCode === 'v1.0.0' && entry.code !== msA.code && entry.code !== msB.code)
-    assert.ok(defaultMilestone, 'the version carries its auto default milestone')
+    assert.ok(defaultMilestone && defaultMilestone.versionCode === 'v1.0.0', 'the explicit empty milestone belongs to v1.0.0')
 
     // Real-format documents under docs/versions: milestone version documents
     // (docs/versions/<version>_M-xxxx.md) for found milestones, one for a
@@ -395,7 +394,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.equal(view.list[1].pressed, 'false')
     assert.match(view.list[1].text, /规划中/)
     assert.match(view.list[1].text, /还没有任务/)
-    assert.match(view.list[1].text, /还没有任务 · 0\/1 里程碑/)
+    assert.match(view.list[1].text, /还没有任务 · 还没有里程碑/)
     assert.equal(await page.evaluate("document.querySelectorAll('.ver-item__rows').length"), 0, 'the version list no longer repeats the detail rows')
     assert.equal(await page.evaluate("document.querySelectorAll('.ver-item .minibar').length"), 0, 'the compact switcher omits duplicate progress bars')
     // Layout: landscape/wide keeps a compact version rail beside the detail;
@@ -693,11 +692,9 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.equal(view.list[1].pressed, 'true')
     assert.equal(view.verdict, '综合结论：未就绪')
     assert.ok(view.reasons.some((reason) => /版本下还没有任务/.test(reason)))
-    assert.ok(view.reasons.some((reason) => /里程碑待验收/.test(reason)), 'the auto default milestone still needs acceptance')
+    assert.ok(view.reasons.some((reason) => /版本下还没有里程碑/.test(reason)), 'a version without milestones reports the missing milestone scope')
     assert.ok(view.reasons.some((reason) => /版本说明尚未填写/.test(reason)))
-    assert.equal(view.ms.length, 1, 'a new version shows its untouched default milestone')
-    assert.equal(view.ms[0].state, '待开始')
-    assert.equal(view.ms[0].evidence, '尚未达成，暂无验收证据')
+    assert.equal(view.ms.length, 0, 'a new version starts without an empty placeholder milestone')
     assert.ok(view.notes.includes('本版本还没有版本说明'), 'no-notes empty state')
     assert.ok(view.notes.includes('交付后对照预期目标写实际结果'), 'no-notes hint points at the expected outcome')
     assert.equal(view.notes.includes('提示词'), false, 'no prompt hint or region is rendered on the page')
@@ -706,10 +703,6 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.equal(view.taskMore, null)
     assert.deepEqual(view.docs, [])
     assert.equal(view.unmatched, null)
-    assert.deepEqual(view.ms[0].taskIds, [])
-    assert.ok(view.ms[0].emptyNotes.some((line) => line.includes('这个里程碑下还没有任务')), 'no-tasks empty state lives under the milestone')
-    assert.ok(view.ms[0].emptyNotes.some((line) => line.includes('这个里程碑还没有版本文档')), 'no-milestone-doc empty state lives under the milestone')
-    assert.equal(view.ms[0].bodyHidden, true)
     assert.equal(view.promptBlocks, 0)
     await page.screenshot(path.join(shots, 'versions-empty.png'))
 
@@ -813,9 +806,9 @@ test('real browser: a released version shows archived milestone version document
     const projectId = Object.keys((await readRegistry(world)).projects)[0]
 
     run(['version', 'create', 'v2.0.0', '--name', '首个发布版本', '--description', '发版归档与里程碑版本文档副本验证', '--activate'], 'create v2.0.0')
-    const listed = run(['milestone', 'list'], 'milestone list')
-    const defaultMilestone = listed.milestones.find((milestone) => milestone.versionCode === 'v2.0.0')
-    assert.ok(defaultMilestone, 'a new version carries its auto default milestone')
+    const listed = run(['milestone', 'list', '--version', 'v2.0.0'], 'milestone list v2.0.0')
+    assert.equal(listed.milestones.length, 0, 'a fresh version has no auto-created placeholder milestone')
+    const defaultMilestone = run(['milestone', 'create', '--name', '默认里程碑', '--description', '首版交付', '--deliverable', '首个版本交付物', '--criteria', '任务清空'], 'create released milestone').milestone
     const taskId = run(['create', '--title', '完成首个版本交付', '--priority', 'P1', '--milestone', defaultMilestone.code], 'create task').task.id
     run(['start', taskId], 'start task')
     run(['done', taskId, '--version', 'v2.0.0', '--evidence', '交付物与验证记录已写入'], 'done task')

@@ -62,8 +62,7 @@ const isoDaysAgo = (days) => new Date(Date.now() - Math.round(days * 86400000)).
 
 test('P2 overview modules: G1 ring replaces pbar+counts, risk rows stay ordered with links, the conditional decision row appears only with blocked work, and G2/G3 render with full-count aria labels', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-overview', async ({ cli, backdate }) => {
-    // org v2: one active version; every version carries an auto 默认里程碑
-    // (M-0001, seq 1), so named milestones start at seq 2.
+    // org v2: one active version; versions start without a placeholder milestone.
     cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围', '--activate'], 'version create')
     const milestone = cli(['milestone', 'create', '--name', '风险总览验收', '--description', '风险与结论卡验收范围', '--deliverable', '风险总览记录'], 'risk milestone').milestone
     const healthy = cli(['milestone', 'create', '--name', '健康里程碑', '--description', '健康交付验收范围', '--deliverable', '健康交付记录'], 'healthy milestone').milestone
@@ -163,12 +162,10 @@ test('P2 overview modules: G1 ring replaces pbar+counts, risk rows stay ordered 
     assert.ok(view.footHref.includes('view=decision'), `the decision jump preserves the read-only jump contract: ${view.footHref}`)
     assert.ok(view.footHref.includes(encodeURIComponent(projectId)))
     // G2：一条一里程碑（org v2 版本分组内），末端值标常显，aria 含逐行计数。
-    // 版本自带的默认里程碑（无任务）也成行，值标 0/0 · 0%。
-    assert.deepEqual(view.g2Rows.map((row) => row.milestone), ['M-0001', milestone.code, healthy.code])
-    assert.equal(view.g2Rows[0].value, '0/0 · 0%')
-    assert.equal(view.g2Rows[1].value, '2/6 · 33%')
-    assert.equal(view.g2Rows[1].aria, '里程碑 风险总览验收：2/6 完成，33%')
-    assert.equal(view.g2Rows[2].value, '1/1 · 100%')
+    assert.deepEqual(view.g2Rows.map((row) => row.milestone), [milestone.code, healthy.code])
+    assert.equal(view.g2Rows[0].value, '2/6 · 33%')
+    assert.equal(view.g2Rows[0].aria, '里程碑 风险总览验收：2/6 完成，33%')
+    assert.equal(view.g2Rows[1].value, '1/1 · 100%')
     // G3：两个完成日 → 日桶趋势可见，aria 全量计数。
     assert.equal(view.g3, true)
     assert.equal(view.g3Aria, '累计完成从 0 到 3，末桶 2 项')
@@ -372,8 +369,8 @@ test('P2 container conclusions: milestone cards ask the status question, the don
     assert.equal(milestoneConcl.versionBox.count, 'v1.0.0 · 测试版本')
     assert.deepEqual(milestoneConcl.versionBox.badges, ['进行中'])
     assert.equal(milestoneConcl.siblings.heading, '同版本里程碑')
-    assert.equal(milestoneConcl.siblings.count, '3 个')
-    assert.deepEqual(milestoneConcl.siblings.rows, [[milestone.code, true, 'page'], ['M-0001', false, null], [second.code, false, null]])
+    assert.equal(milestoneConcl.siblings.count, '2 个')
+    assert.deepEqual(milestoneConcl.siblings.rows, [[milestone.code, true, 'page'], [second.code, false, null]])
 
     // 推进中的里程碑：默认问「推进得怎么样」，答「已交付 N/M 项，还剩 K 项」。
     await openDetail(page, origin, projectId, second.code)
@@ -469,7 +466,7 @@ test('P2 milestone timeline: hero node row stays one line, the timeline renders 
     assert.equal(doneView.answer, '已交付，待验收。')
     assert.deepEqual(doneView.versions, ['v-tl'], 'identical delivery versions collapse into one chip')
     assert.match(doneView.doneNote, /全部完成.*收口或归档/)
-    assert.equal(doneView.siblings.count, 3)
+    assert.equal(doneView.siblings.count, 2)
     assert.deepEqual(doneView.siblings.current, [closed.code])
     assert.deepEqual(doneView.siblings.ariaCurrent, [closed.code])
     assert.match(doneView.siblings.text[0], /2\/2/)
@@ -537,10 +534,10 @@ test('P2 overview G2 threshold: more than five milestones collapse behind an exp
       answer: document.querySelector('.scope-conclusion .conclusion')?.textContent || '',
       riskRows: document.querySelectorAll('.risk-row').length,
     })`)
-    // 7 个命名里程碑＋版本自带默认里程碑＝8 行；首屏 5 行＋折叠 3 行。
+    // 7 个显式创建的里程碑＝7 行；首屏 5 行＋折叠 2 行。
     assert.equal(view.rows, 5, 'the milestone list keeps the five-row threshold')
-    assert.equal(view.totalRows, 8, 'the remainder stays in the DOM inside the fold')
-    assert.equal(view.moreSummary, '展开其余 3 个里程碑')
+    assert.equal(view.totalRows, 7, 'the remainder stays in the DOM inside the fold')
+    assert.equal(view.moreSummary, '展开其余 2 个里程碑')
     assert.equal(view.zeroValue, '0/0 · 0%', 'milestones without tasks still render the 0/0 value label')
     assert.match(view.conclClass, /conclusion-card--neutral/)
     assert.equal(view.answer, '里程碑已建好，还没有可统计的任务。')
@@ -548,7 +545,7 @@ test('P2 overview G2 threshold: more than five milestones collapse behind an exp
     await page.click('.g2-more > summary')
     await page.waitFor("document.querySelector('.g2-more')?.open === true", { label: 'milestone remainder expands' })
     const all = await page.evaluate("document.querySelectorAll('.g2-row').length")
-    assert.equal(all, 8)
+    assert.equal(all, 7)
   })
 })
 

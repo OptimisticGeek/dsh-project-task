@@ -426,11 +426,11 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
     assert.equal(version.order, 0)
     assert.equal(version.releasedAt, null)
     assert.deepEqual(version.progress, { done: 1, total: 1 })
-    assert.equal(version.milestoneCount, 2, '版本自带默认里程碑 + 新建里程碑')
+    assert.equal(version.milestoneCount, 1, 'only explicit milestones count (no auto default placeholder)')
     assert.equal(version.doneMilestoneCount, 0)
     assert.equal(version.awaitingAcceptanceCount, 1)
     assert.equal(version.active, true)
-    assert.equal(version.milestones.length, 2)
+    assert.equal(version.milestones.length, 1)
     const projectedMilestone = version.milestones.find((item) => item.code === milestoneCode)
     assert.equal(projectedMilestone.versionCode, 'v0.1.0')
     assert.match(projectedMilestone.milestoneLabel, /^v0\.1\.0-M\d+$/, '里程碑标签为三段版本号 + -M序号')
@@ -446,7 +446,7 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
       milestonesAccepted: false,
       awaitingAcceptance: true,
       notesPresent: false,
-      reasons: ['还有 2 个里程碑待验收', '版本说明尚未填写'],
+      reasons: ['还有 1 个里程碑待验收', '版本说明尚未填写'],
     }, '初始发版核对：待验收 + 缺版本说明')
     assert.deepEqual(version.docs, {
       notes: { exists: false, fileName: 'v0.1.0.md', title: '', content: '', updatedAt: null, truncated: false },
@@ -515,12 +515,11 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
       milestonesAccepted: false,
       awaitingAcceptance: true,
       notesPresent: true,
-      reasons: ['还有 2 个里程碑待验收'],
+      reasons: ['还有 1 个里程碑待验收'],
     }, '有版本说明后待验收成为唯一原因')
 
     // 逐项验收里程碑（附证据与签收）后 ready 变 true。
-    const defaultMilestoneCode = version.milestones.find((item) => item.code !== milestoneCode).code
-    for (const code of [defaultMilestoneCode, milestoneCode]) {
+    for (const code of [milestoneCode]) {
       await call({ action: 'milestone_update', code, status: 'done', evidence: `${code} 验收证据：交付物已核对`, signOff: '老板确认验收通过' })
     }
     const readyView = await buildProgressView(root, CONFIG, { projectId: 'prj_versions', reclaim: { enabled: false } })
@@ -533,7 +532,7 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
       reasons: [],
     }, '任务清空、里程碑全部验收、版本说明非空时 ready 为 true')
     assert.equal(readyView.currentVersion.releaseCheck.ready, true)
-    assert.equal(readyView.versions[0].doneMilestoneCount, 2)
+    assert.equal(readyView.versions[0].doneMilestoneCount, 1)
     assert.equal(readyView.versions[0].awaitingAcceptanceCount, 0)
 
     // 归档里程碑文档：活动文档清空，归档副本与 manifest 时间进入 docs，版本说明保留，ready 不变。
@@ -595,7 +594,7 @@ test('buildProgressView：空版本、无激活版本、长文档裁剪、缺失
     assert.equal(planned.releaseCheck.ready, false)
     assert.equal(planned.releaseCheck.tasksCleared, false)
     assert.equal(planned.releaseCheck.notesPresent, false)
-    assert.deepEqual(planned.releaseCheck.reasons, ['版本下还没有任务', '还有 1 个里程碑待验收', '版本说明尚未填写'], '空版本原因：无任务、默认里程碑待验收、无说明')
+    assert.deepEqual(planned.releaseCheck.reasons, ['版本下还没有任务', '版本下还没有里程碑', '版本说明尚未填写'], '空版本原因：无任务、无里程碑、无说明')
     assertNoRootLeak(planningView.versions, root)
 
     // 长版本说明与里程碑文档：页面数据裁剪到 20000 字符并标记 truncated。

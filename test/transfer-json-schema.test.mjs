@@ -112,7 +112,7 @@ test('schema 2 JSON export carries milestone org fields and round-trips them', a
     assert.equal(payload.schema, 2, 'the transfer JSON schema is 2 under org v2')
     assert.equal(payload.count, 1)
     assert.equal(payload.tasks[0].milestoneCode, code)
-    assert.equal(payload.tasks[0].milestoneLabel, 'v1.0.0-M2')
+    assert.equal(payload.tasks[0].milestoneLabel, 'v1.0.0-M1')
     assert.equal(payload.tasks[0].versionCode, 'v1.0.0')
     assert.equal(payload.tasks[0].stageCode, undefined, 'the retired stage field never ships')
 
@@ -128,7 +128,7 @@ test('schema 2 JSON export carries milestone org fields and round-trips them', a
     const board = json(target, ['task', 'list', '--full'])
     assert.equal(board.data.tasks.length, 1)
     assert.equal(board.data.tasks[0].milestoneCode, code)
-    assert.equal(board.data.tasks[0].milestoneLabel, 'v1.0.0-M2')
+    assert.equal(board.data.tasks[0].milestoneLabel, 'v1.0.0-M1')
   })
 })
 

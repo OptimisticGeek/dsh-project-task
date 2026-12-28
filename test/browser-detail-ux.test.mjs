@@ -740,8 +740,8 @@ test('P1 compact version groups and milestone rows: one version head per version
     assert.match(overview.links[0].className, /scope-card__title/)
     assert.equal(overview.links[0].href, `#${milestone.code}`)
     assert.equal(overview.nestedLinks, 0)
-    // org v2 指标行：里程碑（含版本默认里程碑）/版本/未归档任务/已归档。
-    assert.match(overview.stats, /2 里程碑/)
+    // org v2 指标行：里程碑（仅显式创建）/版本/未归档任务/已归档。
+    assert.match(overview.stats, /1 里程碑/)
     assert.match(overview.stats, /1 版本/)
     assert.ok(overview.overflow <= 0, `compact version groups fit desktop width: ${overview.overflow}`)
 

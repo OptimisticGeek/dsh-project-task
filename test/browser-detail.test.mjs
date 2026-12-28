@@ -68,7 +68,7 @@ test('real browser: task, milestone and overview views render, navigate, go back
     const created = json(runCli(world, root, ['milestone', 'create', '--name', '交付导航', '--description', '让每个层级都能直达与返回', '--deliverable', '可验收的详情页', '--criteria', '页面可直达可返回', '--by', 'tester', '--json']), 'milestone create')
     const milestoneCode = created.milestone.code
     assert.equal(created.milestone.versionCode, 'v1.0.0')
-    assert.equal(created.milestone.versionSeq, 2, 'the version auto-creates its 默认里程碑 as seq 1')
+    assert.equal(created.milestone.versionSeq, 1, 'versions start without an implicit default milestone')
     const second = json(runCli(world, root, ['milestone', 'create', '--name', '界面验收', '--description', '界面层验收范围与边界', '--deliverable', '界面验收记录', '--by', 'tester', '--json']), 'milestone create 2')
     const secondCode = second.milestone.code
     const create = (title, extra = []) => json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--by', 'tester', '--json', ...extra]), `create ${title}`).task
@@ -105,9 +105,9 @@ test('real browser: task, milestone and overview views render, navigate, go back
     assert.equal(state.hash, `#${doing.id}`)
     assert.match(state.title, new RegExp(`^${doing.id} · 正在推进的数据任务 — ptask$`))
     assert.equal(state.taskTitle, '正在推进的数据任务')
-    // org v2: the breadcrumb shows the milestone display label (v1.0.0-M2); the
+    // org v2: the breadcrumb shows the milestone display label (v1.0.0-M1); the
     // version itself has no page of its own.
-    assert.deepEqual(state.crumbs, ['browser-alpha', 'v1.0.0-M2', doing.id])
+    assert.deepEqual(state.crumbs, ['browser-alpha', 'v1.0.0-M1', doing.id])
     assert.deepEqual(state.crumbTargets, ['overview', milestoneCode])
     assert.equal(state.back, false, 'a directly opened deep link has no earlier in-page entry')
     assert.equal(state.forward, false)
@@ -176,7 +176,7 @@ test('real browser: task, milestone and overview views render, navigate, go back
     state = await detailState(page)
     assert.equal(state.scopeTitle, '交付导航')
     assert.equal(state.taskTitle, null)
-    assert.deepEqual(state.crumbs, ['browser-alpha', 'v1.0.0-M2'])
+    assert.deepEqual(state.crumbs, ['browser-alpha', 'v1.0.0-M1'])
     assert.deepEqual(state.crumbTargets, ['overview'])
     assert.equal(state.back, true)
     assert.equal(state.forward, false)
@@ -197,7 +197,7 @@ test('real browser: task, milestone and overview views render, navigate, go back
     for (const pattern of [/1\/2/, /1 已完成/, /1 进行中/, /0 待开始/, /0 阻塞/, /0 已取消/]) assert.match(block.text, pattern)
     assert.deepEqual(new Map(block.tasks), new Map([[doing.id, false], [archived.id, true]]))
     // org v2 L3：同版本里程碑兄弟列表——当前行高亮＋aria-current，其余行按序。
-    assert.deepEqual(block.siblings, [[milestoneCode, true, 'page'], ['M-0001', false, null], [secondCode, false, null]])
+    assert.deepEqual(block.siblings, [[milestoneCode, true, 'page'], [secondCode, false, null]])
     const versionBox = await page.evaluate(`(() => {
       const box = document.querySelector('.scope-version-box');
       if (!box) return null;
@@ -288,19 +288,17 @@ test('real browser: task, milestone and overview views render, navigate, go back
     assert.equal(block.hasCounts, false, 'counts moved into the read-only G1 legend')
     assert.match(block.text, /1\/3 已完成/)
     // org v2 L3 指标行：里程碑（不含需求池 default）/版本/未归档任务/已归档。
-    assert.deepEqual(block.stats, ['3 里程碑', '1 版本', '2 未归档任务', '1 已归档'])
-    // org v2 L2：版本分组头＋每个版本一组 G2 里程碑行（含版本自带的默认里程碑）。
+    assert.deepEqual(block.stats, ['2 里程碑', '1 版本', '2 未归档任务', '1 已归档'])
+    // org v2 L2：版本分组头＋每个版本一组 G2 里程碑行（仅显式创建的里程碑）。
     assert.equal(block.versionHeads.length, 1)
     assert.equal(block.versionHeads[0].code, 'v1.0.0')
     assert.equal(block.versionHeads[0].name, '测试版本')
     assert.equal(block.versionHeads[0].active, true)
-    assert.deepEqual(block.rows.map((row) => row.milestone), ['M-0001', milestoneCode, secondCode])
-    assert.equal(block.rows[0].value, '0/0 · 0%')
-    assert.equal(block.rows[0].title, '默认里程碑')
-    assert.equal(block.rows[1].value, '1/2 · 50%')
-    assert.equal(block.rows[1].title, '交付导航')
-    assert.equal(block.rows[2].value, '0/1 · 0%')
-    assert.equal(block.rows[2].title, '界面验收')
+    assert.deepEqual(block.rows.map((row) => row.milestone), [milestoneCode, secondCode])
+    assert.equal(block.rows[0].value, '1/2 · 50%')
+    assert.equal(block.rows[0].title, '交付导航')
+    assert.equal(block.rows[1].value, '0/1 · 0%')
+    assert.equal(block.rows[1].title, '界面验收')
     assert.ok(block.overflow <= 0, 'overview fits a narrow sidebar without horizontal scrolling')
     await capture(page, 'detail-overview.png')
 

@@ -30,10 +30,9 @@ test('structure API projects project overview, versions, milestones and archived
     const accept = json(runCli(world, root, ['milestone', 'create', '--name', '验收闭环', '--description', '把验收走通', '--deliverable', '验收记录', '--by', 'tester', '--json']), 'milestone accept').milestone
     const milestoneCode = develop.code
     const milestoneTarget = milestoneCode
-    // The version's auto default milestone (M-0001) exists alongside the two explicit ones.
-    assert.equal(develop.code, 'M-0002')
+    assert.equal(develop.code, 'M-0001', 'versions start without a placeholder milestone')
     assert.equal(develop.versionCode, 'v1.0.0')
-    assert.equal(develop.versionSeq, 2)
+    assert.equal(develop.versionSeq, 1)
     const create = (title, extra = []) => {
       const payload = json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--by', 'tester', '--json', ...extra]), `create ${title}`)
       return payload.task
@@ -66,7 +65,7 @@ test('structure API projects project overview, versions, milestones and archived
     assert.equal(overview.body.progress.total, 4, 'three milestone leaves plus the inbox leaf; parent containers are excluded')
     assert.equal(overview.body.progress.percent, 25)
     assert.deepEqual(overview.body.progress.segments, { done: 1, doing: 1, blocked: 0, open: 2, cancelled: 0 })
-    assert.equal(overview.body.summary.milestones, 3, 'the version default milestone plus the two explicit ones (inbox excluded)')
+    assert.equal(overview.body.summary.milestones, 2, 'only the two explicit milestones (inbox excluded)')
     assert.equal(overview.body.summary.versions, 1)
     assert.equal(overview.body.summary.activeVersion, 'v1.0.0')
     assert.equal(overview.body.summary.active, 4)
@@ -81,9 +80,9 @@ test('structure API projects project overview, versions, milestones and archived
     assert.equal(version.name, '版本一')
     assert.equal(version.statusLabel, '进行中')
     assert.equal(version.active, true)
-    assert.equal(version.milestoneCount, 3)
+    assert.equal(version.milestoneCount, 2)
     assert.deepEqual(version.progress, { done: 1, total: 3, percent: 33, segments: { done: 1, doing: 1, blocked: 0, open: 1, cancelled: 0 } }, 'the inbox leaf belongs to no version')
-    assert.deepEqual(version.milestones.map((item) => item.code).sort(), ['M-0001', 'M-0002', 'M-0003'])
+    assert.deepEqual(version.milestones.map((item) => item.code).sort(), ['M-0001', 'M-0002'])
 
     const milestone = overview.body.milestones.find((item) => item.code === milestoneCode)
     assert.ok(milestone, 'created milestone present')
@@ -91,7 +90,7 @@ test('structure API projects project overview, versions, milestones and archived
     assert.equal(milestone.description, '把功能做出来')
     assert.equal(milestone.deliverable, '可运行交付')
     assert.equal(milestone.target, milestoneTarget)
-    assert.equal(milestone.milestoneLabel, 'v1.0.0-M2')
+    assert.equal(milestone.milestoneLabel, 'v1.0.0-M1')
     assert.equal(milestone.versionCode, 'v1.0.0')
     assert.equal(milestone.statusLabel, '进行中')
     assert.equal(milestone.active, true)
@@ -257,7 +256,7 @@ test('structure projection carries the P2 risk-row and timeline fields: reviewOn
     assert.equal(done.stale, false, 'terminal work never reads stale')
     assert.ok(done.doneAt, 'completion timestamp stays available for the G3 trend buckets')
     assert.ok(done.createdAt, 'task creation timestamp is projected')
-    assert.equal(done.milestoneLabel, 'v1.0.0-M2', 'the task carries its milestone version label')
+    assert.equal(done.milestoneLabel, 'v1.0.0-M1', 'the task carries its milestone version label')
 
     const milestone = overview.body.milestones.find((item) => item.code === milestoneCode)
     assert.ok(milestone.createdAt, 'milestone creation instant feeds the hero node row and timeline')

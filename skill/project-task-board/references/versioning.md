@@ -9,7 +9,7 @@
 - 默认编码 `v{x.y.z}`：新项目首次自动 `v0.1.0`，之后默认次版本递增 `v0.2.0`，修订版显式写如 `v0.1.1`；显式合法编码优先。项目可在 `docs/ptask/config.json` 的 `versioning` 节点配置 `format`/`pattern`/`autoIncrement`/`notesDir`/`archiveDir`/`notesPrompt`；只有内置 `v{x.y.z}`/`v{x.y}` 支持自动编号，自定义正则或其他模板须显式编码。版本说明生成提示词在 **DSH 插件配置 →「提示词」** 中查看、编辑、保存或恢复默认（本机 `~/.config/ptask/version-notes-prompt.json`，保存/恢复后立即生效，已打开旧页面刷新后生效；进度页不再显示提示词）；`ptask version prompt [--json]` 查看当前生效内容与来源。
 - **创建里程碑前先查重**：先 `ptask milestone list --version <版本>` / `ptask version get <版本>` 查看已有里程碑：内容是否重叠？能否调整既有里程碑的名称/目标/交付物/验收标准（`ptask milestone update`）来适配？是否确有必要新建？能调整不新建；确属新的可验收交付物才新建。里程碑、版本预期目标、里程碑目标后续都可按用户要求修改（`version update --description`；`milestone update --description --deliverable --criteria`），改后说明原因；进度页里程碑展开显示目标/交付物/验收标准，版本页预期目标按「背景/现状/痛点/目标/范围/验收口径」等标签分块并列表化。
 - 状态 `planning → active → released → archived`，同一时刻仅一个 active；基线 `v0.1.0` 不可删除；版本号即发版号。
-- 立项 = 建版本：`--description` 写清**目标（一句话价值）/ 范围 / 验收口径**（必填，缺失 `INVALID`），作为版本说明“一句话结论 / 本版重点”的预期目标；未写版本说明时进度页版本页头部「预期目标（版本说明对照）」与 `ptask version notes` 先展示这段预期目标。每个版本自动自带默认里程碑（继承版本预期目标）。
+- 立项 = 建版本：`--description` 写清**目标（一句话价值）/ 范围 / 验收口径**（必填，缺失 `INVALID`），作为版本说明“一句话结论 / 本版重点”的预期目标；未写版本说明时进度页版本页头部「预期目标（版本说明对照）」与 `ptask version notes` 先展示这段预期目标。版本创建时不自动创建空里程碑，里程碑按需用 `milestone create` 显式创建（避免空默认里程碑阻塞验收/发版）。
 - 任务以「当前版本清空」为目标——active 版本全部里程碑的叶子任务 done 即版本可发版；同一时刻不随意开新版本。
 - 需求池 `default`：内部编码 `default` 不变、`versionCode=null`、永远不可删除、不归属任何版本、不能写版本文档；收存临时想法/需求/创意/搁置任务，只保留未完成/搁置项，**不包含已完成任务**，不计入当前版本进度/版本清空。临时项用 `ptask create --title "..."` 放进需求池；版本迭代时用 `ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 选择性认领进当前版本里程碑；明确属于当前版本的新工作直接挂当前版本里程碑。项目已有版本时，直接完成仍在 `default` 的任务会被拒绝，需先认领到版本里程碑；存量已完成任务（含已归档）用 `ptask migrate default-done [--milestone M-xxxx] [--dry-run]` 归入 V0.1.0 的历史归档里程碑。
 

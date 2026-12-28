@@ -61,7 +61,7 @@ test('real browser: milestones sort doing → partial → blocked → open → d
     const page = await browser.newPage()
     await page.setViewport(1024, 1200)
     await page.goto(`${origin}/progress?id=${encodeURIComponent(projectId)}&view=versions`)
-    await page.waitFor("document.querySelectorAll('.ver-ms').length === 6", { label: 'six milestones rendered (5 + auto default)' })
+    await page.waitFor("document.querySelectorAll('.ver-ms').length === 5", { label: 'five explicit milestones rendered (no auto default placeholder)' })
 
     const inspect = `(() => {
       const rows = [...document.querySelectorAll('.ver-ms')];
@@ -91,9 +91,7 @@ test('real browser: milestones sort doing → partial → blocked → open → d
       });
     })()`
     let view = await page.evaluate(inspect)
-    const named = view.filter((row) => row.name !== '默认里程碑 默认里程碑')
-    // Ignore the auto default milestone when asserting the five fixture milestones.
-    const fixtureRows = named.filter((row) => [doneMs, openMs, blockedMs, partialMs, doingMs].some((m) => row.name.startsWith(m.code)))
+    const fixtureRows = view.filter((row) => [doneMs, openMs, blockedMs, partialMs, doingMs].some((m) => row.name.startsWith(m.code)))
     assert.deepEqual(fixtureRows.map((row) => row.name.split(' ')[0]), [doingMs.code, partialMs.code, blockedMs.code, openMs.code, doneMs.code], 'fixed state order: doing → partial → blocked → open → done')
     assert.deepEqual(fixtureRows.map((row) => row.state), ['进行中', '部分完成', '阻塞中', '待开始', '已完成'])
     for (const row of fixtureRows) {

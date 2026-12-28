@@ -36,7 +36,7 @@
 - **需求池不是版本范围**：无版本归属的 `default` 里程碑显示名为「需求池」（内部编码 `default` 不变、`versionCode=null` 不归属任何版本、永远不可删除），用来收存临时想法、临时需求或创意。临时想法/需求/创意用 `ptask create --title "..."` 放入需求池（不指定里程碑）；版本迭代时从需求池**选择性认领**——`ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 把它移入当前版本里程碑并推进；需求池条目**不计入**当前版本进度/版本清空。明确属于当前版本的新工作直接挂当前版本里程碑（`ptask create --title "..." --milestone <M-xxxx>`）。
 - **版本命名**：默认 `v{x.y.z}`，新项目首次自动编号 `v0.1.0`，之后默认次版本递增下一个 `v0.2.0`（patch 归零），修订版显式写 `v0.1.1`；项目可在 `docs/ptask/config.json` 的 `versioning` 节点自定义格式（`format`/`pattern`/`autoIncrement`/`notesDir`/`archiveDir`，可选 `initial`），显式合法编码优先；用户格式为准（详见 [VERSIONING.md](VERSIONING.md)）。
 - **版本文档与版本说明（里程碑级）**：每个里程碑在交付/验收时用 `ptask version note <版本> --milestone <M-xxxx>` 写自己的版本文档 `docs/versions/${version}_M-xxxx.md`（完整里程碑内部编码，如 `docs/versions/v0.1.0_M-0031.md`；按「关键变更 / 验证 / 注意」组织，约 150–300 字），任务不再写版本说明；默认同步刷新版本说明 `docs/versions/${version}.md`（从里程碑文档汇总提炼或人工定稿，约 300–600 字）。两类文档都只对照创建时的预期目标写实际结果（达成/未达成或偏差），不重新定义目标。发版时 `version release` 定稿版本说明并把里程碑文档归档到 `docs/versions/archive/${version}/`（保留可恢复副本与 `manifest.json`，活动目录只留最终 `${version}.md`）。写作标准（9 条，含对照预期目标写结果）与带预期目标的输入材料见 [版本说明生成提示词](templates/version-notes-prompt.md) v1.1。
-- 版本创建自动自带一个「默认里程碑」，立即可规划；任务可直接挂入。
+- 版本创建不自动创建空里程碑；需要时用 `ptask milestone create` 显式创建（带目标/交付物/验收标准），避免空里程碑阻塞验收与发版。
 - 里程碑 = 版本内对外可验收检查点。**新建硬门槛**：`--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填，缺失直接 INVALID 拦截；`--criteria`（验收标准）建议填写，缺失只软警告。三者是里程碑版本文档的预期目标。建前必须能回答三问：① 对外可验收的交付物是什么；② 为何既有里程碑覆盖不了；③ 达成如何判定。
 - 由**用户**选定授权档位（`ptask policy set`）；保存档位 ≠ 自动开工。
 
@@ -186,7 +186,7 @@ ptask admin backup-export ...
 - **与 `done --version` 的区别**：`done --version` 是任务完成证据的交付版本或真实提交哈希（如交付进 `v0.1.0` 写 `v0.1.0`），不创建/推进版本；版本域动作不改写任务 `doneVersion`。
 - **子任务** = parentId 可选层，深度 ≤5。
 - **版本状态**：planning → active → released；planning/active/released 均可 → archived；archived 为终态。**同一时刻仅一个 active**（版本 = 迭代 / 发布火车）。
-- **版本创建自动自带「默认里程碑」**（description 继承版本预期目标，acceptMode=user），版本立即可规划、属于该版本；**`default` 需求池里程碑**显示名为「需求池」，不归属任何版本（`versionCode=null`）、永远不可删除，用来收存临时想法、临时需求或创意；需求池条目不纳入版本进度/版本清空，版本迭代时经 `ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 选择性认领进当前版本里程碑并推进。
+- **版本创建不自动创建空「默认里程碑」**；里程碑按需用 `ptask milestone create` 显式创建（目标/交付物/验收标准必填/建议），避免没有任务的空里程碑阻塞验收与发版；**`default` 需求池里程碑**显示名为「需求池」，不归属任何版本（`versionCode=null`）、永远不可删除，用来收存临时想法、临时需求或创意；需求池条目不纳入版本进度/版本清空，版本迭代时经 `ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 选择性认领进当前版本里程碑并推进。
 - **新建里程碑硬门槛**：`--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填，缺失 INVALID 拦截；`--criteria`（验收标准）建议填写、缺失只软警告；三者是里程碑版本文档的预期目标。
 - **里程碑关闭门禁**（R21 既有机制保留）：须 `--evidence`；acceptMode 非 self（user/customer）另需 `--sign-off`。
 - **任务以「当前版本清空」为目标**：active 版本全部里程碑的叶子任务 done，即版本可发版；需求池（`default`）条目不纳入版本进度与版本清空，版本迭代时选择性认领进当前版本里程碑。
