@@ -1065,7 +1065,10 @@ window.__ModuleLoader__.load({
          * follows the same ui-chat linkOpening preference as message links;
          * when the native sidebar is unavailable, the browser handles target=_blank.
          */
-        const dshService = (name) => (typeof ctx.get === 'function' ? ctx.get(name) : undefined)
+        const dshService = (name, source) => {
+          const from = source || ctx
+          return from && typeof from.get === 'function' ? from.get(name) : undefined
+        }
         /** Session id attached to a task: live holder session first, then creator session. */
         const taskSessionId = (task) => {
           if (!task || typeof task !== 'object') return ''
@@ -1286,8 +1289,8 @@ window.__ModuleLoader__.load({
          * manual click on the sidebar entry may open it again.
          * The page refreshes itself; this watcher only handles presentation.
          */
-        const startProgressWatch = () => {
-          const sidebar = dshService('sidebarRight')
+        const startProgressWatch = (sidebarArg, tabsArg) => {
+          const sidebar = sidebarArg || dshService('sidebarRight')
           if (!sidebar || typeof sidebar.openTab !== 'function') return () => {}
           if (typeof window === 'undefined' || typeof window.setInterval !== 'function' || typeof window.clearInterval !== 'function') return () => {}
           const records = new Map()
@@ -1338,6 +1341,11 @@ window.__ModuleLoader__.load({
                 record.tabId = reusable.id
                 return true
               }
+              // The Browser tab type may register a tick after sidebarRight
+              // exists; keep the pending reveal until `browser` is available
+              // instead of throwing inside openTab.
+              const tabTypes = tabsArg || dshService('sidebarRightTabs')
+              if (!tabTypes || typeof tabTypes.get !== 'function' || tabTypes.get('browser') === undefined) return false
               const before = new Set(tabsOf(sessionId).map((tab) => tab.id))
               sidebar.openTab('browser', { params: { url } })
               const capture = () => {
@@ -3081,8 +3089,8 @@ window.__ModuleLoader__.load({
          * click to the in-page Browser tab that shows the URL page; the dock
          * body is an UI-less handoff that closes itself right after.
          */
-        const registerProgressDockTab = () => {
-          const tabs = dshService('sidebarRightTabs')
+        const registerProgressDockTab = (tabsArg) => {
+          const tabs = tabsArg || dshService('sidebarRightTabs')
           if (!tabs || typeof tabs.register !== 'function') return () => {}
           const dispose = tabs.register({
             id: PROGRESS_PANEL_ID,
@@ -3103,10 +3111,27 @@ window.__ModuleLoader__.load({
           }
         }
 
-        if (typeof ctx.effect === 'function') {
-          ctx.effect(() => startProgressWatch(), 'dsh-project-task: progress auto-open')
-          ctx.effect(() => registerProgressDockTab(), 'dsh-project-task: right sidebar dock tab')
+        // The right-sidebar services are provided by a sibling client plugin
+        // (ui-sidebar-right) whose apply can finish after ours. Calling
+        // ctx.get() synchronously here would silently get undefined and leave
+        // the guide entry and the auto-open watcher unregistered until a
+        // plugin restart. Cordis injection defers the work until the services
+        // exist and disposes/re-runs it when they are withdrawn and re-provided.
+        const whenService = (deps, label, run) => {
+          if (typeof ctx.inject === 'function') {
+            ctx.inject(deps, (scope) => {
+              if (typeof scope.effect === 'function') scope.effect(() => run(scope), label)
+              else run(scope)
+            })
+            return
+          }
+          // Older client contexts without ctx.inject: best-effort immediate attempt.
+          if (typeof ctx.effect === 'function') ctx.effect(() => run(ctx), label)
         }
+        whenService(['sidebarRightTabs'], 'dsh-project-task: right sidebar dock tab', (scope) =>
+          registerProgressDockTab(scope.sidebarRightTabs || dshService('sidebarRightTabs', scope)))
+        whenService(['sidebarRight', 'sidebarRightTabs'], 'dsh-project-task: progress auto-open', (scope) =>
+          startProgressWatch(scope.sidebarRight || dshService('sidebarRight', scope), scope.sidebarRightTabs || dshService('sidebarRightTabs', scope)))
         ctx.slots.inject('conversation.view', () =>
           ctx.slots.register({ name: 'conversation.view', id: 'task', order: 5, label: () => t('nav') }, TaskView),
         )

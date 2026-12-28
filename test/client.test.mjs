@@ -302,6 +302,23 @@ async function renderClient(state, options = {}) {
     throw new Error(`unexpected require ${name}`)
   })
   const effectDisposers = []
+  // Optional Cordis-style service injection: sidebar services may arrive after
+  // this plugin's apply runs (the real startup order); withheld services stay
+  // undefined until provideSidebarServices().
+  let sidebarServicesReady = options.withholdSidebarServices !== true
+  const injectSpecs = []
+  const activeInjects = new Map()
+  const injectedEffectDisposers = []
+  const sidebarTabsRegistry = {
+    get: (kind) => (options.noBrowserTab ? undefined : kind === 'browser' ? {} : undefined),
+    register: (definition) => {
+      registeredTabs.push(definition)
+      return () => {
+        const index = registeredTabs.indexOf(definition)
+        if (index >= 0) registeredTabs.splice(index, 1)
+      }
+    },
+  }
   const clientContext = {
     slots: {
       inject: (name, factory) => factory(),
@@ -310,6 +327,7 @@ async function renderClient(state, options = {}) {
     locale: { getLocale: () => ({ active: 'zh' }) },
     get: (name) => {
       if (name === 'sidebarRight') {
+        if (!sidebarServicesReady) return undefined
         if (options.noSidebar) return undefined
         if (!options.autoOpen) return { openTab: (kind, opts) => openedLinks.push({ kind, ...opts }) }
         return {
@@ -344,10 +362,7 @@ async function renderClient(state, options = {}) {
           active: () => openedTabs.find((tab) => tab.id === activeTabId),
         }
       }
-      if (name === 'sidebarRightTabs') return {
-        get: (kind) => (options.noBrowserTab ? undefined : kind === 'browser' ? {} : undefined),
-        register: (definition) => { registeredTabs.push(definition); return () => {} },
-      }
+      if (name === 'sidebarRightTabs') return sidebarServicesReady ? sidebarTabsRegistry : undefined
       if (name === 'configForms') return { get: (namespace) => ({ getSnapshot: () => ({ value: { linkOpening: namespace === 'ui-chat' ? options.linkOpening || 'sidebar' : undefined } }) }) }
       if (name === 'uiWorkspace') {
         if (options.noUiWorkspace) return undefined
@@ -355,6 +370,39 @@ async function renderClient(state, options = {}) {
       }
       return undefined
     },
+  }
+  const reconcileInjects = () => {
+    for (const spec of injectSpecs) {
+      const ready = spec.deps.every((dep) => clientContext.get(dep) !== undefined)
+      const active = activeInjects.get(spec)
+      if (ready && !active) {
+        const disposers = []
+        const scope = {
+          effect: (fn) => {
+            const dispose = fn()
+            const disposer = typeof dispose === 'function' ? dispose : () => {}
+            disposers.push(disposer)
+            injectedEffectDisposers.push(disposer)
+            return disposer
+          },
+          get: (name) => clientContext.get(name),
+        }
+        for (const dep of spec.deps) Object.defineProperty(scope, dep, { get: () => clientContext.get(dep), enumerable: true })
+        activeInjects.set(spec, { disposers })
+        spec.callback(scope)
+      } else if (!ready && active) {
+        activeInjects.delete(spec)
+        for (const dispose of active.disposers.splice(0)) {
+          try { dispose() } catch { /* teardown must not break the harness */ }
+        }
+      }
+    }
+  }
+  if (options.autoOpen || options.withholdSidebarServices === true) {
+    clientContext.inject = (deps, callback) => {
+      injectSpecs.push({ deps: [...deps], callback })
+      reconcileInjects()
+    }
   }
   if (options.autoOpen) clientContext.effect = (fn) => { const dispose = fn(); if (typeof dispose === 'function') effectDisposers.push(dispose); return dispose || (() => {}) }
   plugin.apply(clientContext)
@@ -441,6 +489,22 @@ async function renderClient(state, options = {}) {
   })
   Object.defineProperty(tree, 'registered', { value: registered, enumerable: false })
   Object.defineProperty(tree, 'registeredTabs', { value: registeredTabs, enumerable: false })
+  Object.defineProperty(tree, 'provideSidebarServices', {
+    value: () => {
+      sidebarServicesReady = true
+      reconcileInjects()
+      return registeredTabs.map((definition) => definition.id)
+    },
+    enumerable: false,
+  })
+  Object.defineProperty(tree, 'withdrawSidebarServices', {
+    value: () => {
+      sidebarServicesReady = false
+      reconcileInjects()
+      return registeredTabs.map((definition) => definition.id)
+    },
+    enumerable: false,
+  })
   Object.defineProperty(tree, 'openedTabs', { value: openedTabs, enumerable: false })
   Object.defineProperty(tree, 'closedTabs', { value: closedTabs, enumerable: false })
   Object.defineProperty(tree, 'focusedTabs', { value: focusedTabs, enumerable: false })
@@ -464,7 +528,7 @@ async function renderClient(state, options = {}) {
   })
   Object.defineProperty(tree, 'setWatchReply', { value: (reply) => { watchReply = reply }, enumerable: false })
   Object.defineProperty(tree, 'setMountedSession', { value: (value) => { mountedSession = value }, enumerable: false })
-  Object.defineProperty(tree, 'watchIntervals', { value: [...intervals.values()], enumerable: false })
+  Object.defineProperty(tree, 'watchIntervals', { get: () => [...intervals.values()], enumerable: false })
   // Re-run a registered surface with fresh hooks: the stand-in for the user
   // clicking the sidebar capsule a second time (the dock handoff mounts anew
   // on every capsule click).
@@ -1820,6 +1884,38 @@ test('the right sidebar dock tab and its guide capsule register through the publ
   const body = tree.registered['sidebar.right.pane.tab']
   assert.ok(body, 'the dock body is registered')
   assert.equal(body.options.key, 'dsh-project-task-progress')
+})
+
+test('the progress guide entry waits for sidebar services that arrive after the plugin applies, without a restart', async () => {
+  // Real boot order: this plugin applies while ui-sidebar-right has not yet
+  // provided sidebarRightTabs/sidebarRight. Both are undefined during apply.
+  const tree = await renderClient(panelState(), {
+    autoOpen: true,
+    withholdSidebarServices: true,
+    watch: watchPayload('late-service-baseline', { hasTasks: true }),
+  })
+  assert.equal(tree.registeredTabs.length, 0, 'nothing can register before sidebarRightTabs is provided')
+  assert.equal(tree.watchIntervals.length, 0, 'the auto-open watcher also waits for sidebarRight')
+
+  // The sidebar plugin applies later in the same page load; no plugin restart.
+  assert.deepEqual(tree.provideSidebarServices(), ['dsh-project-task-progress'], 'the guide tab type registers as soon as sidebarRightTabs exists')
+  const definition = tree.registeredTabs[0]
+  assert.equal(definition.id, 'dsh-project-task-progress')
+  assert.equal(definition.kind, 'dsh-project-task-progress')
+  assert.equal(definition.guide[0].id, 'dsh-project-task-progress')
+  assert.equal(definition.guide[0].title(), '项目进度', 'the guide entry is the 项目进度 item in the sidebar guide menu')
+  assert.equal(definition.guide[0].order, 30)
+  assert.equal(tree.watchIntervals.length, 1, 'the auto-open watcher starts once sidebarRight exists')
+  await tree.tickWatch()
+  assert.ok(tree.watchRequests.length >= 1, 'the watcher actually polls after late provisioning')
+  assert.equal(tree.openedLinks.length, 0, 'first detection still baselines existing work without opening a page')
+
+  // Withdrawing the sidebar services disposes both effects; re-providing restores them.
+  assert.deepEqual(tree.withdrawSidebarServices(), [], 'withdrawing the service removes the progress guide registration')
+  assert.equal(tree.watchIntervals.length, 0, 'withdrawing the service clears the watcher timer')
+  assert.deepEqual(tree.provideSidebarServices(), ['dsh-project-task-progress'], 're-providing the service re-registers the guide entry')
+  assert.equal(tree.registeredTabs.length, 1)
+  assert.equal(tree.watchIntervals.length, 1, 'the watcher restarts after the service returns')
 })
 
 test('the dock body hands the capsule click to the in-page browser tab', async () => {
