@@ -1,0 +1,28 @@
+{
+  "version": "V0.2.0",
+  "archivedAt": "2026-12-28T08:46:27.091Z",
+  "notesFile": "V0.2.0.md",
+  "files": [
+    {
+      "milestoneCode": "M-0033",
+      "fileName": "V0.2.0_M-0033.md",
+      "archivedAs": "V0.2.0_M-0033.md",
+      "archivedAt": "2026-12-28T08:46:27.091Z",
+      "bytes": 1077
+    },
+    {
+      "milestoneCode": "M-0035",
+      "fileName": "V0.2.0_M-0035.md",
+      "archivedAs": "V0.2.0_M-0035.md",
+      "archivedAt": "2026-12-28T08:46:27.091Z",
+      "bytes": 1045
+    },
+    {
+      "milestoneCode": "M-0036",
+      "fileName": "V0.2.0_M-0036.md",
+      "archivedAs": "V0.2.0_M-0036.md",
+      "archivedAt": "2026-12-28T08:46:27.091Z",
+      "bytes": 1086
+    }
+  ]
+}
