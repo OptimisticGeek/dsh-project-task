@@ -1,6 +1,6 @@
 {
   "version": "v0.3.0",
-  "archivedAt": "2026-12-28T14:48:41.159Z",
+  "archivedAt": "2026-12-28T15:48:20.682Z",
   "notesFile": "v0.3.0.md",
   "files": [
     {
@@ -37,6 +37,13 @@
       "archivedAs": "v0.3.0_M-0043.md",
       "archivedAt": "2026-12-28T14:48:41.159Z",
       "bytes": 1377
+    },
+    {
+      "milestoneCode": "M-0044",
+      "fileName": "v0.3.0_M-0044.md",
+      "archivedAs": "v0.3.0_M-0044.md",
+      "archivedAt": "2026-12-28T15:48:20.682Z",
+      "bytes": 1277
     }
   ]
 }
