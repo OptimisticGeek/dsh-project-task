@@ -201,6 +201,8 @@
    ptask version release v0.1.0 --notes-file notes.md
    ```
    `version release` 会：定稿 `docs/versions/v0.1.0.md`（带 `--notes-file` 时以该稿定稿；否则已有版本说明保留（人工定稿不改），缺失时由里程碑文档合并或版本信息补出），把活动里程碑文档复制到 `docs/versions/archive/v0.1.0/` 并写 `manifest.json`，确认副本存在后清理活动里程碑文档，最后记 `releasedAt` 并把版本状态改为 `released`。**活动目录只留最终 `${version}.md`**；版本说明本身不被删除。`version release` 不执行 `npm publish`、不修改 package.json；发布/部署仍按项目发布流程单独授权。
+   - 发版结果会返回 `coverage`（`required` / `documented` / `missing` / `complete`）和 `warnings`，并在消息中标注版本说明来源（`compiled` 自动汇总、`manual` 人工定稿、`existing` 保留现有人工定稿、`fallback` 根据版本描述生成）；有任务的里程碑缺少对应里程碑文档时会明确提示覆盖不完整，不静默跳过，也不自动补写文档。
+   - `ptask done` 与 `ptask milestone update ... --status done` 会返回 `docHint`，在里程碑文档缺失或滞后于最新任务变更时提示补写/复核；提示只读，不自动改写或覆盖现有文档。
 
 ## 5. 发版汇总与归档（含恢复）
 

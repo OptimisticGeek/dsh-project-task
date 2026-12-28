@@ -257,6 +257,12 @@ test('version release finalises notes, archives milestone docs with recoverable 
     assert.equal(released.data.version.status, 'released')
     assert.ok(released.data.version.releasedAt)
     assert.equal(released.data.archive.moved.length, 1)
+    assert.equal(released.data.coverage.complete, true)
+    assert.deepEqual(released.data.coverage.required, [], 'no tasks means no required milestone document for coverage')
+    assert.deepEqual(released.data.coverage.documented, [ms.code])
+    assert.deepEqual(released.data.coverage.missing, [])
+    assert.deepEqual(released.data.warnings, [])
+    assert.match(released.data.message, /来源：compiled/)
 
     const remaining = readFileSync(path.join(activeDir, 'v0.1.0.md'), 'utf8')
     assert.match(remaining, /第一项改动/)
@@ -300,6 +306,63 @@ test('version release finalises notes, archives milestone docs with recoverable 
     const illegal = json(root, ['version', 'release', 'v0.4.0'])
     assert.equal(illegal.status, 5)
     assert.equal(existsSync(path.join(activeDir, 'v0.4.0.md')), false, 'failed release must not write version docs')
+  })
+})
+
+test('version release reports missing milestone docs instead of silently skipping them', async () => {
+  await withRoot(async (root) => {
+    json(root, ['version', 'create', 'v0.1.0', '--name', '发版覆盖', '--description', '目标/范围/验收口径', '--activate'])
+    const documented = json(root, ['milestone', 'create', '--name', '有文档但无任务', '--description', '目标', '--deliverable', '成果']).data.milestone
+    const missing = json(root, ['milestone', 'create', '--name', '缺文档里程碑', '--description', '目标', '--deliverable', '成果']).data.milestone
+    json(root, ['create', '--title', '缺文档里程碑的任务', '--milestone', missing.code])
+    json(root, ['version', 'note', 'v0.1.0', '--milestone', documented.code, '--title', '有文档', '--text', '## 关键变更\n- 已写文档'])
+    const released = json(root, ['version', 'release', 'v0.1.0'])
+    assert.equal(released.status, 0, released.stderr)
+    assert.equal(released.data.coverage.complete, false)
+    assert.deepEqual(released.data.coverage.required.map((item) => item.code), [missing.code], 'only milestones carrying tasks are required')
+    assert.deepEqual(released.data.coverage.missing.map((item) => item.code), [missing.code])
+    assert.match(released.data.warnings.join('\n'), new RegExp(`${missing.code} 缺文档里程碑`))
+    assert.match(released.data.message, /里程碑文档覆盖不完整/)
+    assert.match(released.data.message, /来源：compiled/)
+  })
+})
+
+test('task done and milestone acceptance surface milestone doc hints without writing docs', async () => {
+  await withRoot(async (root) => {
+    json(root, ['version', 'create', 'v0.1.0', '--name', '文档提示', '--description', '目标/范围/验收口径', '--activate'])
+    const ms = json(root, ['milestone', 'create', '--name', '提示里程碑', '--description', '目标', '--deliverable', '成果']).data.milestone
+    const task = json(root, ['create', '--title', '待完成任务', '--milestone', ms.code]).data.task
+    json(root, ['start', task.id])
+    const done = json(root, ['done', task.id, '--evidence', '已完成', '--version', 'v0.1.0'])
+    assert.equal(done.status, 0, done.stderr)
+    assert.match(done.data.docHint || '', /还没有里程碑版本文档/)
+    assert.match(done.data.docHint || '', new RegExp(`ptask version note v0\\.1\\.0 --milestone ${ms.code}`))
+    assert.equal(existsSync(path.join(root, 'docs', 'versions', `v0.1.0_${ms.code}.md`)), false, 'hint never writes the milestone doc')
+
+    // A stale doc (written before the last task change) gets a review hint at acceptance.
+    const staleMs = json(root, ['milestone', 'create', '--name', '滞后里程碑', '--description', '目标', '--deliverable', '成果']).data.milestone
+    const staleTask = json(root, ['create', '--title', '后完成任务', '--milestone', staleMs.code]).data.task
+    json(root, ['start', staleTask.id])
+    json(root, ['version', 'note', 'v0.1.0', '--milestone', staleMs.code, '--title', '滞后里程碑', '--text', '## 关键变更\n- 先写文档', '--no-sync'])
+    const staleDone = json(root, ['done', staleTask.id, '--evidence', '已完成', '--version', 'v0.1.0'])
+    assert.equal(staleDone.status, 0, staleDone.stderr)
+    assert.match(staleDone.data.docHint || '', /之后任务/)
+    assert.match(staleDone.data.docHint || '', /不会自动覆盖现有文档/)
+    const staleAccepted = json(root, ['milestone', 'update', staleMs.code, '--status', 'done', '--evidence', '验证通过'])
+    assert.equal(staleAccepted.status, 0, staleAccepted.stderr)
+    assert.match(staleAccepted.data.docHint || '', /不会自动覆盖现有文档/)
+    assert.match(staleAccepted.data.message, /里程碑版本文档更新于/)
+    assert.match(readFileSync(path.join(root, 'docs', 'versions', `v0.1.0_${staleMs.code}.md`), 'utf8'), /先写文档/, 'hint does not rewrite the existing doc')
+
+    // Missing docs are also surfaced when accepting a milestone.
+    const ms2 = json(root, ['milestone', 'create', '--name', '验收缺文档', '--description', '目标', '--deliverable', '成果']).data.milestone
+    const task2 = json(root, ['create', '--title', '任务2', '--milestone', ms2.code]).data.task
+    json(root, ['start', task2.id])
+    json(root, ['done', task2.id, '--evidence', '完成', '--version', 'v0.1.0'])
+    const accepted2 = json(root, ['milestone', 'update', ms2.code, '--status', 'done', '--evidence', '验证通过'])
+    assert.equal(accepted2.status, 0, accepted2.stderr)
+    assert.match(accepted2.data.docHint || '', /还没有里程碑版本文档/)
+    assert.match(accepted2.data.message, /还没有里程碑版本文档/)
   })
 })
 

@@ -14,9 +14,11 @@ import {
   compileVersionNotes,
   firstH1,
   milestoneDocFileName,
+  milestoneDocFreshness,
   notesDirs,
   readTextCapped,
   readVersionDocs,
+  versionDocCoverage,
   writeVersionNote,
 } from '../lib/version-notes.js'
 
@@ -737,6 +739,53 @@ test('compileVersionNotes：无里程碑文档无文档时用 fallbackText 生�
     assert.equal(h1Fallback.source, 'fallback')
     assert.equal(h1Fallback.content, `${markerOf('v0.5.0')}\n# 自定义标题\n\n正文\n`, 'fallbackText 自带一级标题时不重复加标题')
     assert.equal(countOf(h1Fallback.content, '# '), 1)
+  })
+})
+
+test('versionDocCoverage / milestoneDocFreshness：只读核对文档覆盖与任务变更滞后', async () => {
+  await withRoot(async (root) => {
+    writeVersionNote(root, undefined, {
+      versionCode: 'v0.2.0',
+      milestoneCode: 'M-0001',
+      title: '已有文档',
+      content: '## 关键变更\n- 已有里程碑文档',
+    })
+    const partial = versionDocCoverage(root, undefined, 'v0.2.0', [
+      { code: 'M-0001', name: '已有文档' },
+      { code: 'M-0002', name: '缺失文档' },
+    ])
+    assert.deepEqual(partial.required.map((item) => item.code), ['M-0001', 'M-0002'])
+    assert.deepEqual(partial.documented, ['M-0001'])
+    assert.deepEqual(partial.missing.map((item) => item.code), ['M-0002'])
+    assert.equal(partial.complete, false)
+    const complete = versionDocCoverage(root, undefined, 'v0.2.0', [{ code: 'M-0001', name: '已有文档' }])
+    assert.equal(complete.complete, true)
+    assert.deepEqual(complete.missing, [])
+
+    const future = new Date(Date.now() + 86_400_000).toISOString()
+    const missing = milestoneDocFreshness(root, undefined, 'v0.2.0', 'M-0002', [
+      { id: 'T-0001', milestoneCode: 'M-0002', status: 'done', updatedAt: future },
+    ])
+    assert.equal(missing.status, 'missing')
+    assert.equal(missing.latestTaskId, 'T-0001')
+    assert.equal(missing.latestTaskAt, future)
+
+    const stale = milestoneDocFreshness(root, undefined, 'v0.2.0', 'M-0001', [
+      { id: 'T-0002', milestoneCode: 'M-0001', status: 'done', updatedAt: future },
+    ])
+    assert.equal(stale.status, 'stale')
+    assert.equal(stale.latestTaskId, 'T-0002')
+    assert.equal(stale.latestTaskAt, future)
+    assert.ok(isoString(stale.docUpdatedAt))
+
+    const fresh = milestoneDocFreshness(root, undefined, 'v0.2.0', 'M-0001', [
+      { id: 'T-0003', milestoneCode: 'M-0001', status: 'done', updatedAt: '2000-01-01T00:00:00.000Z' },
+    ])
+    assert.equal(fresh.status, 'fresh')
+    const cancelled = milestoneDocFreshness(root, undefined, 'v0.2.0', 'M-0001', [
+      { id: 'T-0004', milestoneCode: 'M-0001', status: 'cancelled', updatedAt: future },
+    ])
+    assert.equal(cancelled.status, 'fresh', 'cancelled tasks do not mark a document stale')
   })
 })
 
