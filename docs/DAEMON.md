@@ -1,5 +1,9 @@
 # ptask 常驻守护进程
 
+> **何时读**：排查常驻 worker、使用 `ptask daemon run` 批量调用、理解生命周期/退出/环境变量时读；日常单条 ptask 命令不必通读。
+> **先读哪节**：普通用法与 N+1 约束 → §4；批量 `daemon run` → §5；管理与环境变量 → §6；首次启动/状态/升级 → §3；性能与限制 → §7–§8。
+> **轻量入口**：日常写回与批量速查见 [cli.md](../skill/project-task-board/references/cli.md)。
+
 > 适用版本 **0.1.0**（常驻守护由 4.5.0 引入；4.8.0 起 worker 固化 `lib/` 代码指纹，`daemon status`/`doctor` 与 launcher 会在代码已更新但 worker 仍是旧代码时提示 restart）。目标：第一次触发后常驻一个本机 worker，后续调用复用同一个进程，不再为每条命令重复启动整套 Node/CLI；需要真正消除逐条 launcher 时，用一条常驻连接执行批量命令。
 
 ## 1. 方案评估与结论

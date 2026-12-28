@@ -39,7 +39,19 @@ const GLOBAL_FLAG_NAMES = new Set(GLOBAL_FLAGS.map((flag) => flag.name.replace(/
  */
 const CUSTOM_HELP_COMMANDS = new Set(['next', 'continue', 'claim', 'unclaim', 'sessions'])
 
-const DOC_FILES = ['cli.md', 'branch-hygiene.md', 'protocol.md', 'tools.md', 'governance.md', 'detail.md']
+const DOC_FILES = [
+  'cli.md',
+  'branch-hygiene.md',
+  'protocol.md',
+  'tools.md',
+  'governance.md',
+  'detail.md',
+  'versioning.md',
+  'admin.md',
+  'superagent.md',
+  'blocking.md',
+  'delegation.md',
+]
 
 function commandEntry(name) {
   return SCHEMA.commands.find((command) => command.name === name) || null

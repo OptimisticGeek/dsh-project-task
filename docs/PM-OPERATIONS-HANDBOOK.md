@@ -46,7 +46,7 @@ ptask version create v0.1.0 --name "..." --description "目标/范围/验收口�
 ptask milestone create --name "..." --description "预期结果与范围" --deliverable "可验收的预期交付物" [--criteria "标准1,标准2"]
 ptask create --title "..."                 # 临时想法/需求/创意先放需求池（不指定里程碑，不归属任何版本、不计入版本进度/版本清空）
 ptask update T-xxxx --milestone M-xxxx     # 版本迭代时从需求池选择性认领进当前版本里程碑并推进
-ptask policy show --json                   # 看当前档位与限制
+ptask policy show --json --brief           # 启动时轻量读取默认档位、权限与限制（完整输出省略 profiles/groups 等）
 ptask policy set <profile>                 # 由用户选择后保存为项目默认
 ```
 

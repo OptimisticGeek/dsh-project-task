@@ -2,6 +2,14 @@
 
 > 适用于 SuperAgent 派工之外的普通任务。ptask 只登记与查询事实，**从不执行 git**；分支的创建、合并、清理都是你的 git 操作，ptask 记录你已完成的结果。SuperAgent 派工流程见 task-mode 提示词与 [protocol.md](protocol.md)。
 
+## 分支与真相
+
+- 普通任务不强制绑定分支：ptask 建单不继承、不预绑定当前分支，错分支写入拒绝与相关警示已移除；任务默认未绑定，可跨分支或分离 HEAD 正常创建、开工、写回、完成。
+- `--branch` 只是可选参考元数据（`ptask update <id> --branch ""` 清除），不要求检出也不限制写入；旧自动继承绑定读取时归一化为未绑定，仅真实登记的隔离 worktree 保留分支簿记。
+- `doneBranch` 只记录完成时真实检出的分支作为历史事实；工作树分支只作真实检出的簿记与进度呈现，不是写入保护；不把任务记录的分支当写入门禁。
+- 切换分支或使用独立 worktree 前仍要检查工作区，不能混入无关改动；git 的分支、worktree、提交、合并、冲突回滚和清理都由你通过 DSH 普通 shell/git 工具完成，ptask 命令只做共享台账的登记、校验与查询；不要试图让 ptask 代为 merge/create/cleanup。每次 git 操作前检查当前目录、分支和工作区，操作后用实际命令输出写回记录。
+- 发布/部署类任务（标题含发布/部署/release/deploy）`done` 必须显式 `--version <release tag>`（如 `v0.1.0`），不接受 git hash；版本说明/发版命令使用的版本号同样遵循项目格式（默认 `v{x.y.z}`），但不替代 `done --version`。`done` 证据写明交付情况（已合并/已部署/待回归等）与验证方式。
+
 ## 开工同步
 
 - `ptask start` 后先核对真实 git 状态：当前分支、工作区是否干净、是否已身处任务工作树。
@@ -29,6 +37,7 @@
 - **不为里程碑打 git tag**：里程碑是台账内的验收检查点，已有内部编码 `M-xxxx` 与显示标签 `<版本号>-M<序号>`（如 `v0.1.0-M1`）；git 标签只标记可发布的版本快照，避免按里程碑产生大量无意义标签。
 - **标签已存在时先核对**：推送前检查 `git tag -l <版本号>` 与 `git ls-remote --tags origin <版本号>`。指向同一提交则复用并确认已推送；指向其他提交时**不静默覆盖**——版本仍 `active`（未发版）且确认远端标签未变化时，可用 `git push --force-with-lease origin refs/tags/<版本号>` 前移到本次提交；版本已 `released`/`archived` 时标签视为不可变快照，不移动旧标签，先创建并激活下一版本，再按新版本号打标签推送。
 - 推送完成后用 `git log --oneline --decorate -1`、`git ls-remote --tags origin <版本号>` 核验提交与标签均在远端。
+- 每次 `git push` 代码前先确认当前 active 版本；`released`/`archived` 版本标签不可移动，应先创建并激活下一版本。**不为里程碑打 git tag**：里程碑是台账内验收检查点，已有 `M-xxxx` 内部编码与 `<版本号>-M<序号>` 显示标签。
 
 ## done 合并判据
 
@@ -41,7 +50,7 @@
    `ptask done <任务> --evidence "..." --awaiting-merge-owner <负责人> --merge-due <YYYY-MM-DD>`
    显式登记等待；后续合并后补 `mark-merged` 即清除等待登记。
 
-未登记分支的任务不受该门禁影响（`--branch` 提示、`doneBranch` 历史快照都不构成义务）。ptask 不推断合并状态：合不合、清不清由你判断并执行 git，mark-merged 只登记事实。
+未登记分支的任务不受该门禁影响（`--branch` 提示、`doneBranch` 历史快照都不构成义务；`--branch` 只是可选参考元数据，`update --branch ""` 可清除）。ptask 不推断合并状态：合不合、清不清由你判断并执行 git，mark-merged 只登记事实。
 
 ## 释放与交接
 

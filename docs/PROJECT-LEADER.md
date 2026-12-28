@@ -28,7 +28,7 @@
 ```powershell
 $node = 'C:\Users\79127\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe'
 & $node .\bin\ptask.mjs progress link --markdown
-& $node .\bin\ptask.mjs policy show --json
+& $node .\bin\ptask.mjs policy show --json --brief
 ```
 
 模式提示词要求负责人在 `ptask` 不在 PATH 时用 DSH 当前运行时执行插件的 `bin/ptask.mjs`。任务模式 persona 变更只对新会话生效（旧会话仍用旧提示词，重开或新会话才加载新版）。
@@ -37,7 +37,7 @@ $node = 'C:\Users\79127\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\
 
 ```powershell
 ptask policy profiles                 # 内置档位、权限项、限制项
-ptask policy show --json              # 当前项目默认；没有选过时 configured=false
+ptask policy show --json --brief      # 启动时读取关键字段（完整档位列表省略；去掉 --brief 查看全部）；没有选过时 configured=false
 ptask policy set milestone-chooser    # 由用户选择后保存为项目默认
 ptask policy define fast-prototype --from milestone-chooser --name "快速原型" `
   --permissions '{\"milestones.structure\":\"self\",\"approach.shared\":\"ask\"}' `

@@ -24,7 +24,7 @@ test('task mode is contributed by the current plugin with concrete gear names an
 
 test('prompt carries user-selected authority, limits, delivery delegation and UI-only messaging', () => {
   for (const phrase of [
-    'ptask policy show --json', 'configured=false', '先请示', '一次批准不升级档位',
+    'ptask policy show --json --brief', 'configured=false', '先请示', '一次批准不升级档位',
     'stopAfter', 'autoContinue', 'maxParallel', 'maxAttempts',
     '可用模型与用户的子代理配置', '交付契约', '主代理并行处理独立工作、核验子代理证据',
     '慎重使用工作流', '不后台发送通知', '与用户的交流只能是在当前 DSH 会话正常显示的消息',
@@ -32,9 +32,7 @@ test('prompt carries user-selected authority, limits, delivery delegation and UI
     '`--branch` 只是可选参考元数据', '仅真实登记的隔离 worktree 保留分支簿记', '`doneBranch` 只记录完成时真实检出的分支作为历史事实',
     '不把任务记录的分支当写入门禁', '工作树分支只作真实检出的簿记与进度呈现，不是写入保护',
     'ptask progress link --markdown',
-    'SuperAgent', 'ptask superagent dispatch', 'git worktree add', 'ptask worktree record',
-    'git merge --no-ff', 'git merge --abort', 'ptask superagent conflict', 'git worktree remove',
-    'fallback-current', '回退到当前会话继续', 'ptask superagent fallback', '多个独立主会话',
+    'SuperAgent', '多个独立主会话',
     '完成必须同时包含实际交付已验证和 ptask 状态已写回', '收口的判据是台账清零，不是完成一份固定清单',
     '`ptask closeout --json` 对账（同时核对 open 与 doing，不要只查 doing）',
     '运行期间新产生的 open 任务', '绝不默认划出目标范围后停手',
@@ -43,7 +41,6 @@ test('prompt carries user-selected authority, limits, delivery delegation and UI
     '每次委派都对应一个台账任务', '收口对账（ptask closeout）不会把子代理工作排除在停止条件之外',
     'subagent 子会话是 DSH 原生的首选', 'DSH 没有面向 agent 的「新建独立主会话」工具',
     'cua 模拟鼠标点击 GUI「新建会话」为兜底', 'ptask 只是任务台账工具',
-    '自动打开独立主会话以 cua 模拟鼠标点击 GUI「新建会话」为兜底',
     '把耗时操作挂后台时定期取回输出', '正在等待 X、已 N 分钟、预计还需 M 分钟',
     '持续运行直到任务台账清零——不再存在 open/doing 状态的任务', '或所有需要老板拍板的事项都已列明并交老板确认',
     '绝不绑定在固定的任务清单或任务数量上', '核心不替你核对台账（没有独立评估器',
@@ -71,6 +68,43 @@ test('prompt carries user-selected authority, limits, delivery delegation and UI
     'waitAtCheckpoint', 'maxParallelTasks', 'maxRounds', 'maxParallelMainSessions',
     '每个新任务自动记录创建时的 git 分支', '错分支写入会被 ptask 拒绝', '不要绕过', '永不绕过错分支保护', '项目进度页会自动打开并在写回后定时刷新',
   ]) assert.equal(patch.includes(obsolete), false, `obsolete conflicting key must not remain: ${obsolete}`)
+})
+
+test('lazy references retain the detailed versioning, SuperAgent, git, delegation and decision-card rules moved out of the prompt', () => {
+  const ref = (name) => readFileSync(new URL(`../skill/project-task-board/references/${name}`, import.meta.url), 'utf8')
+
+  const versioning = ref('versioning.md')
+  for (const phrase of [
+    '版本文档按里程碑编写', 'ptask version note', '--milestone', '只对照预期目标写实际结果',
+    '不重新定义目标', '模式 A', '模式 B', 'ptask version release', 'manifest.json',
+    'npm publish', 'done --version', 'docHint', 'coverage', '缺文档只提示不拦截',
+  ]) assert.ok(versioning.includes(phrase), `versioning reference missing: ${phrase}`)
+
+  const superagent = ref('superagent.md')
+  for (const phrase of [
+    '多个独立主会话', 'ptask superagent dispatch', 'git worktree add', 'ptask worktree record',
+    'git merge --no-ff', 'git merge --abort', 'ptask superagent conflict', 'git worktree remove',
+    'fallback-current', '回退到当前会话继续', 'ptask superagent fallback', 'autoMerge', 'onFailure',
+    'cleanupWorktrees', 'maxParallel', 'acceptance.task=ask',
+    '自动打开独立主会话以 cua 模拟鼠标点击 GUI「新建会话」为兜底',
+  ]) assert.ok(superagent.includes(phrase), `superagent reference missing: ${phrase}`)
+
+  const git = ref('branch-hygiene.md')
+  for (const phrase of [
+    '`--branch` 只是可选参考元数据', '仅真实登记的隔离 worktree 保留分支簿记', '`doneBranch` 只记录完成时真实检出的分支作为历史事实',
+    'annotated tag', '不为里程碑打 git tag', 'release tag', 'ptask worktree mark-merged', 'awaiting-merge-owner', 'cleanup-record',
+  ]) assert.ok(git.includes(phrase), `branch-hygiene reference missing: ${phrase}`)
+
+  const blocking = ref('blocking.md')
+  for (const phrase of [
+    '--decision', 'sendText', '--waiting-on boss', '待老板拍板', 'ask_user_question',
+    '跳过、空白、未答复、超时、取消都不是批准', '推荐项放首位',
+  ]) assert.ok(blocking.includes(phrase), `blocking reference missing: ${phrase}`)
+
+  const delegation = ref('delegation.md')
+  for (const phrase of [
+    'provider/model', '交付契约', '每次委派都对应一个台账任务', '不后台发送通知', 'cua', 'ptask 只是任务台账工具',
+  ]) assert.ok(delegation.includes(phrase), `delegation reference missing: ${phrase}`)
 })
 
 test('project-task-board skill tells a finishing agent to ask about every remaining blocker with a recommended option and reason', () => {

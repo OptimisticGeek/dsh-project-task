@@ -137,7 +137,7 @@ ptask version release v0.1.0              # 发版：对照版本预期目标定
 ptask version archive v0.1.0              # 归档（终态）
 ptask version delete v0.2.0               # 其下须已无里程碑；v0.1.0 基线不可删除
 ptask milestone create --name "里程碑甲" --description "预期结果与范围" --deliverable "可验收的预期交付物" [--version v0.1.0] [--criteria "标准1,标准2"]
-ptask milestone list [--version v0.1.0]   # 按 版本→里程碑 分组
+ptask milestone list [--version v0.1.0] [--active]   # 按 版本→里程碑 分组；--active 只列进行中的里程碑
 ptask milestone update M-0002 --status done --evidence "..." [--sign-off "..."]
 ptask create --title "..."                   # 临时想法/需求/创意先放需求池（缺省归 default，不归属任何版本、不计入版本进度/版本清空）
 ptask create --title "..." --milestone M-0002   # 明确属于当前版本的新工作直接挂当前版本里程碑
@@ -147,4 +147,4 @@ ptask migrate org-v2 --dry-run            # 旧库一次性迁移预览（阶段
 ptask migrate version-v0.1.0 --dry-run    # 版本编码一次性迁移预览（旧历史基线与旧两段式版本 → 唯一 v0.1.0）
 ```
 
-版本号规则、`versioning` 配置、创建时预期目标规则（版本/里程碑创建字段必填语义、版本说明未写时先展示预期目标、交付时对照写结果）、版本文档写作标准（9 条，含对照预期目标写结果）、模式 A/B 模板与示例、版本说明同步、发版归档与恢复详见 [版本规则与版本说明](VERSIONING.md) 与 [版本说明生成提示词](templates/version-notes-prompt.md)；编号规则与敏捷机制见[项目管理运行手册](PM-OPERATIONS-HANDBOOK.md) §3.5/§3.6。
+版本号规则、`versioning` 配置、创建时预期目标规则（版本/里程碑创建字段必填语义、版本说明未写时先展示预期目标、交付时对照写结果）、版本文档写作标准（9 条，含对照预期目标写结果）、模式 A/B 模板与示例、版本说明同步、发版归档与恢复详见 [版本规则与版本说明](VERSIONING.md)（先读 §1/§3.4–3.5/§4–§5/§7）与 [版本说明生成提示词](templates/version-notes-prompt.md)；编号规则与敏捷机制见[项目管理运行手册](PM-OPERATIONS-HANDBOOK.md) §3.5/§3.6。
