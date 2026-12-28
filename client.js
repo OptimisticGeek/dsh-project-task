@@ -260,6 +260,19 @@ window.__ModuleLoader__.load({
         settingsSkillsNoAssistant: '未检测到已安装的 AI 助手',
         settingsSkillsCollapsed: '技能面板已折叠（安装任意技能后自动折叠，可点击展开）',
         settingsSkillsInstallOne: '安装此项',
+        settingsPromptTitle: '提示词',
+        settingsPromptLabel: '版本说明生成提示词',
+        settingsPromptHint: '用于版本文档与版本说明的写作标准。保存在本机插件配置，对所有项目生效；保存或恢复默认后立即生效（已打开的旧页面刷新后读取新内容）。',
+        settingsPromptSourceDefault: '当前使用默认提示词',
+        settingsPromptSourceCustom: '当前使用自定义提示词',
+        settingsPromptStorage: '存储位置：~/.config/ptask/version-notes-prompt.json',
+        settingsPromptSave: '保存提示词',
+        settingsPromptSaving: '正在保存…',
+        settingsPromptReset: '恢复默认',
+        settingsPromptResetting: '正在恢复…',
+        settingsPromptSaved: '提示词已保存，新内容立即生效',
+        settingsPromptResetDone: '已恢复默认提示词并保存生效',
+        settingsPromptEmpty: '提示词不能为空',
         settingsModeNeedProject: '请先初始化并打开一个项目',
         settingsModeNeedProfile: '请选择默认档位，或至少启用 SuperAgent',
         settingsModeSaving: '正在保存…',
@@ -449,6 +462,19 @@ window.__ModuleLoader__.load({
         settingsSkillsNoAssistant: 'No installed AI assistant was detected',
         settingsSkillsCollapsed: 'Skills panel collapsed after an installation; click to reopen',
         settingsSkillsInstallOne: 'Install this skill',
+        settingsPromptTitle: 'Prompt',
+        settingsPromptLabel: 'Version-notes generation prompt',
+        settingsPromptHint: 'Writing standard for milestone version documents and version notes. Stored in local plugin settings for all projects; saving or restoring the default takes effect immediately (already-open pages pick it up on refresh).',
+        settingsPromptSourceDefault: 'Using the default prompt',
+        settingsPromptSourceCustom: 'Using a custom prompt',
+        settingsPromptStorage: 'Stored at ~/.config/ptask/version-notes-prompt.json',
+        settingsPromptSave: 'Save prompt',
+        settingsPromptSaving: 'Saving…',
+        settingsPromptReset: 'Restore default',
+        settingsPromptResetting: 'Restoring…',
+        settingsPromptSaved: 'Prompt saved; the new content is effective immediately',
+        settingsPromptResetDone: 'Default prompt restored and saved',
+        settingsPromptEmpty: 'The prompt cannot be empty',
         settingsModeTitle: 'Task mode settings',
         settingsModeNeedProject: 'Open or initialize a project first',
         settingsModeNeedProfile: 'Choose a default gear, or enable SuperAgent',
@@ -809,6 +835,12 @@ window.__ModuleLoader__.load({
       '.dpt-settings-action:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
       '.dpt-settings-action:disabled{opacity:.5;cursor:default}',
       '.dpt-settings-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.dpt-prompt-card{padding:12px 14px;display:flex;flex-direction:column;gap:9px}',
+      '.dpt-prompt-copy{padding:0;gap:4px;align-items:flex-start}',
+      '.dpt-settings-textarea{width:100%;min-height:280px;max-height:70vh;padding:10px 11px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.55;resize:vertical;outline:none;tab-size:2}',
+      '.dpt-settings-textarea:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 15%,transparent)}',
+      '.dpt-prompt-actions{justify-content:flex-start;padding:0}',
+      '.dpt-prompt-meta{color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:1.5;overflow-wrap:anywhere}',
       '.dpt-settings-message{margin:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
       '.dpt-settings-message--ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 45%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-success-primary)}',
       '.dpt-settings-message--err{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-error-primary)}',
@@ -2283,6 +2315,8 @@ window.__ModuleLoader__.load({
           const [modeLimits, setModeLimits] = useState({})
           const [modePermissions, setModePermissions] = useState({})
           const [superAgent, setSuperAgent] = useState({})
+          const [promptInfo, setPromptInfo] = useState(null)
+          const [promptText, setPromptText] = useState('')
           const [busy, setBusy] = useState('')
           const [message, setMessage] = useState(null)
           const mounted = useRef(true)
@@ -2327,6 +2361,18 @@ window.__ModuleLoader__.load({
             }
           }, [])
 
+          const loadPrompt = useCallback(async (projectId) => {
+            try {
+              const data = await call('/settings/version-prompt?projectId=' + encodeURIComponent(projectId == null ? activeTaskProject?.id || '' : projectId))
+              if (mounted.current) {
+                setPromptInfo(data)
+                setPromptText(data.prompt || '')
+              }
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            }
+          }, [])
+
           const loadSettings = useCallback(async () => {
             try {
               const data = await call('/settings?projectId=' + encodeURIComponent(activeTaskProject?.id || ''))
@@ -2334,10 +2380,11 @@ window.__ModuleLoader__.load({
               adoptSettings(data)
               await loadSkills(data.selectedProjectId)
               await loadMode(data.selectedProjectId)
+              await loadPrompt(data.selectedProjectId)
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             }
-          }, [loadSkills])
+          }, [loadSkills, loadMode, loadPrompt])
 
           useEffect(() => {
             const off = subscribeViewPrefs(setPrefsState)
@@ -2404,6 +2451,7 @@ window.__ModuleLoader__.load({
             setMessage(null)
             loadSkills(id)
             loadMode(id)
+            loadPrompt(id)
           }
 
           const installSkillTarget = async (target, force = false, onlySkill = '') => {
@@ -2470,6 +2518,34 @@ window.__ModuleLoader__.load({
               if (!mounted.current) return
               adoptMode(data)
               setMessage({ kind: 'ok', text: t('settingsModeSaved') })
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            } finally {
+              if (mounted.current) setBusy('')
+            }
+          }
+
+          const savePrompt = async (reset = false) => {
+            if (!reset && !String(promptText || '').trim()) {
+              setMessage({ kind: 'err', text: t('settingsPromptEmpty') })
+              return
+            }
+            const key = reset ? 'prompt-reset' : 'prompt'
+            setBusy(key)
+            setMessage(null)
+            try {
+              const data = await call('/settings/version-prompt', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  ...(selectedId ? { projectId: Number(selectedId) } : {}),
+                  ...(reset ? { reset: true } : { prompt: promptText }),
+                }),
+              })
+              if (!mounted.current) return
+              setPromptInfo(data)
+              setPromptText(data.prompt || '')
+              setMessage({ kind: 'ok', text: reset ? t('settingsPromptResetDone') : t('settingsPromptSaved') })
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             } finally {
@@ -2683,6 +2759,50 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'save-task-mode', disabled: Boolean(busy) || !selectedId, onClick: saveTaskMode }, busy === 'task-mode' ? t('settingsModeSaving') : t('settingsModeSave')),
               ),
               h('p', { className: 'dpt-settings-foot' }, t('settingsSuperAgentHint')),
+            ),
+            h(
+              'div',
+              { className: 'dpt-settings-section', 'data-section': 'version-prompt' },
+              h('h3', { className: 'dpt-settings-section-title' }, t('settingsPromptTitle')),
+              h(
+                'div',
+                { className: 'dpt-settings-card dpt-prompt-card' },
+                h(
+                  'div',
+                  { className: 'dpt-settings-row dpt-prompt-copy' },
+                  h(
+                    'div',
+                    { className: 'dpt-settings-copy' },
+                    h('label', { className: 'dpt-settings-label', htmlFor: 'dpt-version-prompt' }, t('settingsPromptLabel')),
+                    h('span', { className: 'dpt-settings-hint' }, t('settingsPromptHint')),
+                    promptInfo ? h('span', { className: 'dpt-prompt-meta', 'data-field': 'version-prompt-source' }, `${promptInfo.custom ? t('settingsPromptSourceCustom') : t('settingsPromptSourceDefault')} · ${t('settingsPromptStorage')}`) : null,
+                  ),
+                ),
+                h('textarea', {
+                  id: 'dpt-version-prompt',
+                  className: 'dpt-settings-textarea',
+                  'data-field': 'version-prompt',
+                  rows: 14,
+                  spellCheck: false,
+                  value: promptText,
+                  disabled: Boolean(busy) || !promptInfo,
+                  onChange: (event) => setPromptText(event.target.value),
+                }),
+                h(
+                  'div',
+                  { className: 'dpt-settings-actions dpt-prompt-actions' },
+                  h(
+                    'button',
+                    { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'save-version-prompt', disabled: Boolean(busy) || !promptInfo || !String(promptText || '').trim(), onClick: () => savePrompt(false) },
+                    busy === 'prompt' ? t('settingsPromptSaving') : t('settingsPromptSave'),
+                  ),
+                  h(
+                    'button',
+                    { type: 'button', className: 'dpt-settings-action', 'data-action': 'reset-version-prompt', disabled: Boolean(busy) || !promptInfo, onClick: () => savePrompt(true) },
+                    busy === 'prompt-reset' ? t('settingsPromptResetting') : t('settingsPromptReset'),
+                  ),
+                ),
+              ),
             ),
             h(
               'div',

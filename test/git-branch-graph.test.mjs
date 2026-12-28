@@ -308,7 +308,8 @@ test('lonely branch snapshots attribute explicit task delivery commits, list sha
       [manual, 'no_commit_hash', null],
     ], 'branch-recorded completions that cannot be confirmed as branch-delivered commits are pending with a concrete reason')
     assert.equal(entry.attribution.pendingTasks[1].version, 'v1.2.3')
-    assert.deepEqual(entry.attribution.unattributedCommits, [{ sha: unexplainedCommit, subject: 'unexplained follow-up' }], 'a commit with no matching task delivery hash is listed by hash and subject')
+    assert.deepEqual(entry.attribution.unattributedCommits.map(({ sha, subject }) => ({ sha, subject })), [{ sha: unexplainedCommit, subject: 'unexplained follow-up' }], 'a commit with no matching task delivery hash is listed by hash and subject')
+    assert.ok(entry.attribution.unattributedCommits.every((commit) => Number.isFinite(Date.parse(commit.at))), 'unattributed commits carry their commit timestamp for version-window attribution')
     assert.equal(entry.attribution.unattributedCommitCount, 1)
     assert.equal(entry.attribution.uniqueCommitCount, 2)
     assert.equal(entry.attribution.truncated, false)
@@ -426,17 +427,19 @@ test('ahead branches record unpushed commits and the tasks that delivered them, 
     assert.equal(byName.main.push.ahead, 1)
     assert.deepEqual(byName.main.pushDetail, {
       linkedTasks: [],
-      unpushedCommits: [{ sha: mainUnpushed, subject: 'main unpushed work' }],
+      unpushedCommits: [{ sha: mainUnpushed, subject: 'main unpushed work', at: byName.main.pushDetail.unpushedCommits[0].at }],
       unpushedCommitCount: 1,
       uniqueCommitCount: 1,
       truncated: false,
     }, 'the default branch carries an unpushed-work detail with no linked task')
+    assert.ok(Number.isFinite(Date.parse(byName.main.pushDetail.unpushedCommits[0].at)), 'unpushed commits carry their commit timestamp')
 
     // feature/ahead links the task that delivered one unpushed commit and
     // lists the other unpushed commit, which no task references.
     assert.equal(byName['feature/ahead'].push.ahead, 2)
     assert.deepEqual(byName['feature/ahead'].pushDetail.linkedTasks, [{ id: taskId, title: 'delivered the unpushed work', commit: taskCommit }])
-    assert.deepEqual(byName['feature/ahead'].pushDetail.unpushedCommits, [{ sha: unexplainedCommit, subject: 'unexplained work' }])
+    assert.deepEqual(byName['feature/ahead'].pushDetail.unpushedCommits.map(({ sha, subject }) => ({ sha, subject })), [{ sha: unexplainedCommit, subject: 'unexplained work' }])
+    assert.ok(Number.isFinite(Date.parse(byName['feature/ahead'].pushDetail.unpushedCommits[0].at)), 'unpushed commits carry their commit timestamp')
     assert.equal(byName['feature/ahead'].pushDetail.unpushedCommitCount, 1)
     assert.equal(byName['feature/ahead'].pushDetail.uniqueCommitCount, 2)
     assert.equal(byName['feature/ahead'].pushDetail.truncated, false)

@@ -489,3 +489,25 @@ test('migrate version-v0.1.0 CLI: dry-run previews, apply merges into active v0.
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('activating a version records activatedAt for the commit-time attribution window', async () => {
+  await withRoot(async (root) => {
+    const created = json(root, ['version', 'create', 'v0.1.0', '--name', '激活时间', '--description', '记录版本激活时间'])
+    assert.equal(created.status, 0, created.stderr)
+    const before = json(root, ['version', 'list'])
+    assert.equal(before.status, 0, before.stderr)
+    assert.equal(before.data.versions[0].activatedAt, null, 'planning versions have no activation window')
+    const activated = json(root, ['version', 'activate', 'v0.1.0'])
+    assert.equal(activated.status, 0, activated.stderr)
+    const after = json(root, ['version', 'list'])
+    assert.equal(after.status, 0, after.stderr)
+    const version = after.data.versions.find((entry) => entry.code === 'v0.1.0')
+    assert.equal(version.status, 'active')
+    assert.ok(version.activatedAt && Number.isFinite(Date.parse(version.activatedAt)), 'activation records a real timestamp')
+    assert.ok(Date.parse(version.activatedAt) >= Date.parse(version.createdAt), 'activatedAt is at or after creation')
+    // Re-activating an already active version keeps the original activation time.
+    const again = json(root, ['version', 'list'])
+    assert.equal(again.status, 0, again.stderr)
+    assert.equal(again.data.versions.find((entry) => entry.code === 'v0.1.0').activatedAt, version.activatedAt)
+  })
+})

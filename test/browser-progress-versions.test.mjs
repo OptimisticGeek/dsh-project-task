@@ -89,7 +89,8 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
 
     // v1.0.0 is the active release train; it also gets a default milestone
     // automatically, which stays visible (unfinished, no tasks yet).
-    run(['version', 'create', 'v1.0.0', '--name', '首个正式版本', '--description', '交付版本优先的进度页与版本说明体系', '--activate'], 'create v1.0.0')
+    const structuredDescription = '背景：旧进度页信息分散。现状：版本、任务与文档需要来回切换。痛点：长段落难扫读，里程碑文档找不到。目标：交付版本优先的进度页与版本说明体系。范围：进度页模板、样式与数据投影。验收口径：版本页可用；安全渲染；里程碑折叠展示任务与文档。'
+    run(['version', 'create', 'v1.0.0', '--name', '首个正式版本', '--description', structuredDescription, '--activate'], 'create v1.0.0')
     const msA = run(['milestone', 'create', '--name', '版本页交付', '--description', '版本优先的六标签页与版本页', '--deliverable', '可验收的版本标签页', '--criteria', '版本页可用,安全渲染'], 'create msA').milestone
     const msB = run(['milestone', 'create', '--name', '发版说明', '--description', '完成发版核对与版本说明', '--deliverable', '完整的版本说明与里程碑版本文档清单'], 'create msB').milestone
     const create = (title, milestone, priority = 'P1') => run(['create', '--title', title, '--priority', priority, '--milestone', milestone.code], `create ${title}`).task.id
@@ -236,6 +237,12 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
         })),
         code: document.getElementById('versionDetailCode')?.textContent || '',
         head: document.querySelector('.ver-head')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+        outcomeBlocks: [...document.querySelectorAll('.ver-head__expected .ver-outcome__block')].map((block) => ({
+          label: block.dataset.outcomeLabel || '',
+          title: block.querySelector('.ver-outcome__title')?.textContent || '',
+          tag: block.querySelector('.ver-outcome__list')?.tagName || '',
+          items: [...block.querySelectorAll('.ver-outcome__item')].map((item) => item.textContent),
+        })),
         notes: document.querySelector('.ver-notes')?.innerText.replace(/\\s+/g, ' ').trim() || '',
         mdStrong: text('#versionDetail .ver-notes .md-strong'),
         mdCode: text('#versionDetail .ver-notes .md-code'),
@@ -248,6 +255,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
           cls: item.className,
           text: item.innerText.replace(/\\s+/g, ' ').trim(),
           state: item.querySelector('.ver-check__state')?.textContent || '',
+          help: item.querySelector('.ver-check__help')?.textContent || '',
         })),
         reasons: text('.ver-reasons__list li'),
         reasonsLabel: document.querySelector('.ver-reasons__label')?.textContent || '',
@@ -261,6 +269,48 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
           evidence: item.querySelector('.ver-ms__evidence')?.textContent || '',
           evidenceCls: item.querySelector('.ver-ms__evidence')?.className || '',
           facts: item.querySelector('.ver-ms__facts')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+          toggleText: item.querySelector('.ver-ms__toggle')?.textContent || '',
+          toggleTitle: item.querySelector('.ver-ms__toggle')?.getAttribute('title') || '',
+          toggleAria: item.querySelector('.ver-ms__toggle')?.getAttribute('aria-label') || '',
+          toggleExpanded: item.querySelector('.ver-ms__toggle')?.getAttribute('aria-expanded') || '',
+          toggleControls: item.querySelector('.ver-ms__toggle')?.getAttribute('aria-controls') || '',
+          bodyHidden: item.querySelector('.ver-ms__body')?.hidden,
+          docBtn: item.querySelector('.ver-ms__doc-btn')?.textContent || '',
+          docTitle: item.querySelector('.ver-ms__doc-btn')?.getAttribute('title') || '',
+          docAria: item.querySelector('.ver-ms__doc-btn')?.getAttribute('aria-label') || '',
+          actionsClass: item.querySelector('.ver-ms__actions')?.className || '',
+          actionsLast: item.querySelector('.ver-ms__name-row')?.lastElementChild?.className || '',
+          goal: (() => {
+            const box = item.querySelector('.ver-ms__goal');
+            if (!box) return null;
+            return {
+              head: box.querySelector('.ver-ms__subt')?.textContent || '',
+              outcomeLabels: [...box.querySelectorAll('.ver-outcome__block')].map((block) => block.dataset.outcomeLabel || ''),
+              outcomeItems: [...box.querySelectorAll('.ver-outcome__item')].map((node) => node.textContent),
+              deliverable: [...box.querySelectorAll('.ver-ms__goal-row')].map((row) => ({
+                label: row.querySelector('.ver-ms__goal-label')?.textContent || '',
+                text: row.querySelector('.ver-ms__goal-text')?.textContent || '',
+                criteria: [...row.querySelectorAll('.ver-ms__criteria-list li')].map((li) => li.textContent),
+              })),
+            };
+          })(),
+          taskIds: [...item.querySelectorAll('.ver-ms__body .ver-task .t-id')].map((node) => node.textContent),
+          taskStatuses: [...item.querySelectorAll('.ver-ms__body .ver-task__status')].map((node) => node.textContent),
+          bodyDocs: [...item.querySelectorAll('.ver-ms__body .sv-item')].map((doc) => ({
+            code: doc.dataset.milestoneCode || '',
+            title: doc.querySelector('.sv-title')?.textContent || '',
+            file: doc.querySelector('.sv-file')?.textContent || '',
+            archived: doc.classList.contains('sv-item--archived'),
+            inline: doc.classList.contains('sv-item--inline'),
+            hasMsLink: Boolean(doc.querySelector('.sv-ms')),
+            meta: doc.querySelector('.sv-meta')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+            toggle: doc.querySelector('.sv-toggle')?.textContent || '',
+            hasToggle: Boolean(doc.querySelector('.sv-toggle')),
+            expanded: doc.querySelector('.sv-toggle')?.getAttribute('aria-expanded') || '',
+            bodyHidden: doc.querySelector('.sv-body')?.hidden,
+            body: doc.querySelector('.sv-body')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+          })),
+          emptyNotes: [...item.querySelectorAll('.ver-ms__empty')].map((node) => node.textContent),
         })),
         msEmpty: text('.ver-milestones .ver-empty'),
         tasks: [...document.querySelectorAll('.ver-task')].map((row) => ({
@@ -274,8 +324,8 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
         })),
         taskMore: (() => { const node = document.querySelector('.ver-task-more'); return node ? { text: node.textContent, expanded: node.getAttribute('aria-expanded'), controls: node.getAttribute('aria-controls') } : null })(),
         tasksEmpty: text('.ver-tasks .ver-empty'),
-        docs: [...document.querySelectorAll('.sv-list:not(.sv-list--archived) .sv-item')].map((item) => ({
-          code: item.querySelector('.sv-ms')?.textContent || '',
+        docs: [...document.querySelectorAll('.sv-item')].map((item) => ({
+          code: item.querySelector('.sv-ms')?.textContent || item.dataset.milestoneCode || '',
           tag: item.querySelector('.sv-ms')?.tagName || '',
           href: item.querySelector('.sv-ms')?.getAttribute('href') || '',
           target: item.querySelector('.sv-ms')?.getAttribute('target') || '',
@@ -287,9 +337,33 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
           expanded: item.querySelector('.sv-toggle')?.getAttribute('aria-expanded') || '',
           bodyHidden: item.querySelector('.sv-body')?.hidden,
           body: item.querySelector('.sv-body')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+          inline: item.classList.contains('sv-item--inline'),
+          archived: item.classList.contains('sv-item--archived'),
         })),
-        docsMeta: document.querySelector('.ver-docs .ver-block__meta')?.textContent || '',
-        docsEmpty: text('.ver-docs > .ver-empty'),
+        docsSectionCount: document.querySelectorAll('.ver-docs').length,
+        tasksSectionCount: document.querySelectorAll('.ver-tasks').length,
+        unmatched: (() => {
+          const box = document.querySelector('.ver-ms__unmatched');
+          if (!box) return null;
+          return {
+            title: box.querySelector('.ver-ms__unmatched-title')?.textContent || '',
+            items: [...box.querySelectorAll('.sv-item')].map((item) => ({
+              code: item.querySelector('.sv-ms')?.textContent || '',
+              tag: item.querySelector('.sv-ms')?.tagName || '',
+              meta: item.querySelector('.sv-meta')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+            })),
+          };
+        })(),
+        promptBlocks: document.querySelectorAll('.ver-notes .ver-prompt').length,
+        sourceNote: document.querySelector('.ver-notes__source')?.textContent || '',
+        legend: document.querySelector('.ver-ms__legend')?.textContent || '',
+        plannedTagStyle: (() => {
+          const tag = document.querySelector('.ver-ms__tag--planned');
+          if (!tag) return null;
+          const cs = getComputedStyle(tag);
+          return { color: cs.color, background: cs.backgroundColor, border: cs.borderColor };
+        })(),
+        accentColor: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
         archived: (() => {
           const box = document.querySelector('.sv-archived');
           if (!box) return null;
@@ -366,6 +440,14 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.match(view.head, /交付版本优先的进度页与版本说明体系/, 'expected outcome comes from version description')
     assert.match(view.head, /任务 2\/8 完成/)
     assert.match(view.head, /里程碑 0\/3 已验收/)
+    assert.deepEqual(view.outcomeBlocks, [
+      { label: '背景', title: '背景', tag: 'UL', items: ['旧进度页信息分散'] },
+      { label: '现状', title: '现状', tag: 'UL', items: ['版本、任务与文档需要来回切换'] },
+      { label: '痛点', title: '痛点', tag: 'UL', items: ['长段落难扫读，里程碑文档找不到'] },
+      { label: '目标', title: '目标', tag: 'UL', items: ['交付版本优先的进度页与版本说明体系'] },
+      { label: '范围', title: '范围', tag: 'UL', items: ['进度页模板、样式与数据投影'] },
+      { label: '验收口径', title: '验收口径', tag: 'OL', items: ['版本页可用', '安全渲染', '里程碑折叠展示任务与文档'] },
+    ], 'expected outcome renders labelled blocks with list items; acceptance criteria uses an ordered list')
 
     // Safe Markdown: headings / bold / inline code / list text render as
     // elements built from text nodes, and a literal <script> stays text.
@@ -380,28 +462,67 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.equal(view.imgTags, 0)
     assert.equal(view.xssFlag, false, 'the text inside the script tag never executes')
 
-    // Release checklist: five rows, verdict and reasons from releaseCheck.
+    // Release checklist: four distinct, self-explanatory rows with per-row
+    // help and 通过/待处理 states; the overall verdict stays at the top and is
+    // not duplicated as a checklist row.
     assert.equal(view.verdict, '综合结论：未就绪')
-    assert.equal(view.checkItems.length, 5)
-    assert.deepEqual(view.checkItems.map((item) => item.state), ['未满足', '未满足', '未满足', '已满足', '未就绪'])
+    assert.equal(view.checkItems.length, 4)
+    assert.deepEqual(view.checkItems.map((item) => item.state), ['待处理', '待处理', '待处理', '通过'])
     assert.match(view.checkItems[0].cls, /is-wait/)
-    assert.match(view.checkItems[0].text, /任务是否清空.*未满足.*已完成 2\/8/)
-    assert.match(view.checkItems[1].text, /里程碑是否全部验收.*未满足.*已验收 0\/3/)
-    assert.match(view.checkItems[2].text, /无待验收里程碑.*未满足.*还有 1 个里程碑待验收确认/)
+    assert.match(view.checkItems[0].text, /任务已全部完成.*待处理.*已完成 2\/8/)
+    assert.match(view.checkItems[0].help, /所有任务都已完成/)
+    assert.match(view.checkItems[1].text, /里程碑已全部验收.*待处理.*已验收 0\/3/)
+    assert.match(view.checkItems[1].help, /每个里程碑都已验收关闭/)
+    assert.match(view.checkItems[2].text, /没有待验收的里程碑.*待处理.*还有 1 个里程碑待验收确认/)
+    assert.match(view.checkItems[2].help, /还没有验收确认的里程碑数量应为 0/)
     assert.match(view.checkItems[3].cls, /is-ok/)
-    assert.match(view.checkItems[3].text, /版本说明是否就绪.*已满足.*版本说明已存在/)
-    assert.match(view.checkItems[4].text, /综合结论.*未就绪.*暂未就绪，见下方原因/)
+    assert.match(view.checkItems[3].text, /版本说明已就绪.*通过.*版本说明已存在/)
+    assert.match(view.checkItems[3].help, /docs\/versions\/v1\.0\.0\.md/)
+    assert.equal(view.checkItems.some((item) => /综合结论/.test(item.text)), false, 'the redundant overall-verdict checklist row is gone')
     assert.equal(view.reasonsLabel, '未就绪原因')
     assert.ok(view.reasons.some((reason) => /任务尚未全部完成（2\/8）/.test(reason)), 'reasons come from releaseCheck')
     assert.ok(view.reasons.some((reason) => /里程碑待验收/.test(reason)))
     assert.equal(view.reasons.some((reason) => /版本说明/.test(reason)), false, 'ready notes produce no notes reason')
 
-    // Milestones: all three (auto default + two planned), with labels, state,
-    // acceptance evidence and detail links.
+    // Prompt config moved to DSH plugin settings: the progress page no longer
+    // shows any prompt region/content or prompt-file hint.
+    assert.equal(view.promptBlocks, 0, 'prompt content/region is removed from the progress page')
+    assert.equal(view.notes.includes('生成提示词'), false)
+    assert.equal(view.notes.includes('version-notes-prompt'), false, 'the page no longer points at a prompt file')
+    assert.match(view.sourceNote, /不读取 Git 提交记录/)
+
+    // Milestones: fixed order (doing → partial → blocked → open → done). This
+    // fixture has blocked msB, open default, done msA, so they render in that
+    // order; each has an icon toggle and an icon update-doc button in a
+    // dedicated actions group with concise hover titles.
     assert.equal(view.ms.length, 3)
+    assert.equal(view.tasksSectionCount, 0, 'the standalone 版本任务 block is removed')
+    assert.equal(view.docsSectionCount, 0, 'the standalone milestone-document block is removed')
+    assert.equal(await page.evaluate("document.querySelector('#versionDetail')?.innerText.includes('版本任务')"), false, '版本任务 is no longer rendered')
+    assert.deepEqual(view.ms.map((row) => row.name.split(' ')[0]), [msB.code, defaultMilestone.code, msA.code], 'milestones sort blocked → open → done regardless of creation order')
+    assert.match(view.legend, /计划检查点：有交付物或验收标准、需要正式验收的里程碑/, 'legend explains planned checkpoints')
+    assert.match(view.legend, /工作分组：仅归类任务、无需验收证据/)
+    assert.ok(view.plannedTagStyle, 'planned checkpoint tag exists')
+    assert.equal(view.plannedTagStyle.color, 'rgb(171, 157, 242)', 'planned checkpoint uses the violet semantic tag colour in dark theme')
+    assert.equal(view.plannedTagStyle.background, 'rgb(42, 36, 71)')
+    assert.notEqual(view.plannedTagStyle.color, 'rgb(121, 168, 255)', 'planned tag is distinct from the accent/doing colour')
     const msArow = view.ms.find((item) => item.name.includes(msA.name))
     const msBrow = view.ms.find((item) => item.name.includes(msB.name))
-    assert.ok(msArow && msBrow, 'planned milestones are listed')
+    const msDefaultRow = view.ms.find((item) => item.name.includes(defaultMilestone.code))
+    assert.ok(msArow && msBrow && msDefaultRow, 'planned milestones and the auto default are listed')
+    for (const row of view.ms) {
+      assert.equal(row.toggleExpanded, 'false', 'milestones start collapsed')
+      assert.equal(row.bodyHidden, true, 'related tasks and documents are folded initially')
+      assert.equal(row.toggleText, '▸', 'toggle is an icon button')
+      assert.equal(row.toggleTitle, '展开任务与文档', 'toggle hover title is concise')
+      assert.equal(row.toggleAria, '展开任务与文档')
+      assert.equal(row.docBtn, '✎', 'update-doc button uses an edit icon')
+      assert.equal(row.docTitle, '更新文档（在 ⚡ 预填指令）')
+      assert.equal(row.docAria, '更新文档')
+      assert.match(row.actionsClass, /ver-ms__actions/)
+      assert.match(row.actionsLast, /ver-ms__actions/, 'both action buttons share the right-aligned actions group')
+      assert.ok(row.toggleControls.startsWith('verMsBody-'), 'toggle points at its foldable body')
+    }
     assert.ok(msArow.name.startsWith(msA.code), 'milestone rows show code + name')
     assert.ok(msArow.tags.includes(labelOf(msA.code)), 'milestone label tag is visible')
     assert.equal(msArow.state, '已完成')
@@ -410,109 +531,146 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.match(msArow.evidenceCls, /is-wait/)
     assert.equal(msArow.target, '_blank', 'milestone details open in a new tab')
     assert.ok(msArow.href.includes(`#${msA.code}`))
-    assert.equal(msBrow.state, '阻塞')
+    assert.equal(msBrow.state, '阻塞中')
     assert.ok(msBrow.href.includes(`#${msB.code}`))
     assert.equal(msBrow.evidence, '尚未达成，暂无验收证据')
     assert.ok(view.ms.some((item) => item.evidence === '尚未达成，暂无验收证据'), 'auto default milestone without tasks stays visible with its empty evidence state')
 
-    // Version tasks: filtered from the raw task list by versionCode, sorted
-    // doing → open → blocked → done, capped at five until expanded.
-    assert.equal(view.tasks.length, 5, 'version tasks start from five rows')
-    assert.equal(view.tasks[0].id, ids.doing, 'doing work leads the version task list')
-    assert.equal(view.tasks[0].status, '进行中')
-    assert.ok(view.tasks.every((row) => row.target === '_blank' && row.rel.includes('noopener') && row.href.includes('/detail?id=') && row.href.endsWith('#' + row.id)), 'every version task opens its detail in a new tab')
-    assert.equal(view.tasks.some((row) => row.id === ids.doneA || row.id === ids.doneB), false, 'completed work is folded behind the expand control while 5 rows are shown')
-    assert.ok(view.tasks.slice(1).every((row) => row.status === '待开始'), 'open tasks follow doing work')
-    assert.match(view.tasks[0].text, /负责人 tester/, 'the version task row names its owner')
-    assert.match(view.tasks[0].text, new RegExp(labelOf(msB.code).replace(/\./g, '\\.')), 'the version task row carries its milestone label')
-    assert.deepEqual(view.taskMore, { text: '展开其余 3 个任务', expanded: 'false', controls: `verTasks-v1.0.0` })
-    await page.click('.ver-task-more')
-    await page.waitFor("document.querySelectorAll('.ver-task').length === 8 && document.querySelector('.ver-task-more')?.getAttribute('aria-expanded') === 'true'", { label: 'all version tasks revealed' })
-    view = await snapshot()
-    assert.deepEqual(view.tasks.map((row) => row.id).slice(0, 1), [ids.doing])
-    assert.deepEqual(view.tasks.slice(1, 4).map((row) => row.status), ['待开始', '待开始', '待开始'])
-    const blockedIndex = view.tasks.findIndex((row) => row.id === ids.blocked)
-    const firstDoneIndex = view.tasks.findIndex((row) => row.status === '已完成')
-    assert.ok(blockedIndex > 0 && firstDoneIndex > blockedIndex, 'blocked work comes before completed work')
-    assert.equal(view.tasks[blockedIndex].status, '阻塞')
-    assert.deepEqual(view.tasks.slice(-2).map((row) => row.id).sort(), [ids.doneA, ids.doneB].sort(), 'completed tasks sort last')
-    assert.deepEqual(view.tasks.slice(-2).map((row) => row.status), ['已完成', '已完成'])
-    assert.equal(view.taskMore.text, '收起版本任务')
+    // Milestone goal (description/deliverable/criteria) is shown in the
+    // foldable body and formatted into scannable blocks.
+    assert.ok(msArow.goal, 'milestone goal is rendered under its milestone')
+    assert.equal(msArow.goal.head, '里程碑目标')
+    assert.deepEqual(msArow.goal.outcomeLabels, ['预期目标'])
+    assert.deepEqual(msArow.goal.outcomeItems, ['版本优先的六标签页与版本页'])
+    assert.deepEqual(msArow.goal.deliverable, [
+      { label: '交付物', text: '可验收的版本标签页', criteria: [] },
+      { label: '验收标准', text: '', criteria: ['版本页可用', '安全渲染'] },
+    ])
 
-    // Milestone version documents: file names, milestone links (never task
-    // links), labels/names/status, update time and expandable safe Markdown.
-    assert.equal(view.docsMeta, '活动 4 条')
+    // Documents attach to their milestone inside the foldable body; a doc whose
+    // milestone is missing is kept in a clearly labelled unmatched area.
     assert.equal(view.docs.length, 4)
-    const docA = view.docs.find((item) => item.code === msA.code)
-    assert.ok(docA, 'milestone document for msA is listed')
-    assert.equal(docA.file, `v1.0.0_${msA.code}.md`)
-    assert.equal(docA.target, '_blank')
-    assert.ok(docA.href.includes('/detail?id=') && docA.href.endsWith('#' + msA.code), 'the milestone document links to its milestone detail')
-    assert.equal(docA.title, '版本页交付')
-    assert.match(docA.meta, new RegExp('对应里程碑：' + labelOf(msA.code).replace(/\./g, '\\.') + ' · 版本页交付'), 'the linked milestone label and name are shown')
-    assert.match(docA.meta, /里程碑状态：进行中/)
-    assert.match(docA.meta, /更新 /)
-    assert.equal(docA.meta.includes('对应任务'), false, 'documents no longer reference tasks')
-    assert.equal(docA.toggle, '展开全文')
-    assert.equal(docA.expanded, 'false')
-    assert.equal(docA.bodyHidden, true, 'milestone document full text starts collapsed')
-    const docB = view.docs.find((item) => item.code === msB.code)
-    assert.ok(docB)
-    assert.ok(docB.href.endsWith('#' + msB.code))
-    assert.match(docB.meta, new RegExp(labelOf(msB.code).replace(/\./g, '\\.') + ' · 发版说明'))
-    const missingDocView = view.docs.find((item) => item.code === 'M-9999')
-    assert.ok(missingDocView, 'a document pointing at a missing milestone is still listed')
-    assert.equal(missingDocView.tag, 'SPAN', 'a missing milestone is not turned into a link')
-    assert.equal(missingDocView.href, '', 'a missing milestone has no detail link and never falls back to a task')
-    assert.match(missingDocView.meta, /对应里程碑 M-9999 未在当前台账找到/)
-    assert.equal(missingDocView.meta.includes('对应任务'), false)
-    const emptyBodyView = view.docs.find((item) => item.code === defaultMilestone.code)
-    assert.ok(emptyBodyView)
-    assert.equal(emptyBodyView.title, defaultMilestone.code, 'a document without H1 falls back to its milestone code')
-    assert.match(emptyBodyView.meta, new RegExp('对应里程碑：' + labelOf(defaultMilestone.code).replace(/\./g, '\\.')))
+    assert.deepEqual(msArow.bodyDocs.map((doc) => ({ code: doc.code, title: doc.title, file: doc.file, inline: doc.inline, hasMsLink: doc.hasMsLink, hasToggle: doc.hasToggle, bodyHidden: doc.bodyHidden })), [
+      { code: msA.code, title: '版本页交付', file: `v1.0.0_${msA.code}.md`, inline: true, hasMsLink: false, hasToggle: false, bodyHidden: false },
+    ], 'the milestone document lives inline under its milestone and opens with it (no second toggle)')
+    assert.match(msArow.bodyDocs[0].meta, /更新 /)
+    assert.equal(msArow.bodyDocs[0].meta.includes('对应里程碑'), false, 'inline documents omit the repeated milestone identity line')
+    assert.deepEqual(msBrow.bodyDocs.map((doc) => ({ code: doc.code, title: doc.title })), [{ code: msB.code, title: '发版说明' }])
+    assert.deepEqual(msDefaultRow.bodyDocs.map((doc) => ({ code: doc.code, title: doc.title, file: doc.file })), [{ code: defaultMilestone.code, title: defaultMilestone.code, file: `v1.0.0_${defaultMilestone.code}.md` }], 'a document without H1 falls back to its milestone code')
+    assert.ok(view.unmatched, 'documents that cannot be matched to a milestone stay visible')
+    assert.equal(view.unmatched.title, '未匹配到里程碑的文档')
+    assert.equal(view.unmatched.items.length, 1)
+    assert.equal(view.unmatched.items[0].code, 'M-9999')
+    assert.equal(view.unmatched.items[0].tag, 'SPAN', 'a missing milestone is not turned into a link')
+    assert.match(view.unmatched.items[0].meta, /对应里程碑 M-9999 未在当前台账找到/)
 
-    await page.evaluate(`(() => {
-      const items = [...document.querySelectorAll('.sv-list:not(.sv-list--archived) .sv-item')];
-      const target = items.find((item) => item.querySelector('.sv-ms')?.textContent === ${JSON.stringify(msA.code)});
-      target.querySelector('.sv-toggle').click();
-    })()`)
-    await page.waitFor(`(() => {
-      const items = [...document.querySelectorAll('.sv-list:not(.sv-list--archived) .sv-item')];
-      const target = items.find((item) => item.querySelector('.sv-ms')?.textContent === ${JSON.stringify(msA.code)});
-      return Boolean(target) && target.querySelector('.sv-body').hidden === false && target.querySelector('.sv-toggle').getAttribute('aria-expanded') === 'true';
-    })()`, { label: 'milestone document full text expanded' })
-    view = await snapshot()
-    const expandedDoc = view.docs.find((item) => item.bodyHidden === false)
-    assert.ok(expandedDoc && expandedDoc.toggle === '收起全文')
-    assert.equal(expandedDoc.code, msA.code, 'the expanded document is the one for milestone msA')
-    assert.ok(expandedDoc.body.includes('新增版本标签页与'), 'expanded body renders the document text')
-    assert.ok(expandedDoc.body.includes('保留原有进度、协作、拍板与分支能力'))
+    const toggleMilestone = async (code) => {
+      await page.evaluate(`(() => {
+        const row = [...document.querySelectorAll('.ver-ms')].find((item) => item.querySelector('.ver-ms__name')?.getAttribute('href')?.endsWith('#${code}'));
+        row.querySelector('.ver-ms__toggle').click();
+      })()`)
+      await page.waitFor(`(() => {
+        const row = [...document.querySelectorAll('.ver-ms')].find((item) => item.querySelector('.ver-ms__name')?.getAttribute('href')?.endsWith('#${code}'));
+        return row && row.querySelector('.ver-ms__toggle').getAttribute('aria-expanded') === 'true' && row.querySelector('.ver-ms__body').hidden === false;
+      })()`, { label: `milestone ${code} expanded` })
+    }
 
-    // Empty body: the document without content shows the plain empty-body copy.
-    await page.evaluate(`(() => {
-      const items = [...document.querySelectorAll('.sv-list:not(.sv-list--archived) .sv-item')];
-      const target = items.find((item) => item.querySelector('.sv-ms')?.textContent === ${JSON.stringify(defaultMilestone.code)});
-      target.querySelector('.sv-toggle').click();
-    })()`)
-    await page.waitFor(`(() => {
-      const items = [...document.querySelectorAll('.sv-list:not(.sv-list--archived) .sv-item')];
-      const target = items.find((item) => item.querySelector('.sv-ms')?.textContent === ${JSON.stringify(defaultMilestone.code)});
-      return Boolean(target) && target.querySelector('.sv-body').hidden === false;
-    })()`, { label: 'empty-body milestone document expanded' })
+    // Expand msA: its two done tasks and full inline document appear at once —
+    // no second expansion button for tasks or documents.
+    await toggleMilestone(msA.code)
     view = await snapshot()
-    const emptyDoc = view.docs.find((item) => item.code === defaultMilestone.code)
+    const msAOpen = view.ms.find((item) => item.name.includes(msA.name))
+    assert.equal(msAOpen.toggleExpanded, 'true')
+    assert.equal(msAOpen.bodyHidden, false)
+    assert.equal(msAOpen.toggleText, '▾')
+    assert.equal(msAOpen.toggleTitle, '收起任务与文档')
+    assert.deepEqual(msAOpen.taskIds.slice().sort(), [ids.doneA, ids.doneB].sort(), 'msA shows only its own tasks')
+    assert.deepEqual(msAOpen.taskStatuses, ['已完成', '已完成'])
+    const inlineDocA = msAOpen.bodyDocs[0]
+    assert.equal(inlineDocA.code, msA.code)
+    assert.equal(inlineDocA.hasToggle, false)
+    assert.equal(inlineDocA.bodyHidden, false)
+    assert.ok(inlineDocA.body.includes('新增版本标签页与'), 'full document text renders as soon as the milestone opens')
+    assert.ok(inlineDocA.body.includes('保留原有进度、协作、拍板与分支能力'))
+
+    // Expand msB: all six tasks are shown immediately (no pagination), doing →
+    // open → blocked order; every task row opens its detail in a new tab.
+    await toggleMilestone(msB.code)
+    view = await snapshot()
+    const msBOpen = view.ms.find((item) => item.name.includes(msB.name))
+    assert.equal(msBOpen.taskIds.length, 6, 'all milestone tasks render without a second expand click')
+    assert.equal(msBOpen.taskIds[0], ids.doing, 'doing work leads its milestone task list')
+    assert.equal(msBOpen.taskStatuses[0], '进行中')
+    assert.ok(msBOpen.taskStatuses.slice(1, 5).every((status) => status === '待开始'), 'open tasks follow doing work')
+    assert.equal(msBOpen.taskStatuses[5], '阻塞', 'blocked work comes after open work')
+    assert.equal(msBOpen.taskIds.includes(ids.doneA) || msBOpen.taskIds.includes(ids.doneB), false, 'tasks belong only to their own milestone')
+    const doingRow = view.tasks.find((row) => row.id === ids.doing)
+    assert.ok(doingRow, 'doing task row exists')
+    assert.match(doingRow.text, /负责人 tester/, 'the version task row names its owner')
+    assert.match(doingRow.text, new RegExp(labelOf(msB.code).replace(/\./g, '\\.')), 'the version task row carries its milestone label')
+    assert.ok(view.tasks.every((row) => row.target === '_blank' && row.rel.includes('noopener') && row.href.includes('/detail?id=') && row.href.endsWith('#' + row.id)), 'every task opens its detail in a new tab')
+    assert.equal(view.taskMore, null, 'milestone tasks no longer hide behind a second expand button')
+
+    // Milestone goals stay editable after creation: update description,
+    // deliverable and criteria via CLI; polling re-renders the open milestone.
+    run(['milestone', 'update', msB.code, '--description', '背景：新背景。目标：新里程碑目标。', '--deliverable', '更新后的交付物', '--criteria', '新标准一,新标准二'], 'update milestone goal')
+    await page.evaluate("window.dispatchEvent(new Event('online'))")
+    await page.waitFor("([...document.querySelectorAll('.ver-ms__goal')].some((node) => node.innerText.includes('更新后的交付物')))", { label: 'updated milestone goal appears through polling', timeout: 12000 })
+    view = await snapshot()
+    const msBUpdated = view.ms.find((item) => item.name.includes(msB.name))
+    assert.equal(msBUpdated.bodyHidden, false, 'silent poll keeps the open milestone state')
+    assert.deepEqual(msBUpdated.goal.outcomeLabels, ['背景', '目标'])
+    assert.deepEqual(msBUpdated.goal.outcomeItems, ['新背景', '新里程碑目标'])
+    assert.deepEqual(msBUpdated.goal.deliverable, [
+      { label: '交付物', text: '更新后的交付物', criteria: [] },
+      { label: '验收标准', text: '', criteria: ['新标准一', '新标准二'] },
+    ], 'milestone deliverable/criteria edits are reflected')
+
+    // The update-doc button opens the existing ⚡ composer with the milestone
+    // selected and an editable instruction pre-filled; it never auto-sends.
+    await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('.ver-ms')].find((item) => item.querySelector('.ver-ms__name')?.getAttribute('href')?.endsWith('#${msA.code}'));
+      row.querySelector('.ver-ms__doc-btn').click();
+    })()`)
+    await page.waitFor("document.querySelector('.boss-write-panel')?.hidden === false", { label: 'composer opened by update-doc button' })
+    const composer = await page.evaluate(`(() => ({
+      type: document.querySelector('.boss-write-panel select')?.value || '',
+      obj: document.querySelectorAll('.boss-write-panel select')[1]?.value || '',
+      text: document.querySelector('.boss-write-text')?.value || '',
+      focused: document.activeElement?.className || '',
+    }))()`)
+    assert.equal(composer.type, 'milestone')
+    assert.equal(composer.obj, msA.code)
+    assert.match(composer.text, new RegExp('^里程碑 ' + msA.code + '：'))
+    assert.ok(composer.text.includes(`docs/versions/v1.0.0_${msA.code}.md`))
+    assert.match(composer.text, /版本 v1\.0\.0/)
+    assert.match(composer.text, /预期目标与验收证据/)
+    assert.match(composer.focused, /boss-write-text/)
+    await page.click('.boss-write-cancel')
+    await page.waitFor("document.querySelector('.boss-write-panel')?.hidden === true", { label: 'composer closed without sending' })
+
+    // Expand the auto default milestone: no tasks, empty document body copy is
+    // visible immediately alongside the milestone (no second expand click).
+    await toggleMilestone(defaultMilestone.code)
+    view = await snapshot()
+    const msDefaultOpen = view.ms.find((item) => item.name.includes(defaultMilestone.code))
+    assert.deepEqual(msDefaultOpen.taskIds, [])
+    assert.ok(msDefaultOpen.emptyNotes.some((line) => line.includes('这个里程碑下还没有任务')))
+    const emptyDoc = msDefaultOpen.bodyDocs[0]
+    assert.equal(emptyDoc.hasToggle, false)
     assert.equal(emptyDoc.bodyHidden, false)
     assert.ok(emptyDoc.body.includes('这份里程碑文档暂无正文'), 'a document with no body shows the empty-body copy')
-    await page.evaluate(`(() => {
-      const items = [...document.querySelectorAll('.sv-list:not(.sv-list--archived) .sv-item')];
-      const target = items.find((item) => item.querySelector('.sv-ms')?.textContent === ${JSON.stringify(defaultMilestone.code)});
-      target.querySelector('.sv-toggle').click();
-    })()`)
-    await page.waitFor(`(() => {
-      const items = [...document.querySelectorAll('.sv-list:not(.sv-list--archived) .sv-item')];
-      const target = items.find((item) => item.querySelector('.sv-ms')?.textContent === ${JSON.stringify(defaultMilestone.code)});
-      return Boolean(target) && target.querySelector('.sv-body').hidden === true;
-    })()`, { label: 'empty-body milestone document collapsed again' })
+
+    // The version expected outcome is editable too: update the description via
+    // CLI and confirm the parsed blocks refresh through polling.
+    run(['version', 'update', 'v1.0.0', '--description', '背景：更新后的背景。目标：更新后的目标。'], 'update version outcome')
+    await page.evaluate("window.dispatchEvent(new Event('online'))")
+    await page.waitFor("document.querySelector('.ver-head__expected .ver-outcome__block[data-outcome-label=\"目标\"]')?.innerText.includes('更新后的目标')", { label: 'updated version expected outcome appears through polling', timeout: 12000 })
+    view = await snapshot()
+    assert.deepEqual(view.outcomeBlocks.map((block) => ({ label: block.label, items: block.items })), [
+      { label: '背景', items: ['更新后的背景'] },
+      { label: '目标', items: ['更新后的目标'] },
+    ], 'version expected outcome edits re-render as structured blocks')
 
     // Expanded state + selection survive tab switches and silent re-renders.
     await page.click('#viewTab-overview')
@@ -520,7 +678,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     let switched = await page.evaluate("location.pathname + location.search")
     assert.equal(switched, `/progress?id=${encodeURIComponent(projectId)}`, 'leaving the versions tab drops view + version from the URL')
     await page.click('#viewTab-versions')
-    await page.waitFor("document.querySelector('#viewTab-versions')?.getAttribute('aria-selected') === 'true' && document.querySelector('.sv-item .sv-body:not([hidden])')", { label: 'versions tab restored with milestone document still open' })
+    await page.waitFor("document.querySelector('#viewTab-versions')?.getAttribute('aria-selected') === 'true' && document.querySelector('.ver-ms__body:not([hidden])')", { label: 'versions tab restored with open milestones kept' })
     switched = await page.evaluate("location.pathname + location.search")
     assert.equal(switched, `/progress?id=${encodeURIComponent(projectId)}&view=versions&version=v1.0.0`)
 
@@ -541,31 +699,35 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.equal(view.ms[0].state, '待开始')
     assert.equal(view.ms[0].evidence, '尚未达成，暂无验收证据')
     assert.ok(view.notes.includes('本版本还没有版本说明'), 'no-notes empty state')
-    assert.ok(view.notes.includes('交付后对照预期目标写实际结果'), 'no-notes hint points to the expected outcome and prompt')
-    assert.ok(view.tasksEmpty.some((line) => line.includes('这个版本下还没有任务')), 'no-tasks empty state')
+    assert.ok(view.notes.includes('交付后对照预期目标写实际结果'), 'no-notes hint points at the expected outcome')
+    assert.equal(view.notes.includes('提示词'), false, 'no prompt hint or region is rendered on the page')
+    assert.equal(view.notes.includes('version-notes-prompt'), false)
     assert.deepEqual(view.tasks, [])
     assert.equal(view.taskMore, null)
-    assert.ok(view.inlineEmpties.some((line) => line.includes('本版本还没有里程碑版本文档')), 'no-milestone-documents empty state')
     assert.deepEqual(view.docs, [])
-    assert.equal(view.archived, null)
+    assert.equal(view.unmatched, null)
+    assert.deepEqual(view.ms[0].taskIds, [])
+    assert.ok(view.ms[0].emptyNotes.some((line) => line.includes('这个里程碑下还没有任务')), 'no-tasks empty state lives under the milestone')
+    assert.ok(view.ms[0].emptyNotes.some((line) => line.includes('这个里程碑还没有版本文档')), 'no-milestone-doc empty state lives under the milestone')
+    assert.equal(view.ms[0].bodyHidden, true)
+    assert.equal(view.promptBlocks, 0)
     await page.screenshot(path.join(shots, 'versions-empty.png'))
 
     // A poll refresh updates version docs without dropping the selection or
     // the expanded milestone document body.
     await page.click('.ver-item[data-version-code="v1.0.0"]')
-    await page.waitFor("document.getElementById('versionDetailCode')?.textContent === 'v1.0.0' && document.querySelector('.sv-item .sv-body:not([hidden])')", { label: 'back on the active version with expanded state kept' })
+    await page.waitFor("document.getElementById('versionDetailCode')?.textContent === 'v1.0.0' && document.querySelector('.ver-ms__body:not([hidden])')", { label: 'back on the active version with expanded state kept' })
     await writeFile(path.join(versionsDir, 'v1.0.0.md'), LONG_NOTES + '\n\n## 补充\n\n轮询后出现的新段落。\n', 'utf8')
     await page.evaluate("window.dispatchEvent(new Event('online'))")
     await page.waitFor("document.querySelector('.ver-notes')?.innerText.includes('轮询后出现的新段落')", { label: 'versions notes refresh through polling', timeout: 12000 })
     const afterPoll = await page.evaluate(`(() => {
-      const items = [...document.querySelectorAll('.sv-list:not(.sv-list--archived) .sv-item')];
       return {
         code: document.getElementById('versionDetailCode')?.textContent || '',
-        expandedIds: items.filter((item) => !item.querySelector('.sv-body').hidden).map((item) => item.querySelector('.sv-ms')?.textContent || ''),
         selected: document.querySelector('.ver-item.is-selected')?.dataset.versionCode || '',
+        openMilestones: [...document.querySelectorAll('.ver-ms__toggle[aria-expanded="true"]')].length,
       };
     })()`)
-    assert.deepEqual(afterPoll, { code: 'v1.0.0', expandedIds: [msA.code], selected: 'v1.0.0' }, 'silent refresh keeps selection and expanded milestone document state')
+    assert.deepEqual(afterPoll, { code: 'v1.0.0', selected: 'v1.0.0', openMilestones: 3 }, 'silent refresh keeps selection and open milestone state')
 
     // Deep link restore: a shared URL with version brings the same selection.
     const deep = await browser.newPage()
@@ -593,19 +755,8 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     // Wide screenshot of the complete versions tab.
     await page.setViewport(1024, 2800)
     await page.waitFor("document.querySelector('.ver-layout--has-detail')", { label: 'wide versions layout' })
-    // Re-expand one milestone document and all tasks for the evidence screenshot.
-    if (await page.evaluate("document.querySelectorAll('.ver-task').length") < 8) {
-      await page.click('.ver-task-more')
-      await page.waitFor("document.querySelectorAll('.ver-task').length === 8", { label: 'tasks expanded for screenshot' })
-    }
-    if (!(await page.evaluate("Boolean(document.querySelector('.sv-item .sv-body:not([hidden])'))"))) {
-      await page.evaluate(`(() => {
-        const items = [...document.querySelectorAll('.sv-list:not(.sv-list--archived) .sv-item')];
-        const target = items.find((item) => item.querySelector('.sv-ms')?.textContent === ${JSON.stringify(msA.code)});
-        target.querySelector('.sv-toggle').click();
-      })()`)
-      await page.waitFor("document.querySelector('.sv-item .sv-body:not([hidden])')", { label: 'milestone document expanded for screenshot' })
-    }
+    // Open milestones already show all their tasks and document text.
+    await page.waitFor("document.querySelectorAll('.ver-ms__body:not([hidden]) .ver-task').length === 8", { label: 'all milestone tasks visible for screenshot' })
     await new Promise((resolve) => setTimeout(resolve, 120))
     await page.screenshot(path.join(shots, 'versions-tab.png'))
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] })
@@ -726,12 +877,15 @@ test('real browser: a released version shows archived milestone version document
     const page = await browser.newPage()
     await page.setViewport(1024, 1200)
     await page.goto(`${base}&view=versions`)
-    await page.waitFor("document.getElementById('versionDetailCode')?.textContent === 'v2.0.0' && document.querySelector('.sv-archived')", { label: 'released version detail rendered' })
+    await page.waitFor("document.getElementById('versionDetailCode')?.textContent === 'v2.0.0' && document.querySelector('.ver-ms')", { label: 'released version detail rendered' })
+    await page.evaluate("document.querySelector('.ver-ms__toggle').click()")
+    await page.waitFor("document.querySelector('.ver-ms__toggle')?.getAttribute('aria-expanded') === 'true' && document.querySelector('.ver-ms__body')?.hidden === false", { label: 'released milestone expanded' })
 
     const released = await page.evaluate(`(() => {
       const text = (selector) => [...document.querySelectorAll(selector)].map((node) => node.innerText.replace(/\\s+/g, ' ').trim());
       const item = document.querySelector('.ver-item');
-      const archived = document.querySelector('.sv-archived');
+      const ms = document.querySelector('.ver-ms');
+      const docs = [...document.querySelectorAll('.ver-ms__body .sv-item')];
       return {
         heroVersionCard: Boolean(document.querySelector('.hero-ver')),
         ctxVersionHidden: document.getElementById('ctxVersion')?.hidden,
@@ -742,14 +896,28 @@ test('real browser: a released version shows archived milestone version document
         checkStates: [...document.querySelectorAll('.ver-check__item')].map((row) => row.querySelector('.ver-check__state')?.textContent || ''),
         checkCls: [...document.querySelectorAll('.ver-check__item')].map((row) => row.className),
         notes: document.querySelector('.ver-notes')?.innerText.replace(/\\s+/g, ' ').trim() || '',
-        docsMeta: document.querySelector('.ver-docs .ver-block__meta')?.textContent || '',
-        activeEmpty: text('.ver-docs > .ver-empty'),
-        activeDocItems: document.querySelectorAll('.sv-list:not(.sv-list--archived) .sv-item').length,
-        archivedLabel: archived?.querySelector('.sv-archived__label')?.textContent || '',
-        archivedWhen: archived?.querySelector('.sv-archived__when')?.textContent || '',
-        archivedToggle: archived?.querySelector('.sv-archived__toggle')?.textContent || '',
-        archivedExpanded: archived?.querySelector('.sv-archived__toggle')?.getAttribute('aria-expanded') || '',
-        archivedItemsBefore: archived?.querySelectorAll('.sv-list--archived .sv-item').length || 0,
+        docsSectionCount: document.querySelectorAll('.ver-docs').length,
+        msCount: document.querySelectorAll('.ver-ms').length,
+        msState: ms?.querySelector('.ver-ms__state')?.textContent || '',
+        msToggleText: ms?.querySelector('.ver-ms__toggle')?.textContent || '',
+        msToggleTitle: ms?.querySelector('.ver-ms__toggle')?.getAttribute('title') || '',
+        msDocBtn: ms?.querySelector('.ver-ms__doc-btn')?.textContent || '',
+        msTaskCount: ms?.querySelectorAll('.ver-ms__tasks .ver-task').length || 0,
+        msDocs: docs.map((doc) => ({
+          archived: doc.classList.contains('sv-item--archived'),
+          inline: doc.classList.contains('sv-item--inline'),
+          title: doc.querySelector('.sv-title')?.textContent || '',
+          file: doc.querySelector('.sv-file')?.textContent || '',
+          tag: doc.querySelector('.sv-archived-tag')?.textContent || '',
+          meta: doc.querySelector('.sv-meta')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+          toggle: doc.querySelector('.sv-toggle')?.textContent || '',
+          hasToggle: Boolean(doc.querySelector('.sv-toggle')),
+          expanded: doc.querySelector('.sv-toggle')?.getAttribute('aria-expanded') || '',
+          bodyHidden: doc.querySelector('.sv-body')?.hidden,
+          body: doc.querySelector('.sv-body')?.innerText.replace(/\\s+/g, ' ').trim() || '',
+          hasMsLink: Boolean(doc.querySelector('.sv-ms')),
+        })),
+        unmatched: document.querySelector('.ver-ms__unmatched')?.innerText || '',
         rawHtmlHasRoot: document.getElementById('viewPanel').innerHTML.includes(${JSON.stringify(root)}) || document.getElementById('viewPanel').innerHTML.includes(${JSON.stringify(root.replace(/\\/g, '\\\\'))}),
         bodyText: document.body.innerText,
       };
@@ -759,65 +927,39 @@ test('real browser: a released version shows archived milestone version document
     assert.match(released.itemText, /v2\.0\.0/)
     assert.match(released.itemText, /已发版/)
     assert.match(released.itemText, /1\/1 任务 · 1\/1 里程碑/)
-    assert.match(released.archivedLabel, /已归档里程碑文档 1 份（可恢复副本位于 docs\/versions\/archive\/v2\.0\.0\/）/, 'archive notice names the relative archive folder')
     assert.match(released.noActive, /当前没有激活版本/)
     assert.match(released.head, /已发版/)
     assert.equal(released.verdict, '综合结论：已发版')
-    assert.deepEqual(released.checkStates, ['已满足', '已满足', '已满足', '已满足', '已发版'])
+    assert.deepEqual(released.checkStates, ['通过', '通过', '通过', '通过'])
     assert.ok(released.checkCls.every((cls) => cls.includes('is-ok')), 'every checklist row is satisfied after release')
     assert.ok(released.notes.includes('这是人工定稿的首个发布版本说明'))
-    assert.match(released.docsMeta, /活动 0 条 · 归档 1 条/)
-    assert.ok(released.activeEmpty.some((line) => line.includes('本版本还没有里程碑版本文档')), 'active milestone documents are empty after release')
-    assert.equal(released.activeDocItems, 0)
-    assert.equal(released.archivedToggle, '查看归档副本')
-    assert.equal(released.archivedExpanded, 'false')
-    assert.equal(released.archivedItemsBefore, 0, 'archived copies stay collapsed until asked for')
-    assert.match(released.archivedWhen, /归档于 /)
+    assert.equal(released.docsSectionCount, 0, 'no standalone milestone-document block after the redesign')
+    assert.equal(released.msCount, 1)
+    assert.match(released.msState, /已完成/)
+    assert.equal(released.msToggleText, '▾')
+    assert.equal(released.msToggleTitle, '收起任务与文档')
+    assert.equal(released.msDocBtn, '✎')
+    assert.equal(released.msTaskCount, 1, 'the accepted milestone shows its delivered task when expanded')
+    assert.equal(released.msDocs.length, 1)
+    const archivedDoc = released.msDocs[0]
+    assert.equal(archivedDoc.archived, true, 'the archived copy keeps its visual archived marker')
+    assert.equal(archivedDoc.inline, true, 'the archived copy is merged under its milestone')
+    assert.equal(archivedDoc.hasMsLink, false, 'inline document omits the repeated milestone link')
+    assert.equal(archivedDoc.title, '完成首个版本交付')
+    assert.equal(archivedDoc.file, `v2.0.0_${defaultMilestone.code}.md`)
+    assert.equal(archivedDoc.tag, '归档副本')
+    assert.match(archivedDoc.meta, /归档于 /, 'archived copies show their archive time')
+    assert.equal(archivedDoc.meta.includes('对应里程碑'), false)
+    assert.equal(archivedDoc.meta.includes('对应任务'), false)
+    assert.equal(archivedDoc.hasToggle, false, 'inline archived copies open with the milestone (no second toggle)')
+    assert.equal(archivedDoc.toggle, '')
+    assert.equal(archivedDoc.expanded, '')
+    assert.equal(archivedDoc.bodyHidden, false)
+    assert.ok(archivedDoc.body.includes('首个版本交付并验证'), 'archived copy full text is visible when the milestone opens')
+    assert.equal(released.unmatched, '')
     assert.equal(released.rawHtmlHasRoot, false, 'no absolute workspace path is rendered into the page')
     assert.equal(released.bodyText.includes(root), false, 'no absolute workspace path in visible text')
 
-    await page.click('.sv-archived__toggle')
-    await page.waitFor("document.querySelector('.sv-archived__toggle')?.getAttribute('aria-expanded') === 'true' && document.querySelector('.sv-list--archived .sv-item')", { label: 'archived copies revealed' })
-    const archivedView = await page.evaluate(`(() => {
-      const box = document.querySelector('.sv-archived');
-      const item = box.querySelector('.sv-list--archived .sv-item');
-      const focus = document.activeElement?.className || '';
-      return {
-        toggle: box.querySelector('.sv-archived__toggle')?.textContent || '',
-        focus,
-        items: box.querySelectorAll('.sv-list--archived .sv-item').length,
-        archivedClass: item?.className || '',
-        code: item?.querySelector('.sv-ms')?.textContent || '',
-        tag: item?.querySelector('.sv-ms')?.tagName || '',
-        href: item?.querySelector('.sv-ms')?.getAttribute('href') || '',
-        target: item?.querySelector('.sv-ms')?.getAttribute('target') || '',
-        title: item?.querySelector('.sv-title')?.textContent || '',
-        file: item?.querySelector('.sv-file')?.textContent || '',
-        meta: item?.querySelector('.sv-meta')?.innerText.replace(/\\s+/g, ' ').trim() || '',
-        toggleLabel: item?.querySelector('.sv-toggle')?.textContent || '',
-        htmlHasRoot: document.getElementById('viewPanel').innerHTML.includes(${JSON.stringify(root)}),
-      };
-    })()`)
-    assert.equal(archivedView.toggle, '收起归档副本')
-    assert.equal(archivedView.focus.includes('sv-archived__toggle'), true, 'focus stays on the archive toggle after re-render')
-    assert.equal(archivedView.items, 1)
-    assert.match(archivedView.archivedClass, /sv-item--archived/)
-    assert.equal(archivedView.code, defaultMilestone.code)
-    assert.equal(archivedView.tag, 'A', 'an archived document with a found milestone links to it')
-    assert.equal(archivedView.target, '_blank')
-    assert.ok(archivedView.href.includes('/detail?id=') && archivedView.href.endsWith('#' + defaultMilestone.code), 'the archived milestone link opens the milestone detail, not a task')
-    assert.equal(archivedView.title, '完成首个版本交付')
-    assert.equal(archivedView.file, `v2.0.0_${defaultMilestone.code}.md`)
-    assert.match(archivedView.meta, /归档于 /, 'archived entries show their archive time')
-    assert.match(archivedView.meta, new RegExp('对应里程碑：' + archivedEntry.milestoneLabel.replace(/\./g, '\\.') + ' · ' + archivedEntry.milestoneName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'archived entries show their milestone label and name')
-    assert.match(archivedView.meta, /里程碑状态：已完成/)
-    assert.equal(archivedView.meta.includes('对应任务'), false)
-    assert.equal(archivedView.toggleLabel, '展开全文')
-    assert.equal(archivedView.htmlHasRoot, false)
-    await page.click('.sv-list--archived .sv-item .sv-toggle')
-    await page.waitFor("document.querySelector('.sv-list--archived .sv-body:not([hidden])')", { label: 'archived copy full text expanded' })
-    const archivedBody = await page.evaluate("document.querySelector('.sv-list--archived .sv-body').innerText.replace(/\\s+/g, ' ').trim()")
-    assert.ok(archivedBody.includes('首个版本交付并验证'))
     await page.setViewport(1024, 1500)
     await page.evaluate("window.scrollTo(0, 0)")
     await new Promise((resolve) => setTimeout(resolve, 120))

@@ -55,6 +55,7 @@
     "presets/task-mode",
     "docs/INTRO.zh.md",
     "docs/INTRO.en.md",
+    "docs/templates/version-notes-prompt.md",
     "skill/project-task-board",
     "skill/boss-communication",
     "cordis.patch.yml",

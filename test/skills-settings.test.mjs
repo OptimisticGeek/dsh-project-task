@@ -26,7 +26,7 @@ test('plugin settings API reports bundled skill targets and only force replaces 
     await act(root, CONFIG, { action: 'create', title: '技能安装项目' }, 'tester')
     const id = databaseInfo(root).projectId
     const { routes, request } = mount(() => CONFIG)
-  assert.equal(routes.size, 14)
+  assert.equal(routes.size, 15)
 
     const initial = await (await request(`/skills?projectId=${id}`, { method: 'GET' })).json()
     assert.equal(initial.ok, true)

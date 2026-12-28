@@ -36,7 +36,7 @@
   var LANG = /^en/i.test(String((navigator && navigator.language) || 'zh')) ? 'en' : 'zh'
   var STR = {
     '未分组': 'Ungrouped',
-    '项目': 'Project', '进行中': 'In progress', '待开始': 'Ready', '阻塞': 'Blocked', '已完成': 'Done', '部分完成': 'Partially complete',
+    '项目': 'Project', '进行中': 'In progress', '待开始': 'Ready', '阻塞': 'Blocked', '阻塞中': 'Blocked', '已完成': 'Done', '部分完成': 'Partially complete',
     '已取消': 'Cancelled', '待核对': 'Needs review', '当前': 'Current', '现在怎么样？': 'How is it going?',
     '整体推进中，但 {n} 个事项需要关注。': 'Overall progressing, but {n} item(s) need attention.',
     '项目推进正常，没有需要处理的事项。': 'Project is progressing normally; nothing needs attention.',
@@ -109,6 +109,10 @@
     '未归属版本': 'Unversioned', '展开最新进展': 'Show latest progress',
     '已完成版本已收起，可在「版本」查看': 'Completed versions are hidden in overview; see the 版本 tab',
     '未关联任务的提交仅展示提交说明原文；其中的版本号与任务号不作为归属依据': 'Commits without a task link show the original commit message only; version or task numbers in that text are not treated as attribution',
+    '未关联任务的提交按提交时间是否落在版本激活～发版时段内判断所属版本；无法判定的保留未归属（提交说明中的版本号/任务号不作为归属依据）': 'Commits without a task link are assigned to a version only when their commit time falls inside exactly one version active window (activatedAt → releasedAt); undetermined commits stay unassigned (version/task numbers in the commit message are not attribution).',
+    '按提交时间判定所属版本': 'Assigned by commit time inside the version active window',
+    '提交时间无法唯一判定版本，保留未归属': 'Commit time cannot determine a unique version; kept unassigned',
+    '{n} 个任务': '{n} task(s)',
     '还差 {n} 项': '{n} left', '已达成': 'Achieved', '需要关注与拍板': 'Needs attention or a decision',
     '另有 {n} 项待关注，见执行或协作视角。': '{n} more need attention; see Execution or Coordination.',
     '还没有里程碑；以下按任务队列交付。': 'No milestones yet; delivery is tracked by the task queue below.',
@@ -255,28 +259,60 @@
     '版本说明': 'Version notes', '本版本还没有版本说明': 'No version notes yet for this version',
     '预期目标（版本说明对照）': 'Expected outcome (for version notes)',
     '交付后对照预期目标写实际结果；生成提示词见 docs/templates/version-notes-prompt.md。': 'After delivery, write the actual results against the expected outcome; see docs/templates/version-notes-prompt.md for the prompt.',
+    '交付后对照预期目标写实际结果；当前提示词文件：{path}（展开下方「生成提示词」查看正文）。': 'After delivery, write the actual results against the expected outcome; current prompt file: {path} (expand "Generation prompt" below to read it).',
+    '交付后对照预期目标写实际结果。': 'After delivery, write the actual results against the expected outcome.',
     '发版核对清单': 'Release checklist', '综合结论：': 'Verdict: ', '综合结论': 'Overall verdict',
     '任务是否清空': 'All tasks cleared', '版本下还没有任务': 'No tasks in this version yet',
+    '任务已全部完成': 'All tasks completed',
+    '版本范围内所有任务都已完成：还有未完成任务时会显示未完成数量。': 'Every task in this version is done; unfinished tasks are counted here.',
     '里程碑是否全部验收': 'All milestones accepted', '还没有里程碑': 'No milestones yet',
+    '里程碑已全部验收': 'All milestones accepted',
+    '版本下的每个里程碑都已验收关闭并留有验收证据。': 'Every milestone in this version is accepted/closed with evidence.',
     '无待验收里程碑': 'No milestones awaiting acceptance', '还有 {n} 个里程碑待验收确认': '{n} milestone(s) still awaiting acceptance',
     '没有等待验收确认的里程碑': 'No milestone is waiting for acceptance',
+    '没有待验收的里程碑': 'No milestones awaiting acceptance',
+    '任务都已完成、但还没有验收确认的里程碑数量应为 0；这类里程碑需要先完成验收。': 'Milestones whose tasks are done but not yet accepted should be 0; accept them first.',
     '版本说明是否就绪': 'Version notes ready', '版本说明已存在': 'Version notes exist',
-    '已满足': 'Met', '未满足': 'Not met', '未就绪原因': 'Why not ready',
+    '版本说明已就绪': 'Version notes ready',
+    '版本说明文档 docs/versions/{version}.md 已存在且内容非空，发版时作为对外说明。': 'The version notes file docs/versions/{version}.md exists and is non-empty; it serves as the public release notes.',
+    '已满足': 'Met', '未满足': 'Not met', '通过': 'Passed', '待处理': 'Needs action', '未就绪原因': 'Why not ready',
     '可以发版': 'Ready to release', '暂未就绪，见下方原因': 'Not ready yet — see reasons below',
     '版本已发版': 'Version released',
     '里程碑验收': 'Milestone acceptance', '共 {n} 个里程碑': '{n} milestone(s)',
     '这个版本还没有里程碑；在版本下创建里程碑后，这里会显示验收状态与证据。': 'No milestones in this version yet; once created, their acceptance status and evidence appear here.',
     '计划检查点': 'Planned checkpoint', '工作分组，无需验收证据': 'Work group; no acceptance evidence required',
+    '计划检查点：有交付物或验收标准、需要正式验收的里程碑；工作分组：仅归类任务、无需验收证据。': 'Planned checkpoint: a milestone with a deliverable or acceptance criteria that needs formal acceptance. Work group: a task grouping with no acceptance evidence required.',
+    '里程碑目标': 'Milestone goal', '交付物': 'Deliverable', '验收标准': 'Acceptance criteria',
+    '更新文档（在 ⚡ 预填指令）': 'Update document (pre-fills an instruction in ⚡)',
+    '预期目标': 'Expected outcome', '概述': 'Overview',
+    '背景': 'Background', '现状': 'Current state', '痛点': 'Pain points', '目标': 'Goal', '范围': 'Scope',
+    '验收口径': 'Acceptance criteria', '预期结果': 'Expected result', '问题': 'Problem', '需求': 'Needs', '方案': 'Approach',
+    '风险': 'Risks', '约束': 'Constraints', '非目标': 'Non-goals', '备注': 'Notes',
     '任务已完成，等待验收确认': 'Tasks done; awaiting acceptance confirmation', '验收已确认': 'Acceptance confirmed',
     '尚未达成，暂无验收证据': 'Not reached yet; no acceptance evidence',
     '版本任务': 'Version tasks', '共 {n} 个任务': '{n} task(s)',
+    '展开任务与文档': 'Show tasks & docs', '收起任务与文档': 'Hide tasks & docs',
+    '更新文档': 'Update document',
+    '在 ⚡ 下发中预填更新本里程碑版本文档的指令（不直接写文件）': 'Pre-fill an instruction to update this milestone document in ⚡ composer (does not write files directly)',
+    '相关任务': 'Tasks',
+    '这个里程碑下还没有任务': 'No tasks under this milestone yet',
+    '这个里程碑还没有版本文档；点击「更新文档」在 ⚡ 中预填指令。': 'No milestone document yet; click "Update document" to pre-fill an instruction in ⚡.',
+    '未匹配到里程碑的文档': 'Documents with no matching milestone',
+    '归档副本': 'Archived copy', '{n} 份': '{n} file(s)',
+    '生成提示词（可配置）': 'Generation prompt (configurable)',
+    '生效来源：': 'Effective source: ', '项目自定义': 'project custom', '项目默认文件': 'project default file',
+    '插件内置（回退）': 'bundled plugin prompt (fallback)', '不可用': 'unavailable',
+    '配置方式：在 docs/ptask/config.json 的 versioning.notesPrompt 填项目内相对路径；保存后运行 ptask version prompt 或刷新进度页即可生效（CLI 与页面实时读取）。': 'Configuration: set versioning.notesPrompt to a project-relative path in docs/ptask/config.json; run ptask version prompt or refresh this page to apply (CLI and page read it live).',
+    '未读取到提示词内容': 'No prompt content available',
+    '打开在 ⚡ 下发的预填指令': 'Open pre-filled instruction in ⚡ composer',
+    '版本说明由里程碑版本文档汇总或人工定稿，不读取 Git 提交记录。': 'Version notes are compiled from milestone documents or finalized manually; Git commit history is not read.',
     '这个版本下还没有任务；创建任务时指定版本或里程碑后，会按状态列在这里。': 'No tasks in this version yet; tasks created under this version or its milestones are listed here by status.',
     '展开其余 {n} 个任务': 'Show {n} more tasks', '收起版本任务': 'Show fewer tasks',
-    '里程碑版本文档': 'Milestone documents', '里程碑文档': 'Milestone documents',
+    '里程碑版本文档': 'Milestone documents', '里程碑文档': 'Milestone documents', '归档于 {at}': 'Archived {at}',
     '本版本还没有里程碑版本文档': 'No milestone documents yet for this version',
     '已归档里程碑文档 {n} 份（可恢复副本位于 docs/versions/archive/{v}/）': '{n} archived milestone document(s) (recoverable copies under docs/versions/archive/{v}/)',
     '收起归档副本': 'Hide archived copies', '查看归档副本': 'Show archived copies',
-    '归档于 {at}': 'Archived {at}', '对应里程碑：': 'Milestone: ', '对应里程碑 {code} 未在当前台账找到': 'Milestone {code} was not found in the current ledger',
+    '对应里程碑：': 'Milestone: ', '对应里程碑 {code} 未在当前台账找到': 'Milestone {code} was not found in the current ledger',
     '里程碑状态：': 'Milestone status: ', '展开全文': 'Show full text', '收起全文': 'Collapse full text',
     '这份里程碑文档暂无正文': 'This milestone document has no body yet',
   }
@@ -352,6 +388,7 @@
     versionCode: String(params.get('version') || '').trim(),
     docOpen: new Set(),
     archOpen: new Set(),
+    verMsOpen: new Set(),
     versionOpen: new Map(),
     feedOpen: false,
     sessionId: String(params.get('session') || params.get('sessionId') || '').trim(),
@@ -1960,12 +1997,81 @@
     if (desc) {
       var descWrap = make('div', 'ver-head__expected')
       descWrap.append(make('div', 'ver-head__expected-label', t('预期目标（版本说明对照）')))
-      var descEl = make('p', 'ver-head__desc', desc)
-      descEl.title = desc
+      var descEl = make('div', 'ver-head__desc ver-outcome')
+      renderExpectedOutcome(descEl, desc)
       descWrap.append(descEl)
       head.append(descWrap)
     }
     return head
+  }
+
+  // 预期目标/里程碑目标分块：识别“背景 / 现状 / 痛点 / 目标 / 范围 / 验收口径 …”
+  // 等标签（或 ## 标题），每个标签一节；长段落按句/分隔符拆成列表，便于扫读。
+  // 没有标签时回退为单节“预期目标”，不凭空补写不存在的章节。
+  var OUTCOME_LABEL_RE = /(?:^|[\n。；;])\s*(?:#{1,6}\s*)?(背景|现状|痛点|目标|范围|验收口径|验收标准|交付物|预期目标|问题|需求|方案|风险|约束|非目标|备注)\s*[：:]\s*/g
+  function outcomeHeadingLineRe() {
+    return /^\s{0,3}#{1,6}\s*(背景|现状|痛点|目标|范围|验收口径|验收标准|交付物|预期目标|问题|需求|方案|风险|约束|非目标|备注)\s*$/gm
+  }
+  function splitOutcomeItems(content) {
+    var lines = String(content || '').split(/\r?\n/).map(function (line) { return line.trim() }).filter(Boolean)
+    var pieces = []
+    lines.forEach(function (line) {
+      var stripped = line.replace(/^\s*(?:[-*+•·]|\d+[.)、])\s*/, '').trim()
+      if (!stripped) return
+      stripped.split(/[；;]+/).forEach(function (segment) {
+        var seg = segment.trim()
+        if (!seg) return
+        seg.split(/。+/).forEach(function (sentence) {
+          var sentenceText = sentence.trim()
+          if (!sentenceText) return
+          if (sentenceText.length > 48 && /[，,]/.test(sentenceText)) {
+            sentenceText.split(/[，,]+/).forEach(function (part) {
+              var clean = part.trim()
+              if (clean) pieces.push(clean)
+            })
+          } else {
+            pieces.push(sentenceText)
+          }
+        })
+      })
+    })
+    return pieces.length ? pieces : [String(content || '').trim()].filter(Boolean)
+  }
+  function parseOutcomeSections(value) {
+    var source = String(value || '').replace(/\r\n/g, '\n').trim()
+    if (!source) return []
+    source = source.replace(outcomeHeadingLineRe(), '$1：')
+    var matches = []
+    OUTCOME_LABEL_RE.lastIndex = 0
+    var match
+    while ((match = OUTCOME_LABEL_RE.exec(source))) {
+      matches.push({ label: match[1], start: match.index + match[0].length, boundary: match.index })
+      if (match[0].length === 0) OUTCOME_LABEL_RE.lastIndex += 1
+    }
+    if (!matches.length) return [{ title: t('预期目标'), content: source }]
+    var sections = []
+    var prefix = source.slice(0, matches[0].boundary).trim()
+    if (prefix) sections.push({ title: t('概述'), content: prefix })
+    matches.forEach(function (entry, index) {
+      var end = index + 1 < matches.length ? matches[index + 1].boundary : source.length
+      var content = source.slice(entry.start, end).trim()
+      if (content) sections.push({ title: entry.label, content: content })
+    })
+    return sections.length ? sections : [{ title: t('预期目标'), content: source }]
+  }
+  function renderExpectedOutcome(container, value) {
+    var sections = parseOutcomeSections(value)
+    sections.forEach(function (section) {
+      var block = make('div', 'ver-outcome__block')
+      block.dataset.outcomeLabel = section.title
+      block.append(make('div', 'ver-outcome__title', section.title))
+      var items = splitOutcomeItems(section.content)
+      var ordered = /^(验收口径|验收标准|步骤|计划)$/.test(section.title)
+      var list = make(ordered ? 'ol' : 'ul', 'ver-outcome__list' + (ordered ? ' ver-outcome__list--ordered' : ''))
+      items.forEach(function (item) { list.append(make('li', 'ver-outcome__item', item)) })
+      block.append(list)
+      container.append(block)
+    })
   }
 
   function renderVersionNotes(v) {
@@ -1994,8 +2100,9 @@
       sec.append(body)
     } else {
       sec.append(make('div', 'ver-empty ver-empty--inline', t('本版本还没有版本说明')))
-      sec.append(make('p', 'ver-notes__hint', t('交付后对照预期目标写实际结果；生成提示词见 docs/templates/version-notes-prompt.md。')))
+      sec.append(make('p', 'ver-notes__hint', t('交付后对照预期目标写实际结果。')))
     }
+    sec.append(make('p', 'ver-notes__hint ver-notes__source', t('版本说明由里程碑版本文档汇总或人工定稿，不读取 Git 提交记录。')))
     return sec
   }
 
@@ -2009,26 +2116,26 @@
     head.append(make('span', 'ver-verdict ' + (rc.ready ? 'ver-verdict--ready' : 'ver-verdict--wait'), t('综合结论：') + verdictText))
     sec.append(head)
     var ul = make('ul', 'ver-check__list')
-    function checkItem(label, ok, detail, stateText) {
+    function checkItem(label, ok, detail, help) {
       var li = make('li', 'ver-check__item ' + (ok ? 'is-ok' : 'is-wait'))
       var mark = make('span', 'ver-check__mark', ok ? '✓' : '○')
       mark.setAttribute('aria-hidden', 'true')
       li.append(mark)
       li.append(make('span', 'ver-check__label', label))
-      li.append(make('span', 'ver-check__state', stateText || (ok ? t('已满足') : t('未满足'))))
+      li.append(make('span', 'ver-check__state', ok ? t('通过') : t('待处理')))
       if (detail) li.append(make('span', 'ver-check__detail', detail))
+      if (help) li.append(make('span', 'ver-check__help', help))
       ul.append(li)
     }
     var p = v.progress || {}
     var total = Math.max(0, Number(p.total) || 0)
     var done = Math.max(0, Number(p.done) || 0)
-    checkItem(t('任务是否清空'), rc.tasksCleared, total > 0 ? t('已完成 {done}/{total}', { done: done, total: total }) : t('版本下还没有任务'))
+    checkItem(t('任务已全部完成'), rc.tasksCleared, total > 0 ? t('已完成 {done}/{total}', { done: done, total: total }) : t('版本下还没有任务'), t('版本范围内所有任务都已完成：还有未完成任务时会显示未完成数量。'))
     var msTotal = Math.max(0, Number(v.milestoneCount) || 0)
     var msDone = Math.max(0, Number(v.doneMilestoneCount) || 0)
-    checkItem(t('里程碑是否全部验收'), rc.milestonesAccepted, msTotal > 0 ? t('已验收 {done}/{total}', { done: msDone, total: msTotal }) : t('还没有里程碑'))
-    checkItem(t('无待验收里程碑'), !rc.awaitingAcceptance, rc.awaitingAcceptance ? t('还有 {n} 个里程碑待验收确认', { n: rc.awaitingCount }) : t('没有等待验收确认的里程碑'))
-    checkItem(t('版本说明是否就绪'), rc.notesPresent, rc.notesPresent ? t('版本说明已存在') : t('本版本还没有版本说明'))
-    checkItem(t('综合结论'), rc.ready, rc.ready ? (status === 'released' ? t('版本已发版') : t('可以发版')) : t('暂未就绪，见下方原因'), verdictText)
+    checkItem(t('里程碑已全部验收'), rc.milestonesAccepted, msTotal > 0 ? t('已验收 {done}/{total}', { done: msDone, total: msTotal }) : t('还没有里程碑'), t('版本下的每个里程碑都已验收关闭并留有验收证据。'))
+    checkItem(t('没有待验收的里程碑'), !rc.awaitingAcceptance, rc.awaitingAcceptance ? t('还有 {n} 个里程碑待验收确认', { n: rc.awaitingCount }) : t('没有等待验收确认的里程碑'), t('任务都已完成、但还没有验收确认的里程碑数量应为 0；这类里程碑需要先完成验收。'))
+    checkItem(t('版本说明已就绪'), rc.notesPresent, rc.notesPresent ? t('版本说明已存在') : t('本版本还没有版本说明'), t('版本说明文档 docs/versions/{version}.md 已存在且内容非空，发版时作为对外说明。', { version: displayVersion(v.code) }))
     sec.append(ul)
     if (rc.reasons.length) {
       var reasons = make('div', 'ver-reasons')
@@ -2066,15 +2173,65 @@
       sec.append(make('div', 'ver-empty ver-empty--inline', t('这个版本还没有里程碑；在版本下创建里程碑后，这里会显示验收状态与证据。')))
       return sec
     }
+    sec.append(make('p', 'ver-ms__legend', t('计划检查点：有交付物或验收标准、需要正式验收的里程碑；工作分组：仅归类任务、无需验收证据。')))
+    // Tasks stay grouped under their milestone (there is no separate global
+    // "版本任务" block); milestone documents live in the same foldable card.
+    var rawTasks = (state.data && state.data.tasks) || []
+    var tasks = rawTasks.filter(function (task) { return task && task.versionCode === v.code }).slice().sort(versionTaskOrder)
+    var docs = docsOf(v)
+    function docsForMilestone(code) {
+      var out = []
+      docs.milestoneDocs.forEach(function (item) { if (item && item.milestoneCode === code) out.push({ item: item, archived: false }) })
+      docs.archived.milestoneDocs.forEach(function (item) { if (item && item.milestoneCode === code) out.push({ item: item, archived: true }) })
+      return out
+    }
+    var milestoneCodes = {}
+    list.forEach(function (m) { milestoneCodes[m.code] = true })
+    // Fixed section order: doing → partial → blocked → open → done → archived;
+    // ties keep the milestone order inside the version.
+    var MS_STATE_RANK = { doing: 0, partial: 1, blocked: 2, open: 3, done: 4, archived: 5 }
+    var ordered = list.map(function (m) { return { m: m, st: displayedState(m) } })
+    ordered.sort(function (left, right) {
+      var lr = MS_STATE_RANK[left.st] === undefined ? 9 : MS_STATE_RANK[left.st]
+      var rr = MS_STATE_RANK[right.st] === undefined ? 9 : MS_STATE_RANK[right.st]
+      if (lr !== rr) return lr - rr
+      var lo = Number(left.m.order) || 0
+      var ro = Number(right.m.order) || 0
+      if (lo !== ro) return lo - ro
+      return String(left.m.code).localeCompare(String(right.m.code))
+    })
     var ul = make('ul', 'ver-mslist')
-    list.forEach(function (m) {
-      var st = displayedState(m)
+    ordered.forEach(function (entry) {
+      var m = entry.m
+      var st = entry.st
       var li = make('li', 'ver-ms ver-ms--' + st)
+      var msKey = 'verMs:' + v.code + ':' + m.code
+      var open = state.verMsOpen.has(msKey)
+      var bodyId = 'verMsBody-' + v.code + '-' + m.code
       var nameRow = make('div', 'ver-ms__name-row')
       var link = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'ver-ms__name')
       link.title = m.code + ' ' + (m.name || m.code)
       nameRow.append(link)
-      nameRow.append(make('span', 'ver-ms__state', msLabel(st)))
+      nameRow.append(make('span', 'ver-ms__state', st === 'blocked' ? t('阻塞中') : msLabel(st)))
+      // Actions are grouped at the right edge: icon-only buttons with concise
+      // hover titles, so long milestone names never collide with the controls.
+      var actions = make('div', 'ver-ms__actions')
+      var toggleBtn = make('button', 'ver-ms__toggle')
+      toggleBtn.type = 'button'
+      toggleBtn.setAttribute('aria-expanded', String(open))
+      toggleBtn.setAttribute('aria-controls', bodyId)
+      toggleBtn.title = open ? t('收起任务与文档') : t('展开任务与文档')
+      toggleBtn.setAttribute('aria-label', open ? t('收起任务与文档') : t('展开任务与文档'))
+      var chevron = make('span', 'ver-ms__chevron', open ? '▾' : '▸')
+      chevron.setAttribute('aria-hidden', 'true')
+      toggleBtn.append(chevron)
+      var docBtn = make('button', 'ver-ms__doc-btn', '✎')
+      docBtn.type = 'button'
+      docBtn.title = t('更新文档（在 ⚡ 预填指令）')
+      docBtn.setAttribute('aria-label', t('更新文档'))
+      docBtn.addEventListener('click', function () { bossWriteFromVersionDoc(v, m.code) })
+      actions.append(toggleBtn, docBtn)
+      nameRow.append(actions)
       li.append(nameRow)
       var facts = make('div', 'ver-ms__facts')
       if (m.milestoneLabel) facts.append(make('span', 'ver-ms__tag ver-ms__tag--label', String(m.milestoneLabel)))
@@ -2093,9 +2250,99 @@
       var mTotal = Math.max(0, Number(prog.total) || 0)
       if (mTotal > 0) facts.append(make('span', 'ver-ms__fig', t('{done}/{total} 完成', { done: Math.max(0, Number(prog.done) || 0), total: mTotal })))
       li.append(facts)
+      var body = make('div', 'ver-ms__body')
+      body.id = bodyId
+      body.hidden = !open
+      toggleBtn.addEventListener('click', function () {
+        var nowOpen = body.hidden
+        body.hidden = !nowOpen
+        if (nowOpen) state.verMsOpen.add(msKey)
+        else state.verMsOpen.delete(msKey)
+        toggleBtn.setAttribute('aria-expanded', String(nowOpen))
+        toggleBtn.title = nowOpen ? t('收起任务与文档') : t('展开任务与文档')
+        toggleBtn.setAttribute('aria-label', nowOpen ? t('收起任务与文档') : t('展开任务与文档'))
+        chevron.textContent = nowOpen ? '▾' : '▸'
+      })
+      // Milestone goal (editable later via `ptask milestone update`): show the
+      // expected result, deliverable and acceptance criteria when expanded.
+      var goalBox = make('div', 'ver-ms__goal')
+      var goalHead = make('div', 'ver-ms__subhead')
+      goalHead.append(make('span', 'ver-ms__subt', t('里程碑目标')))
+      goalBox.append(goalHead)
+      var goalDescription = String(m.description || '').trim()
+      if (goalDescription) {
+        var goalDesc = make('div', 'ver-outcome ver-outcome--compact')
+        renderExpectedOutcome(goalDesc, goalDescription)
+        goalBox.append(goalDesc)
+      }
+      if (m.deliverable) {
+        var delivRow = make('div', 'ver-ms__goal-row')
+        delivRow.append(make('span', 'ver-ms__goal-label', t('交付物')))
+        delivRow.append(make('span', 'ver-ms__goal-text', String(m.deliverable)))
+        goalBox.append(delivRow)
+      }
+      if (Array.isArray(m.acceptanceCriteria) && m.acceptanceCriteria.length) {
+        var critRow = make('div', 'ver-ms__goal-row')
+        critRow.append(make('span', 'ver-ms__goal-label', t('验收标准')))
+        var critList = make('ul', 'ver-ms__criteria-list')
+        m.acceptanceCriteria.forEach(function (criterion) { critList.append(make('li', '', String(criterion))) })
+        critRow.append(critList)
+        goalBox.append(critRow)
+      }
+      if (goalBox.childElementCount > 1) body.append(goalBox)
+      // Related tasks for this milestone.
+      var ownTasks = tasks.filter(function (task) { return task.milestoneCode === m.code })
+      var tasksBox = make('div', 'ver-ms__tasks')
+      var tasksHead = make('div', 'ver-ms__subhead')
+      tasksHead.append(make('span', 'ver-ms__subt', t('相关任务')))
+      tasksHead.append(make('span', 'ver-ms__subc', t('{n} 个任务', { n: ownTasks.length })))
+      tasksBox.append(tasksHead)
+      if (!ownTasks.length) {
+        tasksBox.append(make('div', 'ver-ms__empty', t('这个里程碑下还没有任务')))
+      } else {
+        var taskList = make('div', 'ver-task-list')
+        taskList.id = 'verMsTasks-' + v.code + '-' + m.code
+        ownTasks.forEach(function (task) { taskList.append(versionTaskRow(task)) })
+        tasksBox.append(taskList)
+      }
+      body.append(tasksBox)
+      // Milestone documents for this milestone (active + archived copies).
+      var ownDocs = docsForMilestone(m.code)
+      var docsBox = make('div', 'ver-ms__docs')
+      var docsHead = make('div', 'ver-ms__subhead')
+      docsHead.append(make('span', 'ver-ms__subt', t('里程碑文档')))
+      docsHead.append(make('span', 'ver-ms__subc', t('{n} 份', { n: ownDocs.length })))
+      docsBox.append(docsHead)
+      if (!ownDocs.length) {
+        docsBox.append(make('div', 'ver-ms__empty', t('这个里程碑还没有版本文档；点击「更新文档」在 ⚡ 中预填指令。')))
+      } else {
+        var docList = make('div', 'sv-list ver-ms__doclist')
+        ownDocs.forEach(function (entry) { docList.append(milestoneDocItem(v, entry.item, entry.archived, { inline: true })) })
+        docsBox.append(docList)
+      }
+      body.append(docsBox)
+      li.append(body)
       ul.append(li)
     })
     sec.append(ul)
+    var unmatched = []
+    docs.milestoneDocs.forEach(function (item) {
+      if (item && (!milestoneCodes[item.milestoneCode] || item.milestoneFound === false)) unmatched.push({ item: item, archived: false })
+    })
+    docs.archived.milestoneDocs.forEach(function (item) {
+      if (item && (!milestoneCodes[item.milestoneCode] || item.milestoneFound === false)) unmatched.push({ item: item, archived: true })
+    })
+    if (unmatched.length) {
+      var unmatchedBox = make('div', 'ver-ms__unmatched')
+      var uhead = make('div', 'ver-block__head ver-ms__unmatched-head')
+      uhead.append(make('h4', 'ver-ms__unmatched-title', t('未匹配到里程碑的文档')))
+      uhead.append(make('span', 'ver-block__meta', t('{n} 份', { n: unmatched.length })))
+      unmatchedBox.append(uhead)
+      var uList = make('div', 'sv-list')
+      unmatched.forEach(function (entry) { uList.append(milestoneDocItem(v, entry.item, entry.archived)) })
+      unmatchedBox.append(uList)
+      sec.append(unmatchedBox)
+    }
     return sec
   }
 
@@ -2124,55 +2371,34 @@
     return a
   }
 
-  function renderVersionTasks(c, v) {
-    var sec = make('section', 'ver-block ver-tasks')
-    var head = make('div', 'ver-block__head')
-    head.append(make('h3', 'ver-block__title', t('版本任务')))
-    var raw = (state.data && state.data.tasks) || []
-    var tasks = raw.filter(function (task) { return task && task.versionCode === v.code }).slice().sort(versionTaskOrder)
-    if (tasks.length) head.append(make('span', 'ver-block__meta', t('共 {n} 个任务', { n: tasks.length })))
-    sec.append(head)
-    if (!tasks.length) {
-      sec.append(make('div', 'ver-empty ver-empty--inline', t('这个版本下还没有任务；创建任务时指定版本或里程碑后，会按状态列在这里。')))
-      return sec
-    }
-    var key = 'verTasks:' + v.code
-    var open = state.moreOpen.has(key)
-    var rows = open ? tasks : tasks.slice(0, LIST_PAGE_SIZE)
-    var list = make('div', 'ver-task-list')
-    list.id = 'verTasks-' + v.code
-    rows.forEach(function (task) { list.append(versionTaskRow(task)) })
-    sec.append(list)
-    if (tasks.length > LIST_PAGE_SIZE) {
-      sec.append(moreButton(key, list.id, t('展开其余 {n} 个任务', { n: tasks.length - LIST_PAGE_SIZE }), t('收起版本任务'), 'ver-task-more'))
-    }
-    return sec
-  }
-
   // 里程碑状态取自进度 payload 的里程碑 status（active / done / archived）。
   var MILESTONE_STATUS_TEXT = { planning: t('规划中'), pending: t('待开始'), open: t('待开始'), active: t('进行中'), doing: t('进行中'), blocked: t('阻塞'), done: t('已完成'), archived: t('已归档') }
   function milestoneStatusText(status) {
     if (!status) return ''
     return MILESTONE_STATUS_TEXT[status] || status
   }
-  function milestoneDocItem(v, item, archived) {
+  function milestoneDocItem(v, item, archived, opts) {
+    var inline = !!(opts && opts.inline)
     var code = item.milestoneCode || ''
     var key = (archived ? 'arch:' : 'act:') + v.code + ':' + (item.fileName || code || '')
     var open = state.docOpen.has(key)
-    var box = make('article', 'sv-item' + (archived ? ' sv-item--archived' : ''))
+    var box = make('article', 'sv-item' + (inline ? ' sv-item--inline' : '') + (archived ? ' sv-item--archived' : ''))
+    box.dataset.milestoneCode = code
+    box.dataset.archived = archived ? 'true' : 'false'
     var head = make('div', 'sv-head')
-    if (code && item.milestoneFound) {
+    if (!inline && code && item.milestoneFound) {
       head.append(detailLink(code, code, t('打开里程碑 {code} 详情', { code: code }), 'sv-task sv-ms'))
-    } else if (code) {
+    } else if (!inline && code) {
       head.append(make('span', 'sv-ms sv-ms--missing', code))
     }
     var title = make('span', 'sv-title', item.title || item.fileName || code || t('里程碑版本文档'))
     title.title = item.title || item.fileName || ''
     head.append(title)
     if (item.fileName) head.append(make('code', 'sv-file', item.fileName))
+    if (archived) head.append(make('span', 'sv-archived-tag', t('归档副本')))
     box.append(head)
     var meta = make('div', 'sv-meta')
-    if (code) {
+    if (!inline && code) {
       if (item.milestoneFound) {
         var msBits = []
         if (item.milestoneLabel) msBits.push(item.milestoneLabel)
@@ -2184,7 +2410,7 @@
         meta.append(make('span', 'sv-ms-title sv-task-title--missing', t('对应里程碑 {code} 未在当前台账找到', { code: code })))
       }
     }
-    if (item.milestoneFound && item.milestoneStatus) {
+    if (!inline && item.milestoneFound && item.milestoneStatus) {
       meta.append(make('span', 'sv-ms-status', t('里程碑状态：') + milestoneStatusText(item.milestoneStatus)))
     }
     if (item.updatedAt) {
@@ -2203,14 +2429,21 @@
     if (meta.childElementCount) box.append(meta)
     var content = String(item.content || '').trim()
     var bodyId = 'svBody-' + (archived ? 'arch-' : '') + v.code + '-' + (code || 'x')
-    var toggle = make('button', 'sv-toggle', open ? t('收起全文') : t('展开全文'))
-    toggle.type = 'button'
-    toggle.setAttribute('aria-expanded', String(open))
-    toggle.setAttribute('aria-controls', bodyId)
     var body = make('div', 'md-body sv-body')
     body.id = bodyId
     if (content) renderMarkdown(body, item.content)
     else body.append(make('p', 'md-p sv-body__empty', t('这份里程碑文档暂无正文')))
+    // Documents merged under a milestone open with the milestone: all related
+    // tasks and full document text are visible immediately (no second click).
+    if (inline) {
+      body.hidden = false
+      box.append(body)
+      return box
+    }
+    var toggle = make('button', 'sv-toggle', open ? t('收起全文') : t('展开全文'))
+    toggle.type = 'button'
+    toggle.setAttribute('aria-expanded', String(open))
+    toggle.setAttribute('aria-controls', bodyId)
     body.hidden = !open
     toggle.addEventListener('click', function () {
       var nowOpen = body.hidden
@@ -2223,56 +2456,6 @@
     box.append(toggle)
     box.append(body)
     return box
-  }
-
-  function renderVersionDocs(v) {
-    var docs = docsOf(v)
-    var sec = make('section', 'ver-block ver-docs')
-    var head = make('div', 'ver-block__head')
-    head.append(make('h3', 'ver-block__title', t('里程碑版本文档')))
-    var countBits = [t('活动 {n} 条', { n: docs.milestoneDocs.length })]
-    if (docs.archived.exists) countBits.push(t('归档 {n} 条', { n: docs.archived.milestoneDocs.length }))
-    head.append(make('span', 'ver-block__meta', countBits.join(' · ')))
-    sec.append(head)
-    if (!docs.milestoneDocs.length) {
-      sec.append(make('div', 'ver-empty ver-empty--inline', t('本版本还没有里程碑版本文档')))
-    } else {
-      var list = make('div', 'sv-list')
-      docs.milestoneDocs.forEach(function (item) { list.append(milestoneDocItem(v, item, false)) })
-      sec.append(list)
-    }
-    var archived = docs.archived
-    if (archived.exists && archived.milestoneDocs.length) {
-      var archBox = make('div', 'sv-archived')
-      var archHead = make('div', 'sv-archived__head')
-      var archLabel = make('span', 'sv-archived__label', t('已归档里程碑文档 {n} 份（可恢复副本位于 docs/versions/archive/{v}/）', { n: archived.milestoneDocs.length, v: displayVersion(v.code) }))
-      archHead.append(archLabel)
-      var archOpen = state.archOpen.has(v.code)
-      var archBtn = make('button', 'sv-archived__toggle', archOpen ? t('收起归档副本') : t('查看归档副本'))
-      archBtn.type = 'button'
-      archBtn.setAttribute('aria-expanded', String(archOpen))
-      archBtn.addEventListener('click', function () {
-        if (state.archOpen.has(v.code)) state.archOpen.delete(v.code)
-        else state.archOpen.add(v.code)
-        render()
-        var again = document.querySelector('.sv-archived__toggle')
-        if (again) again.focus()
-      })
-      archHead.append(archBtn)
-      archBox.append(archHead)
-      if (archived.archivedAt) {
-        var archWhen = make('time', 'sv-archived__when', t('归档于 {at}', { at: dayTime(archived.archivedAt) }))
-        archWhen.dateTime = archived.archivedAt
-        archBox.append(archWhen)
-      }
-      if (archOpen) {
-        var archList = make('div', 'sv-list sv-list--archived')
-        archived.milestoneDocs.forEach(function (item) { archList.append(milestoneDocItem(v, item, true)) })
-        archBox.append(archList)
-      }
-      sec.append(archBox)
-    }
-    return sec
   }
 
   function renderVersions(c) {
@@ -2318,8 +2501,6 @@
     detail.append(renderVersionNotes(selected))
     detail.append(renderReleaseCheck(selected))
     detail.append(renderVersionMilestones(c, selected))
-    detail.append(renderVersionTasks(c, selected))
-    detail.append(renderVersionDocs(selected))
     layout.append(detail)
     frag.append(layout)
     return frag
@@ -2574,6 +2755,28 @@
     bossWriteSyncAuthorize()
     bossWrite.textarea.value = bossWriteTypeLabel('blocked') + ' ' + taskId + '：' + body
     bossWrite.textarea.focus()
+  }
+
+  // A milestone's "更新文档" button opens the same ⚡ composer with the
+  // milestone selected and an editable instruction pre-filled — the read-only
+  // page never writes milestone documents itself.
+  function bossWriteFromVersionDoc(version, milestoneCode) {
+    if (!bossWrite || !version || !milestoneCode) return
+    var versionCode = String(version.code || '')
+    bossWrite.panel.hidden = false
+    bossWrite.typeSelect.value = 'milestone'
+    bossWriteRepopulateObjects()
+    bossWrite.objectSelect.value = milestoneCode
+    bossWriteRepopulatePresets()
+    bossWriteSyncAuthorize()
+    var fileName = versionCode + '_' + milestoneCode + '.md'
+    bossWrite.textarea.value =
+      bossWriteTypeLabel('milestone') + ' ' + milestoneCode +
+      '：请更新/补写该里程碑的版本文档 docs/versions/' + fileName +
+      '（版本 ' + versionCode + '），对照预期目标与验收证据写实际结果，并同步版本说明。'
+    bossWrite.textarea.focus()
+    bossWriteSyncParse()
+    bossWriteSyncSuggest()
   }
 
   // 卡点：紧凑单行清单，置于里程碑之后；默认只露首条，其余可展开
@@ -3172,10 +3375,7 @@
     for (var i = 0; i < tasks.length; i += 1) if (tasks[i] && tasks[i].id === id) return tasks[i]
     return null
   }
-  // Branch task rows name the version and task that are carried/unpushed on
-  // this branch; the anchor text stays the bare task id for quick copying.
-  function branchTaskRef(ref, opts) {
-    opts = opts || {}
+  function branchTaskVersionOf(ref) {
     var live = branchTaskLookup(ref && ref.id)
     var rawVersion = live && live.versionCode ? live.versionCode : (ref && ref.version)
     var version = ''
@@ -3183,9 +3383,20 @@
       var textVersion = String(rawVersion)
       version = /^[vV]\d+\.\d+/.test(textVersion) || textVersion.length <= 12 ? displayVersion(textVersion) : ''
     }
-    var title = (live && live.title) || (ref && ref.title) || ''
+    return {
+      version: version,
+      title: (live && live.title) || (ref && ref.title) || '',
+    }
+  }
+  // Branch task rows name the version and task that are carried/unpushed on
+  // this branch; the anchor text stays the bare task id for quick copying.
+  function branchTaskRef(ref, opts) {
+    opts = opts || {}
+    var info = branchTaskVersionOf(ref)
+    var version = info.version
+    var title = info.title
     var entry = make('span', 'bt-task-ref')
-    if (version) entry.append(make('span', 'bt-task-version', t('版本 {v}', { v: version })))
+    if (version && opts.showVersion !== false) entry.append(make('span', 'bt-task-version', version))
     var aria = title ? t('打开任务 {id} 详情：{title}', { id: ref.id, title: title }) : t('打开任务 {id} 详情', { id: ref.id })
     var link = detailLink(ref.id, ref.id, aria, opts.pending ? 'bt-task bt-task--pending' : 'bt-task')
     link.title = aria
@@ -3197,6 +3408,59 @@
     }
     if (opts.why) entry.append(make('span', 'bt-pending__why', opts.why))
     return entry
+  }
+  // Unpushed tasks are grouped by version in a vertical timeline: each version
+  // appears once as a node with its tasks beneath, so ownership reads at a
+  // glance in both portrait and landscape.
+  function branchTaskTimeline(refs) {
+    var order = {}
+    ;((state.data && state.data.versions) || []).forEach(function (version, index) {
+      if (version && version.code) order[version.code] = index
+    })
+    var groups = []
+    var byKey = {}
+    ;(refs || []).forEach(function (ref) {
+      var info = branchTaskVersionOf(ref)
+      var key = info.version || ''
+      if (!byKey[key]) {
+        byKey[key] = { version: info.version, tasks: [] }
+        groups.push(byKey[key])
+      }
+      byKey[key].tasks.push(ref)
+    })
+    groups.sort(function (left, right) {
+      if (!left.version && right.version) return 1
+      if (left.version && !right.version) return -1
+      var lo = order[left.version] === undefined ? -1 : order[left.version]
+      var ro = order[right.version] === undefined ? -1 : order[right.version]
+      if (lo !== ro) return ro - lo
+      return String(right.version || '').localeCompare(String(left.version || ''))
+    })
+    var wrap = make('div', 'bt-task-timeline')
+    groups.forEach(function (group) {
+      var box = make('div', 'bt-timeline-group')
+      box.dataset.version = group.version || ''
+      var head = make('div', 'bt-timeline-head')
+      head.append(make('span', 'bt-timeline-node'))
+      head.append(make('span', 'bt-task-version' + (group.version ? '' : ' bt-task-version--unassigned'), group.version || t('未归属版本')))
+      head.append(make('span', 'bt-timeline-count', t('{n} 个任务', { n: group.tasks.length })))
+      box.append(head)
+      var list = make('div', 'bt-timeline-tasks')
+      group.tasks.forEach(function (ref) {
+        var row = make('div', 'bt-timeline-task')
+        row.append(branchTaskRef(ref, { showVersion: false }))
+        list.append(row)
+      })
+      box.append(list)
+      wrap.append(box)
+    })
+    return wrap
+  }
+  function commitVersionNode(commit) {
+    var assigned = commit && commit.versionCode ? displayVersion(commit.versionCode) : ''
+    var badge = make('span', 'bt-commit__version' + (assigned ? '' : ' bt-commit__version--unassigned'), assigned || t('未归属版本'))
+    badge.title = assigned ? t('按提交时间判定所属版本') : t('提交时间无法唯一判定版本，保留未归属')
+    return badge
   }
   function renderBranchAttribution(item) {
     var box = make('div', 'bt-attrib')
@@ -3235,6 +3499,7 @@
     if (info.unattributedCommits.length) {
       info.unattributedCommits.forEach(function (commit) {
         var line = make('span', 'bt-commit')
+        line.append(commitVersionNode(commit))
         var sha = make('code', 'bt-commit__sha', String(commit.sha).slice(0, 7))
         sha.title = commit.sha
         line.append(sha)
@@ -3255,7 +3520,7 @@
     }
     unknown.append(unknownValue)
     if (info.unattributedCommits.length || info.unattributedCommitCount > 0) {
-      unknownValue.append(make('div', 'bt-commit-hint', t('未关联任务的提交仅展示提交说明原文；其中的版本号与任务号不作为归属依据')))
+      unknownValue.append(make('div', 'bt-commit-hint', t('未关联任务的提交按提交时间是否落在版本激活～发版时段内判断所属版本；无法判定的保留未归属（提交说明中的版本号/任务号不作为归属依据）')))
     }
     box.append(unknown)
     return box
@@ -3271,9 +3536,7 @@
     tasks.append(make('span', 'bt-attrib__label', t('未推送任务')))
     var tasksValue = make('span', 'bt-attrib__value')
     if (info.linkedTasks.length) {
-      info.linkedTasks.forEach(function (task) {
-        tasksValue.append(branchTaskRef(task))
-      })
+      tasksValue.append(branchTaskTimeline(info.linkedTasks))
     } else {
       tasksValue.append(make('span', 'bt-attrib__none', t('未推送提交均无关联任务')))
     }
@@ -3285,6 +3548,7 @@
     if (info.unpushedCommits.length) {
       info.unpushedCommits.forEach(function (commit) {
         var line = make('span', 'bt-commit')
+        line.append(commitVersionNode(commit))
         var sha = make('code', 'bt-commit__sha', String(commit.sha).slice(0, 7))
         sha.title = commit.sha
         line.append(sha)
@@ -3305,7 +3569,7 @@
     }
     commits.append(commitsValue)
     if (info.unpushedCommits.length || info.unpushedCommitCount > 0) {
-      commitsValue.append(make('div', 'bt-commit-hint', t('未关联任务的提交仅展示提交说明原文；其中的版本号与任务号不作为归属依据')))
+      commitsValue.append(make('div', 'bt-commit-hint', t('未关联任务的提交按提交时间是否落在版本激活～发版时段内判断所属版本；无法判定的保留未归属（提交说明中的版本号/任务号不作为归属依据）')))
     }
     box.append(commits)
     return box
@@ -3908,7 +4172,10 @@
         var archDocs = Array.isArray(archived.milestoneDocs) ? archived.milestoneDocs : []
         var rc = v.releaseCheck || null
         versionSignal.push([
-          v.code, v.status, v.releasedAt || null, v.name || '',
+          v.code, v.status, v.releasedAt || null, v.name || '', v.description || '',
+          (Array.isArray(v.milestones) ? v.milestones : []).map(function (m) {
+            return [m.code, m.name || '', m.description || '', m.deliverable || '', m.acceptanceCriteria || [], m.status || '', m.versionSeq || null]
+          }),
           v.progress && v.progress.done, v.progress && v.progress.total,
           v.doneMilestoneCount, v.milestoneCount, v.awaitingAcceptanceCount,
           rc ? [rc.ready, rc.tasksCleared, rc.milestonesAccepted, rc.awaitingAcceptance, rc.notesPresent, (rc.reasons || []).join('|')] : null,
