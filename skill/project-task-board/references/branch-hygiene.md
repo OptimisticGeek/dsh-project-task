@@ -18,6 +18,18 @@
 - 需要协作/备份时及时 push；只存在本地、未推送的分支是分支审计里的「仅本地」风险项。
 - 不混入无关改动：切分支、建 worktree、合并前都先看 `git status`。
 
+## 推送与版本标签（老板确认）
+
+- **每次 push 代码都按当前 active 版本打标签**：先 `ptask version list` 确认当前 active 版本编码，再用 annotated tag 指向本次推送的提交并随分支推送：
+  ```bash
+  git fetch origin --tags
+  git tag -a v0.1.0 -m "v0.1.0 版本快照"
+  git push origin <分支> refs/tags/v0.1.0
+  ```
+- **不为里程碑打 git tag**：里程碑是台账内的验收检查点，已有内部编码 `M-xxxx` 与显示标签 `<版本号>-M<序号>`（如 `v0.1.0-M1`）；git 标签只标记可发布的版本快照，避免按里程碑产生大量无意义标签。
+- **标签已存在时先核对**：推送前检查 `git tag -l <版本号>` 与 `git ls-remote --tags origin <版本号>`。指向同一提交则复用并确认已推送；指向其他提交时**不静默覆盖**——版本仍 `active`（未发版）且确认远端标签未变化时，可用 `git push --force-with-lease origin refs/tags/<版本号>` 前移到本次提交；版本已 `released`/`archived` 时标签视为不可变快照，不移动旧标签，先创建并激活下一版本，再按新版本号打标签推送。
+- 推送完成后用 `git log --oneline --decorate -1`、`git ls-remote --tags origin <版本号>` 核验提交与标签均在远端。
+
 ## done 合并判据
 
 任务**已登记**分支/工作树且未合并时，`done` 会拒绝（`INVALID`），两条出路：

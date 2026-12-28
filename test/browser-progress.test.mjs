@@ -30,7 +30,7 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
     // org v2: milestones hang on a version (creation hard-gates on
     // --description 目标 + --deliverable 交付物); tasks attach directly to
     // milestones — the stage layer is retired (2026-12-28).
-    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
+    run(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const milestone = run(['milestone', 'create', '--name', '实时看板验收', '--description', '验证实时看板里程碑摘要口径', '--deliverable', '可验收交付物'], 'milestone create').milestone
     const ids = {}
     for (const [key, title, priority] of [
@@ -108,7 +108,7 @@ test('real browser: live overview keeps milestone summaries free of task lists, 
 
     let view = await snapshot()
     // T-0405: 拍板 tab badge counts all blocked items (widened aggregation).
-    assert.deepEqual(view.tabs, ['总览', '进度', '协作', '拍板2', '分支'])
+    assert.deepEqual(view.tabs, ['总览', '版本', '进度', '协作', '拍板2', '分支'])
     assert.deepEqual(view.sections, ['正在做', '接下来'])
     assert.match(view.counts, /1 进行中/, 'the doing group is counted first')
     assert.match(view.counts, /2 待开始/)

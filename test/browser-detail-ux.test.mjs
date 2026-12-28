@@ -45,7 +45,7 @@ async function openDetail(page, origin, projectId, target) {
 test('P0 detail views: milestone and task-graph states are derived from real tasks instead of stale org status', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-derived-status', async ({ cli }) => {
     // org v2: one active version; tasks hang on milestones directly.
-    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const makeGroup = (name) => cli(['milestone', 'create', '--name', name, '--description', `${name}的目标与范围`, '--deliverable', `${name}的可验收交付物`], `milestone ${name}`).milestone
     const doneGroup = makeGroup('已经全部交付的里程碑')
     const blockedGroup = makeGroup('被卡住的里程碑')
@@ -574,7 +574,7 @@ test('P1 scope headers: milestones show one factual summary sentence, linkify UR
 
   await withDetailWorld('detail-scope-summary', async ({ cli }) => {
     // org v2: every milestone carries its own description (no stage layer).
-    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const milestone = cli(['milestone', 'create', '--name', '头部摘要验收', '--description', milestoneDescription, '--deliverable', '摘要验收记录'], 'long-description milestone').milestone
     const markup = cli(['milestone', 'create', '--name', '标记验收', '--description', markupDescription, '--deliverable', '标记验收记录'], 'markup milestone').milestone
     const short = cli(['milestone', 'create', '--name', '短说明里程碑', '--description', '一句短说明。', '--deliverable', '短说明记录'], 'short-description milestone').milestone
@@ -679,7 +679,7 @@ test('P1 compact version groups and milestone rows: one version head per version
   await withDetailWorld('detail-compact-rows', async ({ cli }) => {
     // org v2: the stage-card layer is retired; the compact card is now the
     // overview milestone row inside its version group.
-    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '检查版本分组与里程碑行减负。', '--activate'], 'version create')
+    cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '检查版本分组与里程碑行减负。', '--activate'], 'version create')
     const milestone = cli(['milestone', 'create', '--name', '紧凑验收', '--description', '检查里程碑行单一入口与子弹条。', '--deliverable', '紧凑验收记录'], 'compact milestone').milestone
     const task = (title) => cli(['create', '--title', title, '--milestone', milestone.code], `create ${title}`).task.id
     const doneTaskA = task('甲组交付任务')
@@ -726,7 +726,7 @@ test('P1 compact version groups and milestone rows: one version head per version
       };
     })()`)
     assert.equal(overview.heads.length, 1, 'one version head per version')
-    assert.equal(overview.heads[0].code, 'v1.0')
+    assert.equal(overview.heads[0].code, 'v1.0.0')
     assert.equal(overview.heads[0].name, '测试版本')
     assert.equal(overview.heads[0].badge, '进行中')
     assert.equal(overview.heads[0].fig, '3/6 · 50%')
@@ -770,7 +770,7 @@ test('P1 compact version groups and milestone rows: one version head per version
 test('P1 milestone task list: actionable tasks sort by state then priority, extra rows and finished/archived work fold, and row noise is removed', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-task-list-order', async ({ cli }) => {
     // org v2: tasks hang on the milestone directly (no stage layer).
-    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const milestone = cli(['milestone', 'create', '--name', '任务排序验收', '--description', '任务排序验收范围', '--deliverable', '任务排序验收记录'], 'ordering milestone').milestone
     const make = (title, priority) => cli(['create', '--title', title, '--milestone', milestone.code, '--priority', priority], `create ${title}`).task.id
     // Scramble creation order on purpose; sorting must be driven by state and priority.
@@ -928,7 +928,7 @@ test('P2 personal context: progress links carry session/view/filter state, detai
         else process.env.DSH_SESSION_ID = previousSession
       }
     }
-    const milestone = invoke(ALICE_NAME, ALICE_MAIN, ['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'context version')
+    const milestone = invoke(ALICE_NAME, ALICE_MAIN, ['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'context version')
     const created = invoke(ALICE_NAME, ALICE_MAIN, ['milestone', 'create', '--name', '个人上下文验收', '--description', '个人上下文验收范围', '--deliverable', '个人上下文验收记录'], 'context milestone')
     const milestoneCode = created.milestone.code
     const aliceDoing = invoke(ALICE_NAME, ALICE_MAIN, ['create', '--title', '我负责的交付任务', '--priority', 'P1', '--milestone', milestoneCode, '--notes', '验证个人视角与返回路径。'], 'alice task').task.id
@@ -1308,9 +1308,10 @@ test('P2 delivery evidence: human outcomes lead the conclusion, raw technical no
     assert.equal(view.stripText.includes('HEAD'), false)
     assert.match(view.technical, /完成信息 \d{4}-\d{2}-\d{2} \d{2}:\d{2}/, 'technical audit row keeps the timestamp')
     assert.equal(view.technical.includes('HEAD'), false, 'low-information placeholder is omitted from completion info')
-    // org v2: the org row label is 「里程碑 / 版本」; the inbox task shows its
-    // 收件箱 affiliation and never an empty or placeholder version value.
-    assert.ok(view.technical.includes('收件箱'), 'the inbox milestone shows as the org affiliation')
+    // org v2: the org row label is 「里程碑 / 版本」; the version-less task shows
+    // its 需求池 affiliation and never an empty or placeholder version value.
+    assert.ok(view.technical.includes('需求池'), 'the default milestone shows as 需求池 in the org affiliation')
+    assert.equal(view.technical.includes('收件箱'), false, 'the retired inbox wording is gone from the technical rows')
     assert.equal(view.technical.includes('版本 HEAD'), false, 'no placeholder version value is shown')
     assert.equal(view.pageText.includes('HEAD'), false, 'the visible detail page never calls HEAD a delivered version')
     assert.equal(view.rawTitles, 0, 'no tooltip reintroduces the placeholder')

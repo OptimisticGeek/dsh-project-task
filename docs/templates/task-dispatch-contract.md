@@ -5,9 +5,11 @@
 
 ## 归属（版本 / 里程碑）
 
-- 版本：<vX.Y 及名称；缺省归当前 active 版本>
-- 里程碑：<M-xxxx（展示标签如 vX.Y-Mn）>；任务直接挂在里程碑下（`ptask task create --milestone <编码|标签|名称>`）
-- 里程碑立项门槛：`--description`（目标与范围）与 `--deliverable`（可验收交付物）必填，`--criteria` 软性；验收单见 [milestone-acceptance-form.md](milestone-acceptance-form.md)
+- 版本：<版本号（默认 `v{x.y.z}`，如 v0.1.0）及名称；缺省归当前 active 版本>
+- 里程碑：<M-xxxx（展示标签如 v0.1.0-M1）>；任务直接挂在里程碑下（`ptask task create --milestone <编码|标签|名称>`）
+- 版本文档：<任务不写版本说明；里程碑交付/验收时由里程碑负责人用 `ptask version note <版本号> --milestone <M-xxxx> --title "..." --text "..."` 汇总编写该里程碑的版本文档 `docs/versions/<版本号>_<里程碑编码>.md`（如 `docs/versions/v0.1.0_M-0031.md`，按 [version-notes-prompt.md](version-notes-prompt.md) v1.1 模式 A 组织，输入材料必须带创建时的预期目标，只对照预期目标写实际结果、不重新定义目标），默认同步刷新 `docs/versions/<版本号>.md`>
+- 里程碑立项门槛：`--description`（预期达成什么结果与范围）与 `--deliverable`（可验收的预期交付物）必填，`--criteria`（验收标准）建议填写、缺失只软警告；三者是里程碑版本文档的预期目标，交付/验收时只对照它们写实际结果；验收单见 [milestone-acceptance-form.md](milestone-acceptance-form.md)
+- 需求池（未归版本）：<临时想法、临时需求或创意先用 `ptask create --title "..."` 放入 `default` 需求池（不指定里程碑、不归属任何版本、不计入版本进度/版本清空）；版本迭代时从需求池选择性认领——用 `ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 移入当前版本里程碑并推进；明确属于当前版本的新工作直接挂当前版本里程碑。本任务若来自需求池，写明认领到的里程碑；`default` 需求池不归属任何版本，不能作为里程碑归属或写版本文档>
 
 ## 目标（要交付什么）
 

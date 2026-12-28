@@ -31,7 +31,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
     // --description 目标 + --deliverable 交付物); tasks attach directly to
     // milestones — the stage layer is retired (2026-12-28), so the old
     // stage dimension collapses into the milestone itself.
-    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    run(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
     const activeMilestone = run(['milestone', 'create', '--name', '多视角面板', '--description', '多视角面板的目标与范围', '--deliverable', '可验收交付物'], 'create active milestone').milestone
     const doneMilestone = run(['milestone', 'create', '--name', '观测基线', '--description', '观测基线的目标与范围', '--deliverable', '可验收交付物'], 'create done milestone').milestone
     const create = (milestone, title, priority = 'P2') => run(['create', '--title', title, '--priority', priority, '--milestone', milestone.code], `create ${title}`).task.id
@@ -122,13 +122,13 @@ test('real browser: project progress exposes exactly three distinct perspectives
     let view = await snapshot()
     assert.equal(view.title, 'browser-progress-views')
     // T-0405: the 拍板 tab widens to ALL blocked items, so its badge counts them.
-    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '进度', '协作', '拍板1', '分支'], 'five non-overlapping perspectives are offered')
-    assert.deepEqual(view.tabs.map((tab) => tab.key), ['overview', 'progress', 'coordination', 'decision', 'branches'])
+    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '版本', '进度', '协作', '拍板1', '分支'], 'six non-overlapping perspectives are offered')
+    assert.deepEqual(view.tabs.map((tab) => tab.key), ['overview', 'versions', 'progress', 'coordination', 'decision', 'branches'])
     assert.equal(view.tablistRole, 'tablist')
     assert.equal(view.tablistLabel, '观测视角')
     assert.ok(view.tabs.every((tab) => tab.role === 'tab' && tab.controls === 'viewPanel'))
     assert.deepEqual(view.tabs.filter((tab) => tab.selected === 'true').map((tab) => tab.key), ['overview'])
-    assert.deepEqual(view.tabs.map((tab) => tab.tabIndex), ['0', '-1', '-1', '-1', '-1'])
+    assert.deepEqual(view.tabs.map((tab) => tab.tabIndex), ['0', '-1', '-1', '-1', '-1', '-1'])
     assert.equal(view.panelRole, 'tabpanel')
     assert.equal(view.panelLabelledBy, 'viewTab-overview')
     assert.equal(view.view, 'overview')
@@ -271,7 +271,7 @@ test('real browser: project progress exposes exactly three distinct perspectives
       await deep.goto(`${url}&view=${retired}`)
       await deep.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.counts')", { label: `${retired} falls back to overview` })
       assert.equal(await deep.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '总览')
-      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '进度', '协作', '拍板1', '分支'])
+      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '版本', '进度', '协作', '拍板1', '分支'])
     }
 
     // Both perspectives stay within a narrow right-sidebar width without horizontal scrolling.

@@ -105,13 +105,13 @@ test('milestone create surfaces version membership; update --milestone names the
   await withRoot(async (root) => {
     assert.equal(run(root, ['init']).status, 0)
     // org v2: milestones hang on a version; the hard gates carry goal + deliverable.
-    const version = json(root, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'])
+    const version = json(root, ['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'])
     assert.equal(version.status, 0, version.stderr)
     const research = json(root, ['milestone', 'create', '--name', '调研', '--description', '目标', '--deliverable', '交付物'])
     assert.equal(research.status, 0, research.stderr)
-    assert.equal(research.data.milestone.versionCode, 'v1.0')
+    assert.equal(research.data.milestone.versionCode, 'v1.0.0')
     assert.equal(research.data.milestone.name, '调研')
-    assert.match(research.data.message, /v1\.0-M2/, 'the message carries the derived version label')
+    assert.match(research.data.message, /v1\.0\.0-M2/, 'the message carries the derived version label')
     const implementation = json(root, ['milestone', 'create', '--name', '实现', '--description', '目标', '--deliverable', '交付物'])
     assert.equal(implementation.status, 0, implementation.stderr)
     assert.equal(implementation.data.milestone.name, '实现')

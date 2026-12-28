@@ -74,6 +74,11 @@ test('first read imports all legacy files into SQLite once and deletes originals
     const state = await getState(root, CONFIG)
     assert.equal(state.board.tasks.length, 1)
     assert.equal(state.board.tasks[0].title, '旧 JSON 任务')
+    assert.equal(
+      state.milestones.find((milestone) => milestone.code === 'default').name,
+      '需求池',
+      'legacy default milestone name is normalized to 需求池 on read',
+    )
     assert.equal(state.board.revision, 7)
     assert.equal((await storeFor(root, CONFIG).readHistoryLog()).length, 1)
     assert.ok(state.tags.some((tag) => tag.code === 'legacy'))
@@ -95,8 +100,8 @@ test('full JSON backup round-trips active tasks, archive, organization, tags and
     const made = await act(root, CONFIG, { action: 'create', title: '保留的活跃任务', priority: 'P0', tags: ['frontend'], by: 'tester' }, 'tester')
     const finished = await act(root, CONFIG, { action: 'create', title: '归档的完成任务', priority: 'P1', by: 'tester' }, 'tester')
     // org v2: the version domain replaces stages; milestones carry the hard gates.
-    await act(root, CONFIG, { action: 'version_create', code: 'v1.0', name: '版本一', description: '目标/范围/验收口径', by: 'tester' }, 'tester')
-    await act(root, CONFIG, { action: 'milestone_create', name: '验收闭环', versionCode: 'v1.0', description: '目标与范围', deliverable: '可验收交付物', by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'version_create', code: 'v1.0.0', name: '版本一', description: '目标/范围/验收口径', by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'milestone_create', name: '验收闭环', versionCode: 'v1.0.0', description: '目标与范围', deliverable: '可验收交付物', by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'start', id: finished.task.id, by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'context_progress', id: finished.task.id, text: '完成验收', by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'done', id: finished.task.id, version: 'v2.0.0', evidence: '测试通过', by: 'tester' }, 'tester')
@@ -114,7 +119,7 @@ test('full JSON backup round-trips active tasks, archive, organization, tags and
     assert.equal(backup.files['tags.json'].version, 1)
     assert.equal(backup.files['tasks.json'].tasks[0].id, made.task.id)
     assert.equal(backup.files['archive.json'].tasks[0].id, finished.task.id)
-    assert.ok(backup.files['milestones.json'].versions.some((version) => version.code === 'v1.0'))
+    assert.ok(backup.files['milestones.json'].versions.some((version) => version.code === 'v1.0.0'))
     assert.ok(backup.files['milestones.json'].milestones.some((milestone) => milestone.name === '验收闭环'))
     assert.equal(backup.files['milestones.json'].stages, undefined, 'the stage layer is gone from backups')
     assert.ok(backup.files['tags.json'].tags.some((tag) => tag.code === 'frontend'))
@@ -134,7 +139,7 @@ test('full JSON backup round-trips active tasks, archive, organization, tags and
     const state = await getState(root, CONFIG)
     assert.deepEqual(state.board.tasks.map((task) => task.title), ['保留的活跃任务'])
     assert.deepEqual(state.archived.map((task) => task.title), ['归档的完成任务'])
-    assert.ok(state.versions.some((version) => version.code === 'v1.0'))
+    assert.ok(state.versions.some((version) => version.code === 'v1.0.0'))
     assert.ok(state.milestones.some((milestone) => milestone.name === '验收闭环'))
     assert.ok(state.tags.some((tag) => tag.code === 'frontend'))
     assert.equal((await storeFor(root, CONFIG).readHistoryLog()).length, backup.history.length, 'timeline is restored with the bundle')

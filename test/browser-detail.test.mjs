@@ -62,12 +62,12 @@ test('real browser: task, milestone and overview views render, navigate, go back
     const root = await initProject(world, 'browser-alpha')
     // org v2 fixture (阶段层已退役, 2026-12-28): one active version carries
     // two named milestones; tasks attach directly via --milestone.
-    const version = json(runCli(world, root, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
-    assert.equal(version.version.code, 'v1.0')
+    const version = json(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
+    assert.equal(version.version.code, 'v1.0.0')
     assert.equal(version.activated, true)
     const created = json(runCli(world, root, ['milestone', 'create', '--name', '交付导航', '--description', '让每个层级都能直达与返回', '--deliverable', '可验收的详情页', '--criteria', '页面可直达可返回', '--by', 'tester', '--json']), 'milestone create')
     const milestoneCode = created.milestone.code
-    assert.equal(created.milestone.versionCode, 'v1.0')
+    assert.equal(created.milestone.versionCode, 'v1.0.0')
     assert.equal(created.milestone.versionSeq, 2, 'the version auto-creates its 默认里程碑 as seq 1')
     const second = json(runCli(world, root, ['milestone', 'create', '--name', '界面验收', '--description', '界面层验收范围与边界', '--deliverable', '界面验收记录', '--by', 'tester', '--json']), 'milestone create 2')
     const secondCode = second.milestone.code
@@ -105,9 +105,9 @@ test('real browser: task, milestone and overview views render, navigate, go back
     assert.equal(state.hash, `#${doing.id}`)
     assert.match(state.title, new RegExp(`^${doing.id} · 正在推进的数据任务 — ptask$`))
     assert.equal(state.taskTitle, '正在推进的数据任务')
-    // org v2: the breadcrumb shows the milestone display label (v1.0-M2); the
+    // org v2: the breadcrumb shows the milestone display label (v1.0.0-M2); the
     // version itself has no page of its own.
-    assert.deepEqual(state.crumbs, ['browser-alpha', 'v1.0-M2', doing.id])
+    assert.deepEqual(state.crumbs, ['browser-alpha', 'v1.0.0-M2', doing.id])
     assert.deepEqual(state.crumbTargets, ['overview', milestoneCode])
     assert.equal(state.back, false, 'a directly opened deep link has no earlier in-page entry')
     assert.equal(state.forward, false)
@@ -176,7 +176,7 @@ test('real browser: task, milestone and overview views render, navigate, go back
     state = await detailState(page)
     assert.equal(state.scopeTitle, '交付导航')
     assert.equal(state.taskTitle, null)
-    assert.deepEqual(state.crumbs, ['browser-alpha', 'v1.0-M2'])
+    assert.deepEqual(state.crumbs, ['browser-alpha', 'v1.0.0-M2'])
     assert.deepEqual(state.crumbTargets, ['overview'])
     assert.equal(state.back, true)
     assert.equal(state.forward, false)
@@ -211,7 +211,7 @@ test('real browser: task, milestone and overview views render, navigate, go back
     })()`)
     assert.ok(versionBox, 'the milestone page renders the version membership box')
     assert.equal(versionBox.title, '所属版本')
-    assert.equal(versionBox.count, 'v1.0 · 测试版本')
+    assert.equal(versionBox.count, 'v1.0.0 · 测试版本')
     assert.deepEqual(versionBox.badges, ['进行中'])
     assert.ok(versionBox.desc.includes('目标/范围/验收口径'))
     assert.ok(versionBox.rows.some(([label, text]) => label === '交付物' && text.includes('可验收的详情页')))
@@ -287,11 +287,11 @@ test('real browser: task, milestone and overview views render, navigate, go back
     assert.equal(block.hasPbar, false, 'the overview hero no longer renders the segmented bar')
     assert.equal(block.hasCounts, false, 'counts moved into the read-only G1 legend')
     assert.match(block.text, /1\/3 已完成/)
-    // org v2 L3 指标行：里程碑（不含收件箱）/版本/未归档任务/已归档。
+    // org v2 L3 指标行：里程碑（不含需求池 default）/版本/未归档任务/已归档。
     assert.deepEqual(block.stats, ['3 里程碑', '1 版本', '2 未归档任务', '1 已归档'])
     // org v2 L2：版本分组头＋每个版本一组 G2 里程碑行（含版本自带的默认里程碑）。
     assert.equal(block.versionHeads.length, 1)
-    assert.equal(block.versionHeads[0].code, 'v1.0')
+    assert.equal(block.versionHeads[0].code, 'v1.0.0')
     assert.equal(block.versionHeads[0].name, '测试版本')
     assert.equal(block.versionHeads[0].active, true)
     assert.deepEqual(block.rows.map((row) => row.milestone), ['M-0001', milestoneCode, secondCode])

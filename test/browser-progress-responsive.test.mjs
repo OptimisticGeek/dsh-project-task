@@ -54,7 +54,7 @@ test('real browser: long text is truncated with ellipsis and a full hover title,
     // org v2: milestones hang on a version (creation hard-gates on
     // --description 目标 + --deliverable 交付物); tasks attach directly to
     // milestones — the stage layer is retired (2026-12-28).
-    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    run(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
     const activeMilestone = run(['milestone', 'create', '--name', longMilestone, '--description', '超长里程碑名称的响应式截断验收', '--deliverable', '可验收交付物'], 'create active milestone').milestone
     const doneMilestone = run(['milestone', 'create', '--name', '已交付里程碑_' + '历史成果'.repeat(8), '--description', '已交付里程碑的响应式截断验收', '--deliverable', '可验收交付物'], 'create done milestone').milestone
     const create = (milestone, title, priority = 'P1') => run(['create', '--title', title, '--priority', priority, '--milestone', milestone.code], `create ${title.slice(0, 16)}`).task.id

@@ -1,0 +1,428 @@
+/**
+ * T-0437: version naming rules, project-level versioning config, v0.1.0
+ * baseline migration, and the version notes / compile / release archive CLI.
+ *
+ * All scenarios run against an isolated TEST_HOME ledger or temporary project
+ * roots; no real project data is migrated and nothing is published.
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import '../test-support/home.mjs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+import { testEnv } from '../test-support/home.mjs'
+import { globalDatabasePath } from '../lib/database.js'
+import { DEFAULT_VERSION, nowIso } from '../lib/model.js'
+import { normalizeOrg, upgradeV1ToV2, validateOrg } from '../lib/org.js'
+import {
+  describeVersionFormat,
+  isValidVersionCode,
+  nextVersionCode,
+  normalizeVersionCode,
+  normalizeVersioningConfig,
+} from '../lib/versioning.js'
+
+const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const ENV = { ...testEnv(), PTASK_SESSION: 'versioning-test' }
+
+function run(root, args, options = {}) {
+  return spawnSync(process.execPath, [BIN, '--root', root, ...args], {
+    encoding: 'utf8',
+    windowsHide: true,
+    env: { ...ENV, ...(options.env || {}) },
+    cwd: options.cwd || root,
+  })
+}
+
+function json(root, args, options = {}) {
+  const result = run(root, [...args, '--json'], options)
+  return { status: result.status, data: result.stdout ? JSON.parse(result.stdout) : null, stderr: result.stderr, stdout: result.stdout }
+}
+
+async function withRoot(runTest) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-versioning-'))
+  try {
+    assert.equal(run(root, ['init']).status, 0)
+    await runTest(root)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+test('versioning config defaults to v{x.y.z}, bumps minor, and supports project custom formats', () => {
+  const defaults = normalizeVersioningConfig(null)
+  assert.equal(defaults.format, 'v{x.y.z}')
+  assert.equal(defaults.autoIncrement, 'minor')
+  assert.equal(defaults.notesDir, 'docs/versions')
+  assert.equal(defaults.archiveDir, 'docs/versions/archive')
+  assert.equal(DEFAULT_VERSION, 'v0.1.0')
+  assert.equal(isValidVersionCode('v0.1.0', { versioning: defaults }), true)
+  assert.equal(isValidVersionCode('v0.1', { versioning: defaults }), false)
+  assert.equal(isValidVersionCode('../v0.1.0', { versioning: defaults }), false)
+  const cfg = { versioning: defaults }
+  assert.equal(nextVersionCode([], cfg), 'v0.1.0')
+  assert.equal(nextVersionCode([{ code: 'v0.1.0' }], cfg), 'v0.2.0')
+  assert.equal(nextVersionCode([{ code: 'v0.1.0' }, { code: 'v1.2.3' }], cfg), 'v1.3.0')
+  assert.equal(nextVersionCode([{ code: 'v1.2.9' }, { code: 'v2.0.0' }], cfg), 'v2.1.0')
+
+  const patch = { versioning: normalizeVersioningConfig({ autoIncrement: 'patch' }) }
+  assert.equal(nextVersionCode([{ code: 'v0.1.0' }], patch), 'v0.1.1')
+  const major = { versioning: normalizeVersioningConfig({ autoIncrement: 'major' }) }
+  assert.equal(nextVersionCode([{ code: 'v0.1.0' }], major), 'v1.0.0')
+  const twoPart = { versioning: normalizeVersioningConfig({ format: 'v{x.y}' }) }
+  assert.equal(nextVersionCode([], twoPart), 'v0.1')
+  assert.equal(nextVersionCode([{ code: 'v0.1' }], twoPart), 'v0.2')
+
+  const custom = normalizeVersioningConfig({ pattern: '^release-\\d+$', notesDir: 'notes', archiveDir: 'notes/archive' })
+  assert.equal(custom.format, 'v{x.y.z}')
+  assert.equal(custom.pattern, '^release-\\d+$')
+  const onlyNotes = normalizeVersioningConfig({ notesDir: 'release-notes' })
+  assert.equal(onlyNotes.notesDir, 'release-notes')
+  assert.equal(onlyNotes.archiveDir, 'release-notes/archive', 'archive follows custom notesDir unless set explicitly')
+  assert.equal(isValidVersionCode('release-7', { versioning: custom }), true)
+  assert.equal(isValidVersionCode('v0.1.0', { versioning: custom }), false)
+  assert.equal(nextVersionCode([{ code: 'release-1' }], { versioning: custom }), null, 'custom regex needs explicit codes')
+  assert.equal(normalizeVersionCode('Release-7', { versioning: custom }), 'Release-7', 'custom casing is preserved')
+  assert.match(describeVersionFormat({ versioning: custom }), /release-\\d\+/)
+  assert.throws(() => normalizeVersioningConfig({ pattern: '[' }), /正则/)
+  assert.throws(() => normalizeVersioningConfig({ format: 'other' }), /versioning\.format/)
+})
+
+test('legacy v0.0 baseline reads as v0.1.0 and upgradeV1ToV2 uses the new baseline', () => {
+  const legacy = {
+    version: 2,
+    revision: 1,
+    updatedAt: nowIso(),
+    nextMilestoneId: 3,
+    versions: [{ code: 'v0.0', name: '历史基线', description: '', status: 'archived', order: 0, createdAt: nowIso(), updatedAt: nowIso(), revision: 0 }],
+    milestones: [
+      { code: 'default', name: '默认', description: '', status: 'active', order: 0, versionCode: null, versionSeq: null, dependsOnMilestone: [], createdAt: nowIso(), updatedAt: nowIso(), revision: 0 },
+      { code: 'M-0001', name: '旧里程碑', description: '', status: 'done', order: 1, versionCode: 'v0.0', versionSeq: 1, dependsOnMilestone: [], createdAt: nowIso(), updatedAt: nowIso(), revision: 0 },
+    ],
+  }
+  const normalized = normalizeOrg(legacy)
+  validateOrg(normalized)
+  assert.equal(normalized.versions[0].code, 'v0.1.0')
+  assert.equal(normalized.milestones.find((entry) => entry.code === 'M-0001').versionCode, 'v0.1.0')
+
+  const v1 = {
+    version: 1,
+    revision: 1,
+    updatedAt: nowIso(),
+    nextMilestoneId: 2,
+    nextStageId: 1,
+    milestones: [
+      { code: 'default', name: '默认', description: '', status: 'active', order: 0, dependsOnMilestone: [], createdAt: nowIso(), updatedAt: nowIso(), revision: 0 },
+      { code: 'M-0001', name: '旧里程碑', description: '', status: 'done', order: 1, dependsOnMilestone: [], createdAt: nowIso(), updatedAt: nowIso(), revision: 0 },
+    ],
+    stages: [{ code: 'S-0001', milestoneCode: 'M-0001', name: '旧阶段', status: 'done', order: 0, dependsOnMilestone: [], createdAt: nowIso(), updatedAt: nowIso(), revision: 0 }],
+  }
+  const upgraded = upgradeV1ToV2({ org: v1, board: { tasks: [] }, archive: { tasks: [] } })
+  assert.equal(upgraded.org.versions[0].code, 'v0.1.0')
+  assert.equal(upgraded.org.versions[0].status, 'archived')
+  assert.equal(upgraded.org.milestones.find((entry) => entry.code === 'M-0001').versionSeq, 1)
+})
+
+test('project config versioning custom pattern and patch increment work through the CLI', async () => {
+  await withRoot(async (root) => {
+    mkdirSync(path.join(root, 'docs', 'ptask'), { recursive: true })
+    writeFileSync(path.join(root, 'docs', 'ptask', 'config.json'), JSON.stringify({
+      versioning: { pattern: '^release-\\d+$', notesDir: 'versions', archiveDir: 'versions/archive' },
+    }), 'utf8')
+    const noAuto = json(root, ['version', 'create', '--name', '自定义格式', '--description', '目标/范围/验收口径'])
+    assert.equal(noAuto.status, 5)
+    assert.match(noAuto.stderr, /无法自动编号|显式指定/)
+    const explicit = json(root, ['version', 'create', 'release-1', '--name', '自定义格式', '--activate', '--description', '目标/范围/验收口径'])
+    assert.equal(explicit.status, 0, explicit.stderr)
+    assert.equal(explicit.data.version.code, 'release-1')
+    assert.equal(explicit.data.milestone.versionCode, 'release-1')
+    const invalid = json(root, ['version', 'create', 'v0.2.0', '--name', '不符合项目格式', '--description', '目标/范围/验收口径'])
+    assert.equal(invalid.status, 5)
+  })
+  await withRoot(async (root) => {
+    mkdirSync(path.join(root, 'docs', 'ptask'), { recursive: true })
+    writeFileSync(path.join(root, 'docs', 'ptask', 'config.json'), JSON.stringify({
+      versioning: { autoIncrement: 'patch' },
+    }), 'utf8')
+    const first = json(root, ['version', 'create', '--name', '修订流', '--description', '目标/范围/验收口径'])
+    assert.equal(first.status, 0, first.stderr)
+    assert.equal(first.data.version.code, 'v0.1.0')
+    const second = json(root, ['version', 'create', '--name', '补丁', '--description', '目标/范围/验收口径'])
+    assert.equal(second.status, 0, second.stderr)
+    assert.equal(second.data.version.code, 'v0.1.1')
+  })
+})
+
+test('version note writes milestone docs, syncs version notes, and compile preserves manual finals', async () => {
+  await withRoot(async (root) => {
+    json(root, ['version', 'create', 'v0.1.0', '--name', '基线版本', '--description', '版本目标说明', '--activate'])
+    const ms1 = json(root, ['milestone', 'create', '--name', '版本规范', '--description', '统一版本规则', '--deliverable', '版本规则与命令']).data.milestone
+    const ms2 = json(root, ['milestone', 'create', '--name', '进度页版本页', '--description', '新增版本页', '--deliverable', '版本标签页']).data.milestone
+
+    const note1 = json(root, ['version', 'note', 'v0.1.0', '--milestone', ms1.code, '--title', '版本命名落地', '--text', '## 关键变更\n\n- 统一版本号为 v0.1.0\n\n## 验证\n\n- 全量测试通过'])
+    assert.equal(note1.status, 0, note1.stderr)
+    assert.equal(note1.data.note.milestoneCode, ms1.code)
+    assert.equal(note1.data.note.fileName, `v0.1.0_${ms1.code}.md`)
+    const msFile = path.join(root, 'docs', 'versions', `v0.1.0_${ms1.code}.md`)
+    assert.ok(existsSync(msFile), 'milestone doc uses ${version}_M-xxxx.md')
+    const ms1Label = `v0.1.0-M${ms1.versionSeq}`
+    assert.match(readFileSync(msFile, 'utf8'), new RegExp('^# ' + ms1Label + ' 版本命名落地'))
+
+    const compiled = readFileSync(path.join(root, 'docs', 'versions', 'v0.1.0.md'), 'utf8')
+    assert.match(compiled, /## 主要变更[\s\S]*统一版本号为 v0\.1\.0/)
+    assert.match(compiled, /## 使用与验证[\s\S]*全量测试通过/)
+
+    const note2 = json(root, ['version', 'note', 'v0.1.0', '--milestone', ms2.code, '--text', '## 关键变更\n\n- 新增版本标签页\n\n## 注意\n\n- 不影响任务数据'])
+    assert.equal(note2.status, 0, note2.stderr)
+    const merged = readFileSync(path.join(root, 'docs', 'versions', 'v0.1.0.md'), 'utf8')
+    assert.match(merged, /## 主要变更[\s\S]*统一版本号为 v0\.1\.0[\s\S]*新增版本标签页/)
+    assert.match(merged, /## 注意事项[\s\S]*不影响任务数据/)
+    for (const forbidden of [`v0.1.0_${ms1.code}.md`, `v0.1.0_${ms2.code}.md`, ms1.code, ms2.code]) {
+      assert.equal(merged.includes(forbidden), false, `compiled notes are not a per-milestone listing: ${forbidden}`)
+    }
+
+    const notes = json(root, ['version', 'notes', 'v0.1.0'])
+    assert.equal(notes.status, 0, notes.stderr)
+    assert.equal(notes.data.milestoneDocs.length, 2)
+    assert.equal(notes.data.notes.exists, true)
+    assert.match(notes.data.notes.content, /新增版本标签页/)
+
+    // A manual final version note (no auto marker) is preserved by note/compile
+    // until an explicit --notes-file or --force overrides it.
+    const manual = '# v0.1.0 版本说明\n\n用日常语言写成的简短定稿说明。\n'
+    writeFileSync(path.join(root, 'docs', 'versions', 'v0.1.0.md'), manual, 'utf8')
+    const note3 = json(root, ['version', 'note', 'v0.1.0', '--milestone', ms1.code, '--text', '## 关键变更\n\n- 追加一条变更', '--append', '--no-sync'])
+    assert.equal(note3.status, 0, note3.stderr)
+    assert.match(note3.data.message, /跳过版本说明同步/)
+    const kept = json(root, ['version', 'compile', 'v0.1.0'])
+    assert.equal(kept.status, 0, kept.stderr)
+    assert.equal(kept.data.written, false)
+    assert.equal(kept.data.source, 'existing')
+    assert.equal(readFileSync(path.join(root, 'docs', 'versions', 'v0.1.0.md'), 'utf8'), manual)
+
+    const finalContent = '# v0.1.0 版本说明\n\n这是核实最新口径后的最终版本说明。\n'
+    const finalFile = path.join(root, 'final-notes.md')
+    writeFileSync(finalFile, finalContent, 'utf8')
+    const written = json(root, ['version', 'compile', 'v0.1.0', '--notes-file', 'final-notes.md'])
+    assert.equal(written.status, 0, written.stderr)
+    assert.equal(written.data.source, 'manual')
+    assert.equal(readFileSync(path.join(root, 'docs', 'versions', 'v0.1.0.md'), 'utf8'), finalContent)
+    const forced = json(root, ['version', 'compile', 'v0.1.0', '--force'])
+    assert.equal(forced.status, 0, forced.stderr)
+    assert.equal(forced.data.written, true)
+    assert.equal(forced.data.source, 'compiled')
+
+    // Tasks no longer write version notes; --task is rejected with guidance.
+    const taskNote = json(root, ['version', 'note', 'v0.1.0', '--task', 'T-0001', '--text', '## 关键变更\n- x'])
+    assert.equal(taskNote.status, 5)
+    assert.match(taskNote.stderr, /不再按任务编写|--milestone/)
+    // Milestone must exist, belong to this version, and not be the inbox.
+    const otherVersion = json(root, ['version', 'create', 'v0.2.0', '--name', '其他版本', '--description', '目标/范围/验收口径'])
+    assert.equal(otherVersion.status, 0, otherVersion.stderr)
+    const otherMs = json(root, ['milestone', 'create', '--name', '其他里程碑', '--version', 'v0.2.0', '--description', '目标', '--deliverable', '交付物']).data.milestone
+    const wrongVersion = json(root, ['version', 'note', 'v0.1.0', '--milestone', otherMs.code, '--text', 'x'])
+    assert.equal(wrongVersion.status, 5)
+    assert.match(wrongVersion.stderr, /属于版本 v0\.2\.0/)
+    const inbox = json(root, ['version', 'note', 'v0.1.0', '--milestone', 'default', '--text', 'x'])
+    assert.equal(inbox.status, 5)
+    assert.match(inbox.stderr, /未归属任何版本/)
+    const missingMs = json(root, ['version', 'note', 'v0.1.0', '--milestone', 'M-9999', '--text', 'x'])
+    assert.equal(missingMs.status, 3)
+    const missingArg = json(root, ['version', 'note', 'v0.1.0', '--text', 'x'])
+    assert.equal(missingArg.status, 5)
+    assert.match(missingArg.stderr, /需要 --milestone/)
+    const emptyText = json(root, ['version', 'note', 'v0.1.0', '--milestone', ms1.code, '--text', '   '])
+    assert.equal(emptyText.status, 5)
+    const missingVersion = json(root, ['version', 'notes', 'v9.9.9'])
+    assert.equal(missingVersion.status, 3)
+  })
+})
+
+test('version release finalises notes, archives milestone docs with recoverable copies, and keeps only the final doc', async () => {
+  await withRoot(async (root) => {
+    json(root, ['version', 'create', 'v0.1.0', '--name', '基线版本', '--description', '目标与范围', '--activate'])
+    const ms = json(root, ['milestone', 'create', '--name', '发版里程碑', '--description', '完成发版', '--deliverable', '版本说明']).data.milestone
+    json(root, ['version', 'note', 'v0.1.0', '--milestone', ms.code, '--title', '里程碑文档', '--text', '## 关键变更\n\n- 第一项改动\n\n## 验证\n\n- 测试通过'])
+    const activeDir = path.join(root, 'docs', 'versions')
+    assert.ok(existsSync(path.join(activeDir, `v0.1.0_${ms.code}.md`)))
+
+    const released = json(root, ['version', 'release', 'v0.1.0'])
+    assert.equal(released.status, 0, released.stderr)
+    assert.equal(released.data.version.status, 'released')
+    assert.ok(released.data.version.releasedAt)
+    assert.equal(released.data.archive.moved.length, 1)
+
+    const remaining = readFileSync(path.join(activeDir, 'v0.1.0.md'), 'utf8')
+    assert.match(remaining, /第一项改动/)
+    assert.equal(existsSync(path.join(activeDir, `v0.1.0_${ms.code}.md`)), false, 'active dir keeps only the final version doc')
+    const archiveCopy = path.join(activeDir, 'archive', 'v0.1.0', `v0.1.0_${ms.code}.md`)
+    assert.ok(existsSync(archiveCopy), 'archived copy is recoverable')
+    assert.match(readFileSync(archiveCopy, 'utf8'), /第一项改动/)
+    const manifest = JSON.parse(readFileSync(path.join(activeDir, 'archive', 'v0.1.0', 'manifest.json'), 'utf8'))
+    assert.equal(manifest.version, 'v0.1.0')
+    assert.equal(manifest.files.length, 1)
+    assert.equal(manifest.files[0].milestoneCode, ms.code)
+    assert.equal(manifest.notesFile, 'v0.1.0.md')
+
+    const notes = json(root, ['version', 'notes', 'v0.1.0'])
+    assert.equal(notes.data.milestoneDocs.length, 0)
+    assert.equal(notes.data.archived.exists, true)
+    assert.equal(notes.data.archived.milestoneDocs.length, 1)
+    assert.equal(notes.data.archived.milestoneDocs[0].milestoneCode, ms.code)
+    assert.equal(notes.data.archived.milestoneDocs[0].fileName, `v0.1.0_${ms.code}.md`)
+
+    // Releasing a version with no milestone docs and no notes file still leaves
+    // a readable minimal final doc (fallback), so the archive invariant holds.
+    const next = json(root, ['version', 'create', 'v0.2.0', '--name', '下一版', '--description', '下一版目标', '--activate'])
+    assert.equal(next.status, 0, next.stderr)
+    const released2 = json(root, ['version', 'release', 'v0.2.0'])
+    assert.equal(released2.status, 0, released2.stderr)
+    const fallback = readFileSync(path.join(activeDir, 'v0.2.0.md'), 'utf8')
+    assert.match(fallback, /下一版目标/)
+    assert.equal(readdirSync(activeDir).some((name) => name.startsWith('v0.2.0_M-')), false)
+
+    // `version update --status released` takes the same release path (notes +
+    // archive); a planning version cannot skip active and leaves no doc behind.
+    const third = json(root, ['version', 'create', 'v0.3.0', '--name', '更新发版', '--description', '更新说明', '--activate'])
+    assert.equal(third.status, 0, third.stderr)
+    const updatedRelease = json(root, ['version', 'update', 'v0.3.0', '--status', 'released'])
+    assert.equal(updatedRelease.status, 0, updatedRelease.stderr)
+    assert.equal(updatedRelease.data.version.status, 'released')
+    assert.ok(existsSync(path.join(activeDir, 'v0.3.0.md')))
+    const planning = json(root, ['version', 'create', 'v0.4.0', '--name', '未激活', '--description', '目标/范围/验收口径'])
+    assert.equal(planning.status, 0, planning.stderr)
+    const illegal = json(root, ['version', 'release', 'v0.4.0'])
+    assert.equal(illegal.status, 5)
+    assert.equal(existsSync(path.join(activeDir, 'v0.4.0.md')), false, 'failed release must not write version docs')
+  })
+})
+
+/* ----------------------------------------- migrate version-v0.1.0 CLI */
+
+function v2OrgFixture() {
+  return {
+    version: 2,
+    revision: 5,
+    updatedAt: nowIso(),
+    nextMilestoneId: 4,
+    versions: [
+      { code: 'v0.0', name: '历史基线（默认版本）', description: '历史说明', status: 'archived', order: 0, releasedAt: null, createdAt: nowIso(), updatedAt: nowIso(), revision: 0 },
+      { code: 'v4.10', name: '层级模型重构', description: '重构目标', status: 'active', order: 1, releasedAt: null, createdAt: nowIso(), updatedAt: nowIso(), revision: 0 },
+    ],
+    milestones: [
+      { code: 'default', name: '默认', description: '', status: 'active', order: 0, versionCode: null, versionSeq: null, dependsOnMilestone: [], createdAt: nowIso(), updatedAt: nowIso(), revision: 0 },
+      { code: 'M-0001', name: '旧一', description: '', status: 'done', order: 1, versionCode: 'v0.0', versionSeq: 1, dependsOnMilestone: [], createdAt: nowIso(), updatedAt: nowIso(), revision: 0 },
+      { code: 'M-0002', name: '旧二', description: '', status: 'done', order: 2, versionCode: 'v0.0', versionSeq: 2, dependsOnMilestone: [], createdAt: nowIso(), updatedAt: nowIso(), revision: 0 },
+      { code: 'M-0003', name: '重构一', description: '', status: 'active', order: 3, versionCode: 'v4.10', versionSeq: 1, dependsOnMilestone: [], createdAt: nowIso(), updatedAt: nowIso(), revision: 0 },
+    ],
+  }
+}
+
+function createV2Database(file) {
+  mkdirSync(path.dirname(file), { recursive: true })
+  const db = new DatabaseSync(file)
+  db.exec(`
+    CREATE TABLE projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_key TEXT NOT NULL UNIQUE,
+      root TEXT NOT NULL,
+      name TEXT NOT NULL,
+      username TEXT NOT NULL DEFAULT '',
+      state_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE tasks (
+      project_id INTEGER NOT NULL,
+      task_id TEXT NOT NULL,
+      parent_id TEXT,
+      status TEXT NOT NULL,
+      priority TEXT NOT NULL,
+      holder TEXT,
+      milestone_code TEXT NOT NULL,
+      archived INTEGER NOT NULL DEFAULT 0,
+      position INTEGER NOT NULL,
+      updated_at TEXT,
+      task_json TEXT NOT NULL,
+      PRIMARY KEY (project_id, task_id)
+    );
+  `)
+  db.exec('PRAGMA user_version = 2')
+  const stamp = nowIso()
+  const state = {
+    board: { version: 4, project: 'demo', nextId: 1, revision: 1, updatedAt: stamp, tasks: [] },
+    archive: { version: 3, project: 'demo', revision: 0, updatedAt: stamp, tasks: [] },
+    org: v2OrgFixture(),
+  }
+  db.prepare('INSERT INTO projects (project_key, root, name, state_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run('demo-key', 'C:/demo', 'demo', JSON.stringify(state), stamp, stamp)
+  db.close()
+}
+
+test('migrate version-v0.1.0 CLI: dry-run previews, apply merges into active v0.1.0 with backup, second run no-ops', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'ptask-migrate-v010-'))
+  try {
+    const file = globalDatabasePath()
+    for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true })
+    createV2Database(file)
+
+    const dry = json(root, ['migrate', 'version-v0.1.0', '--dry-run'])
+    assert.equal(dry.status, 0, dry.stderr)
+    assert.equal(dry.data.migrated, false)
+    assert.equal(dry.data.dryRun, true)
+    assert.equal(dry.data.summary.changedProjects, 1)
+    assert.equal(dry.data.summary.renamedBaseline, 1)
+    assert.equal(dry.data.summary.mergedVersions, 1)
+    assert.equal(dry.data.summary.remappedMilestones, 1)
+    assert.equal(dry.data.summary.versionSeqReassigned, 1)
+    const before = new DatabaseSync(file, { readOnly: true })
+    try {
+      const state = JSON.parse(before.prepare("SELECT state_json FROM projects WHERE name = 'demo'").get().state_json)
+      assert.equal(state.org.versions[0].code, 'v0.0', 'dry-run leaves the database untouched')
+    } finally {
+      before.close()
+    }
+    const dryText = run(root, ['migrate', 'version-v0.1.0', '--dry-run'])
+    assert.equal(dryText.status, 0, dryText.stderr)
+    assert.match(dryText.stdout, /迁移预览/)
+    assert.match(dryText.stdout, /v0\.1\.0/)
+
+    const applied = json(root, ['migrate', 'version-v0.1.0'])
+    assert.equal(applied.status, 0, applied.stderr)
+    assert.equal(applied.data.migrated, true)
+    assert.ok(applied.data.backup && existsSync(applied.data.backup), 'rollback backup exists')
+    const after = new DatabaseSync(file, { readOnly: true })
+    try {
+      const state = JSON.parse(after.prepare("SELECT state_json FROM projects WHERE name = 'demo'").get().state_json)
+      const versions = state.org.versions
+      assert.equal(versions.length, 1)
+      assert.equal(versions[0].code, 'v0.1.0')
+      assert.equal(versions[0].status, 'active')
+      assert.equal(versions[0].name, '基线版本（v0.1.0）')
+      assert.match(versions[0].description, /历史说明/)
+      assert.match(versions[0].description, /重构目标/)
+      const milestones = Object.fromEntries(state.org.milestones.map((entry) => [entry.code, entry]))
+      assert.equal(milestones['M-0001'].versionCode, 'v0.1.0')
+      assert.equal(milestones['M-0001'].versionSeq, 1)
+      assert.equal(milestones['M-0002'].versionSeq, 2)
+      assert.equal(milestones['M-0003'].versionCode, 'v0.1.0')
+      assert.equal(milestones['M-0003'].versionSeq, 3)
+      assert.equal(milestones.default.versionCode, null)
+    } finally {
+      after.close()
+    }
+
+    const again = json(root, ['migrate', 'version-v0.1.0'])
+    assert.equal(again.status, 0, again.stderr)
+    assert.equal(again.data.migrated, false)
+    assert.match((again.data.message || '') + again.stdout, /无需迁移|已是 v0\.1\.0/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

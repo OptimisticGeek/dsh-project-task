@@ -21,11 +21,11 @@ async function withRoot(run) {
 
 /** org v2: milestones hang on a version; the create gates require goal + deliverable. */
 async function seedVersion(store) {
-  await store.createVersion({ code: 'v1.0', name: '版本一', description: '目标/范围/验收口径' }, 'tester')
+  await store.createVersion({ code: 'v1.0.0', name: '版本一', description: '目标/范围/验收口径' }, 'tester')
 }
 
 async function seedMilestone(store, milestoneName) {
-  const created = await store.createMilestone({ name: milestoneName, versionCode: 'v1.0', description: '目标与范围', deliverable: '可验收交付物' }, 'tester')
+  const created = await store.createMilestone({ name: milestoneName, versionCode: 'v1.0.0', description: '目标与范围', deliverable: '可验收交付物' }, 'tester')
   return created.result.milestone.code
 }
 
@@ -53,7 +53,7 @@ test('derived milestone and version progress count leaf work and keep archived d
     const before = await getState(root, CONFIG, {})
     assert.deepEqual(before.milestones.find((milestone) => milestone.code === developCode).progress, { done: 1, total: 2 })
     assert.deepEqual(before.milestones.find((milestone) => milestone.code === acceptCode).progress, { done: 1, total: 1 }, 'the parent container is not counted twice')
-    assert.deepEqual(before.versions.find((version) => version.code === 'v1.0').progress, { done: 2, total: 3 })
+    assert.deepEqual(before.versions.find((version) => version.code === 'v1.0.0').progress, { done: 2, total: 3 })
 
     await act(root, CONFIG, { action: 'archive', id: shipped.id, by: 'tester' }, 'tester')
     const after = await getState(root, CONFIG, {})
@@ -61,12 +61,12 @@ test('derived milestone and version progress count leaf work and keep archived d
     assert.equal(after.archived.some((task) => task.id === shipped.id), true)
     assert.deepEqual(after.milestones.find((milestone) => milestone.code === developCode).progress, { done: 1, total: 2 }, 'archiving delivered work must not reduce milestone progress')
     assert.deepEqual(after.milestones.find((milestone) => milestone.code === acceptCode).progress, { done: 1, total: 1 })
-    assert.deepEqual(after.versions.find((version) => version.code === 'v1.0').progress, { done: 2, total: 3 }, 'version progress stays stable after archiving')
+    assert.deepEqual(after.versions.find((version) => version.code === 'v1.0.0').progress, { done: 2, total: 3 }, 'version progress stays stable after archiving')
 
     await finish(pending.id)
     const completed = await getState(root, CONFIG, {})
     assert.deepEqual(completed.milestones.find((milestone) => milestone.code === developCode).progress, { done: 2, total: 2 })
-    assert.deepEqual(completed.versions.find((version) => version.code === 'v1.0').progress, { done: 3, total: 3 })
+    assert.deepEqual(completed.versions.find((version) => version.code === 'v1.0.0').progress, { done: 3, total: 3 })
     assert.equal(completed.currentVersion, null, 'a planning version is not the current release train')
   })
 })
@@ -87,6 +87,6 @@ test('cancelled leaf work is excluded from derived milestone progress', async ()
     const state = await getState(root, CONFIG, {})
     assert.equal(state.board.tasks.find((task) => task.id === open.task.id).status, 'open')
     assert.deepEqual(state.milestones.find((milestone) => milestone.code === milestoneCode).progress, { done: 1, total: 2 })
-    assert.deepEqual(state.versions.find((version) => version.code === 'v1.0').progress, { done: 1, total: 2 })
+    assert.deepEqual(state.versions.find((version) => version.code === 'v1.0.0').progress, { done: 1, total: 2 })
   })
 })

@@ -44,64 +44,74 @@ async function withRoot(runTest) {
   }
 }
 
-test('version create auto-numbers from v1.0, validates codes and carries a default milestone', async () => {
+test('version create auto-numbers from v0.1.0, validates v{x.y.z} codes and carries a default milestone', async () => {
   await withRoot(async (root) => {
-    // Auto numbering: a fresh project starts at v1.0; the v0.0 baseline never seeds it.
+    // Auto numbering: a fresh project starts at v0.1.0; the next automatic
+    // minor is v0.2.0 (explicit codes always win).
     const first = json(root, ['version', 'create', '--name', '层级重构', '--description', '目标/范围/验收口径'])
     assert.equal(first.status, 0, first.stderr)
-    assert.equal(first.data.version.code, 'v1.0')
+    assert.equal(first.data.version.code, 'v0.1.0')
     assert.equal(first.data.version.status, 'planning')
     assert.equal(first.data.milestone.name, '默认里程碑', 'every version ships with a default milestone')
-    assert.equal(first.data.milestone.versionCode, 'v1.0')
+    assert.equal(first.data.milestone.versionCode, 'v0.1.0')
     assert.equal(first.data.milestone.versionSeq, 1)
     assert.equal(first.data.milestone.acceptMode, 'user')
 
-    const second = json(root, ['version', 'create', 'v1.1', '--name', '第二版'])
+    const second = json(root, ['version', 'create', 'v1.1.0', '--name', '第二版', '--description', '目标/范围/验收口径'])
     assert.equal(second.status, 0, second.stderr)
-    assert.equal(second.data.version.code, 'v1.1')
-    const third = json(root, ['version', 'create', '--name', '第三版'])
-    assert.equal(third.data.version.code, 'v1.2', 'auto numbering bumps the minor of the highest code')
+    assert.equal(second.data.version.code, 'v1.1.0')
+    const third = json(root, ['version', 'create', '--name', '第三版', '--description', '目标/范围/验收口径'])
+    assert.equal(third.data.version.code, 'v1.2.0', 'auto numbering bumps the minor of the highest code and resets patch')
+    const patch = json(root, ['version', 'create', 'v1.1.1', '--name', '修订版', '--description', '目标/范围/验收口径'])
+    assert.equal(patch.status, 0, patch.stderr)
+    assert.equal(patch.data.version.code, 'v1.1.1', 'explicit patch releases are allowed')
 
     // Invalid codes refuse loudly.
-    const bad = json(root, ['version', 'create', '4.10', '--name', '坏编码'])
+    const bad = json(root, ['version', 'create', '4.10.0', '--name', '坏编码', '--description', '目标/范围/验收口径'])
     assert.equal(bad.status, 5)
-    assert.match(bad.stderr + JSON.stringify(bad.data), /版本编码非法|v<主版本>\.\<次版本\>/)
+    assert.match(bad.stderr + JSON.stringify(bad.data), /版本编码非法|v\{x\.y\.z\}|v<主版本>/)
+    const legacy = json(root, ['version', 'create', 'v4.10', '--name', '旧两段编码', '--description', '目标/范围/验收口径'])
+    assert.equal(legacy.status, 5, 'legacy two-part codes are rejected by the default format')
     // Duplicate codes CONFLICT; missing name INVALID.
-    const dup = json(root, ['version', 'create', 'v1.0', '--name', '重复'])
+    const dup = json(root, ['version', 'create', 'v0.1.0', '--name', '重复', '--description', '目标/范围/验收口径'])
     assert.equal(dup.status, 4)
     assert.match(dup.stderr, /版本已存在/)
-    const noName = run(root, ['version', 'create', 'v2.0'])
+    const noName = run(root, ['version', 'create', 'v2.0.0', '--description', '目标/范围/验收口径'])
     assert.equal(noName.status, 5)
     assert.match(noName.stderr, /需要 --name/)
+    // Creating a version requires its expected target (description) up front.
+    const noGoal = json(root, ['version', 'create', 'v2.1.0', '--name', '缺目标版本'])
+    assert.equal(noGoal.status, 5)
+    assert.match(noGoal.stderr + JSON.stringify(noGoal.data), /明确目标|--description/)
 
     const listed = json(root, ['version', 'list'])
-    assert.equal(listed.data.versions.length, 3, 'only the three accepted creations survive the refusals')
+    assert.equal(listed.data.versions.length, 4, 'only the four accepted creations survive the refusals')
     assert.equal(listed.data.currentVersion, null, 'nothing is active yet')
     const text = run(root, ['version', 'list'])
-    assert.match(text.stdout, /v1\.0 层级重构 \[planning\]/)
+    assert.match(text.stdout, /v0\.1\.0 层级重构 \[planning\]/)
   })
 })
 
 test('version flow enforces the single active release train and the lifecycle gates', async () => {
   await withRoot(async (root) => {
-    json(root, ['version', 'create', 'v1.0', '--name', '一', '--description', '目标'])
-    json(root, ['version', 'create', 'v1.1', '--name', '二'])
+    json(root, ['version', 'create', 'v1.0.0', '--name', '一', '--description', '目标'])
+    json(root, ['version', 'create', 'v1.1.0', '--name', '二', '--description', '目标/范围/验收口径'])
 
     // --activate at create time makes the version the current release train.
-    const activated = json(root, ['version', 'create', 'v2.0', '--name', '激活版', '--activate'])
+    const activated = json(root, ['version', 'create', 'v2.0.0', '--name', '激活版', '--activate', '--description', '目标/范围/验收口径'])
     assert.equal(activated.status, 0, activated.stderr)
     assert.equal(activated.data.activated, true)
     // The create payload carries the post-activation snapshot (T-0436); the
     // live state is read back as a second opinion.
     assert.equal(activated.data.version.status, 'active')
-    const activatedState = json(root, ['version', 'get', 'v2.0'])
+    const activatedState = json(root, ['version', 'get', 'v2.0.0'])
     assert.equal(activatedState.data.version.status, 'active')
 
     // A second activation CONFLICTS: one train at a time.
-    const conflict = json(root, ['version', 'activate', 'v1.0'])
+    const conflict = json(root, ['version', 'activate', 'v1.0.0'])
     assert.equal(conflict.status, 4)
     assert.match(conflict.stderr, /正在进行中|只允许一个 active/)
-    const updateConflict = json(root, ['version', 'update', 'v1.1', '--status', 'active'])
+    const updateConflict = json(root, ['version', 'update', 'v1.1.0', '--status', 'active'])
     assert.equal(updateConflict.status, 4)
 
     // The status surface carries the current-version line.
@@ -109,41 +119,41 @@ test('version flow enforces the single active release train and the lifecycle ga
     assert.match(status.stdout, /当前版本：v2\.0/, 'status shows the active version')
 
     // Release stamps releasedAt and frees the train for the next version.
-    const released = json(root, ['version', 'release', 'v2.0'])
+    const released = json(root, ['version', 'release', 'v2.0.0'])
     assert.equal(released.status, 0, released.stderr)
     assert.ok(released.data.version.releasedAt, 'releasedAt recorded')
-    const gotten = json(root, ['version', 'get', 'v2.0'])
+    const gotten = json(root, ['version', 'get', 'v2.0.0'])
     assert.equal(gotten.data.version.status, 'released')
     assert.ok(gotten.data.version.releasedAt)
-    const nextTrain = json(root, ['version', 'activate', 'v1.0'])
+    const nextTrain = json(root, ['version', 'activate', 'v1.0.0'])
     assert.equal(nextTrain.status, 0, nextTrain.stderr)
 
     // planning → released directly is refused; archived is terminal.
-    const illegalJump = json(root, ['version', 'release', 'v1.1'])
+    const illegalJump = json(root, ['version', 'release', 'v1.1.0'])
     assert.equal(illegalJump.status, 5, 'planning cannot skip active')
-    json(root, ['version', 'archive', 'v1.1'])
-    const archived = json(root, ['version', 'get', 'v1.1'])
+    json(root, ['version', 'archive', 'v1.1.0'])
+    const archived = json(root, ['version', 'get', 'v1.1.0'])
     assert.equal(archived.data.version.status, 'archived')
-    const revive = json(root, ['version', 'activate', 'v1.1'])
+    const revive = json(root, ['version', 'activate', 'v1.1.0'])
     assert.equal(revive.status, 5, 'archived is terminal')
 
-    // Delete: milestones block it, the v0.0 baseline never can.
-    const blocked = json(root, ['version', 'delete', 'v1.0'])
-    assert.equal(blocked.status, 4, 'v1.0 still owns its default milestone')
+    // Delete: milestones block it, the v0.1.0 baseline never can.
+    const blocked = json(root, ['version', 'delete', 'v1.0.0'])
+    assert.equal(blocked.status, 4, 'v1.0.0 still owns its default milestone')
     assert.match(blocked.stderr, /还有.*里程碑/)
     const baseline = json(root, ['version', 'delete', DEFAULT_VERSION])
     assert.equal(baseline.status, 5)
-    assert.match(baseline.stderr, /基线版本 v0\.0 不能删除/)
+    assert.match(baseline.stderr, /基线版本 v0\.1\.0 不能删除/)
     // Move the milestone out, then the version deletes cleanly.
-    json(root, ['milestone', 'create', '--name', '迁移目标', '--version', 'v1.1', '--description', '目标', '--deliverable', '交付物'])
+    json(root, ['milestone', 'create', '--name', '迁移目标', '--version', 'v1.1.0', '--description', '目标', '--deliverable', '交付物'])
     assert.equal(json(root, ['milestone', 'delete', 'M-0001', '--force']).status, 0, 'delete the version default milestone')
-    const deleted = json(root, ['version', 'delete', 'v1.0'])
+    const deleted = json(root, ['version', 'delete', 'v1.0.0'])
     assert.equal(deleted.status, 0, deleted.stderr)
     const after = json(root, ['version', 'list'])
-    assert.equal(after.data.versions.some((entry) => entry.code === 'v1.0'), false)
+    assert.equal(after.data.versions.some((entry) => entry.code === 'v1.0.0'), false)
 
     // Unknown versions and bogus lookups.
-    const missing = json(root, ['version', 'get', 'v9.9'])
+    const missing = json(root, ['version', 'get', 'v9.9.0'])
     assert.equal(missing.status, 3)
     assert.match(missing.stderr, /没有版本 v9\.9/)
   })
@@ -156,14 +166,14 @@ test('milestone create gates: version membership, goal and deliverable are hard;
     assert.equal(noVersion.status, 5)
     assert.match(noVersion.stderr, /active.*版本|请显式指定 --version/)
 
-    json(root, ['version', 'create', 'v1.0', '--name', '一', '--activate'])
+    json(root, ['version', 'create', 'v1.0.0', '--name', '一', '--activate', '--description', '目标/范围/验收口径'])
     const noGoal = json(root, ['milestone', 'create', '--name', '缺目标', '--deliverable', '交付物'])
     assert.equal(noGoal.status, 5)
     assert.match(noGoal.stderr, /明确目标/)
     const noDeliverable = json(root, ['milestone', 'create', '--name', '缺交付物', '--description', '目标'])
     assert.equal(noDeliverable.status, 5)
     assert.match(noDeliverable.stderr, /交付物/)
-    const unknownVersion = json(root, ['milestone', 'create', '--name', '坏版本', '--version', 'v9.9', '--description', '目标', '--deliverable', '交付物'])
+    const unknownVersion = json(root, ['milestone', 'create', '--name', '坏版本', '--version', 'v9.9.0', '--description', '目标', '--deliverable', '交付物'])
     assert.equal(unknownVersion.status, 3)
 
     // The soft warning rides the success payload.
@@ -201,12 +211,12 @@ test('the stage surface is retired: ptask stage and --stage refuse loudly', asyn
 
 test('task create/update --milestone take code, label and name; filters accept all three', async () => {
   await withRoot(async (root) => {
-    json(root, ['version', 'create', 'v1.0', '--name', '一', '--activate'])
+    json(root, ['version', 'create', 'v1.0.0', '--name', '一', '--activate', '--description', '目标/范围/验收口径'])
     const ms = json(root, ['milestone', 'create', '--name', '实现', '--description', '目标', '--deliverable', '交付物'])
     const code = ms.data.milestone.code
     // The derived label lives on the decorated read view, not the raw create payload.
     const label = json(root, ['milestone', 'list']).data.milestones.find((entry) => entry.code === code).milestoneLabel
-    assert.equal(label, 'v1.0-M2')
+    assert.equal(label, 'v1.0.0-M2')
 
     // create/update resolve the milestone code exactly.
     const created = json(root, ['create', '--title', '挂里程碑', '--milestone', code])
@@ -215,7 +225,7 @@ test('task create/update --milestone take code, label and name; filters accept a
     // The decorated read view carries the derived org fields.
     const shown = json(root, ['show', 'T-0001'])
     assert.equal(shown.data.task.milestoneLabel, label)
-    assert.equal(shown.data.task.versionCode, 'v1.0')
+    assert.equal(shown.data.task.versionCode, 'v1.0.0')
     const moved = json(root, ['update', 'T-0001', '--milestone', code])
     assert.equal(moved.status, 0, moved.stderr)
 
@@ -250,7 +260,7 @@ test('task create/update --milestone take code, label and name; filters accept a
 
 test('milestone create/update refuse the retired --stages flag (T-0436)', async () => {
   await withRoot(async (root) => {
-    json(root, ['version', 'create', 'v1.0', '--name', '一', '--activate'])
+    json(root, ['version', 'create', 'v1.0.0', '--name', '一', '--activate', '--description', '目标/范围/验收口径'])
     const stages = json(root, ['milestone', 'create', '--name', '旧旗标', '--description', '目标', '--deliverable', '交付物', '--stages', 'a,b'])
     assert.equal(stages.status, 5)
     assert.match(stages.stderr, /--stages 已随阶段层退役/)

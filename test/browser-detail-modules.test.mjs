@@ -64,7 +64,7 @@ test('P2 overview modules: G1 ring replaces pbar+counts, risk rows stay ordered 
   await withDetailWorld('detail-p2-overview', async ({ cli, backdate }) => {
     // org v2: one active version; every version carries an auto 默认里程碑
     // (M-0001, seq 1), so named milestones start at seq 2.
-    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围', '--activate'], 'version create')
+    cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围', '--activate'], 'version create')
     const milestone = cli(['milestone', 'create', '--name', '风险总览验收', '--description', '风险与结论卡验收范围', '--deliverable', '风险总览记录'], 'risk milestone').milestone
     const healthy = cli(['milestone', 'create', '--name', '健康里程碑', '--description', '健康交付验收范围', '--deliverable', '健康交付记录'], 'healthy milestone').milestone
     const task = (title) => cli(['create', '--title', title, '--milestone', milestone.code], `create ${title}`).task.id
@@ -195,7 +195,7 @@ test('P2 overview modules: G1 ring replaces pbar+counts, risk rows stay ordered 
 
 test('P2 task page: acceptance folds into the conclusion foot, the git block lives in the technical fold, relations are row lists with no SVG residue, and the attention edge turns amber without a blocker', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-task-page', async ({ cli }) => {
-    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const milestone = cli(['milestone', 'create', '--name', '任务页验收', '--description', '任务页验收范围', '--deliverable', '任务页验收记录'], 'task-page milestone').milestone
     const done = cli(['create', '--title', '已交付带剩余验收', '--milestone', milestone.code], 'done task').task.id
     const doing = cli(['create', '--title', '依赖已交付的上游', '--milestone', milestone.code], 'doing task').task.id
@@ -308,7 +308,7 @@ test('P2 task page: acceptance folds into the conclusion foot, the git block liv
 
 test('P2 container conclusions: milestone cards ask the status question, the done milestone closes with a green note and deduped version chips', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-conclusions', async ({ cli }) => {
-    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const milestone = cli(['milestone', 'create', '--name', '结论验收', '--description', '结论卡验收范围', '--deliverable', '结论卡验收记录'], 'conclusion milestone').milestone
     const second = cli(['milestone', 'create', '--name', '推进验收', '--description', '推进结论验收范围', '--deliverable', '推进结论验收记录'], 'second milestone').milestone
     const blockedTask = cli(['create', '--title', '等待外部条件的任务', '--milestone', milestone.code], 'blocked task').task.id
@@ -369,7 +369,7 @@ test('P2 container conclusions: milestone cards ask the status question, the don
     assert.equal(milestoneConcl.doneNote, false, 'a blocked milestone never shows the close note')
     // org v2：版本归属区（所属版本＋状态徽标）与同版本里程碑兄弟列表。
     assert.equal(milestoneConcl.versionBox.title, '所属版本')
-    assert.equal(milestoneConcl.versionBox.count, 'v1.0 · 测试版本')
+    assert.equal(milestoneConcl.versionBox.count, 'v1.0.0 · 测试版本')
     assert.deepEqual(milestoneConcl.versionBox.badges, ['进行中'])
     assert.equal(milestoneConcl.siblings.heading, '同版本里程碑')
     assert.equal(milestoneConcl.siblings.count, '3 个')
@@ -388,7 +388,7 @@ test('P2 container conclusions: milestone cards ask the status question, the don
 
 test('P2 milestone timeline: hero node row stays one line, the timeline renders creation plus the next node, and the done milestone closes with deduped version chips', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-timeline', async ({ cli }) => {
-    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const milestone = cli(['milestone', 'create', '--name', '时间线验收', '--description', '时间线节点验收范围', '--deliverable', '时间线记录'], 'timeline milestone').milestone
     const closed = cli(['milestone', 'create', '--name', '已收口里程碑', '--description', '收口结论验收范围', '--deliverable', '收口记录'], 'closed milestone').milestone
     // org v2 时间线事件源＝里程碑 createdAt＋生命周期内最早未完成任务的
@@ -518,7 +518,7 @@ test('P2 overview degradation: with no milestones the conclusion stays neutral, 
 
 test('P2 overview G2 threshold: more than five milestones collapse behind an expand, and zero-progress rows still render their value label', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-g2-threshold', async ({ cli }) => {
-    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     for (let index = 1; index <= 7; index += 1) {
       cli(['milestone', 'create', '--name', `里程碑${index}`, '--description', `里程碑${index}的目标与范围`, '--deliverable', `里程碑${index}的可验收交付物`], `milestone ${index}`)
     }
@@ -554,7 +554,7 @@ test('P2 overview G2 threshold: more than five milestones collapse behind an exp
 
 test('P2 en chrome: new conclusion, chart, timeline and acceptance copy all render in English', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   await withDetailWorld('detail-p2-en', async ({ cli }) => {
-    cli(['version', 'create', 'v1.0', '--name', '测试版本', '--activate'], 'version create')
+    cli(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const milestone = cli(['milestone', 'create', '--name', 'En chrome', '--description', 'English chrome acceptance scope', '--deliverable', 'English chrome record'], 'en milestone').milestone
     const done = cli(['create', '--title', 'Delivered task', '--milestone', milestone.code], 'done task').task.id
     const blocked = cli(['create', '--title', 'Blocked task', '--milestone', milestone.code], 'blocked task').task.id

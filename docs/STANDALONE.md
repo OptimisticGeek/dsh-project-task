@@ -1,6 +1,6 @@
 # ptask 独立使用与 DSH 任务模式解耦
 
-> 适用版本 **4.9.0**。一句话：**ptask 是独立的项目任务台账 CLI；DSH 任务模式是消费这本台账的可选上层体验，不是 ptask 的运行前提。**
+> 适用版本 **0.1.0**（版本域基线 `v0.1.0`）。一句话：**ptask 是独立的项目任务台账 CLI；DSH 任务模式是消费这本台账的可选上层体验，不是 ptask 的运行前提。**
 
 ## 1. 分层边界
 
@@ -27,18 +27,29 @@ node C:\path\to\dsh-project-task\bin\ptask.mjs --help
 
 # 在目标项目里初始化并开始使用（与具体 AI 工具无关）
 ptask --root C:\work\my-project init
-ptask --root C:\work\my-project version create v1.0 --name "首个版本" --activate
-ptask --root C:\work\my-project milestone create "核心功能" --version v1.0 --description "目标与范围" --deliverable "可验收交付物"
+ptask --root C:\work\my-project version create v0.1.0 --name "首个版本" --description "目标/范围/验收口径" --activate
+ptask --root C:\work\my-project milestone create "核心功能" --version v0.1.0 --description "预期结果与范围" --deliverable "可验收的预期交付物"
 ptask --root C:\work\my-project create --title "实现导出分页" --priority P1 --milestone "核心功能"
+# 需求池（default，不归属任何版本）：临时想法/需求/创意不指定里程碑即进需求池，不计入版本进度/版本清空
+ptask --root C:\work\my-project create --title "压缩导出结果" --priority P2
+# 版本迭代时从需求池选择性认领：移入当前版本里程碑并推进
+ptask --root C:\work\my-project update T-0002 --milestone "核心功能"
 ptask --root C:\work\my-project ready --limit 3
 ptask --root C:\work\my-project start T-0001
 ptask --root C:\work\my-project note progress T-0001 "已完成后端分页参数，正在验证边界用例"
-ptask --root C:\work\my-project done T-0001 --version v1.0.0 --evidence "分页边界用例 18/18 通过；文档已更新。"
+ptask --root C:\work\my-project done T-0001 --version v0.1.0 --evidence "分页边界用例 18/18 通过；文档已更新。"
+# 版本文档按里程碑编写：正文多行建议用草稿文件配合 --file <路径>；--text 需传入真实换行
+ptask --root C:\work\my-project version note v0.1.0 --milestone M-0002 --title "导出分页" --text "## 关键变更
+- 导出支持分页
+## 验证
+- 分页边界用例通过"
 ```
+
+版本域默认命名 `v{x.y.z}`：新项目首次自动编号 `v0.1.0`，之后默认次版本递增到 `v0.2.0`，修订版显式写 `v0.1.1`；可在项目 `docs/ptask/config.json` 的 `versioning` 节点自定义格式。**创建即写清预期目标**：`version create` 的 `--description` 必填（目标（一句话价值）/ 范围 / 验收口径），作为版本说明的预期目标；`milestone create` 的 `--description`（预期结果与范围）+ `--deliverable`（可验收的预期交付物）必填，`--criteria`（验收标准）建议填写、缺失只软警告，三者是里程碑版本文档的预期目标。版本说明未写时 `ptask version notes` 先展示版本预期目标，并提示交付后对照预期目标写实际结果。版本文档按里程碑编写：`version note` 把版本文档写到 `docs/versions/${version}_M-xxxx.md`（里程碑须归属该版本；任务不再写版本说明）并默认同步刷新版本说明 `docs/versions/${version}.md`，`version notes/compile/release` 用于查看、汇总定稿与发版归档（归档里程碑文档到 `docs/versions/archive/${version}/`，不执行 npm publish）；里程碑文档与版本说明只对照预期目标写实际结果，不重新定义目标。无版本归属的 `default` 里程碑显示名为「需求池」（内部编码 `default` 不变、`versionCode=null` 不归属任何版本、永远不可删除）：临时想法、临时需求或创意用 `ptask create --title "..."` 放入需求池（不指定里程碑），需求池条目不纳入版本进度/版本清空；版本迭代时从需求池**选择性认领**——`ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 把它移入当前版本里程碑并推进；明确属于当前版本的新工作可直接挂当前版本里程碑。`done --version` 仍是任务完成证据的交付版本（或真实提交哈希），与版本域互相独立。详见 [版本规则与版本说明](VERSIONING.md) 与 [版本说明生成提示词](templates/version-notes-prompt.md)。
 
 给其他 AI 工具的简短接入说明可以只有：
 
-> 项目事实保存在全局 SQLite，用 `ptask` 命令读取和写回。`ptask status`、`ptask ready`、`ptask show <id>`、`ptask start <id>`、`ptask note progress <id> "..."`、`ptask done <id> --evidence "..." --version <版本>`。追踪范围用 `version`/`milestone` 可选命令。任何命令均可加 `--root <项目目录>`；身份和归属按目标项目确定。
+> 项目事实保存在全局 SQLite，用 `ptask` 命令读取和写回。`ptask status`、`ptask ready`、`ptask show <id>`、`ptask start <id>`、`ptask note progress <id> "..."`、`ptask done <id> --evidence "..." --version <版本>`。追踪范围用 `version`/`milestone` 可选命令；临时想法/需求/创意用 `ptask create --title "..."` 放需求池（`default`，不归属任何版本、不计入版本进度/版本清空），版本迭代时用 `ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 选择性认领进当前版本里程碑并推进；版本文档在里程碑交付/验收时用 `ptask version note <版本> --milestone <M-xxxx>` 写里程碑版本文档 `docs/versions/<版本>_M-xxxx.md`（任务不写版本说明，默认同步版本说明 `docs/versions/<版本>.md`）。任何命令均可加 `--root <项目目录>`；身份和归属按目标项目确定。
 
 ### 工具身份与调用目录
 

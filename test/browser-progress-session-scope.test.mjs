@@ -35,7 +35,7 @@ test('real browser: session links resolve the current executor, default to my cl
     // org v2: milestones hang on a version (creation hard-gates on
     // --description 目标 + --deliverable 交付物); tasks attach directly to
     // milestones — the stage layer is retired (2026-12-28).
-    runAs('Alice', ALICE_MAIN, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    runAs('Alice', ALICE_MAIN, ['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
     const milestone = runAs('Alice', ALICE_MAIN, ['milestone', 'create', '--name', '个人视角验收', '--description', '验证个人视角的任务筛选', '--deliverable', '可验收交付物'], 'create milestone').milestone
     const create = (actor, session, title, priority = 'P1') => runAs(actor, session, ['create', '--title', title, '--priority', priority, '--milestone', milestone.code], `create ${title}`).task.id
     const start = (actor, session, id) => runAs(actor, session, ['start', id], `start ${id}`)

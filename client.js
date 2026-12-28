@@ -326,7 +326,7 @@ window.__ModuleLoader__.load({
         doneVersionLabel: '完成版本',
         evidence: '验收证据', evidencePlaceholder: '可选：验证方式、命令或产物路径',
         /* v3 */
-        version: '版本', group: '分组', milestone: '里程碑', inbox: '收件箱',
+        version: '版本', group: '分组', milestone: '里程碑', inbox: '需求池',
         graphExpand: '展开全部', graphCollapse: '收起',
         sectionGoal: '目标', sectionProgress: '进度', sectionDecisions: '决策',
         sectionResources: '资料', sectionOpenLoops: '未关闭事项',

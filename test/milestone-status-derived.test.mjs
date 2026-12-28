@@ -22,7 +22,7 @@ test('real browser: milestone status is derived from its tasks (partial without 
     // org v2: the milestone hangs on a version and creation hard-gates on
     // --description (目标) + --deliverable (交付物); tasks attach directly
     // to the milestone (the stage layer is retired, 2026-12-28).
-    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
+    run(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const ms = run(['milestone', 'create', '--name', '推导验收', '--description', '验证里程碑状态由其任务推导', '--deliverable', '可验收交付物'], 'milestone').milestone
     const t1 = run(['create', '--title', '任务一', '--milestone', ms.code], 't1').task.id
     const t2 = run(['create', '--title', '任务二', '--milestone', ms.code], 't2').task.id

@@ -1,16 +1,16 @@
 # SPEC：ptask 任务插件设计规格
 
-> **适用范围：** 本文件描述仓库当前 **4.0.0 代码基线**的数据结构、命令、状态机、界面与迁移契约。实现与 CLI 帮助以本文件为准。
+> **适用范围：** 本文件描述仓库当前 **0.1.0 代码基线**（版本域基线 `v0.1.0`）的数据结构、命令、状态机、界面与迁移契约。实现与 CLI 帮助以本文件为准。
 >
-> **2026-12 文档更新：** 通用技能清单包含 `project-task-board`（4.1.0-rc.7，ptask 使用范式）与独立的 `boss-communication`（0.1.0，向老板汇报与请示）。两者都采用 RISEN 结构；`project-task-board` 明确“用户习惯优先／默认边界”、按复杂度分档、写回有据与真实任务链接，`boss-communication` 负责结果先行的汇报、用提问工具给可行选项与推荐、未获真实答复不当作同意。技能安装、状态与移除只由 `ptask skill` CLI 负责，按“目标入口 × 技能”分别形成链接与状态；任务页不再承载技能引导或安装；详见两份技能源稿。文档已移除项目专属流程、旧版 G0–G4 强制阶段、内部导出和过时版本日志；不再保留第二套行为规范。
+> **2026-12 文档更新：** 通用技能清单包含 `project-task-board`（0.1.0，ptask 使用范式）与独立的 `boss-communication`（0.1.0，向老板汇报与请示）。两者都采用 RISEN 结构；`project-task-board` 明确“用户习惯优先／默认边界”、按复杂度分档、写回有据与真实任务链接，并同步版本规则、里程碑级版本文档（写作标准与提示词）与发版归档；`boss-communication` 负责结果先行的汇报、用提问工具给可行选项与推荐、未获真实答复不当作同意。技能安装、状态与移除只由 `ptask skill` CLI 负责，按“目标入口 × 技能”分别形成链接与状态；任务页不再承载技能引导或安装；详见两份技能源稿。文档已移除项目专属流程、旧版 G0–G4 强制阶段、内部导出和过时版本日志；不再保留第二套行为规范。
 >
-> **代码基线回顾：** 4.0.0 保留三层组织（里程碑、阶段、任务，嵌套 ≤ 5）、任务依赖与就绪、开工简报、任务上下文、前置条件/资料/因果、Actor 与 Git、任务库 v3／归档 v2／里程碑 v1／标签 v1 数据版本与扩展退出码。（org v2 重构后层级与数据版本已变更，见 §4/§5/§19。）
+> **代码基线回顾：** 当前 0.1.0 代码基线沿用任务依赖与就绪、开工简报、任务上下文、前置条件/资料/因果、Actor 与 Git、任务库 v4／归档 v3／组织文档 v2／标签 v1 数据版本与扩展退出码。早期 4.0.0 的三层组织（里程碑、阶段、任务，嵌套 ≤ 5）已在 org v2 重构后改为 版本→里程碑→任务（见 §4/§5/§19）；阶段层与旧历史基线仅属兼容口径，现行版本域默认格式为 `v{x.y.z}`、基线版本为 `v0.1.0`（规则见 §4.2 与 §19 第 14 条）。
 
 ## 1. 定位与边界
 
 - **项目级**：数据属于项目，不是全局任务池。项目 = 会话工作目录解析出的项目根；同一项目的多个会话共享同一份任务。共享不等于无主：每次调用解析**会话标识**（`PTASK_SESSION` > DSH 注入的 `DSH_SESSION_ID`），任务记录创建/持有会话，认领与完成按会话防护（见 §9「会话标识」）。
 - **按需使用的协调工具**：`ptask` 是项目级任务的唯一命令行入口，但不是所有动作都必须登记。纯问答、一次性检查和不需保留的小动作可直接完成；简单明确任务可先做后补记；复杂需求先给方案、里程碑和验收，确认后再开发。`todo_write` 管当前会话计划，`team_task_*` 管多 agent 分工。
-- **版本-里程碑组织（org v2）**：版本(version) = 一次迭代/发布火车（`v<主版本>.<次版本>`，版本号即发版号，同一时刻仅一个 active）；里程碑是版本内对外可验收的交付检查点——少而稳定，来自项目计划/合同节点/发布节点；关闭须附验收证据，user/customer 签收方式另须签收凭证。任务管可执行叶子，通过 `milestoneCode` 直接归属里程碑（子任务为 parentId 可选层，深度 ≤ 5）；阶段层已弃用（2026-12-28 决策，历史阶段数据整体丢弃）。跨里程碑只依赖能力契约，任务默认独立，不为了形式强挂关系；新工作默认映射当前版本的里程碑（或直接进 default 收件箱），不强制建组织。任务以「当前版本清空」为目标：active 版本全部里程碑的叶子任务 done 即版本可发版。closeout/status 附里程碑健康警告（单任务/待验收/长期停滞），只提示不门禁。
+- **版本-里程碑组织（org v2）**：版本(version) = 一次迭代/发布火车（默认编码 `v{x.y.z}`，新项目自动 `v0.1.0`，默认次版本递增下一个 `v0.2.0`、修订版显式写如 `v0.1.1`；项目可在 `docs/ptask/config.json` 的 `versioning` 节点自定义格式；版本号即发版号，同一时刻仅一个 active，基线 `v0.1.0` 不可删除）；里程碑是版本内对外可验收的交付检查点——少而稳定，来自项目计划/合同节点/发布节点；关闭须附验收证据，user/customer 签收方式另须签收凭证。任务管可执行叶子，通过 `milestoneCode` 直接归属里程碑（子任务为 parentId 可选层，深度 ≤ 5）；阶段层已弃用（2026-12-28 决策，历史阶段数据整体丢弃）。跨里程碑只依赖能力契约，任务默认独立，不为了形式强挂关系；明确属于当前版本的新工作直接映射当前版本的里程碑，不强制建组织。**无版本归属的 `default` 里程碑保留并统一改名「需求池」**：内部编码不变、永远不可删除、`versionCode=null` 不归属任何版本，显示名为「需求池」，用来收存临时想法、临时需求或创意；临时想法、临时需求或创意用 `ptask create --title "..."` 放入需求池（不指定里程碑，缺省归 `default`），需求池条目**不计入当前版本进度/版本清空**；版本迭代时从需求池**选择性认领**——`ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 把它移入当前版本里程碑并推进；明确属于当前版本的新工作直接挂当前版本里程碑（`ptask create --title "..." --milestone <M-xxxx>`）。任务以「当前版本清空」为目标：active 版本全部里程碑的叶子任务 done 即版本可发版。**创建时写清预期目标（不新增字段）**：版本创建 `--description` 必填（目标（一句话价值）/ 范围 / 验收口径）；里程碑创建 `--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填、`--criteria`（验收标准）建议填写（缺失只软警告）；它们是版本说明 / 里程碑版本文档的预期目标，交付/发版时只对照预期目标写实际结果、不重新定义目标（详见 `docs/VERSIONING.md` §3.4）。**版本文档按里程碑编写**：每个里程碑在交付/验收时写 `docs/versions/${version}_M-xxxx.md`（完整里程碑编码，如 `docs/versions/v0.1.0_M-0031.md`，按「关键变更 / 验证 / 注意」组织，写作标准见 `docs/templates/version-notes-prompt.md`），任务不再写版本说明；版本说明 `docs/versions/${version}.md` 从里程碑文档汇总提炼或人工定稿，发版时定稿并归档里程碑文档到 `docs/versions/archive/${version}/`（保留可恢复副本与 `manifest.json`，活动目录只留 `${version}.md`，详见 §4.2 与 `docs/VERSIONING.md`）。closeout/status 附里程碑健康警告（单任务/待验收/长期停滞），只提示不门禁。
 - **不是**：需求管理、测试用例系统、业务验收或发布审批的替代；也不是 Jira 式多人协作系统（无评论/附件/多人指派）。提示词不产生代码尚未实现的状态或链接能力。
 
 ## 2. 交付形态
@@ -67,7 +67,7 @@ CLI 可用 `--root DIR` 覆盖；`PTASK_ROOT` 次之。UI 侧由 Host 用 `worki
 | `priority` | enum | `P0..P5`（P0 最高，默认 P2） |
 | `urgency` | int | 遗留存储字段 `1..5`（5 最急）；CLI/UI 不再接受或展示，旧数据仍可读取 |
 | `holder` | string\|null | 当前持有者；父任务恒 null |
-| `milestoneCode` | string | `default`（收件箱）或 `M-\d{4,}`；org v2 任务直接归属里程碑，阶段层已弃用 |
+| `milestoneCode` | string | `default`（需求池，未归版本）或 `M-\d{4,}`；org v2 任务直接归属里程碑，阶段层已弃用 |
 | `tags` | string[] | 遗留标签编码数组；CLI/UI 不再接受或展示，旧 `group` 读取时仍兼容并入 |
 | `notes` / `size` | string / string\|null | 自由备注 / 规模 |
 | `context` | object | `{goal, progress, decisions[], openLoops[]}` |
@@ -101,17 +101,17 @@ CLI 可用 `--root DIR` 覆盖；`PTASK_ROOT` 次之。UI 侧由 Host 用 `worki
   "version": 2, "revision": 0, "updatedAt": "...",
   "nextMilestoneId": 2,
   "versions": [{
-    "code": "v1.0", "name": "层级重构", "description": "目标/范围/验收口径",
+    "code": "v0.1.0", "name": "层级重构", "description": "目标（一句话价值）/范围/验收口径",
     "status": "planning|active|released|archived", "order": 0,
     "releasedAt": null,
     "createdAt": "...", "updatedAt": "...", "revision": 0
   }],
   "milestones": [{
-    "code": "M-0001", "name": "默认里程碑", "description": "目标与范围",
+    "code": "M-0001", "name": "默认里程碑", "description": "预期达成什么结果与范围",
     "status": "active", "order": 0,
-    "versionCode": "v1.0", "versionSeq": 1,
+    "versionCode": "v0.1.0", "versionSeq": 1,
     "dependsOnMilestone": [{ "code": "M-0002", "note": "" }],
-    "acceptanceCriteria": ["标准一"], "deliverable": "可验收交付物",
+    "acceptanceCriteria": ["标准一"], "deliverable": "可验收的预期交付物",
     "acceptMode": "self|user|customer", "reason": "",
     "doneEvidence": "", "signOff": "", "acceptedAt": null, "acceptedBy": "",
     "createdAt": "...", "updatedAt": "...", "revision": 0
@@ -119,9 +119,11 @@ CLI 可用 `--root DIR` 覆盖；`PTASK_ROOT` 次之。UI 侧由 Host 用 `worki
 }
 ```
 
-- **版本**：编码 `v<主版本>.<次版本>`（`/^v\d+\.\d+$/`），版本号即发版号；状态流转 planning → active → released，planning/active/released 可归档，archived 终态；**同一时刻仅一个 active**（发布火车）。`v0.0` 是保留的历史基线版本（archived），承载 org v2 迁移前全部里程碑，不可删除。每个版本创建时自动自带一个「默认里程碑」（description 继承版本说明，acceptMode=user）。
-- **里程碑**：内部编码 `M-\d{4,}` 全局唯一永不改变；显示标签 `<版本号>-M<版本内序号>`（如 v4.10-M1）派生自 `versionCode` + `versionSeq`。新建硬门槛：`description`（目标）与 `deliverable`（交付物）必填，`acceptanceCriteria` 缺失只软警告。关闭门禁（R21）：`status=done` 必须附 `doneEvidence`，acceptMode 非 self 另需 `signOff`。
-- **default 收件箱**：`default` 里程碑始终存在且不可删除，`versionCode=null` 不归属任何版本；文件缺失时**读取即合成**（不写盘）；`ptask init` 写入。
+- **版本**：默认编码 `v{x.y.z}`（`/^v\d+\.\d+\.\d+$/`，如 `v0.1.0`、`v0.2.0`），版本号即发版号；状态流转 planning → active → released，planning/active/released 可归档，archived 终态；**同一时刻仅一个 active**（发布火车）。新项目自动编号从 `v0.1.0` 起，之后默认 `autoIncrement=minor` 次版本递增（`v0.1.0` → `v0.2.0`，patch 归零）；任何显式传入且符合项目格式的编码优先（修订版显式写 `v0.1.1`）。项目可在 `docs/ptask/config.json` 的 `versioning` 节点配置 `format`/`pattern`/`autoIncrement`/`notesDir`/`archiveDir`（可选 `initial`；只有内置 `v{x.y.z}` 与 `v{x.y}` 支持自动编号，自定义正则 `pattern` 优先，其他模板/自定义正则须显式编码；非法配置报 `PARSE_ERROR`，详见 §10 与 `docs/VERSIONING.md`）。`v0.1.0` 是保留的基线版本（不可删除）；存量项目由 `ptask migrate version-v0.1.0` 将旧历史基线与旧两段式版本（如原 `v4.10`）合并为唯一 `v0.1.0`（active、未发版、不可删除），历史任务 `doneVersion` 证据不改写。**创建版本时 `--description` 必填**（按“目标（一句话价值）/ 范围 / 验收口径”写），缺失报 `INVALID`；它是版本说明“一句话结论 / 本版重点”的预期目标，版本说明未写时进度页版本页头部「预期目标（版本说明对照）」与 `ptask version notes` 先展示这段预期目标。每个版本创建时自动自带一个「默认里程碑」（description 继承版本预期目标，acceptMode=user）。无版本归属的 `default` 里程碑显示名为「需求池」（`versionCode=null`、永远不可删除），用于收存临时想法、临时需求或创意；需求池条目不纳入版本进度/版本清空，版本迭代时经 `ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 选择性认领进当前版本里程碑并推进，明确属于当前版本的新工作可直接挂当前版本里程碑。
+- **里程碑**：内部编码 `M-\d{4,}` 全局唯一永不改变；显示标签 `<版本号>-M<版本内序号>`（如 v0.1.0-M1）派生自 `versionCode` + `versionSeq`。新建硬门槛：`description`（预期达成什么结果与范围）与 `deliverable`（可验收的预期交付物）必填，缺失报 `INVALID`；`acceptanceCriteria`（验收标准，`--criteria`）建议填写、缺失只软警告、不拦截。三者是里程碑版本文档（模式 A）的预期目标。关闭门禁（R21）：`status=done` 必须附 `doneEvidence`，acceptMode 非 self 另需 `signOff`。
+- **版本文档与版本说明（文档，不落 SQLite）**：粒度是**里程碑级**——每个里程碑在交付/验收时编写自己的版本文档 `docs/versions/${version}_M-xxxx.md`（完整里程碑内部编码，如 `docs/versions/v0.1.0_M-0031.md`；按「关键变更 / 验证 / 注意」组织，模式 A 约 150–300 字，写作标准见 `docs/templates/version-notes-prompt.md`）；任务不再写版本说明，任务交付由 `done --evidence/--version` 留证。里程碑版本文档与版本说明**只对照创建时的预期目标写实际结果**（达成/未达成或偏差），不重新定义目标；生成提示词 v1.1 的输入材料必须带预期目标并自检是否兑现。版本说明 `docs/versions/${version}.md` 从本版本里程碑文档汇总提炼或人工定稿（模式 B 约 300–600 字：一句话结论 + 本版重点 ≤3 + 主要变更按主题合并 + 使用与验证 + 注意事项）。`version note <code> --milestone <M-xxxx> [--title "..."] [--text "..."] [--file <path>] [--append] [--no-sync]` 写/追加里程碑文档：里程碑须存在且归属该版本（`default` 需求池或跨版本里程碑报 `INVALID`，不存在报 `NOT_FOUND`；旧版按任务编写的参数以 `INVALID` 提示改用 `--milestone`），默认同步刷新版本说明（`--no-sync` 跳过；已有无自动生成标记的人工定稿默认保留）。`version notes <code> [--json]` 查看版本说明、开发中里程碑文档与归档副本（先输出“预期目标：<版本 description>”，版本说明缺失时提示交付后对照预期目标写实际结果；`--json` 含 `expected`）。`version compile <code> [--notes-file <path>] [--force]` 自动把里程碑文档汇总为 `主要变更` / `使用与验证` / `注意事项` 三节（`关键变更`/`改了什么`→主要变更，`验证`/`结果与验证`→使用与验证，`注意`/`影响与迁移`/`其他`→注意事项；同类合并去重，不出现逐里程碑文件名/编码/任务编号）；`--notes-file` 以该稿定稿，已有版本说明是无自动生成标记的人工定稿时默认保留、`--force` 才覆盖。`version release` 先定稿版本说明（对照版本预期目标写实际结果），再把活动里程碑文档复制到 `docs/versions/archive/${version}/` 并写 `manifest.json`，确认副本存在后清理活动里程碑文档（活动目录只留最终 `${version}.md`），最后记 `releasedAt`；归档幂等、副本可恢复。`notesDir`/`archiveDir` 可在 `versioning` 中改路径。版本文档与归档只是版本域文档动作，不执行 npm publish、不改 package.json、不修改任务 `doneVersion`（详见 `docs/VERSIONING.md`）。
+- **Git 推送标签**：每次 `git push` 代码前按当前 active 版本编码打 annotated tag（如 `v0.1.0`）指向本次推送提交，并随分支一起推送；**不为里程碑打 git tag**（里程碑使用台账内 `M-xxxx` 内部编码与 `<版本号>-M<序号>` 显示标签，git tag 只标记版本快照）。推送前先 `git fetch` 核对本地与远端同名标签：指向同一提交则复用，指向其他提交时不静默覆盖——active 未发版版本确认远端未变后可用 `--force-with-lease` 前移，已 `released`/`archived` 版本标签不可移动、先创建并激活下一版本再推送（详见 `docs/VERSIONING.md` §5.1）。
+- **`default` 需求池（未归版本）**：`default` 里程碑显示名为「需求池」，用来收存临时想法、临时需求或创意；内部编码 `default` 不变，始终存在且永远不可删除，`versionCode=null` 不归属任何版本，不计入版本进度/版本清空；文件缺失时**读取即合成**（不写盘）；`ptask init` 写入。临时想法、临时需求或创意用 `ptask create --title "..."` 放入需求池（不指定里程碑，缺省归 `default`）；版本迭代时从需求池选择性认领——`ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 将其移入当前版本里程碑并推进；明确属于当前版本的新工作可直接挂当前版本里程碑（`ptask create --title "..." --milestone <M-xxxx>`）。
 - **阶段层已弃用**（2026-12-28 决策）：org v2 文档不含 `stages`/`nextStageId` 字段；含 `stages` 的旧文档被 `validateOrg` 拒绝（`PARSE_ERROR`），由 `normalizeOrg` 读时内存升级或 `ptask migrate org-v2` 显式迁移（阶段实体整体丢弃，任务经旧 stage→milestone 关系改挂 `milestoneCode`）。
 
 ### 4.3 标签格式（v1，遗留兼容；仅旧输入与备份载荷）
@@ -165,7 +167,7 @@ CLI 可用 `--root DIR` 覆盖；`PTASK_ROOT` 次之。UI 侧由 Host 用 `worki
 
 - 看板：版本必须为 4；`nextId` 正整数、`revision` 非负；任务 ID 唯一且匹配 `^T-\d{4,}$`；`priority`/`urgency`/`status` 枚内；`parentId` 存在、深度 ≤ 5、无环；`doing` 叶子必须有 holder；`milestoneCode` 必须存在于 org。
 - 归档：版本 3；任务读取后强制 `status=done` 并补 `archivedAt`。
-- 组织：版本 2；版本编码唯一、**同时最多一个 active**；里程碑编码唯一且除 `default` 外必须显式归属一个存在的版本；`default` 必须存在且不归属任何版本；含 `stages` 的文档 → `PARSE_ERROR`（提示运行 `ptask migrate org-v2`）；里程碑同类依赖不得自指、目标必须存在、成环 → `DEPENDENCY_CYCLE`。
+- 组织：版本 2；版本编码符合项目版本格式（`versioning`）且唯一、**同时最多一个 active**；里程碑编码唯一且除 `default` 外必须显式归属一个存在的版本；`default` 必须存在且不归属任何版本（显示名「需求池」）；含 `stages` 的文档 → `PARSE_ERROR`（提示运行 `ptask migrate org-v2`）；里程碑同类依赖不得自指、目标必须存在、成环 → `DEPENDENCY_CYCLE`。
 - 标签：版本 1；编码唯一；`deprecatedBy` 合法。
 - 损坏 JSON / 版本不符 → `PARSE_ERROR`，拒绝写入并保留原文件。
 
@@ -182,7 +184,7 @@ Version ──< Milestone ──< Task（milestoneCode）──< 子任务（par
 
 | 作用域 | 字段 |
 |---|---|
-| 任务 | `effectiveStatus`、`isReady`、`blocking`、`preconditions[].satisfied`、`staleResources`、`milestoneCode`、`milestoneName`、`milestoneLabel`（v4.10-M1／收件箱）、`versionCode`、`versionName`、`parentProgress` |
+| 任务 | `effectiveStatus`、`isReady`、`blocking`、`preconditions[].satisfied`、`staleResources`、`milestoneCode`、`milestoneName`、`milestoneLabel`（v0.1.0-M1／需求池）、`versionCode`、`versionName`、`parentProgress` |
 | 里程碑 | `effectiveStatus`、`progress{done,total}`、`milestoneLabel`、`awaitingAcceptance`（叶子全 done 但未关闭） |
 | 版本 | `progress{done,total}`（版本内全部里程碑的叶子，含归档 done、除 cancelled）、`milestoneCount`、`doneMilestoneCount`、`awaitingAcceptanceCount` |
 | 全局 | `counts.ready`、`counts.blockedEffective`、`counts.archived`、`currentVersion`（唯一 active 版本，无则 null）、标签 `usageCount` |
@@ -266,7 +268,7 @@ done | cancelled --reopen--> open
 ```
 status  list|show|update|start|done|block|release|create|dep|suggest|sync-parents
 note    get|decision|progress|loop
-version create|list|get|update|activate|release|archive|delete
+version create|list|get|update|activate|release|archive|delete|note|notes|compile
 milestone create|list|get|update|delete|dep add|remove|list
 res       add|approve|supersede|list
 pre       add|remove|list|confirm
@@ -276,7 +278,7 @@ timeline  [--scope project|tag|task] [--type task|dependency|org|context|resourc
 whoami | doctor | init [--template simple|standard] | migrate [org-v2] | skill install|status|remove
 ```
 
-**org v2 命令面（2026-12-28 起）**：`version` 域承载版本生命周期——`create [code] --name ... [--description] [--activate]`（编码可缺省自动编号，新项目从 v1.0 起；自动附带默认里程碑）、`list/get/update/activate/release/archive/delete`（单 active 发布火车；`delete` 要求版本下已无里程碑，v0.0 基线不可删除）。`milestone create` 硬门槛 `--description` + `--deliverable`（缺失 INVALID），`--criteria` 软警告，`--version` 缺省用当前 active 版本。`task create/update/list/ready` 的 `--milestone` 接受编码（M-xxxx/default），list/ready 过滤另接受版本内标签（v4.10-M1）与唯一名称。`ptask stage` 命令族与 `--stage`/`--stages` 全部退役：明确 `INVALID`(5) 拒绝并指路 `--milestone`/`--version`。`ptask migrate org-v2 [--dry-run]` 是一次性数据库迁移（见 §13）。
+**org v2 命令面（2026-12-28 起；版本编号与版本说明规则以本节及 `docs/VERSIONING.md` 为准）**：`version` 域承载版本生命周期与版本文档——`create [code] --name ... --description "目标/范围/验收口径" [--activate]`（编码可缺省自动编号：新项目自动 `v0.1.0`，之后默认次版本递增 `v0.2.0`；显式编码须符合项目格式且优先；`--description` 必填（目标（一句话价值）/ 范围 / 验收口径），缺失报 `INVALID`（退出码 5），它是版本说明的预期目标，版本说明未写时 `version notes` 与进度页先展示这段预期目标；自动附带默认里程碑）、`list/get/update/activate/release/archive/delete`（单 active 发布火车；`delete` 要求版本下已无里程碑，`v0.1.0` 基线不可删除；`release` 定稿版本说明、归档里程碑文档保留副本并记 `releasedAt`，可选 `--notes-file <path>`）、`note <code> --milestone <M-xxxx> [--title "..."] [--text "..."] [--file <path>] [--append] [--no-sync]`（按里程碑写/追加版本文档 `docs/versions/${version}_M-xxxx.md`，默认同步刷新版本说明；里程碑须归属该版本，`default` 需求池或跨版本里程碑报 `INVALID`，不存在报 `NOT_FOUND`；旧版按任务的参数以 `INVALID` 提示改用 `--milestone`）、`notes <code> [--json]`（查看版本说明、开发中里程碑文档与归档副本；先输出“预期目标：…”并在版本说明缺失时提示交付后对照预期目标写实际结果，`--json` 含 `expected`）、`compile <code> [--notes-file <path>] [--force]`（合并里程碑文档为版本说明的 `主要变更`/`使用与验证`/`注意事项` 三节或按稿件定稿，人工定稿默认保留、`--force` 才覆盖）。`milestone create` 硬门槛 `--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填、缺失报 `INVALID`；`--criteria`（验收标准）建议填写、缺失只软警告；三者是里程碑版本文档的预期目标；`--version` 缺省用当前 active 版本。`task create/update/list/ready` 的 `--milestone` 接受编码（M-xxxx/default），list/ready 过滤另接受版本内标签（v0.1.0-M1）与唯一名称；`task create` 不指定 `--milestone` 时任务缺省归 `default`（需求池，不归属任何版本、不计入版本进度/版本清空），版本迭代时从需求池选择性认领——`ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 移入当前版本里程碑并推进，明确属于当前版本的新工作可直接挂当前版本里程碑。`ptask stage` 命令族与 `--stage`/`--stages` 全部退役：明确 `INVALID`(5) 拒绝并指路 `--milestone`/`--version`。`ptask migrate org-v2 [--dry-run]` 与 `ptask migrate version-v0.1.0 [--dry-run]` 是两个独立的一次性数据库迁移（见 §13）。
 
 页面/脚本动作：`ptask admin archive|archive-batch|unarchive|delete|claim-batch|release-batch|check|timeline-clear|import-file|export|templates|people|repair-people|backup-export|backup-import`（不进技能主流程提示词）。`backup-export [--json]` 从 SQLite 生成备份包输出到 stdout，不写任何项目文件；`backup-import <file>` 是设置页导入的无界面等价入口，不改写输入文件。`reopen`、`unblock`、`timeline` 只保留顶层入口；旧 `admin import` 与专用 `TODO.md` 解析已移除，文件导入统一走 `import-file`。
 
@@ -337,13 +339,14 @@ tags:       { path: docs/ptask/tags.json }
 archive:    { path: docs/ptask/archive.json }
 history:    { enabled: true, path: docs/ptask/history.jsonl }
 version:    { auto: true, require: true, gitDir: "" }
+versioning: { format: "v{x.y.z}", autoIncrement: "minor", notesDir: docs/versions, archiveDir: docs/versions/archive }  # 可选 pattern / initial
 ui:         { enabled: true }                      # 只读视图挂载开关
 tag:        { strict: false }
 context:    { maxDecisions: 50, maxOpenLoops: 20 }
 batch:      { claimLimit: 3 }
 ```
 
-优先级：默认值 < 文件 < loader 行配置；非法值回退默认值，不阻断加载；配置文件损坏或顶层不是对象是硬错误。这里配置的路径只用于定位尚未导入的旧项目文件及兼容旧配置；新版本不会按这些路径生成在线数据或快照文件，在线数据一律在全局 SQLite。归档始终是显式操作，不提供按天数自动归档。`lib/config.js` 的 `KNOWN_CONFIG_KEYS` 是受支持键清单，`configIssues(raw)` 识别已停用与未知键；`ptask doctor` 将二者报告为忽略项而不阻断命令。已停用键：`archive.afterDays`、`dependency.suggestOnCreate`、`actor.requirePrefix`、`skill.targets`、`version.docDir`、`import.source`、`ui.defaultTab`（已停用；首次默认聚焦看板，当前视图偏好由任务页与「插件 → 任务」原生配置区维护）。
+优先级：默认值 < 文件 < loader 行配置；一般配置非法值回退默认值，不阻断加载；`versioning` 节点非法（未知 `format` 且无可用 `pattern`、非法正则、`autoIncrement` 不在 `major/minor/patch` 内等）以及配置文件损坏或顶层不是对象是硬错误（`PARSE_ERROR`）。`versioning` 节点说明：`format` 默认 `v{x.y.z}`，只有内置 `v{x.y.z}`、`v{x.y}` 支持自动编号，其他模板（如 `release-{x}`）不支持自动递增、须显式编码；`pattern` 自定义正则，优先于 `format`，配置后 `version create` 必须显式给编码；`autoIncrement` 为 `major|minor|patch`（默认 `minor`），只对内置预设的自动编号生效；`notesDir` 默认 `docs/versions`；`archiveDir` 默认 `docs/versions/archive`（只配 `notesDir` 时默认 `<notesDir>/archive`，两者须为项目内相对路径，越界报 `PATH_INVALID`）；可选 `initial` 为首个自动编号（默认 `v0.1.0`）。项目/用户指定格式以用户格式为准；显式编码只要符合项目格式就优先于自动编号。这里配置的路径只用于定位尚未导入的旧项目文件及兼容旧配置；新版本不会按这些路径生成在线数据或快照文件，在线数据一律在全局 SQLite。归档始终是显式操作，不提供按天数自动归档。`lib/config.js` 的 `KNOWN_CONFIG_KEYS` 是受支持键清单，`configIssues(raw)` 识别已停用与未知键；`ptask doctor` 将二者报告为忽略项而不阻断命令。已停用键：`archive.afterDays`、`dependency.suggestOnCreate`、`actor.requirePrefix`、`skill.targets`、`version.docDir`、`import.source`、`ui.defaultTab`（已停用；首次默认聚焦看板，当前视图偏好由任务页与「插件 → 任务」原生配置区维护）。
 
 ## 11. Git 集成
 
@@ -388,7 +391,7 @@ batch:      { claimLimit: 3 }
 
 **层级与排序。**
 
-- 组织顺序（org v2）：版本 → 里程碑 → 父任务（容器）→ 子任务／叶子任务。未归版本的里程碑（默认收件箱／历史遗留）置底单独成组；未知里程碑由任务数据合成显示，不丢任务。版本框头部显示版本编码/名称/生命周期状态标签（规划中/进行中/已发版/已归档），active 版本高亮。
+- 组织顺序（org v2）：版本 → 里程碑 → 父任务（容器）→ 子任务／叶子任务。未归版本的里程碑（`default` 需求池／历史遗留）置底单独成组（进度页分组显示为「需求池（未归版本）」）；未知里程碑由任务数据合成显示，不丢任务。版本框头部显示版本编码/名称/生命周期状态标签（规划中/进行中/已发版/已归档），active 版本高亮。
 - 具有子任务或 `role=container` 的任务是汇总父任务，递归展示子级；普通叶子任务直接列在里程碑下。
 - 叶子状态顺序固定为 **进行中 `debug` > 可开始 `info` > 受阻 `warn` > 已完成 `success` > 已取消 `error`**。父任务按其可见后代的最早状态排序。始终先按状态排序，再按设置中选择的同状态排序方式：`priority`（默认，P0→P5 再最近更新）、`updated`（最近更新在前）或 `created`（最近创建在前），同值按 ID。界面不展示紧急度，也不将其作为前端排序展示项。
 - 里程碑、父任务行可点击折叠/展开（版本是静态分组头，不可折叠），折叠状态保存在当前页面内存；点击里程碑行内 ID/标题或叶子和父任务行可打开只读详情。任务行的版本 chip 只是信息展示——版本没有独立页面。
@@ -440,7 +443,8 @@ batch:      { claimLimit: 3 }
 
 - **旧 JSON → 全局 SQLite（首次自动、成功后删除）**：某项目在数据库中没有行时，首次 store／org／tag 读取或写入读取原配置路径的 `tasks.json`、`archive.json`、`milestones.json`、`tags.json`、旧 `history.jsonl`，校验后在单个 SQLite 事务内建立项目行、任务行、组织／标签文档和历史。v2→v3 归一只在内存进行；**仅在 COMMIT 成功后删除这些旧文件**（连同旧 `history.jsonl`），不保留项目快照。任何解析、结构校验或写库失败均不提交、不删除，错误明确列出被保留的原路径；`config.json`、`.local-project.json` 等非快照不删除。
 - **显式迁移**：`ptask migrate --dry-run` 严格只读，不触发自动导入／登记、不写 SQLite、不删文件。对仅有旧 docs 文件的项目，`migrate` 可为旧版本保存 `docs/ptask/.backup/v2-<时间>/` 回退副本，再由事务导入并删除原位置旧文件；`--keep-legacy` 保留原文件（先保存副本后恢复）。旧 `.dsh` 布局保留 ID/revision/nextId，旧 history 按约定丢弃，成功后默认删旧 `.dsh` 文件。已有 SQLite 行时 `migrate` 幂等返回「无需迁移」，不会用残留旧文件覆盖数据库；目标不同需 `--force` 先备份。
-- **org-v2 一次性迁移（`ptask migrate org-v2 [--dry-run]`）**：阶段层弃用（2026-12-28）后的数据库结构迁移。`--dry-run` 输出只读预览（项目数/任务数/阶段归属/待丢弃阶段实体/待建基线版本/列改名计划），不写盘。实际执行：先**全量备份数据库文件作回退点**，再单事务改写全部项目——阶段实体整体丢弃（不转标签）、每个项目的历史里程碑归入保留的基线版本 `v0.0`（archived）、`tasks` 表列 `stage_code` 改名 `milestone_code` 且每行 `task_json` 重写（`stageCode` → `milestoneCode`，经旧 stage→milestone 关系映射）、org 文档升级 v2、`PRAGMA user_version` 1→2。完成后二次运行幂等返回「无需迁移」。普通入口遇到 v1 库（含 `stage_code` 列）报 `SCHEMA_OUTDATED` 指路本命令；迁移函数自身以进程内标志豁免守卫，不对外泄漏。回退＝用备份文件覆盖回 `~/.config/ptask/ptask.sqlite`。
+- **org-v2 一次性迁移（`ptask migrate org-v2 [--dry-run]`）**：阶段层弃用（2026-12-28）后的数据库结构迁移。`--dry-run` 输出只读预览（项目数/任务数/阶段归属/待丢弃阶段实体/待建基线版本/列改名计划），不写盘。实际执行：先**全量备份数据库文件作回退点**，再单事务改写全部项目——阶段实体整体丢弃（不转标签）、每个项目的历史里程碑归入保留的基线版本 `v0.1.0`（archived；旧历史基线读取时归一化为 `v0.1.0`）、`tasks` 表列 `stage_code` 改名 `milestone_code` 且每行 `task_json` 重写（`stageCode` → `milestoneCode`，经旧 stage→milestone 关系映射）、org 文档升级 v2、`PRAGMA user_version` 1→2。完成后二次运行幂等返回「无需迁移」。普通入口遇到 v1 库（含 `stage_code` 列）报 `SCHEMA_OUTDATED` 指路本命令；迁移函数自身以进程内标志豁免守卫，不对外泄漏。回退＝用备份文件覆盖回 `~/.config/ptask/ptask.sqlite`。
+- **version-v0.1.0 一次性迁移（`ptask migrate version-v0.1.0 [--dry-run]`）**：版本编码规则改为默认 `v{x.y.z}`、基线 `v0.1.0` 后的数据迁移。`--dry-run` 只读预览（待合并的旧历史基线、待并入的旧两段式版本如原 `v4.10`、里程碑归属调整与备份计划），不写盘。实际执行：先**全量备份数据库文件作回退点**，再单事务改写全部项目——旧历史基线与旧两段式版本（如原 `v4.10`）合并为唯一 `v0.1.0`（active、未发版、不可删除），原属里程碑改归 `v0.1.0`（版本内序号/标签随之派生），历史任务 `doneVersion`/`doneEvidence` 不改写；完成后二次运行幂等返回「无需迁移」。回退＝用备份文件覆盖回 `~/.config/ptask/ptask.sqlite`。
 - `admin backup-import` 或设置页导入可从任意备份包恢复，覆盖当前项目对应数据；`init`、普通任务操作、`backup-export`、`backup-import`、`migrate` 均不再生成项目快照文件。运行需要 Node 24+；`doctor` 检查 SQLite 数据库、用户名和旧输入状态。
 
 ## 14. 历史
@@ -455,7 +459,7 @@ batch:      { claimLimit: 3 }
 - `ptask skill install`、`ptask skill status`、`ptask skill remove`（可带 `--targets`、`--skills`／`--skill`、`--home`，安装还可带 `--force`）与「插件 → 任务」配置区的技能面板共用 `lib/skills.js` 的逐技能逻辑；CLI 额外支持卸载，面板只负责查看状态、安装／同步及显式强制替换。每个入口的每个技能只创建指向其自身源目录的软链接：Windows 用目录 junction，其他系统用目录符号链接；不提供硬链接、复制副本或 `--copy`。`skillState(target, skill)` 按技能自身源目录与 frontmatter `name` 判断 `linked`／`copy`／`drift`／`foreign`／`missing`；某技能名目录里放着另一技能的旧副本属于 `foreign`，不会串认。
 - `installSkill(target, skill)` 只操作一个技能路径；`installSkills`、`skillStatus`、`removeSkills` 的结果按入口 × 技能逐条给出，单个技能冲突或链接失败不阻断其余技能。旧版遗留的该技能 `copy`／`drift` 在同步时自动替换为软链接；`foreign` 需 `--force`。`removeSkills` 仅删除解析到本插件对应技能源目录的 `linked` 链接，不删除 `copy`／`drift`／`foreign`、陌生同名目录、其他技能或任务数据。
 - 技能管理只在插件配置区，不在任务只读视图或首次运行弹窗。Host 为配置区提供 `GET /skills?projectId=…` 与 `POST /skills/install`（需插件客户端头）：GET 返回所选项目的目标路径、检测状态、逐技能 `linked/missing/copy/drift/foreign/conflict/failed`；POST 仅接受 `SKILL_TARGETS` 与 `SKILL_NAMES` 白名单、目标数组及 `force` 布尔值，调用与 CLI 相同的 `installSkills`，返回逐条结果及刷新后的状态。普通同步永不覆盖 `foreign`；界面仅在目标存在冲突／旧副本／失败项时显示「强制替换」，点击必须经浏览器确认；安装到文件系统的仅此显式操作，GET 只读。Claude/Codex 等未检测工具仍可显式安装。CLI JSON、doctor、配置区与状态文案使用同一技能清单和逐技能结果。
-- `project-task-board` 主稿现为 `4.1.0-rc.7`，采用 RISEN 单结构：Role → Instructions → Steps → End goal → Narrowing。它是 ptask 使用范式：默认非硬规矩、当前指示与用户习惯优先；按复杂度选不用／轻量先做后补记／标准协作／复杂先确认；只在真实推进时认领、状态真实写回、证据切题；发送任务编号必须附真实任务链接，仅链接失败或无环境时退回纯文本短名且不编造。
+- `project-task-board` 主稿现为 `0.1.0`，采用 RISEN 单结构：Role → Instructions → Steps → End goal → Narrowing。它是 ptask 使用范式：默认非硬规矩、当前指示与用户习惯优先；按复杂度选不用／轻量先做后补记／标准协作／复杂先确认；只在真实推进时认领、状态真实写回、证据切题；发送任务编号必须附真实任务链接，仅链接失败或无环境时退回纯文本短名且不编造；同时说明版本号规则（默认 `v{x.y.z}`、基线 `v0.1.0`、可配置）、里程碑级版本文档（里程碑编写、任务不再写版本说明、按写作标准与提示词组织、默认同步版本说明）、发版定稿归档（不真实发布）、`done --version` 与版本域的区别，以及 `version note/notes/compile/release`、`migrate version-v0.1.0` 命令。
 - `boss-communication` 为 `0.1.0`，同样采用 RISEN 结构且独立于 ptask 可单独加载：汇报先讲结果、差距与下一步；需要老板定取舍时用提问工具给出可行选项、结果代价与推荐理由；真实选择或授权才算决定，跳过、空白、超时、取消、报错都不是同意。
 - 参考文档只保留通用 CLI、协议、治理、外部工具与详情说明。项目专属需求或审批规则由私有层维护，不进入通用技能。
 - `index.js` 仍只注入一段动态会话摘要（≤160 字，仅根 agent、仅项目有看板时），不是完整用户回复；展示层应按技能规则给出白话结论和任务概要。
@@ -463,10 +467,11 @@ batch:      { claimLimit: 3 }
 
 ## 16. 兼容与版本
 
-- **旧数据升级路径（org v1 → v2）**：读取时内存升级（`normalizeOrg`/`upgradeV1ToV2`）与显式迁移（`ptask migrate org-v2`）共用同一套升级逻辑，任何路径产出相同形状——阶段实体丢弃、历史里程碑归入 `v0.0` 基线、任务改挂 `milestoneCode`。读时升级只改内存视图；显式迁移才落盘（含全量备份）。旧备份包（schema 1）与裸旧快照仍可导入：阶段字段忽略、组织文档自动升级。
+- **旧数据升级路径（org v1 → v2）**：读取时内存升级（`normalizeOrg`/`upgradeV1ToV2`）与显式迁移（`ptask migrate org-v2`）共用同一套升级逻辑，任何路径产出相同形状——阶段实体丢弃、历史里程碑归入 `v0.1.0` 基线、任务改挂 `milestoneCode`；旧历史基线编码读取时归一化为 `v0.1.0`。读时升级只改内存视图；显式迁移才落盘（含全量备份）。旧备份包（schema 1）与裸旧快照仍可导入：阶段字段忽略、组织文档自动升级。
+- **版本编码升级（`ptask migrate version-v0.1.0`）**：一次性把旧历史基线与旧两段式版本（如原 `v4.10`）合并为唯一 `v0.1.0`（active、未发版、不可删除），自动全量备份、幂等；历史任务 `doneVersion` 证据不改写。详见 §13。
 - 数据版本：全局 SQLite `user_version=2`、备份包 `schema=2`；快照沿用任务 v4、归档 v3、组织 v2、标签 v1、JSON 传输 schema 2。未来结构变化升版本并提供迁移。运行要求 Node.js ≥ 24（内置 `node:sqlite`）。
 - 命令面：`task/milestone/version/context/res/pre/cause/git` 域、全局 `detail` 管理域 + 兼容别名；`stage` 域与 `tag` 域已退役（明确拒绝）；发布后不复用旧命令名，新能力只加子命令/可选参数。
-- 包代码版本以 `package.json` 为准（当前 4.9.0）；通用技能稿版本独立维护（当前 project-task-board 4.4.0、boss-communication 0.1.0），因此会出现代码未变而技能已更新的情况。升级代码或同步复制型技能后应重启目标工具。
+- 包代码版本以 `package.json` 为准（当前 0.1.0）；通用技能稿版本独立维护（当前 project-task-board 0.1.0、boss-communication 0.1.0），因此会出现代码未变而技能已更新的情况。升级代码或同步复制型技能后应重启目标工具。ptask 版本域基线为 `v0.1.0`，现行版本号/版本说明规则见 `docs/VERSIONING.md`。
 - 不注册 model-facing 工具是刻意设计；工作方式优化目前只发生在提示词层，数据结构与 CLI 行为保持不变。
 - 组织依赖不阻塞任务是刻意设计（避免「排期锁死」）；需要严格门禁时用任务前置条件。
 
@@ -477,10 +482,10 @@ batch:      { claimLimit: 3 }
 - `actor`：五级解析、git 配置读取（含 worktree/commondir）、env 优先级；
 - `cli` / `cli-v2`：init/whoami、create→ready→start→done→list、退出码、嵌套仓库根解析、`.dsh` 迁移；
   `cli-v2` 另覆盖 `NOT_READY`(10)、milestone/version/context/pre/res/cause 子命令、stage 退役拒绝、block 必填原因、`timeline --type`；
-- `version-domain`：version 命令族全流程（自动编号/`--activate`/单 active CONFLICT/release/archive/delete/非法编码）、里程碑硬门槛（目标/交付物缺失 INVALID、标准缺失软警告）、stage 命令与 `--stage` 退役、`--milestone` 编码/标签/名称解析、`migrate org-v2` CLI（dry-run→apply→备份→二次 no-op）、status 当前版本行；
+- `version-domain`：version 命令族全流程（自动编号/`--activate`/单 active CONFLICT/release/archive/delete/非法编码/创建缺 `--description` 报 INVALID 与预期目标展示）、里程碑硬门槛（预期结果/交付物缺失 INVALID、标准缺失软警告）、stage 命令与 `--stage` 退役、`--milestone` 编码/标签/名称解析、`migrate org-v2` CLI（dry-run→apply→备份→二次 no-op）、status 当前版本行；
 - `config`：默认路径、文件合并、根解析优先级、纯文件 git 解析；
 - `deps-ready`：硬依赖隐藏/解锁、软依赖不阻塞、成环、release 交接、block 原因、start 幂等；
-- `org` / `org-progress-archive`：里程碑版本归属与硬门槛、默认 inbox 不归属版本且不可删、里程碑依赖只标记不阻塞、成环拒绝、验收字段往返、done 证据/签收门禁、awaitingAcceptance 派生、归档与取消对进度的口径；
+- `org` / `org-progress-archive`：里程碑版本归属与硬门槛、需求池（`default`）不归属版本且不可删、里程碑依赖只标记不阻塞、成环拒绝、验收字段往返、done 证据/签收门禁、awaitingAcceptance 派生、归档与取消对进度的口径；
 - `org-v2-core`：emptyOrg/版本编码规则/版本流程/里程碑移动重排/v1→v2 内存升级/派生投影/数据库迁移（dry-run→apply→二次 no-op）；
 - `v3-schema` / `migrate-v3`：v2 读取归一化、initOrg、组织校验、首次写备份、缺文件合成、未知字段保留；
   `migrate-v3` 另覆盖 dry-run 不写盘、备份目录、revision/nextId 保留与幂等；
@@ -512,7 +517,7 @@ batch:      { claimLimit: 3 }
 ## 19. 决策记录
 
 1. **三层而非两层**（已被 2026-12-28 决策取代，见第 13 条）：任务直接挂阶段，阶段挂里程碑；任务不直接挂里程碑，避免归属二义。
-2. **default 不可删**：保证任何新任务都有 inbox，不会因缺组织节点而无法创建。
+2. **default（需求池）不可删**：保证任何新任务都有去处（需求池），不会因缺组织节点而无法创建。
 3. **组织依赖只做组织**：milestone 的 `blocked_by_upstream` 只影响组织视图；任务门禁由 `dependsOn` 与前置条件承担。
 4. **派生不落库**：`effectiveStatus/isReady/blocking/progress/usageCount` 每次读取重算，避免状态漂移。
 5. **start 即认领**：用一条命令完成「检查就绪 + 认领 + 简报」，减少 agent 往返；简报聚合 get/dep/res/pre 的信息。
@@ -523,4 +528,6 @@ batch:      { claimLimit: 3 }
 10. **v2/v3 数据升级内建备份**：`migrate` 与首次写入都先备份，迁移可 dry-run。
 11. **详情索引不放任务正文**：全局配置只作本机路由索引，链接只能按项目标识解析；登记失败不影响任务命令，不修改系统注册表或桌面协议登记。
 12. **只保留直达 HTTP 详情**：浏览器点击自定义协议会强制要求确认启动外部应用（如 Node），应用代码无法消除，会严重损害体验。已移除自定义协议、用户级注册、处理器入口及相关命令/参数；`detail link` 自动确保只读服务后返回最终本机 HTTP 地址。
-13. **org v2：版本-里程碑两层组织，阶段层弃用（2026-12-28 老板拍板）**：层级从「里程碑-阶段-任务-子任务」改为「版本-里程碑-任务-子任务(可选)」。版本 = 迭代/发布火车（`v<主版本>.<次版本>`，版本号即发版号，同一时刻仅一个 active，planning→active→released→archived）；任务以「当前版本清空」为目标。阶段数据**整体丢弃**——不保留、不转标签、不留迁移日志；历史里程碑归入保留的基线版本 `v0.0`（archived 终态，不可删除）。任务直接挂里程碑（`milestoneCode`），版本经里程碑派生。新建里程碑硬门槛：目标（`--description`）+ 交付物（`--deliverable`）必填，验收标准软警告；里程碑关闭证据门禁（R21）保留。旧数据升级＝读时内存升级 + `ptask migrate org-v2` 一次性显式迁移（自动全量备份作回退点）。`ptask stage` 与 `--stage`/`--stages` 全部明确拒绝。
+13. **org v2：版本-里程碑两层组织，阶段层弃用（2026-12-28 老板拍板）**：层级从「里程碑-阶段-任务-子任务」改为「版本-里程碑-任务-子任务(可选)」。版本 = 迭代/发布火车（版本号即发版号，同一时刻仅一个 active，planning→active→released→archived）；任务以「当前版本清空」为目标。阶段数据**整体丢弃**——不保留、不转标签、不留迁移日志；历史里程碑归入保留的基线版本（现行名为 `v0.1.0`，archived 终态时保留，不可删除；旧历史基线编码读取归一化为 `v0.1.0`）。任务直接挂里程碑（`milestoneCode`），版本经里程碑派生。新建里程碑硬门槛：`--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填，`--criteria`（验收标准）建议填写、缺失只软警告；里程碑关闭证据门禁（R21）保留。旧数据升级＝读时内存升级 + `ptask migrate org-v2` 一次性显式迁移（自动全量备份作回退点）。`ptask stage` 与 `--stage`/`--stages` 全部明确拒绝。
+14. **版本命名与版本说明规则（2026-12-28 老板确认；版本文档粒度按后续确认改为里程碑级）**：插件代码版本与技能版本统一为 `0.1.0`；ptask 版本域基线改为 `v0.1.0`（旧历史基线并入），存量当前版本（如原 `v4.10`）合并进唯一 `v0.1.0`（active、未发版、不可删除，由 `ptask migrate version-v0.1.0` 一次性完成，先全量备份、幂等，历史 `doneVersion` 不改写）。默认版本格式 `v{x.y.z}`：新项目自动 `v0.1.0`，自动下一个默认次版本递增 `v0.2.0`（patch 归零），修订版显式写 `v0.1.1`；项目 `docs/ptask/config.json` 的 `versioning` 节点可配 `format`/`pattern`/`autoIncrement`/`notesDir`/`archiveDir`（可选 `initial`），项目/用户指定格式以用户格式为准，显式编码优先，只有内置 `v{x.y.z}`/`v{x.y}` 支持自动编号、自定义正则或其他模板须显式编码。**创建时写清预期目标（不新增字段）**：版本创建 `--description` 必填（目标（一句话价值）/ 范围 / 验收口径），缺失报 `INVALID`；里程碑创建 `--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填、`--criteria`（验收标准）建议填写（缺失只软警告）；它们是版本说明 / 里程碑版本文档的预期目标，交付/发版时只对照预期目标写实际结果、不重新定义目标；版本说明未写时进度页版本页头部「预期目标（版本说明对照）」与 `ptask version notes` 先展示预期目标。**版本文档粒度为里程碑级**：里程碑在交付/验收时编写自己的文档 `docs/versions/${version}_M-xxxx.md`（完整里程碑内部编码，如 `docs/versions/v0.1.0_M-0031.md`；按「关键变更 / 验证 / 注意」组织，配套 `docs/templates/version-notes-prompt.md` v1.1 的写作标准 9 条（含对照预期目标写结果）、带预期目标的输入材料与模式 A/B 输出结构：模式 A 约 150–300 字、模式 B 约 300–600 字）；任务不再写版本说明，任务交付由 `done --evidence/--version` 留证。版本说明 `docs/versions/${version}.md` 从里程碑文档汇总提炼或人工定稿，`version note` 默认同步刷新（人工定稿不覆盖）；发版时定稿版本说明、归档里程碑文档到 `docs/versions/archive/${version}/`（保留可恢复副本与 `manifest.json`，活动目录只留最终 `${version}.md`）、记 `releasedAt`。`done --version` 仍是任务完成证据的交付版本或真实提交哈希，独立于版本域、不互相改写；版本域动作不执行 npm publish、不真实发版。
+15. **需求池（`default`）更名与版本迭代选择性认领（2026-12-28 老板澄清）**：无版本归属的 `default` 里程碑保留并统一改名「需求池」——内部编码 `default` 不变、永远不可删除、`versionCode=null` 不归属任何版本，显示名「需求池」，用来收存临时想法、临时需求或创意（进度页未归版本分组显示「需求池（未归版本）」；详情页 `#M-default` 为需求池视图）。流程：临时想法/需求/创意用 `ptask create --title "..."` 放入需求池（不指定里程碑，缺省归 `default`）；版本迭代时从需求池**选择性认领**——`ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 将其移入当前版本里程碑并推进；需求池条目**不纳入**当前版本进度/版本清空判据；明确属于当前版本的新工作可直接挂当前版本里程碑（`ptask create --title "..." --milestone <M-xxxx>`）。不改变 `default` 编码、不改变新建任务默认归 `default` 的行为。

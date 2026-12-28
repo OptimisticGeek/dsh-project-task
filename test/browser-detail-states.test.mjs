@@ -70,7 +70,7 @@ const RICH = 'v3-states-rich'
 async function buildRichWorld(world) {
   const root = await initProject(world, RICH)
   // org v2 fixture: one active version; tasks attach directly to the milestone.
-  json(runCli(world, root, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
+  json(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
   const created = json(runCli(world, root, ['milestone', 'create', '--name', '验收闭环', '--description', '验收闭环的目标与范围', '--deliverable', '可验收的闭环交付', '--by', 'tester', '--json']), 'milestone create')
   const milestoneCode = created.milestone.code
   const create = (title) => json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--milestone', milestoneCode, '--by', 'tester', '--json']), `create ${title}`).task.id
@@ -282,7 +282,7 @@ test('P3 empty-data state: overview without milestones and a milestone without t
     assert.equal(emptyOverview.g3, false, 'trend hidden without data (§8.3)')
 
     // milestone without tasks (org v2 取代空阶段用例): empty slot + remain line.
-    json(runCli(world, root, ['version', 'create', 'v1.0', '--name', '测试版本', '--activate', '--by', 'tester', '--json']), 'version create')
+    json(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
     const created = json(runCli(world, root, ['milestone', 'create', '--name', '空里程碑', '--description', '空里程碑的目标与范围', '--deliverable', '空里程碑的可验收交付', '--by', 'tester', '--json']), 'milestone create')
     await page.goto(`http://127.0.0.1:${port}/detail?id=${encodeURIComponent(projectId)}#${created.milestone.code}`)
     await page.screenshot(path.join(SHOT_DIR, 'milestone-empty.png'))
@@ -309,7 +309,7 @@ test('P3 abnormal states: retired stage targets and unknown project ids render e
   try {
     const root = await initProject(world, 'v3-states-err')
     // org v2 fixture: one active version, one milestone with work, one inbox task.
-    json(runCli(world, root, ['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
+    json(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
     const created = json(runCli(world, root, ['milestone', 'create', '--name', '异常态验收', '--description', '目标与范围', '--deliverable', '可验收交付物', '--by', 'tester', '--json']), 'milestone create')
     const milestoneCode = created.milestone.code
     json(runCli(world, root, ['create', '--title', '里程碑内任务', '--milestone', milestoneCode, '--by', 'tester', '--json']), 'create milestone task')
@@ -346,7 +346,7 @@ test('P3 abnormal states: retired stage targets and unknown project ids render e
     assert.ok(unknownProject.message.length > 0, 'the unknown-project error explains the cause')
     assert.equal(unknownProject.retry, true, 'the error card carries the retry control')
 
-    // ---- M-default opens the inbox milestone (the org v2 inbox target) ----
+    // ---- M-default opens the 需求池 milestone (the version-less default target) ----
     await page.goto(`http://127.0.0.1:${port}/detail?id=${encodeURIComponent(projectId)}#M-default`)
     await page.waitFor(`document.querySelector('.scope-page--milestone')`, { label: 'inbox milestone page renders', timeout: 9000 })
     const inbox = await page.evaluate(`(() => {
@@ -359,7 +359,7 @@ test('P3 abnormal states: retired stage targets and unknown project ids render e
       };
     })()`)
     assert.equal(inbox.errorHidden, true, 'the inbox target is valid and renders without errors')
-    assert.equal(inbox.milestoneTitle, '默认', 'M-default opens the default inbox milestone')
+    assert.equal(inbox.milestoneTitle, '需求池', 'M-default opens the 需求池 (default) milestone')
     assert.equal(inbox.inboxTask, true, 'the inbox milestone lists its tasks')
     assert.equal(inbox.versionChipGone, true, 'the inbox belongs to no version — no version chip or box')
   } finally {

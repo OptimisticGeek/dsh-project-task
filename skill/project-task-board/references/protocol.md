@@ -3,16 +3,18 @@
 ## 1. 版本-里程碑组织（org v2）
 
 ```
-版本 Version（v1.0 / v0.0 历史基线）
-  └─ 里程碑 Milestone（M-0002 / default「收件箱」）
+版本 Version（默认 v0.1.0 / v0.2.0；v0.1.0 为基线）
+  └─ 里程碑 Milestone（M-0002 等归属版本；default「需求池」不归属任何版本）
        └─ 任务 Task（T-0001，可嵌套子任务，深度 ≤ 5）
+需求池（未归版本）：default 里程碑显示名「需求池」（versionCode=null）；收存临时想法、临时需求或创意，版本迭代时选择性认领进当前版本里程碑
 ```
 
-- 任务通过 `milestoneCode` 直接归属里程碑；里程碑通过 `versionCode` 归属版本（`versionSeq` 是版本内序号，显示标签 `<版本号>-M<序号>`，如 v4.10-M1，派生不落库）。阶段层已弃用（2026-12-28 决策）：`ptask stage` 命令族与 `--stage`/`--stages` 已移除并明确拒绝、指路 `--milestone`/`--version`，历史阶段数据整体丢弃（`ptask migrate org-v2` 一次性迁移）。
-- 版本 = 迭代/发布火车：编码 `v<主版本>.<次版本>`（版本号即发版号），状态 planning→active→released→archived，**同一时刻仅一个 active**；`v0.0` 是历史基线版本（archived 终态，承载迁移前全部里程碑，不可删除）。每个版本创建时自动自带一个「默认里程碑」。任务以「当前版本清空」为目标。
-- `default` 里程碑（收件箱）不归属任何版本（`versionCode=null`），**永远不可删除**：文件缺失时读取即合成、`ptask init` 时写入。
-- 新建任务默认 `milestoneCode=default`；`task create --milestone M-0002` 可指定（编码；list/ready 过滤另接受版本内标签与唯一名称），里程碑不存在 → `NOT_FOUND`。
-- **新建里程碑硬门槛**：`--description`（目标）与 `--deliverable`（交付物）必填，缺失 INVALID 拦截；`--criteria`（验收标准）缺失只软警告。里程碑状态：`active|done|archived`；关闭须 `--evidence`，acceptMode 非 self（user/customer）另需 `--sign-off`。
+- 任务通过 `milestoneCode` 直接归属里程碑；里程碑通过 `versionCode` 归属版本（`versionSeq` 是版本内序号，显示标签 `<版本号>-M<序号>`，如 v0.1.0-M1，派生不落库）。阶段层已弃用（2026-12-28 决策）：`ptask stage` 命令族与 `--stage`/`--stages` 已移除并明确拒绝、指路 `--milestone`/`--version`，历史阶段数据整体丢弃（`ptask migrate org-v2` 一次性迁移）。
+- 版本 = 迭代/发布火车：默认编码 `v{x.y.z}`（版本号即发版号），新项目首次自动编号 `v0.1.0`，之后默认次版本递增下一个 `v0.2.0`（patch 归零），修订版显式写如 `v0.1.1`；显式合法编码优先。项目可在 `docs/ptask/config.json` 的 `versioning` 节点配置 `format`/`pattern`/`autoIncrement`/`notesDir`/`archiveDir`（可选 `initial`；只有内置 `v{x.y.z}`/`v{x.y}` 支持自动编号，自定义正则或其他模板须显式编码；非法配置 `PARSE_ERROR`）。**创建版本时 `--description` 必填**（目标（一句话价值）/ 范围 / 验收口径），缺失报 `INVALID`（退出码 5，提示“新建版本必须有明确目标”）；它是版本说明的预期目标，版本说明未写时进度页版本页头部「预期目标（版本说明对照）」与 `version notes` 先展示这段预期目标。状态 planning→active→released→archived，**同一时刻仅一个 active**；`v0.1.0` 是保留的基线版本（不可删除）；存量项目由 `ptask migrate version-v0.1.0 [--dry-run]` 把旧历史基线与旧两段式版本（如原 `v4.10`）合并为唯一 `v0.1.0`（active、未发版、不可删除；先全量备份、幂等，历史 `doneVersion` 不改写）。每个版本创建时自动自带一个「默认里程碑」（description 继承版本预期目标）。任务以「当前版本清空」为目标。
+- **版本文档与版本说明（`docs/versions/`，里程碑级）**：每个里程碑在交付/验收时编写自己的版本文档 `docs/versions/${version}_M-xxxx.md`（完整里程碑内部编码，如 `docs/versions/v0.1.0_M-0031.md`；`version note <code> --milestone <M-xxxx>`，里程碑须归属该版本，`default` 需求池或跨版本里程碑报 `INVALID`、不存在报 `NOT_FOUND`；旧版按任务编写的参数以 `INVALID` 提示改用 `--milestone`）。写前先读创建时的预期目标（版本 `--description`；里程碑 `--description` / `--deliverable` / `--criteria`），**只对照预期目标写实际结果（达成/未达成或偏差），不重新定义目标**；按写作标准与提示词 `docs/templates/version-notes-prompt.md` v1.1 的模式 A 组织（一句话结果 + `关键变更` ≤3 + `验证` ≤2 + `注意` 0–2，约 150–300 字；输入材料必须带预期目标并自检是否兑现）；**任务不再写版本说明**。版本说明 `docs/versions/${version}.md` 从里程碑文档汇总提炼或人工定稿（模式 B：一句话结论 + `本版重点` ≤3 + `主要变更` 按主题合并 + `使用与验证` + `注意事项`，约 300–600 字），同样只对照版本预期目标写实际结果、不重新定义目标；`version note` 默认同步刷新（`--no-sync` 跳过；`version notes` 查看，先输出“预期目标”并在版本说明缺失时提示交付后对照预期目标写实际结果；`version compile` 自动汇总为 `主要变更`/`使用与验证`/`注意事项` 或按 `--notes-file` 定稿，人工定稿无自动标记时默认保留、`--force` 才覆盖）。`version release` 先对照预期目标定稿版本说明，再把活动里程碑文档复制到 `docs/versions/archive/${version}/` 并写 `manifest.json`，确认副本存在后清理活动里程碑文档（活动目录只留最终 `${version}.md`），最后记 `releasedAt`；归档幂等、副本可恢复；不执行 npm publish、不改 `package.json`、不改任务 `doneVersion`。目录可由 `versioning.notesDir`/`archiveDir` 改路径。
+- `default` 里程碑显示名为「需求池」（内部编码 `default` 不变，未归版本），不归属任何版本（`versionCode=null`），**永远不可删除**：文件缺失时读取即合成、`ptask init` 时写入。它用来收存**临时想法、临时需求或创意**，**不是当前版本的范围**：需求池条目**不计入**版本进度/版本清空，也不能写版本文档。
+- 新建任务默认 `milestoneCode=default`（进入需求池，不归属任何版本）；`task create --milestone M-0002` 可指定归属当前版本里程碑（编码；list/ready 过滤另接受版本内标签与唯一名称），里程碑不存在 → `NOT_FOUND`。流程：临时想法/需求/创意用 `ptask create --title "..."` 放入需求池（不指定里程碑）；版本迭代时从需求池**选择性认领**——`ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 把它移入当前版本里程碑并推进；明确属于当前版本的新工作直接挂当前版本里程碑（`ptask create --title "..." --milestone <M-xxxx>`）。
+- **新建里程碑硬门槛**：`--description`（预期达成什么结果与范围）与 `--deliverable`（可验收的预期交付物）必填，缺失 INVALID 拦截；`--criteria`（验收标准）建议填写、缺失只软警告。三者是里程碑版本文档的预期目标，交付/验收时只对照它们写实际结果、不重新定义目标。里程碑状态：`active|done|archived`；关闭须 `--evidence`，acceptMode 非 self（user/customer）另需 `--sign-off`。
 - **组织依赖只影响组织自身**：里程碑依赖未完成时，其 `effectiveStatus=blocked_by_upstream`，但**不会**让任务 `isReady=false`。任务就绪只看任务硬依赖与前置条件。
 
 ## 2. 叶子任务状态机
@@ -81,7 +83,7 @@ done | cancelled --reopen--> open
 | `blocking` | 哪些任务依赖我（反向边） |
 | `preconditions[].satisfied` | 前置条件实时判定结果 |
 | `staleResources` | 已被替换（`superseded`）的资料 |
-| `milestoneCode / milestoneName / milestoneLabel` | 组织归属（标签如 v4.10-M1／收件箱） |
+| `milestoneCode / milestoneName / milestoneLabel` | 组织归属（标签如 v0.1.0-M1／需求池） |
 | `versionCode / versionName` | 经里程碑派生的版本归属 |
 | `parentProgress` | 父任务 `done/total` |
 | 里程碑 `effectiveStatus/progress/awaitingAcceptance` | `blocked_by_upstream`、完成度与待验收缺口 |
@@ -139,7 +141,8 @@ ptask release T-0007 --note "等客户确认，下一步跑 probe_citation"
 - 仅当前持有者可完成；同一人的另一会话持有 → `SESSION_HELD`(11)：先 `takeover` 接管再完成（`--force` 兜底）；`--evidence` 缺省时用 `git log --grep=<id>` 的前 3 条提交摘要（无 git 则为空）。
 - 版本解析顺序：显式 `--version` → `version.gitDir` → 会话 cwd → 项目根；优先直接读 `.git`（不依赖子进程），取不到才尝试 `git`。
 - 证据门禁：`--evidence` 与自动证据（git 提交摘要）均为空 → `INVALID` 拒绝完成；确无证据可写时用 `--allow-empty-evidence` 显式放行（done JSON 的 `doneEvidence` 不再静默为 null）。
-- 发布/部署门禁：标题含「发布/部署/release/deploy」的任务（标题启发式）必须显式 `--version <release tag>`（如 `v1.2.3`）；git hash 形态的值会被拒绝，拒绝消息附规则说明。
+- 发布/部署门禁：标题含「发布/部署/release/deploy」的任务（标题启发式）必须显式 `--version <release tag>`（如 `v0.1.0`）；git hash 形态的值会被拒绝，拒绝消息附规则说明。
+- `done --version` 是任务完成证据的交付版本（发布版本或真实提交哈希），独立于版本域：`done` 不创建/推进版本，版本说明/发版动作也不修改任务 `doneVersion`；历史完成证据不改写。版本号规则见 `docs/VERSIONING.md`。
 - `versionSource`（manual/git/none）随 done JSON 输出；版本来自自动 git hash 时附警告，提示发布节点改用显式版本。
 - 合并门禁：任务经 `worktree record` 登记了分支/工作树且未合并 → `INVALID` 拒绝完成。两条出路：① 用 git 完成合并后 `worktree mark-merged <id> --into <集成分支> --commit <合并提交>` 登记；② `--awaiting-merge-owner <负责人> --merge-due <YYYY-MM-DD>` 显式登记等待合并后再完成（done 输出带 ⚠ 等待合并提示；后续 mark-merged 会清除等待登记）。ptask 不执行 git、不推断合并状态，只读登记事实。
 - `version.require=true`（默认）且两处都取不到版本 → 拒绝完成（`INVALID`，提示显式传版本）。

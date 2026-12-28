@@ -79,7 +79,7 @@ test('read-only API resolves by identifier and strict task code, refreshes live 
     assert.equal(a.body.task.urgencyLabel, undefined)
     assert.equal(a.body.task.urgency, undefined)
     assert.equal(a.body.task.tags, undefined)
-    assert.equal(a.body.task.milestone.name, '默认')
+    assert.equal(a.body.task.milestone.name, '需求池')
     assert.equal(a.body.task.version, null, 'the inbox task belongs to no version (org v2)')
     assert.equal(a.body.task.goal, '让用户不用记密码，30 秒内用短信验证码完成登录。')
     assert.match(a.body.task.progress, /短信发送与校验已联调/)

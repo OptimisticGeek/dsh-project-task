@@ -61,7 +61,7 @@
     '这个版本还没有里程碑。': 'No milestones in this version yet.',
     // org v2 version domain (版本 → 里程碑 → 任务; the stage layer is retired).
     '版本与里程碑': 'Versions & milestones',
-    '规划中': 'Planning', '已发版': 'Released', '未归版本': 'Unversioned',
+    '规划中': 'Planning', '已发版': 'Released', '需求池（未归版本）': 'Requirement pool (unversioned)',
     '所属版本': 'Version', '验收口径': 'Acceptance criteria', '同版本里程碑': 'Milestones in this version',
     '里程碑任务': 'Milestone tasks', '{a} 项活跃 / 共 {b} 项': '{a} active / {b} total', '点击任务打开只读任务详情': 'Click a task to open its read-only detail',
     '这个里程碑还没有任务。': 'This milestone has no tasks yet.', '里程碑 · {name}': 'Milestone · {name}', '返回所属里程碑 {code}': 'Back to milestone {code}',
@@ -511,7 +511,7 @@
     var org = byId('hero-org');
     org.replaceChildren();
     var entries = [];
-    // default 里程碑是「收件箱」占位，不构成归属信息，不渲染芯片（§2.9②）。
+    // default 里程碑是「需求池」占位，不构成归属信息，不渲染芯片（§2.9②）。
     if (task.milestone && task.milestone.code && task.milestone.code !== 'default') {
       entries.push({ code: task.milestone.code, target: task.milestone.code === 'default' ? 'M-default' : task.milestone.code, title: t('打开里程碑详情 · {code}', { code: task.milestone.code }) });
     }
@@ -977,7 +977,7 @@
   function technicalRows(task) {
     var rows = [];
     var orgCodes = [];
-    // org v2: milestone label (v4.10-M1 / 收件箱) first, then the version code.
+    // org v2: milestone label (v4.10-M1 / 需求池) first, then the version code.
     if (task.milestone) orgCodes.push(task.milestoneLabel || task.milestone.code);
     if (task.version) orgCodes.push(task.version.code);
     if (orgCodes.length) rows.push([t('里程碑 / 版本'), orgCodes.join(' / ')]);
@@ -2446,11 +2446,11 @@
           groups.appendChild(moreMilestones);
         }
       });
-      // 未归版本的里程碑（默认收件箱／历史遗留）置尾，单独成组。
+      // 需求池（未归版本）的里程碑／历史遗留置尾，单独成组。
       var unversioned = visibleOf(milestones.filter(function (item) { return !item.versionCode; }));
       if (unversioned.length) {
         anyContent = true;
-        groups.appendChild(versionHeader({ code: null, name: t('未归版本'), status: null, progress: null, description: '', active: false }));
+        groups.appendChild(versionHeader({ code: null, name: t('需求池（未归版本）'), status: null, progress: null, description: '', active: false }));
         var unversionedList = node('div', 'mlist');
         unversioned.forEach(function (item) { appendRow(unversionedList, item); });
         groups.appendChild(unversionedList);
@@ -2549,7 +2549,7 @@
     if (activeTaskId !== task.id) acceptanceExpanded = false;
     var crumbs = [{ label: project.name || t('已登记项目'), target: 'overview', title: t('项目总览') }];
     if (rel.milestone && rel.milestone.code) {
-      // org v2: the milestone label (v4.10-M1 / 收件箱) carries the version
+      // org v2: the milestone label (v4.10-M1 / 需求池) carries the version
       // context; the version itself has no own page.
       crumbs.push({ label: task.milestoneLabel || rel.milestone.name || rel.milestone.code, target: rel.milestone.code === 'default' ? 'M-default' : rel.milestone.code, title: t('里程碑') });
     }

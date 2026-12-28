@@ -44,7 +44,7 @@ test('retired tag commands and urgency/tag options are rejected rather than igno
     const schemaText = JSON.stringify(schema.data)
     // The retired task-tag domain must not resurface. The bare word 标签 is no
     // longer a valid marker: org v2 uses it legitimately for the milestone
-    // version label (版本内标签, e.g. v4.10-M1), so the ban targets task-tag
+    // version label (版本内标签, e.g. v4.10.0-M1), so the ban targets task-tag
     // wording specifically.
     for (const retired of ['--urgency', '--tags', '"name":"tag"', 'tag_done', '紧急度', '任务标签', '标签注册']) assert.equal(schemaText.includes(retired), false, `schema still exposes ${retired}`)
     for (const argv of [

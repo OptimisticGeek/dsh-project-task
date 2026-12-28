@@ -650,8 +650,8 @@ test('panorama shows hierarchy, leaf-only textual statuses and multi-segment pro
     const store = orgStoreFor(root, CONFIG)
     // org v2: 版本 → 里程碑 → 任务. Host the work under a version milestone so the
     // panorama renders the full hierarchy with a version summary row on top.
-    await store.createVersion({ code: 'v1.0', name: '首个发布', description: '验证全景层级与进度' }, 'tester')
-    const created = await store.createMilestone({ name: '发布主线', description: '完成发布准备与验收', deliverable: '发布就绪', versionCode: 'v1.0' }, 'tester')
+    await store.createVersion({ code: 'v1.0.0', name: '首个发布', description: '验证全景层级与进度' }, 'tester')
+    const created = await store.createMilestone({ name: '发布主线', description: '完成发布准备与验收', deliverable: '发布就绪', versionCode: 'v1.0.0' }, 'tester')
     const milestoneCode = created.result.milestone.code
     const parent = await act(root, CONFIG, { action: 'create', title: '发布准备', priority: 'P1', milestoneCode, by: 'tester' }, 'tester')
     const leaf = (title, extra = {}) => act(root, CONFIG, { action: 'create', title, parentId: parent.task.id, milestoneCode, by: 'tester', ...extra }, 'tester')
@@ -1203,8 +1203,8 @@ test('task mode exposes project, milestone and version navigation from focus and
     const store = orgStoreFor(root, CONFIG)
     // org v2: 版本 → 里程碑 → 任务. The version is an informational chip (versions
     // have no own detail page); the milestone remains a real navigation target.
-    await store.createVersion({ code: 'v1.0', name: '首个发布版本', description: '验证任务模式导航' }, 'tester')
-    const created = await store.createMilestone({ name: '任务模式导航', description: '验证焦点与全景的项目、里程碑与版本导航', deliverable: '导航链路可读', versionCode: 'v1.0' }, 'tester')
+    await store.createVersion({ code: 'v1.0.0', name: '首个发布版本', description: '验证任务模式导航' }, 'tester')
+    const created = await store.createMilestone({ name: '任务模式导航', description: '验证焦点与全景的项目、里程碑与版本导航', deliverable: '导航链路可读', versionCode: 'v1.0.0' }, 'tester')
     const milestoneCode = created.result.milestone.code
     const shipped = await act(root, CONFIG, { action: 'create', title: '已归档交付', priority: 'P1', milestoneCode, by: 'tester' }, 'tester')
     await act(root, CONFIG, { action: 'start', id: shipped.task.id, by: 'tester' }, 'tester')
@@ -1276,7 +1276,7 @@ test('task mode exposes project, milestone and version navigation from focus and
     const panoVersionBox = findNode(panorama, (node) => hasClass(node, 'dpt-pano-versionbox'))
     assert.ok(panoVersionBox, 'panorama groups milestones under a version box')
     assert.equal(panoVersionBox.type, 'section')
-    assert.equal(panoVersionBox.props['data-version'], 'v1.0')
+    assert.equal(panoVersionBox.props['data-version'], 'v1.0.0')
     const panoVersionChip = findNode(panorama, (node) => node.props?.['data-scope'] === 'version')
     assert.equal(panoVersionChip.type, 'div', 'versions have no own page, so the version scope entry is not a link')
     assert.equal(panoVersionChip.props.href, undefined)
@@ -1464,8 +1464,8 @@ test('panorama makes version → milestone → task hierarchy explicit and keeps
     const store = orgStoreFor(root, CONFIG)
     // org v2: 版本 → 里程碑 → 任务. The milestone container is the collapsible
     // unit that used to be the stage; the version box groups it on top.
-    await store.createVersion({ code: 'v1.0', name: '交付主线版本', description: '验证全景层级' }, 'tester')
-    const created = await store.createMilestone({ name: '交付主线', description: '完成首个版本的交付主线', deliverable: '版本可发版', versionCode: 'v1.0' }, 'tester')
+    await store.createVersion({ code: 'v1.0.0', name: '交付主线版本', description: '验证全景层级' }, 'tester')
+    const created = await store.createMilestone({ name: '交付主线', description: '完成首个版本的交付主线', deliverable: '版本可发版', versionCode: 'v1.0.0' }, 'tester')
     const milestoneCode = created.result.milestone.code
     await act(root, CONFIG, { action: 'create', title: '确认验收口径', priority: 'P0', milestoneCode, by: 'tester' }, 'tester')
     const active = await act(root, CONFIG, { action: 'create', title: '实现层级重构', priority: 'P1', milestoneCode, by: 'tester' }, 'tester')
@@ -1479,7 +1479,7 @@ test('panorama makes version → milestone → task hierarchy explicit and keeps
     const versions = findAllNodes(list, (node) => node.props?.['data-level'] === 'version')
     assert.equal(versions.length, 1)
     assert.equal(versions[0].type, 'section')
-    assert.equal(versions[0].props['data-version'], 'v1.0')
+    assert.equal(versions[0].props['data-version'], 'v1.0.0')
     assert.equal(hasClass(versions[0], 'dpt-pano-versionbox--open'), true)
     const versionText = nodeText(versions[0])
     assert.match(versionText, /版本/)
@@ -1548,7 +1548,7 @@ function panelState(overrides = {}) {
   ]
   return {
     board: { project: 'demo', revision: 7, tasks },
-    milestones: [{ code: 'default', name: '默认', status: 'active', progress: { done: 1, total: 4 } }],
+    milestones: [{ code: 'default', name: '需求池', status: 'active', progress: { done: 1, total: 4 } }],
     archived: [],
     counts: { total: 4, doing: 1, open: 1, blocked: 1, done: 1, cancelled: 0, active: 3 },
   }

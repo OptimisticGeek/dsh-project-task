@@ -31,7 +31,7 @@ test('real browser: milestone bodies list tasks by status then last-update desc 
     // org v2: milestones hang on a version (creation hard-gates on
     // --description 目标 + --deliverable 交付物); tasks attach directly to
     // milestones — the stage layer is retired (2026-12-28).
-    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
+    run(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const first = run(['milestone', 'create', '--name', '任务清单验收', '--description', '验证里程碑任务清单排序与限量', '--deliverable', '可验收交付物'], 'milestone 1').milestone
     const ids = {}
     for (const [key, title] of [

@@ -225,7 +225,7 @@ test('milestone projection exposes planned/acceptanceCount/awaitingAcceptance fo
     // org v2: milestones hang on a version, and creation hard-gates on
     // --description (目标) + --deliverable (交付物); tasks attach directly to
     // milestones (the stage layer is retired, 2026-12-28).
-    await act(root, CONFIG, { action: 'version_create', code: 'v1.0', name: '测试版本', description: '目标/范围/验收口径', activate: true, by: 'Tester' }, 'Tester', { cwd: root })
+    await act(root, CONFIG, { action: 'version_create', code: 'v1.0.0', name: '测试版本', description: '目标/范围/验收口径', activate: true, by: 'Tester' }, 'Tester', { cwd: root })
     const planned = await act(root, CONFIG, { action: 'milestone_create', name: '计划里程碑', description: '目标与范围', deliverable: '可验收交付物', acceptanceCriteria: ['标准一'], by: 'Tester' }, 'Tester', { cwd: root })
     const plannedCode = planned.milestone.code
     const plain = await act(root, CONFIG, { action: 'milestone_create', name: '工作分组', description: '目标', deliverable: '占位交付物', by: 'Tester' }, 'Tester', { cwd: root })

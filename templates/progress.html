@@ -9,24 +9,36 @@
 </head>
 <body>
   <main class="shell">
-    <div class="ctxbar">
+    <header class="ctxbar" id="ctxBar">
+      <div class="ctx-brand">
+        <span class="ctx-eyebrow">项目进度</span>
+        <div class="ctx-title-row">
+          <h1 class="proj-name" id="ctxProjName"></h1>
+          <span class="ctx-version" id="ctxVersion" hidden></span>
+        </div>
+      </div>
       <div class="ctx-tools">
         <span class="ctx-meta" id="ctxMeta"></span>
-        <label class="scope-toggle" id="scopeToggle">
-          <input type="checkbox" id="onlySession" autocomplete="off">
-          <span id="onlySessionText">仅当前会话</span>
-        </label>
-        <label class="scope-toggle" id="executorToggle">
-          <input type="checkbox" id="onlyExecutor" autocomplete="off">
-          <span id="onlyExecutorText">仅看我的</span>
-        </label>
+        <div class="ctx-filters">
+          <label class="scope-toggle" id="scopeToggle">
+            <input type="checkbox" id="onlySession" autocomplete="off">
+            <span id="onlySessionText">仅当前会话</span>
+          </label>
+          <label class="scope-toggle" id="executorToggle">
+            <input type="checkbox" id="onlyExecutor" autocomplete="off">
+            <span id="onlyExecutorText">仅看我的</span>
+          </label>
+        </div>
       </div>
-    </div>
+    </header>
 
-    <div class="error-card" id="error" hidden>
-      <strong id="errorTitle"></strong>
-      <p id="errorText"></p>
-      <button type="button" class="retry" id="retry">重试</button>
+    <div class="error-card" id="error" role="alert" hidden>
+      <div class="error-card__icon" aria-hidden="true">!</div>
+      <div class="error-card__body">
+        <strong id="errorTitle"></strong>
+        <p id="errorText"></p>
+        <button type="button" class="retry" id="retry">重试</button>
+      </div>
     </div>
 
     <div id="body"></div>

@@ -24,7 +24,7 @@ test('real browser: phased goals render as timeline nodes with status dots, a cu
     }
     // org v2: milestones hang on a version (the stage layer is retired), and
     // creation hard-gates on --description (目标) + --deliverable (交付物).
-    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
+    run(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'version create')
     const first = run(['milestone', 'create', '--name', '阶段一', '--description', '阶段一：验证时间轴节点呈现', '--deliverable', '阶段一可验收交付物'], 'milestone one').milestone
     const second = run(['milestone', 'create', '--name', '阶段二', '--description', '阶段二：验证时间轴节点呈现', '--deliverable', '阶段二可验收交付物'], 'milestone two').milestone
     // Tasks attach directly to milestones (tasks 挂 milestone，不再经过 stage).

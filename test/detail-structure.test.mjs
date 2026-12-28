@@ -17,7 +17,7 @@ function json(result, label) {
 
 /** org v2 fixture: one active version; every milestone create carries the hard gates. */
 function seedVersion(world, root) {
-  return json(runCli(world, root, ['version', 'create', 'v1.0', '--name', '版本一', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
+  return json(runCli(world, root, ['version', 'create', 'v1.0.0', '--name', '版本一', '--description', '目标/范围/验收口径', '--activate', '--by', 'tester', '--json']), 'version create')
 }
 
 test('structure API projects project overview, versions, milestones and archived work without leaking paths', async () => {
@@ -32,7 +32,7 @@ test('structure API projects project overview, versions, milestones and archived
     const milestoneTarget = milestoneCode
     // The version's auto default milestone (M-0001) exists alongside the two explicit ones.
     assert.equal(develop.code, 'M-0002')
-    assert.equal(develop.versionCode, 'v1.0')
+    assert.equal(develop.versionCode, 'v1.0.0')
     assert.equal(develop.versionSeq, 2)
     const create = (title, extra = []) => {
       const payload = json(runCli(world, root, ['create', '--title', title, '--priority', 'P1', '--by', 'tester', '--json', ...extra]), `create ${title}`)
@@ -68,7 +68,7 @@ test('structure API projects project overview, versions, milestones and archived
     assert.deepEqual(overview.body.progress.segments, { done: 1, doing: 1, blocked: 0, open: 2, cancelled: 0 })
     assert.equal(overview.body.summary.milestones, 3, 'the version default milestone plus the two explicit ones (inbox excluded)')
     assert.equal(overview.body.summary.versions, 1)
-    assert.equal(overview.body.summary.activeVersion, 'v1.0')
+    assert.equal(overview.body.summary.activeVersion, 'v1.0.0')
     assert.equal(overview.body.summary.active, 4)
     assert.equal(overview.body.summary.archived, 1)
     assert.ok(overview.body.generatedAt)
@@ -76,7 +76,7 @@ test('structure API projects project overview, versions, milestones and archived
     assert.equal(overview.text.includes(world.home), false, 'user home must not leak')
 
     // org v2: versions are the top grouping, each carrying its milestones.
-    const version = overview.body.versions.find((item) => item.code === 'v1.0')
+    const version = overview.body.versions.find((item) => item.code === 'v1.0.0')
     assert.ok(version, 'created version present')
     assert.equal(version.name, '版本一')
     assert.equal(version.statusLabel, '进行中')
@@ -91,8 +91,8 @@ test('structure API projects project overview, versions, milestones and archived
     assert.equal(milestone.description, '把功能做出来')
     assert.equal(milestone.deliverable, '可运行交付')
     assert.equal(milestone.target, milestoneTarget)
-    assert.equal(milestone.milestoneLabel, 'v1.0-M2')
-    assert.equal(milestone.versionCode, 'v1.0')
+    assert.equal(milestone.milestoneLabel, 'v1.0.0-M2')
+    assert.equal(milestone.versionCode, 'v1.0.0')
     assert.equal(milestone.statusLabel, '进行中')
     assert.equal(milestone.active, true)
     assert.deepEqual(milestone.progress, { done: 1, total: 2, percent: 50, segments: { done: 1, doing: 1, blocked: 0, open: 0, cancelled: 0 } })
@@ -116,8 +116,8 @@ test('structure API projects project overview, versions, milestones and archived
     assert.equal(tasks.get(child.id).parentId, parent.id)
     assert.equal(tasks.get(child.id).role, 'task')
     assert.equal(tasks.get(inbox.id).milestoneCode, 'default')
-    assert.equal(tasks.get(inbox.id).milestoneName, '默认')
-    assert.equal(tasks.get(inbox.id).milestoneLabel, '收件箱')
+    assert.equal(tasks.get(inbox.id).milestoneName, '需求池')
+    assert.equal(tasks.get(inbox.id).milestoneLabel, '需求池')
     assert.equal(tasks.get(inbox.id).versionCode, null, 'the inbox belongs to no version')
 
     const milestoneView = await fetchJson(port, `/api/structure?id=${encodeURIComponent(projectId)}&target=${milestoneTarget}`)
@@ -257,7 +257,7 @@ test('structure projection carries the P2 risk-row and timeline fields: reviewOn
     assert.equal(done.stale, false, 'terminal work never reads stale')
     assert.ok(done.doneAt, 'completion timestamp stays available for the G3 trend buckets')
     assert.ok(done.createdAt, 'task creation timestamp is projected')
-    assert.equal(done.milestoneLabel, 'v1.0-M2', 'the task carries its milestone version label')
+    assert.equal(done.milestoneLabel, 'v1.0.0-M2', 'the task carries its milestone version label')
 
     const milestone = overview.body.milestones.find((item) => item.code === milestoneCode)
     assert.ok(milestone.createdAt, 'milestone creation instant feeds the hero node row and timeline')

@@ -98,7 +98,7 @@ test('JSON export/import round-trips structure and is idempotent', async () => {
 test('schema 2 JSON export carries milestone org fields and round-trips them', async () => {
   await withRoots(2, async (source, target) => {
     assert.equal(run(source, ['init']).status, 0)
-    assert.equal(run(source, ['version', 'create', 'v1.0', '--name', '传输版本', '--description', '目标/范围/验收口径', '--activate']).status, 0)
+    assert.equal(run(source, ['version', 'create', 'v1.0.0', '--name', '传输版本', '--description', '目标/范围/验收口径', '--activate']).status, 0)
     const ms = json(source, ['milestone', 'create', '--name', '实现', '--description', '目标', '--deliverable', '交付物'])
     assert.equal(ms.status, 0, ms.stderr)
     const code = ms.data.milestone.code
@@ -112,13 +112,13 @@ test('schema 2 JSON export carries milestone org fields and round-trips them', a
     assert.equal(payload.schema, 2, 'the transfer JSON schema is 2 under org v2')
     assert.equal(payload.count, 1)
     assert.equal(payload.tasks[0].milestoneCode, code)
-    assert.equal(payload.tasks[0].milestoneLabel, 'v1.0-M2')
-    assert.equal(payload.tasks[0].versionCode, 'v1.0')
+    assert.equal(payload.tasks[0].milestoneLabel, 'v1.0.0-M2')
+    assert.equal(payload.tasks[0].versionCode, 'v1.0.0')
     assert.equal(payload.tasks[0].stageCode, undefined, 'the retired stage field never ships')
 
     // The target rebuilds the same org shape, then imports the payload.
     assert.equal(run(target, ['init']).status, 0)
-    assert.equal(run(target, ['version', 'create', 'v1.0', '--name', '传输版本', '--description', '目标/范围/验收口径', '--activate']).status, 0)
+    assert.equal(run(target, ['version', 'create', 'v1.0.0', '--name', '传输版本', '--description', '目标/范围/验收口径', '--activate']).status, 0)
     assert.equal(run(target, ['milestone', 'create', '--name', '实现', '--description', '目标', '--deliverable', '交付物']).status, 0)
     const inFile = path.join(target, 'in.json')
     await writeFile(inFile, JSON.stringify(payload), 'utf8')
@@ -128,7 +128,7 @@ test('schema 2 JSON export carries milestone org fields and round-trips them', a
     const board = json(target, ['task', 'list', '--full'])
     assert.equal(board.data.tasks.length, 1)
     assert.equal(board.data.tasks[0].milestoneCode, code)
-    assert.equal(board.data.tasks[0].milestoneLabel, 'v1.0-M2')
+    assert.equal(board.data.tasks[0].milestoneLabel, 'v1.0.0-M2')
   })
 })
 
@@ -165,8 +165,8 @@ test('flat-row import ignores the retired 阶段 column with a STAGE_COLUMN_IGNO
   try {
     await initOrg(root, CONFIG)
     const store = orgStoreFor(root, CONFIG)
-    await store.createVersion({ code: 'v1.0', name: '一', description: '目标' }, 'tester')
-    const ms = await store.createMilestone({ name: '实现', versionCode: 'v1.0', description: '目标', deliverable: '交付物' }, 'tester')
+    await store.createVersion({ code: 'v1.0.0', name: '一', description: '目标' }, 'tester')
+    const ms = await store.createMilestone({ name: '实现', versionCode: 'v1.0.0', description: '目标', deliverable: '交付物' }, 'tester')
     const boardStore = storeFor(root, CONFIG)
     const org = await store.read()
     const result = await importRows(boardStore, [

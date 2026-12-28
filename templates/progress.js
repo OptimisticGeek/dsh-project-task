@@ -94,7 +94,7 @@
     '待验收': 'Awaiting acceptance', '工作分组': 'Work group',
     // org v2 version domain (版本 → 里程碑 → 任务; the stage layer is retired).
     '版本': 'Version', '规划中': 'Planning', '已发版': 'Released', '已归档': 'Archived',
-    '未归版本': 'Unversioned', '查看版本说明': 'View version notes',
+    '需求池（未归版本）': 'Requirement pool (unversioned)', '查看版本说明': 'View version notes',
     '还差 {n} 项': '{n} left', '已达成': 'Achieved', '需要关注与拍板': 'Needs attention or a decision',
     '另有 {n} 项待关注，见执行或协作视角。': '{n} more need attention; see Execution or Coordination.',
     '还没有里程碑；以下按任务队列交付。': 'No milestones yet; delivery is tracked by the task queue below.',
@@ -233,6 +233,49 @@
     '识别：含任务编号的指令——原文下发，agent 在检查点解析处理': 'Recognized: instruction with a task id — sent verbatim; the agent parses it at its next checkpoint',
     '常用回复 · 出现 {count} 次': 'Common reply · used {count}×',
     '你当时对该任务的回复：{text}（{task}）': 'Your reply on that task: {text} ({task})',
+    // T-0439: version-first six-tab layout + the versions tab.
+    '项目整体进度': 'Project progress', '当前激活版本': 'Active version', '当前版本': 'Current version',
+    '尚未填写版本目标与范围': 'No version goal or scope recorded yet',
+    '任务完成度': 'Task completion', '里程碑验收度': 'Milestone acceptance', '发版就绪度': 'Release readiness',
+    '可发版': 'Ready to release', '未就绪': 'Not ready', '已验收': 'Accepted',
+    '{done}/{total} 已验收': '{done}/{total} accepted', '{n} 个待验收': '{n} awaiting acceptance',
+    '发版于 {at}': 'Released {at}', '未发版': 'Unreleased', '已发版 · {at}': 'Released · {at}',
+    '已发版（未记录发版时间）': 'Released (no release time recorded)',
+    '版本列表': 'Versions', '版本详情': 'Version details', '当前激活': 'Active', '当前激活版本': 'Active version',
+    '共 {n} 个版本': '{n} version(s)', '查看版本 {code} 的详情': 'View details of version {code}',
+    '这个项目还没有版本': 'No versions in this project yet',
+    '版本是发布火车：先创建一个版本（例如 ptask version create v0.1.0 --name "首个版本" --description "目标/范围/验收口径" --activate），再把里程碑和任务挂到版本下。': 'A version is the release train: create one first (for example ptask version create v0.1.0 --name "First release" --description "goal/scope/acceptance" --activate), then attach milestones and tasks to it.',
+    '还没有任务': 'No tasks yet', '还没有里程碑': 'No milestones yet',
+    '活动 {n} 条': '{n} active', '归档 {n} 条': '{n} archived',
+    '任务 {done}/{total} 完成': 'Tasks {done}/{total} done',
+    '里程碑 {done}/{total} 已验收': 'Milestones {done}/{total} accepted',
+    '版本说明': 'Version notes', '本版本还没有版本说明': 'No version notes yet for this version',
+    '预期目标（版本说明对照）': 'Expected outcome (for version notes)',
+    '交付后对照预期目标写实际结果；生成提示词见 docs/templates/version-notes-prompt.md。': 'After delivery, write the actual results against the expected outcome; see docs/templates/version-notes-prompt.md for the prompt.',
+    '发版核对清单': 'Release checklist', '综合结论：': 'Verdict: ', '综合结论': 'Overall verdict',
+    '任务是否清空': 'All tasks cleared', '版本下还没有任务': 'No tasks in this version yet',
+    '里程碑是否全部验收': 'All milestones accepted', '还没有里程碑': 'No milestones yet',
+    '无待验收里程碑': 'No milestones awaiting acceptance', '还有 {n} 个里程碑待验收确认': '{n} milestone(s) still awaiting acceptance',
+    '没有等待验收确认的里程碑': 'No milestone is waiting for acceptance',
+    '版本说明是否就绪': 'Version notes ready', '版本说明已存在': 'Version notes exist',
+    '已满足': 'Met', '未满足': 'Not met', '未就绪原因': 'Why not ready',
+    '可以发版': 'Ready to release', '暂未就绪，见下方原因': 'Not ready yet — see reasons below',
+    '版本已发版': 'Version released',
+    '里程碑验收': 'Milestone acceptance', '共 {n} 个里程碑': '{n} milestone(s)',
+    '这个版本还没有里程碑；在版本下创建里程碑后，这里会显示验收状态与证据。': 'No milestones in this version yet; once created, their acceptance status and evidence appear here.',
+    '计划检查点': 'Planned checkpoint', '工作分组，无需验收证据': 'Work group; no acceptance evidence required',
+    '任务已完成，等待验收确认': 'Tasks done; awaiting acceptance confirmation', '验收已确认': 'Acceptance confirmed',
+    '尚未达成，暂无验收证据': 'Not reached yet; no acceptance evidence',
+    '版本任务': 'Version tasks', '共 {n} 个任务': '{n} task(s)',
+    '这个版本下还没有任务；创建任务时指定版本或里程碑后，会按状态列在这里。': 'No tasks in this version yet; tasks created under this version or its milestones are listed here by status.',
+    '展开其余 {n} 个任务': 'Show {n} more tasks', '收起版本任务': 'Show fewer tasks',
+    '里程碑版本文档': 'Milestone documents', '里程碑文档': 'Milestone documents',
+    '本版本还没有里程碑版本文档': 'No milestone documents yet for this version',
+    '已归档里程碑文档 {n} 份（可恢复副本位于 docs/versions/archive/{v}/）': '{n} archived milestone document(s) (recoverable copies under docs/versions/archive/{v}/)',
+    '收起归档副本': 'Hide archived copies', '查看归档副本': 'Show archived copies',
+    '归档于 {at}': 'Archived {at}', '对应里程碑：': 'Milestone: ', '对应里程碑 {code} 未在当前台账找到': 'Milestone {code} was not found in the current ledger',
+    '里程碑状态：': 'Milestone status: ', '展开全文': 'Show full text', '收起全文': 'Collapse full text',
+    '这份里程碑文档暂无正文': 'This milestone document has no body yet',
   }
   function t(zh, subs) {
     var out = LANG === 'en' && STR[zh] ? STR[zh] : zh
@@ -288,6 +331,7 @@
   }
   var VIEWS = [
     { key: 'overview', label: '总览', title: '总览：现在要处理什么——结论、我的指令、卡点、正在做、接下来' },
+    { key: 'versions', label: '版本', title: '版本：版本列表、版本说明、发版核对、里程碑验收、版本任务与里程碑版本文档' },
     { key: 'progress', label: '进度', title: '进度：走到哪里、交付了什么——里程碑、近期完成' },
     { key: 'coordination', label: '协作', title: '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验' },
     { key: 'decision', label: '拍板', title: '拍板：等你裁决的事项与推荐选项；仅在有非健康条目时显示角标' },
@@ -298,6 +342,9 @@
     data: null, selected: projectId, blockersOpen: false,
     recentOpen: false, moreOpen: new Set(), mOpen: new Map(), feedExpanded: new Set(), adecOpen: new Set(), timer: null, inFlight: false, hasData: false, lastFingerprint: '',
     view: VIEWS.some(function (item) { return item.key === (params.get('view') || 'overview') }) ? (params.get('view') || 'overview') : 'overview',
+    versionCode: String(params.get('version') || '').trim(),
+    docOpen: new Set(),
+    archOpen: new Set(),
     sessionId: String(params.get('session') || params.get('sessionId') || '').trim(),
     currentUser: null,
     // Session links default to the current session only; without a session
@@ -562,9 +609,29 @@
   // ===== 渲染 =====
   // 本页只展示当前项目（?id=），不提供项目切换；上下文栏仅余 分支 + 完整进度页 链接
   function renderCtx(c) {
+    var d = state.data
+    var projNode = el('ctxProjName')
+    if (projNode) {
+      var projText = d && d.project && d.project.name ? String(d.project.name) : ''
+      projNode.textContent = projText
+      projNode.title = projText
+    }
+    var verNode = el('ctxVersion')
+    if (verNode) {
+      verNode.replaceChildren()
+      var activeVer = d ? activeVersionOf(c) : null
+      if (activeVer && activeVer.code) {
+        verNode.hidden = false
+        verNode.append(make('span', 'ctx-version__label', t('当前版本')))
+        verNode.append(make('span', 'ctx-version__code', activeVer.code))
+        verNode.title = t('当前激活版本') + ' ' + activeVer.code
+      } else {
+        verNode.hidden = true
+        verNode.removeAttribute('title')
+      }
+    }
     var meta = el('ctxMeta')
     meta.replaceChildren()
-    var d = state.data
     if (d) {
       var repositories = Array.isArray(d.repositories) ? d.repositories : []
       if (repositories.length) {
@@ -651,13 +718,258 @@
     return b
   }
 
+  // ===== T-0439: version data helpers (defensive against key gaps) =====
+  // Versions are the top delivery grouping (版本 → 里程碑 → 任务). The payload
+  // may be older than the page while the backend is rolling out: every helper
+  // below tolerates missing fields and falls back to an empty state.
+  function versionStatusLabel(status) {
+    return VERSION_STATUS_TEXT[status] || status || ''
+  }
+  function versionIsActive(v) {
+    return !!v && (v.active === true || v.status === 'active')
+  }
+  function compareVersions(a, b) {
+    var aa = versionIsActive(a) ? 0 : 1
+    var ba = versionIsActive(b) ? 0 : 1
+    if (aa !== ba) return aa - ba
+    var ao = Number(a.order) || 0
+    var bo = Number(b.order) || 0
+    if (ao !== bo) return ao - bo
+    return String(a.code || '').localeCompare(String(b.code || ''))
+  }
+  function versionListOf(c) {
+    return (((c && c.versions) || [])).filter(function (v) { return v && v.code }).slice().sort(compareVersions)
+  }
+  function pickVersion(list, current, wanted) {
+    var arr = ((list || [])).filter(function (v) { return v && v.code }).slice().sort(compareVersions)
+    if (!arr.length) return null
+    if (wanted) {
+      for (var w = 0; w < arr.length; w += 1) if (arr[w].code === wanted) return arr[w]
+    }
+    var active = arr.filter(versionIsActive)[0]
+    if (active) return active
+    if (current && current.code) {
+      for (var ci = 0; ci < arr.length; ci += 1) if (arr[ci].code === current.code) return arr[ci]
+    }
+    return arr[0]
+  }
+  function activeVersionOf(c) {
+    // Prefer the richer entry inside versions[] (docs/releaseCheck live there);
+    // fall back to currentVersion for older payloads or when it is not listed.
+    var cur = c && c.currentVersion ? c.currentVersion : null
+    var list = (c && c.versions) || []
+    var code = cur && cur.code
+    var full = code ? list.filter(function (v) { return v && v.code === code })[0] : null
+    if (!full) full = list.filter(versionIsActive)[0] || null
+    if (full) return full
+    return cur && cur.code ? cur : null
+  }
+  function selectedVersionOf(c) {
+    return pickVersion(c && c.versions, c && c.currentVersion, state.versionCode)
+  }
+  function selectedVersionCodeNow() {
+    var picked = selectedVersionOf(state.data || {})
+    return picked ? picked.code : state.versionCode
+  }
+  function emptyDocs() {
+    return {
+      notes: { exists: false, fileName: '', content: '', updatedAt: null },
+      milestoneDocs: [],
+      archived: { exists: false, dir: '', archivedAt: null, milestoneDocs: [] },
+    }
+  }
+  // 里程碑版本文档（docs.milestoneDocs / docs.archived.milestoneDocs）：
+  // 一份文档对应一个里程碑编码 M-xxxx；旧的任务级 smallVersions 字段被忽略。
+  // 找不到对应里程碑（milestoneFound=false 或缺少名称/标签依据）时不再回退任务。
+  function normalizeMilestoneDoc(item) {
+    if (!item || typeof item !== 'object') return null
+    var code = item.milestoneCode ? String(item.milestoneCode) : ''
+    var found = item.milestoneFound === true || (item.milestoneFound !== false && !!(item.milestoneName || item.milestoneLabel))
+    return {
+      milestoneCode: code,
+      fileName: item.fileName ? String(item.fileName) : '',
+      title: item.title ? String(item.title) : '',
+      content: typeof item.content === 'string' ? item.content : '',
+      updatedAt: item.updatedAt || null,
+      archivedAt: item.archivedAt || null,
+      truncated: item.truncated === true,
+      milestoneFound: found,
+      milestoneMissing: item.milestoneFound === false || !found,
+      milestoneName: item.milestoneName ? String(item.milestoneName) : '',
+      milestoneLabel: item.milestoneLabel ? String(item.milestoneLabel) : '',
+      milestoneStatus: item.milestoneStatus ? String(item.milestoneStatus) : '',
+    }
+  }
+  function docsOf(v) {
+    var out = emptyDocs()
+    var docs = v && v.docs
+    if (!docs || typeof docs !== 'object') return out
+    if (docs.notes && typeof docs.notes === 'object') {
+      out.notes.exists = docs.notes.exists === true
+      out.notes.fileName = docs.notes.fileName ? String(docs.notes.fileName) : ''
+      out.notes.content = typeof docs.notes.content === 'string' ? docs.notes.content : ''
+      out.notes.updatedAt = docs.notes.updatedAt || null
+    }
+    if (Array.isArray(docs.milestoneDocs)) {
+      out.milestoneDocs = docs.milestoneDocs.map(normalizeMilestoneDoc).filter(Boolean)
+    }
+    if (docs.archived && typeof docs.archived === 'object') {
+      out.archived.exists = docs.archived.exists === true
+      out.archived.dir = docs.archived.dir ? String(docs.archived.dir) : ''
+      out.archived.archivedAt = docs.archived.archivedAt || null
+      if (Array.isArray(docs.archived.milestoneDocs)) {
+        out.archived.milestoneDocs = docs.archived.milestoneDocs.map(normalizeMilestoneDoc).filter(Boolean)
+      }
+    }
+    return out
+  }
+  function deriveReleaseCheck(v) {
+    var p = (v && v.progress) || {}
+    var total = Math.max(0, Number(p.total) || 0)
+    var done = Math.max(0, Number(p.done) || 0)
+    var msTotal = Math.max(0, Number(v && v.milestoneCount) || 0)
+    var msDone = Math.max(0, Number(v && v.doneMilestoneCount) || 0)
+    var awaiting = Math.max(0, Number(v && v.awaitingAcceptanceCount) || 0)
+    var docs = docsOf(v)
+    var notesPresent = !!(docs.notes.exists && String(docs.notes.content || '').trim())
+    var tasksCleared = total > 0 && done >= total
+    var milestonesAccepted = msTotal > 0 && msDone >= msTotal
+    var reasons = []
+    if (!tasksCleared) {
+      reasons.push(total === 0
+        ? t('版本下还没有任务，暂时无法核对任务是否清空')
+        : t('还有 {n} 个任务未完成', { n: Math.max(0, total - done) }))
+    }
+    if (!milestonesAccepted) {
+      if (msTotal === 0) reasons.push(t('版本下还没有里程碑，暂时无法核对验收'))
+      else if (msDone < msTotal) reasons.push(t('还有 {n} 个里程碑未验收', { n: Math.max(0, msTotal - msDone) }))
+    }
+    if (awaiting > 0 && milestonesAccepted) reasons.push(t('还有 {n} 个里程碑等待验收确认', { n: awaiting }))
+    if (!notesPresent) reasons.push(t('版本说明还没有写好'))
+    return {
+      ready: tasksCleared && milestonesAccepted && awaiting === 0 && notesPresent,
+      tasksCleared: tasksCleared,
+      milestonesAccepted: milestonesAccepted,
+      awaitingAcceptance: awaiting > 0,
+      awaitingCount: awaiting,
+      notesPresent: notesPresent,
+      reasons: reasons,
+      derived: true,
+    }
+  }
+  function releaseCheckOf(v) {
+    var rc = v && v.releaseCheck
+    if (rc && typeof rc === 'object') {
+      var awaitingRaw = rc.awaitingAcceptance
+      var awaitingCount
+      var awaitingFlag
+      if (typeof awaitingRaw === 'number') {
+        awaitingCount = Math.max(0, awaitingRaw)
+        awaitingFlag = awaitingCount > 0
+      } else {
+        awaitingFlag = awaitingRaw === true
+        awaitingCount = Math.max(0, Number(v && v.awaitingAcceptanceCount) || (awaitingFlag ? 1 : 0))
+      }
+      return {
+        ready: rc.ready === true,
+        tasksCleared: rc.tasksCleared === true,
+        milestonesAccepted: rc.milestonesAccepted === true,
+        awaitingAcceptance: awaitingFlag,
+        awaitingCount: awaitingCount,
+        notesPresent: rc.notesPresent === true,
+        reasons: Array.isArray(rc.reasons) ? rc.reasons.map(function (r) { return String(r) }).filter(Boolean) : [],
+        derived: false,
+      }
+    }
+    return deriveReleaseCheck(v)
+  }
+  function miniBar(pct, tone) {
+    var bar = make('span', 'minibar minibar--' + (tone || 'accent'))
+    bar.setAttribute('aria-hidden', 'true')
+    var fill = make('span', 'minibar__fill')
+    fill.style.width = Math.max(0, Math.min(100, Number(pct) || 0)) + '%'
+    bar.append(fill)
+    return bar
+  }
+  function openVersion(code) {
+    if (code) state.versionCode = code
+    state.view = 'versions'
+    syncUrl()
+    render()
+    var tab = el('viewTab-versions')
+    if (tab) tab.focus()
+  }
+  // Hero's current-version card: code/name/status, goal summary, task and
+  // milestone figures, release readiness (or release time) and a jump link
+  // to the full version notes on the 版本 tab.
+  function renderHeroVersion(c) {
+    var v = activeVersionOf(c)
+    if (!v || !v.code) return null
+    var status = v.status || (v.active ? 'active' : 'planning')
+    var card = make('aside', 'hero-ver')
+    card.setAttribute('aria-label', t('当前激活版本'))
+    var head = make('div', 'hero-ver__head')
+    head.append(make('span', 'hero-ver__eyebrow', t('当前激活版本')))
+    head.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
+    card.append(head)
+    var titleRow = make('div', 'hero-ver__title')
+    titleRow.append(make('span', 'hero-ver__code', v.code))
+    titleRow.append(make('span', 'hero-ver__name', v.name || v.code))
+    card.append(titleRow)
+    var desc = String(v.description || '').replace(/\s+/g, ' ').trim()
+    var descEl = make('p', 'hero-ver__desc' + (desc ? '' : ' is-empty'), desc || t('尚未填写版本目标与范围'))
+    if (desc) descEl.title = desc
+    card.append(descEl)
+    var p = v.progress || {}
+    var total = Math.max(0, Number(p.total) || 0)
+    var done = Math.max(0, Number(p.done) || 0)
+    var pct = total > 0 ? Math.round((done / total) * 100) : 0
+    var msTotal = Math.max(0, Number(v.milestoneCount) || 0)
+    var msDone = Math.max(0, Number(v.doneMilestoneCount) || 0)
+    var awaiting = Math.max(0, Number(v.awaitingAcceptanceCount) || 0)
+    var rc = releaseCheckOf(v)
+    var metrics = make('div', 'hero-ver__metrics')
+    var m1 = make('div', 'hv-metric')
+    m1.append(make('span', 'hv-metric__label', t('任务完成度')))
+    m1.append(make('span', 'hv-metric__value', t('{done}/{total} 完成 · {p}%', { done: done, total: total, p: pct })))
+    m1.append(miniBar(pct, 'accent'))
+    metrics.append(m1)
+    var m2 = make('div', 'hv-metric')
+    m2.append(make('span', 'hv-metric__label', t('里程碑验收度')))
+    m2.append(make('span', 'hv-metric__value', t('{done}/{total} 已验收', { done: msDone, total: msTotal })))
+    m2.append(miniBar(msTotal > 0 ? Math.round((msDone / msTotal) * 100) : 0, 'green'))
+    if (awaiting > 0) m2.append(make('span', 'hv-metric__note', t('{n} 个待验收', { n: awaiting })))
+    metrics.append(m2)
+    var m3 = make('div', 'hv-metric hv-metric--wide')
+    m3.append(make('span', 'hv-metric__label', t('发版就绪度')))
+    var verdict = rc.ready ? (status === 'released' ? t('已发版') : t('可发版')) : t('未就绪')
+    m3.append(make('span', 'hv-verdict ' + (rc.ready ? 'hv-verdict--ok' : 'hv-verdict--wait'), verdict))
+    if (status === 'released' && v.releasedAt) {
+      var rel = make('span', 'hv-metric__note', t('发版于 {at}', { at: dayTime(v.releasedAt) }))
+      rel.title = dayTime(v.releasedAt)
+      m3.append(rel)
+    } else if (!rc.ready && rc.reasons.length) {
+      var reasonNote = make('span', 'hv-metric__note', t('还差 {n} 项', { n: rc.reasons.length }))
+      reasonNote.title = rc.reasons.join('；')
+      m3.append(reasonNote)
+    }
+    metrics.append(m3)
+    card.append(metrics)
+    var actions = make('div', 'hero-ver__actions')
+    var more = make('button', 'hero-ver__more', t('查看版本说明'))
+    more.type = 'button'
+    more.addEventListener('click', function () { openVersion(v.code) })
+    actions.append(more)
+    card.append(actions)
+    return card
+  }
+
   function renderHero(c, emptyLabel) {
-    var d = state.data
     var hero = make('section', 'hero')
+    var main = make('div', 'hero-main')
+    var summary = make('div', 'hero-summary')
     var top = make('div', 'hero-top')
-    var projectName = make('h1', 'proj-name', d.project.name)
-    projectName.title = d.project.name
-    top.append(projectName)
+    top.append(make('span', 'hero-eyebrow', t('项目整体进度')))
     var st
     if (c.g.blocked > 0) st = { text: t('阻塞'), cls: 'chip--blocked' }
     else if (c.stale.length) st = { text: t('待核对'), cls: 'chip--stale' }
@@ -667,7 +979,7 @@
     var chip = make('span', 'chip ' + st.cls)
     chip.append(make('span', 'dot'), make('span', '', st.text))
     top.append(chip)
-    hero.append(top)
+    summary.append(top)
     var fig = make('div', 'hero-fig')
     if (c.total > 0) {
       fig.append(make('span', 'bignum', c.rate + '%'))
@@ -675,8 +987,8 @@
     } else {
       fig.append(make('span', 'of', '0/0 · ' + t(emptyLabel || '尚无任务')))
     }
-    hero.append(fig)
-    hero.append(bar(c))
+    summary.append(fig)
+    summary.append(bar(c))
     var counts = make('div', 'counts')
     var items = [['c-doing', t('进行中'), c.g.doing, '.sec-now'], ['', t('待开始'), c.g.open, '.sec-next'], ['c-blocked', t('阻塞'), c.g.blocked, 'view:decision'], ['c-done', t('已完成'), c.g.done, 'view:progress']]
     if (c.stale.length) items.push(['c-stale', t('待核对'), c.stale.length])
@@ -699,7 +1011,14 @@
       }
       counts.append(s)
     })
-    hero.append(counts)
+    summary.append(counts)
+    main.append(summary)
+    var versionCard = renderHeroVersion(c)
+    if (versionCard) {
+      main.append(versionCard)
+      hero.classList.add('hero--with-version')
+    }
+    hero.append(main)
     return hero
   }
 
@@ -774,7 +1093,7 @@
     return card
   }
 
-  // 正在做 / 接下来：不依赖里程碑分组，默认（收件箱）里程碑下的任务同样直接可见。
+  // 正在做 / 接下来：不依赖里程碑分组，需求池（default）里的任务同样直接可见。
   function ownerBadge(task) {
     var label = task.holderLabel || task.holder
     if (!label) return null
@@ -1270,32 +1589,633 @@
       if (page.hidden) sec.append(moreButton(page.key, listId, t('更多里程碑（余 {n} 个）', { n: page.hidden }), t('收起里程碑'), 'ms-more'))
     })
     if (unversioned.length) {
-      sec.append(versionHeader({ code: null, name: t('未归版本'), status: null, progress: null, description: '', active: false }))
+      sec.append(versionHeader({ code: null, name: t('需求池（未归版本）'), status: null, progress: null, description: '', active: false }))
       shownTotal += appendList('msList-' + state.view + '-unversioned', unversioned)
     }
     if (!shownTotal) sec.append(make('div', 'mnote', t('暂无含任务的里程碑')))
     return sec
   }
 
+  // ===== T-0439/T-0443: 版本 tab — version list, notes, release checklist,
+  // milestones, version tasks and milestone version documents (active +
+  // archived). Every piece of content is rendered with textContent /
+  // createElement; Markdown never becomes HTML. =====
+  var VERSION_TASK_STATUS = { doing: t('进行中'), open: t('待开始'), blocked: t('阻塞'), done: t('已完成'), cancelled: t('已取消') }
+  function versionTaskStatusLabel(task) {
+    if (!task) return ''
+    if (task.statusLabel) return task.statusLabel
+    return VERSION_TASK_STATUS[task.group] || task.group || ''
+  }
+  function versionTaskOrder(left, right) {
+    var lr = TASK_GROUP_RANK[left.group] === undefined ? 9 : TASK_GROUP_RANK[left.group]
+    var rr = TASK_GROUP_RANK[right.group] === undefined ? 9 : TASK_GROUP_RANK[right.group]
+    if (lr !== rr) return lr - rr
+    var lt = String(left.lastActivityAt || left.updatedAt || left.doneAt || '')
+    var rt = String(right.lastActivityAt || right.updatedAt || right.doneAt || '')
+    if (lt !== rt) return rt.localeCompare(lt)
+    return String(left.id || '').localeCompare(String(right.id || ''))
+  }
+  // Inline Markdown: only **bold** and `inline code` become elements; every
+  // other character stays a text node (a literal "<script>" renders as text).
+  function appendInlineMarkdown(parent, value) {
+    var src = String(value === undefined || value === null ? '' : value)
+    var i = 0
+    while (i < src.length) {
+      var rest = src.slice(i)
+      var bold = rest.match(/^\*\*([^*]+)\*\*/)
+      if (bold) {
+        parent.append(make('strong', 'md-strong', bold[1]))
+        i += bold[0].length
+        continue
+      }
+      var code = rest.match(/^`([^`]+)`/)
+      if (code) {
+        parent.append(make('code', 'md-code', code[1]))
+        i += code[0].length
+        continue
+      }
+      var next = -1
+      var nb = rest.indexOf('**', 1)
+      var nc = rest.indexOf('`', 1)
+      if (nb >= 0 && (next < 0 || nb < next)) next = nb
+      if (nc >= 0 && (next < 0 || nc < next)) next = nc
+      if (next < 0) {
+        parent.append(document.createTextNode(rest))
+        break
+      }
+      parent.append(document.createTextNode(rest.slice(0, next)))
+      i += next
+    }
+  }
+  // Safe Markdown blocks: headings, paragraphs, unordered/ordered lists,
+  // blockquotes, horizontal rules. No raw HTML passthrough of any kind.
+  function renderMarkdown(container, source) {
+    var lines = String(source === undefined || source === null ? '' : source).replace(/\r\n?/g, '\n').split('\n')
+    var para = []
+    var listEl = null
+    var listType = ''
+    function flushPara() {
+      if (!para.length) return
+      var p = make('p', 'md-p')
+      appendInlineMarkdown(p, para.join(' '))
+      container.append(p)
+      para = []
+    }
+    function closeList() { listEl = null; listType = '' }
+    for (var i = 0; i < lines.length; i += 1) {
+      var line = lines[i].replace(/\s+$/, '')
+      if (!line.trim()) { flushPara(); closeList(); continue }
+      var heading = line.match(/^(#{1,6})\s+(.*)$/)
+      if (heading) {
+        flushPara(); closeList()
+        var level = Math.min(6, heading[1].length + 2)
+        var h = make('h' + level, 'md-h md-h--' + (level - 2))
+        appendInlineMarkdown(h, heading[2].trim())
+        container.append(h)
+        continue
+      }
+      var ul = line.match(/^\s*[-*+]\s+(.*)$/)
+      var ol = line.match(/^\s*(\d+)[.)]\s+(.*)$/)
+      if (ul || ol) {
+        flushPara()
+        var type = ul ? 'ul' : 'ol'
+        if (!listEl || listType !== type) {
+          listEl = make(type, 'md-list md-list--' + type)
+          container.append(listEl)
+          listType = type
+        }
+        var li = make('li', 'md-li')
+        appendInlineMarkdown(li, (ul ? ul[1] : ol[2]).trim())
+        listEl.append(li)
+        continue
+      }
+      var quote = line.match(/^\s*>\s?(.*)$/)
+      if (quote) {
+        flushPara(); closeList()
+        var bq = make('blockquote', 'md-quote')
+        appendInlineMarkdown(bq, quote[1].trim())
+        container.append(bq)
+        continue
+      }
+      if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
+        flushPara(); closeList()
+        container.append(make('hr', 'md-hr'))
+        continue
+      }
+      closeList()
+      para.push(line.trim())
+    }
+    flushPara()
+  }
+
+  function versionListItem(v, selected) {
+    var active = versionIsActive(v)
+    var status = v.status || (active ? 'active' : 'planning')
+    var btn = make('button', 'ver-item' + (selected ? ' is-selected' : '') + (active ? ' ver-item--active' : ''))
+    btn.type = 'button'
+    btn.dataset.versionCode = v.code
+    btn.setAttribute('aria-pressed', String(!!selected))
+    btn.setAttribute('aria-controls', 'versionDetail')
+    btn.title = t('查看版本 {code} 的详情', { code: v.code })
+    var top = make('div', 'ver-item__top')
+    top.append(make('span', 'ver-item__code', v.code))
+    if (active) top.append(make('span', 'ver-item__active', t('当前激活')))
+    top.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
+    btn.append(top)
+    var name = make('div', 'ver-item__name', v.name || v.code)
+    name.title = v.name || v.code
+    btn.append(name)
+    var p = v.progress || {}
+    var total = Math.max(0, Number(p.total) || 0)
+    var done = Math.max(0, Number(p.done) || 0)
+    var pct = total > 0 ? Math.round((done / total) * 100) : 0
+    var msTotal = Math.max(0, Number(v.milestoneCount) || 0)
+    var msDone = Math.max(0, Number(v.doneMilestoneCount) || 0)
+    var docs = docsOf(v)
+    var rows = make('div', 'ver-item__rows')
+    var rowTask = make('div', 'ver-item__row')
+    rowTask.append(make('span', 'ver-item__k', t('任务')))
+    rowTask.append(make('span', 'ver-item__v', total > 0 ? t('{done}/{total} 完成 · {p}%', { done: done, total: total, p: pct }) : t('还没有任务')))
+    rows.append(rowTask)
+    var rowMs = make('div', 'ver-item__row')
+    rowMs.append(make('span', 'ver-item__k', t('里程碑')))
+    rowMs.append(make('span', 'ver-item__v', msTotal > 0 ? t('{done}/{total} 已验收', { done: msDone, total: msTotal }) : t('还没有里程碑')))
+    rows.append(rowMs)
+    var rowRel = make('div', 'ver-item__row')
+    rowRel.append(make('span', 'ver-item__k', t('发版')))
+    var relText
+    if (status === 'released' || v.releasedAt) relText = t('已发版') + (v.releasedAt ? ' · ' + dayTime(v.releasedAt) : '')
+    else relText = t('未发版')
+    rowRel.append(make('span', 'ver-item__v', relText))
+    rows.append(rowRel)
+    var rowDocs = make('div', 'ver-item__row')
+    rowDocs.append(make('span', 'ver-item__k', t('里程碑文档')))
+    var docBits = [t('活动 {n} 条', { n: docs.milestoneDocs.length })]
+    if (docs.archived.exists && docs.archived.milestoneDocs.length) docBits.push(t('归档 {n} 条', { n: docs.archived.milestoneDocs.length }))
+    rowDocs.append(make('span', 'ver-item__v', docBits.join(' · ')))
+    rows.append(rowDocs)
+    btn.append(rows)
+    btn.append(miniBar(pct, active ? 'accent' : 'muted'))
+    btn.addEventListener('click', function () { selectVersion(v.code) })
+    return btn
+  }
+
+  function renderVersionHead(v) {
+    var active = versionIsActive(v)
+    var status = v.status || (active ? 'active' : 'planning')
+    var head = make('div', 'ver-head')
+    var top = make('div', 'ver-head__top')
+    var code = make('span', 'ver-head__code', v.code)
+    code.id = 'versionDetailCode'
+    top.append(code)
+    top.append(make('span', 'vbadge vbadge--' + status, versionStatusLabel(status)))
+    if (active) top.append(make('span', 'vbadge vbadge--active-now', t('当前激活版本')))
+    head.append(top)
+    var name = make('h2', 'ver-head__name', v.name || v.code)
+    name.id = 'versionDetailTitle'
+    head.append(name)
+    var meta = make('div', 'ver-head__meta')
+    var rel = make('span', 'ver-head__release' + ((status === 'released' || v.releasedAt) ? ' ver-head__release--done' : ''))
+    if (v.releasedAt) {
+      var when = make('time', '', t('已发版 · {at}', { at: dayTime(v.releasedAt) }))
+      when.dateTime = v.releasedAt
+      rel.append(when)
+    } else if (status === 'released') rel.append(make('span', '', t('已发版（未记录发版时间）')))
+    else rel.append(make('span', '', t('未发版')))
+    meta.append(rel)
+    var p = v.progress || {}
+    var total = Math.max(0, Number(p.total) || 0)
+    var done = Math.max(0, Number(p.done) || 0)
+    var pct = total > 0 ? Math.round((done / total) * 100) : 0
+    var msTotal = Math.max(0, Number(v.milestoneCount) || 0)
+    var msDone = Math.max(0, Number(v.doneMilestoneCount) || 0)
+    meta.append(make('span', '', t('任务 {done}/{total} 完成', { done: done, total: total }) + (total > 0 ? ' · ' + pct + '%' : '')))
+    meta.append(make('span', '', t('里程碑 {done}/{total} 已验收', { done: msDone, total: msTotal })))
+    head.append(meta)
+    var desc = String(v.description || '').trim()
+    if (desc) {
+      var descWrap = make('div', 'ver-head__expected')
+      descWrap.append(make('div', 'ver-head__expected-label', t('预期目标（版本说明对照）')))
+      var descEl = make('p', 'ver-head__desc', desc)
+      descEl.title = desc
+      descWrap.append(descEl)
+      head.append(descWrap)
+    }
+    return head
+  }
+
+  function renderVersionNotes(v) {
+    var docs = docsOf(v)
+    var sec = make('section', 'ver-block ver-notes')
+    sec.setAttribute('aria-labelledby', 'verNotesTitle')
+    var head = make('div', 'ver-block__head')
+    var title = make('h3', 'ver-block__title', t('版本说明'))
+    title.id = 'verNotesTitle'
+    head.append(title)
+    var content = String(docs.notes.content || '')
+    if (docs.notes.exists && content.trim()) {
+      var bits = []
+      if (docs.notes.fileName) bits.push(docs.notes.fileName)
+      if (docs.notes.updatedAt) bits.push(t('更新 {at}', { at: formatWhen(docs.notes.updatedAt) }))
+      if (bits.length) {
+        var badge = make('span', 'ver-block__meta', bits.join(' · '))
+        if (docs.notes.updatedAt) badge.title = dayTime(docs.notes.updatedAt)
+        head.append(badge)
+      }
+    }
+    sec.append(head)
+    if (docs.notes.exists && content.trim()) {
+      var body = make('div', 'md-body ver-notes__body')
+      renderMarkdown(body, content)
+      sec.append(body)
+    } else {
+      sec.append(make('div', 'ver-empty ver-empty--inline', t('本版本还没有版本说明')))
+      sec.append(make('p', 'ver-notes__hint', t('交付后对照预期目标写实际结果；生成提示词见 docs/templates/version-notes-prompt.md。')))
+    }
+    return sec
+  }
+
+  function renderReleaseCheck(v) {
+    var rc = releaseCheckOf(v)
+    var status = v.status || 'planning'
+    var sec = make('section', 'ver-block ver-check')
+    var head = make('div', 'ver-block__head')
+    head.append(make('h3', 'ver-block__title', t('发版核对清单')))
+    var verdictText = rc.ready ? (status === 'released' ? t('已发版') : t('可发版')) : t('未就绪')
+    head.append(make('span', 'ver-verdict ' + (rc.ready ? 'ver-verdict--ready' : 'ver-verdict--wait'), t('综合结论：') + verdictText))
+    sec.append(head)
+    var ul = make('ul', 'ver-check__list')
+    function checkItem(label, ok, detail, stateText) {
+      var li = make('li', 'ver-check__item ' + (ok ? 'is-ok' : 'is-wait'))
+      var mark = make('span', 'ver-check__mark', ok ? '✓' : '○')
+      mark.setAttribute('aria-hidden', 'true')
+      li.append(mark)
+      li.append(make('span', 'ver-check__label', label))
+      li.append(make('span', 'ver-check__state', stateText || (ok ? t('已满足') : t('未满足'))))
+      if (detail) li.append(make('span', 'ver-check__detail', detail))
+      ul.append(li)
+    }
+    var p = v.progress || {}
+    var total = Math.max(0, Number(p.total) || 0)
+    var done = Math.max(0, Number(p.done) || 0)
+    checkItem(t('任务是否清空'), rc.tasksCleared, total > 0 ? t('已完成 {done}/{total}', { done: done, total: total }) : t('版本下还没有任务'))
+    var msTotal = Math.max(0, Number(v.milestoneCount) || 0)
+    var msDone = Math.max(0, Number(v.doneMilestoneCount) || 0)
+    checkItem(t('里程碑是否全部验收'), rc.milestonesAccepted, msTotal > 0 ? t('已验收 {done}/{total}', { done: msDone, total: msTotal }) : t('还没有里程碑'))
+    checkItem(t('无待验收里程碑'), !rc.awaitingAcceptance, rc.awaitingAcceptance ? t('还有 {n} 个里程碑待验收确认', { n: rc.awaitingCount }) : t('没有等待验收确认的里程碑'))
+    checkItem(t('版本说明是否就绪'), rc.notesPresent, rc.notesPresent ? t('版本说明已存在') : t('本版本还没有版本说明'))
+    checkItem(t('综合结论'), rc.ready, rc.ready ? (status === 'released' ? t('版本已发版') : t('可以发版')) : t('暂未就绪，见下方原因'), verdictText)
+    sec.append(ul)
+    if (rc.reasons.length) {
+      var reasons = make('div', 'ver-reasons')
+      reasons.append(make('div', 'ver-reasons__label', t('未就绪原因')))
+      var rol = make('ul', 'ver-reasons__list')
+      rc.reasons.forEach(function (reason) { rol.append(make('li', '', reason)) })
+      reasons.append(rol)
+      sec.append(reasons)
+    }
+    return sec
+  }
+
+  function renderVersionMilestones(c, v) {
+    var sec = make('section', 'ver-block ver-milestones')
+    var head = make('div', 'ver-block__head')
+    head.append(make('h3', 'ver-block__title', t('里程碑验收')))
+    var all = Array.isArray(v.milestones)
+      ? v.milestones
+      : ((state.data && state.data.milestones) || []).filter(function (m) { return m && m.versionCode === v.code })
+    var list = all.filter(function (m) { return m && m.code })
+    // Milestone display state is derived from its leaf tasks (same rule as the
+    // 进度 tab); milestones without visible tasks fall back to their ledger
+    // state, and an untouched planned milestone reads as 待开始.
+    var leaves = leafTasks(state.data || {})
+    function displayedState(m) {
+      var own = leaves.filter(function (x) { return x.milestoneCode === m.code })
+      if (own.length) return derivedState(own)
+      if (m.status === 'done' || m.effectiveStatus === 'done') return 'done'
+      if (m.status === 'archived' || m.effectiveStatus === 'archived') return 'archived'
+      return 'open'
+    }
+    if (list.length) head.append(make('span', 'ver-block__meta', t('共 {n} 个里程碑', { n: list.length })))
+    sec.append(head)
+    if (!list.length) {
+      sec.append(make('div', 'ver-empty ver-empty--inline', t('这个版本还没有里程碑；在版本下创建里程碑后，这里会显示验收状态与证据。')))
+      return sec
+    }
+    var ul = make('ul', 'ver-mslist')
+    list.forEach(function (m) {
+      var st = displayedState(m)
+      var li = make('li', 'ver-ms ver-ms--' + st)
+      var nameRow = make('div', 'ver-ms__name-row')
+      var link = detailLink(m.code + ' ' + (m.name || m.code), m.code, t('打开里程碑 {code} 详情', { code: m.code }), 'ver-ms__name')
+      link.title = m.code + ' ' + (m.name || m.code)
+      nameRow.append(link)
+      nameRow.append(make('span', 'ver-ms__state', msLabel(st)))
+      li.append(nameRow)
+      var facts = make('div', 'ver-ms__facts')
+      if (m.milestoneLabel) facts.append(make('span', 'ver-ms__tag ver-ms__tag--label', String(m.milestoneLabel)))
+      if (m.planned === false) facts.append(make('span', 'ver-ms__tag', t('工作分组')))
+      else if (m.planned === true) facts.append(make('span', 'ver-ms__tag ver-ms__tag--planned', t('计划检查点')))
+      if (m.awaitingAcceptance) facts.append(make('span', 'ver-ms__tag ver-ms__tag--await', t('待验收')))
+      var evidenceLabel
+      var evidenceCls = ''
+      if (m.planned === false) evidenceLabel = t('工作分组，无需验收证据')
+      else if (m.awaitingAcceptance) { evidenceLabel = t('任务已完成，等待验收确认'); evidenceCls = 'is-wait' }
+      else if (st === 'done') { evidenceLabel = t('验收已确认'); evidenceCls = 'is-ok' }
+      else { evidenceLabel = t('尚未达成，暂无验收证据'); evidenceCls = 'is-wait' }
+      facts.append(make('span', 'ver-ms__evidence ' + evidenceCls, evidenceLabel))
+      if (Number(m.acceptanceCount) > 0) facts.append(make('span', 'ver-ms__criteria', t('验收标准 {n} 条', { n: Number(m.acceptanceCount) })))
+      var prog = m.progress || {}
+      var mTotal = Math.max(0, Number(prog.total) || 0)
+      if (mTotal > 0) facts.append(make('span', 'ver-ms__fig', t('{done}/{total} 完成', { done: Math.max(0, Number(prog.done) || 0), total: mTotal })))
+      li.append(facts)
+      ul.append(li)
+    })
+    sec.append(ul)
+    return sec
+  }
+
+  function versionTaskRow(task) {
+    var group = task.group || 'open'
+    var a = make('a', 'ver-task ver-task--' + group)
+    a.href = detailUrl(task.id)
+    a.target = '_blank'
+    a.rel = 'noopener'
+    a.title = t('打开任务详情')
+    a.setAttribute('aria-label', t('打开任务 {id} 详情', { id: task.id }))
+    var head = make('div', 'ver-task__head')
+    head.append(make('span', 't-dot t-dot--' + group))
+    head.append(make('span', 't-id', task.id))
+    var title = make('span', 'ver-task__title', task.title || task.id)
+    title.title = task.title || task.id
+    head.append(title)
+    head.append(make('span', 'ver-task__status ver-task__status--' + group, versionTaskStatusLabel(task)))
+    a.append(head)
+    var meta = make('div', 'ver-task__meta')
+    var owner = task.holderLabel || task.holder || task.claimedBy || task.doneBy || ''
+    meta.append(make('span', 'ver-task__owner' + (owner ? '' : ' is-empty'), owner ? t('负责人 {h}', { h: owner }) : t('未记录负责人')))
+    if (task.milestoneLabel || task.milestoneCode) meta.append(make('span', 'ver-task__ms', String(task.milestoneLabel || task.milestoneCode)))
+    if (task.priority) meta.append(make('span', 'ver-task__pri', String(task.priority)))
+    a.append(meta)
+    return a
+  }
+
+  function renderVersionTasks(c, v) {
+    var sec = make('section', 'ver-block ver-tasks')
+    var head = make('div', 'ver-block__head')
+    head.append(make('h3', 'ver-block__title', t('版本任务')))
+    var raw = (state.data && state.data.tasks) || []
+    var tasks = raw.filter(function (task) { return task && task.versionCode === v.code }).slice().sort(versionTaskOrder)
+    if (tasks.length) head.append(make('span', 'ver-block__meta', t('共 {n} 个任务', { n: tasks.length })))
+    sec.append(head)
+    if (!tasks.length) {
+      sec.append(make('div', 'ver-empty ver-empty--inline', t('这个版本下还没有任务；创建任务时指定版本或里程碑后，会按状态列在这里。')))
+      return sec
+    }
+    var key = 'verTasks:' + v.code
+    var open = state.moreOpen.has(key)
+    var rows = open ? tasks : tasks.slice(0, LIST_PAGE_SIZE)
+    var list = make('div', 'ver-task-list')
+    list.id = 'verTasks-' + v.code
+    rows.forEach(function (task) { list.append(versionTaskRow(task)) })
+    sec.append(list)
+    if (tasks.length > LIST_PAGE_SIZE) {
+      sec.append(moreButton(key, list.id, t('展开其余 {n} 个任务', { n: tasks.length - LIST_PAGE_SIZE }), t('收起版本任务'), 'ver-task-more'))
+    }
+    return sec
+  }
+
+  // 里程碑状态取自进度 payload 的里程碑 status（active / done / archived）。
+  var MILESTONE_STATUS_TEXT = { planning: t('规划中'), pending: t('待开始'), open: t('待开始'), active: t('进行中'), doing: t('进行中'), blocked: t('阻塞'), done: t('已完成'), archived: t('已归档') }
+  function milestoneStatusText(status) {
+    if (!status) return ''
+    return MILESTONE_STATUS_TEXT[status] || status
+  }
+  function milestoneDocItem(v, item, archived) {
+    var code = item.milestoneCode || ''
+    var key = (archived ? 'arch:' : 'act:') + v.code + ':' + (item.fileName || code || '')
+    var open = state.docOpen.has(key)
+    var box = make('article', 'sv-item' + (archived ? ' sv-item--archived' : ''))
+    var head = make('div', 'sv-head')
+    if (code && item.milestoneFound) {
+      head.append(detailLink(code, code, t('打开里程碑 {code} 详情', { code: code }), 'sv-task sv-ms'))
+    } else if (code) {
+      head.append(make('span', 'sv-ms sv-ms--missing', code))
+    }
+    var title = make('span', 'sv-title', item.title || item.fileName || code || t('里程碑版本文档'))
+    title.title = item.title || item.fileName || ''
+    head.append(title)
+    if (item.fileName) head.append(make('code', 'sv-file', item.fileName))
+    box.append(head)
+    var meta = make('div', 'sv-meta')
+    if (code) {
+      if (item.milestoneFound) {
+        var msBits = []
+        if (item.milestoneLabel) msBits.push(item.milestoneLabel)
+        if (item.milestoneName) msBits.push(item.milestoneName)
+        var msText = make('span', 'sv-ms-title', t('对应里程碑：') + (msBits.length ? msBits.join(' · ') : code))
+        msText.title = msText.textContent
+        meta.append(msText)
+      } else {
+        meta.append(make('span', 'sv-ms-title sv-task-title--missing', t('对应里程碑 {code} 未在当前台账找到', { code: code })))
+      }
+    }
+    if (item.milestoneFound && item.milestoneStatus) {
+      meta.append(make('span', 'sv-ms-status', t('里程碑状态：') + milestoneStatusText(item.milestoneStatus)))
+    }
+    if (item.updatedAt) {
+      var when = make('time', 'sv-when', t('更新 {at}', { at: formatWhen(item.updatedAt) }))
+      when.dateTime = item.updatedAt
+      when.title = dayTime(item.updatedAt)
+      meta.append(when)
+    }
+    if (archived && item.archivedAt) {
+      var archWhen = make('time', 'sv-when sv-when--archived', t('归档于 {at}', { at: dayTime(item.archivedAt) }))
+      archWhen.dateTime = item.archivedAt
+      meta.append(archWhen)
+    } else if (archived && !item.updatedAt) {
+      meta.append(make('span', 'sv-when', t('归档于 {at}', { at: formatWhen(item.archivedAt || '') })))
+    }
+    if (meta.childElementCount) box.append(meta)
+    var content = String(item.content || '').trim()
+    var bodyId = 'svBody-' + (archived ? 'arch-' : '') + v.code + '-' + (code || 'x')
+    var toggle = make('button', 'sv-toggle', open ? t('收起全文') : t('展开全文'))
+    toggle.type = 'button'
+    toggle.setAttribute('aria-expanded', String(open))
+    toggle.setAttribute('aria-controls', bodyId)
+    var body = make('div', 'md-body sv-body')
+    body.id = bodyId
+    if (content) renderMarkdown(body, item.content)
+    else body.append(make('p', 'md-p sv-body__empty', t('这份里程碑文档暂无正文')))
+    body.hidden = !open
+    toggle.addEventListener('click', function () {
+      var nowOpen = body.hidden
+      body.hidden = !nowOpen
+      if (nowOpen) state.docOpen.add(key)
+      else state.docOpen.delete(key)
+      toggle.textContent = nowOpen ? t('收起全文') : t('展开全文')
+      toggle.setAttribute('aria-expanded', String(nowOpen))
+    })
+    box.append(toggle)
+    box.append(body)
+    return box
+  }
+
+  function renderVersionDocs(v) {
+    var docs = docsOf(v)
+    var sec = make('section', 'ver-block ver-docs')
+    var head = make('div', 'ver-block__head')
+    head.append(make('h3', 'ver-block__title', t('里程碑版本文档')))
+    var countBits = [t('活动 {n} 条', { n: docs.milestoneDocs.length })]
+    if (docs.archived.exists) countBits.push(t('归档 {n} 条', { n: docs.archived.milestoneDocs.length }))
+    head.append(make('span', 'ver-block__meta', countBits.join(' · ')))
+    sec.append(head)
+    if (!docs.milestoneDocs.length) {
+      sec.append(make('div', 'ver-empty ver-empty--inline', t('本版本还没有里程碑版本文档')))
+    } else {
+      var list = make('div', 'sv-list')
+      docs.milestoneDocs.forEach(function (item) { list.append(milestoneDocItem(v, item, false)) })
+      sec.append(list)
+    }
+    var archived = docs.archived
+    if (archived.exists && archived.milestoneDocs.length) {
+      var archBox = make('div', 'sv-archived')
+      var archHead = make('div', 'sv-archived__head')
+      var archLabel = make('span', 'sv-archived__label', t('已归档里程碑文档 {n} 份（可恢复副本位于 docs/versions/archive/{v}/）', { n: archived.milestoneDocs.length, v: v.code }))
+      archHead.append(archLabel)
+      var archOpen = state.archOpen.has(v.code)
+      var archBtn = make('button', 'sv-archived__toggle', archOpen ? t('收起归档副本') : t('查看归档副本'))
+      archBtn.type = 'button'
+      archBtn.setAttribute('aria-expanded', String(archOpen))
+      archBtn.addEventListener('click', function () {
+        if (state.archOpen.has(v.code)) state.archOpen.delete(v.code)
+        else state.archOpen.add(v.code)
+        render()
+        var again = document.querySelector('.sv-archived__toggle')
+        if (again) again.focus()
+      })
+      archHead.append(archBtn)
+      archBox.append(archHead)
+      if (archived.archivedAt) {
+        var archWhen = make('time', 'sv-archived__when', t('归档于 {at}', { at: dayTime(archived.archivedAt) }))
+        archWhen.dateTime = archived.archivedAt
+        archBox.append(archWhen)
+      }
+      if (archOpen) {
+        var archList = make('div', 'sv-list sv-list--archived')
+        archived.milestoneDocs.forEach(function (item) { archList.append(milestoneDocItem(v, item, true)) })
+        archBox.append(archList)
+      }
+      sec.append(archBox)
+    }
+    return sec
+  }
+
+  function renderVersions(c) {
+    var frag = document.createDocumentFragment()
+    var versions = versionListOf(c)
+    if (!versions.length) {
+      var emptySec = make('section', 'sec sec-versions-empty')
+      emptySec.append(make('h2', 'sec-title', t('版本')))
+      var emptyBox = make('div', 'ver-empty')
+      emptyBox.append(make('strong', '', t('这个项目还没有版本')))
+      emptyBox.append(make('div', '', t('版本是发布火车：先创建一个版本（例如 ptask version create v0.1.0 --name "首个版本" --description "目标/范围/验收口径" --activate），再把里程碑和任务挂到版本下。')))
+      emptySec.append(emptyBox)
+      frag.append(emptySec)
+      return frag
+    }
+    var selected = selectedVersionOf(c)
+    var layout = make('div', 'ver-layout' + (selected ? ' ver-layout--has-detail' : ''))
+    var side = make('section', 'sec sec-ver-list')
+    side.setAttribute('aria-label', t('版本列表'))
+    var sideHead = make('div', 'sec-head')
+    sideHead.append(make('h2', 'sec-title', t('版本列表')))
+    sideHead.append(make('span', 'sec-hint', t('共 {n} 个版本', { n: versions.length })))
+    side.append(sideHead)
+    if (!versions.some(versionIsActive)) {
+      side.append(make('div', 'ver-noactive', t('当前没有激活版本；可点开任意版本查看说明与验收情况。')))
+    }
+    var list = make('div', 'ver-list')
+    list.id = 'versionList'
+    versions.forEach(function (v) { list.append(versionListItem(v, !!selected && v.code === selected.code)) })
+    side.append(list)
+    layout.append(side)
+    if (!selected) {
+      layout.append(make('div', 'ver-empty', t('还没有选中的版本')))
+      frag.append(layout)
+      return frag
+    }
+    var detail = make('section', 'sec sec-ver-detail')
+    detail.id = 'versionDetail'
+    detail.setAttribute('aria-label', t('版本详情'))
+    detail.setAttribute('aria-labelledby', 'versionDetailTitle')
+    detail.tabIndex = -1
+    detail.append(renderVersionHead(selected))
+    detail.append(renderVersionNotes(selected))
+    detail.append(renderReleaseCheck(selected))
+    detail.append(renderVersionMilestones(c, selected))
+    detail.append(renderVersionTasks(c, selected))
+    detail.append(renderVersionDocs(selected))
+    layout.append(detail)
+    frag.append(layout)
+    return frag
+  }
+
+  function selectVersion(code) {
+    if (!code) return
+    state.versionCode = code
+    syncUrl()
+    render()
+    var cards = document.querySelectorAll('.ver-item')
+    for (var i = 0; i < cards.length; i += 1) {
+      if (cards[i].dataset && cards[i].dataset.versionCode === code) { cards[i].focus(); break }
+    }
+  }
+
   function showError(title, text) {
-    el('error').hidden = false
+    var card = el('error')
+    card.hidden = false
+    card.classList.toggle('error-card--fatal', !state.hasData)
     el('errorTitle').textContent = title
     el('errorText').textContent = text
   }
-  function hideError() { el('error').hidden = true }
+  function hideError() {
+    el('error').hidden = true
+    el('error').classList.remove('error-card--fatal')
+  }
 
   function renderSkeleton() {
     var box = el('body')
     box.replaceChildren()
-    var hero = make('section', 'hero')
-    hero.append(make('div', 'skel skel--bar'))
-    hero.append(make('div', 'skel skel--big'))
-    hero.append(make('div', 'skel skel--bar'))
+    var hero = make('section', 'hero hero--skeleton')
+    hero.setAttribute('aria-busy', 'true')
+    var main = make('div', 'hero-main')
+    var summary = make('div', 'hero-summary')
+    summary.append(make('div', 'skel skel--line skel--w30'))
+    summary.append(make('div', 'skel skel--big'))
+    summary.append(make('div', 'skel skel--line skel--bar'))
+    summary.append(make('div', 'skel skel--line skel--bar skel--w70'))
+    main.append(summary)
+    var side = make('div', 'hero-ver hero-ver--skeleton')
+    side.append(make('div', 'skel skel--line skel--w30'))
+    side.append(make('div', 'skel skel--line skel--w70'))
+    side.append(make('div', 'skel skel--line skel--bar'))
+    side.append(make('div', 'skel skel--line skel--bar'))
+    main.append(side)
+    hero.append(main)
     box.append(hero)
+    var nav = make('div', 'views views--skeleton')
+    nav.setAttribute('aria-hidden', 'true')
+    for (var tIdx = 0; tIdx < 6; tIdx += 1) nav.append(make('span', 'skel skel--tab'))
+    box.append(nav)
+    var loading = make('p', 'sr-only', t('正在加载项目进度…'))
+    loading.setAttribute('role', 'status')
+    box.append(loading)
     for (var i = 0; i < 3; i += 1) {
       var sec = make('section', 'sec')
-      sec.append(make('div', 'skel skel--bar'))
-      sec.append(make('div', 'skel'))
+      sec.append(make('div', 'skel skel--line skel--w30'))
+      sec.append(make('div', 'skel skel--line'))
+      sec.append(make('div', 'skel skel--line skel--w70'))
       box.append(sec)
     }
   }
@@ -2645,15 +3565,29 @@
     }
     return sec
   }
+  function syncUrl() {
+    try {
+      var url = new URL(location.href)
+      if (state.view === 'overview') {
+        url.searchParams.delete('view')
+        url.searchParams.delete('version')
+      } else {
+        url.searchParams.set('view', state.view)
+        if (state.view === 'versions') {
+          var code = selectedVersionCodeNow()
+          if (code) url.searchParams.set('version', code)
+          else url.searchParams.delete('version')
+        } else {
+          url.searchParams.delete('version')
+        }
+      }
+      history.replaceState(null, '', url.pathname + url.search + url.hash)
+    } catch (error) { /* URL sync is a convenience; the panel still switches */ }
+  }
   function selectView(key, focus) {
     if (!VIEWS.some(function (item) { return item.key === key })) return
     state.view = key
-    try {
-      var url = new URL(location.href)
-      if (key === 'overview') url.searchParams.delete('view')
-      else url.searchParams.set('view', key)
-      history.replaceState(null, '', url.pathname + url.search + url.hash)
-    } catch (error) { /* URL sync is a convenience; the panel still switches */ }
+    syncUrl()
     render()
     if (focus) {
       var tab = el('viewTab-' + key)
@@ -2719,6 +3653,7 @@
     panel.setAttribute('role', 'tabpanel')
     panel.setAttribute('aria-labelledby', 'viewTab-' + state.view)
     if (state.view === 'coordination') panel.append(renderCoordination(c))
+    else if (state.view === 'versions') panel.append(renderVersions(c))
     else if (state.view === 'progress') panel.append(renderProgress(c))
     else if (state.view === 'decision') panel.append(renderDecision(c))
     else if (state.view === 'branches') panel.append(renderBranches(c))
@@ -2753,7 +3688,31 @@
         ;(panel.items || []).forEach(function (item) { graphSignal.push([panel.name || null, item.name, item.state, item.tip, item.tipAt, item.mergedInto, item.contains]) })
         repoSignal.push([panel.name || null, panelRepo.scannedAt, panelRepo.stale, panelRepo.scanOk, panel.scanned, panel.trunk && panel.trunk.tip])
       })
-      var fp = JSON.stringify([data.revision, data.branch, (data.tasks || []).length, graphSignal, repoSignal, Math.floor(Date.now() / 60000)])
+      // Version facts (docs notes/milestone documents/archives, release check) are
+      // part of the fingerprint so a silent poll refreshes the 版本 tab even
+      // when no task row changed.
+      var versionSignal = []
+      ;(data.versions || []).forEach(function (v) {
+        if (!v) return
+        var docs = v.docs || {}
+        var notes = docs.notes || {}
+        var milestoneDocs = Array.isArray(docs.milestoneDocs) ? docs.milestoneDocs : []
+        var archived = docs.archived || {}
+        var archDocs = Array.isArray(archived.milestoneDocs) ? archived.milestoneDocs : []
+        var rc = v.releaseCheck || null
+        versionSignal.push([
+          v.code, v.status, v.releasedAt || null, v.name || '',
+          v.progress && v.progress.done, v.progress && v.progress.total,
+          v.doneMilestoneCount, v.milestoneCount, v.awaitingAcceptanceCount,
+          rc ? [rc.ready, rc.tasksCleared, rc.milestonesAccepted, rc.awaitingAcceptance, rc.notesPresent, (rc.reasons || []).join('|')] : null,
+          notes.exists, notes.updatedAt || null, String(notes.content || '').length,
+          milestoneDocs.map(function (s) { return [s.milestoneCode || '', s.fileName, s.updatedAt || null, s.title || '', String(s.content || '').length, s.milestoneFound === true, s.milestoneName || '', s.milestoneLabel || '', s.milestoneStatus || ''] }),
+          archived.exists, archived.archivedAt || null,
+          archDocs.map(function (s) { return [s.milestoneCode || '', s.fileName, s.title || '', s.archivedAt || null] }),
+        ])
+      })
+      versionSignal.push(data.currentVersion ? [data.currentVersion.code, data.currentVersion.status] : null)
+      var fp = JSON.stringify([data.revision, data.branch, (data.tasks || []).length, graphSignal, repoSignal, versionSignal, Math.floor(Date.now() / 60000)])
       if (fp !== state.lastFingerprint) { state.lastFingerprint = fp; render() }
       hideError()
     } catch (error) {

@@ -23,7 +23,7 @@ async function withRoot(run) {
 }
 
 /** Seed one planning version so milestone fixtures have an owner. */
-async function seedVersion(store, code = 'v1.0') {
+async function seedVersion(store, code = 'v1.0.0') {
   await store.createVersion({ code, name: `版本 ${code}`, description: '目标/范围/验收口径' }, 'tester')
   return code
 }
@@ -68,7 +68,7 @@ test('milestone create carries version membership, goal and deliverable; the inb
     const org = await store.read()
     const inbox = org.milestones.find((entry) => entry.code === DEFAULT_MILESTONE)
     assert.equal(inbox.versionCode, null)
-    await assert.rejects(store.deleteMilestone(DEFAULT_MILESTONE, {}, 'tester'), /默认里程碑/)
+    await assert.rejects(store.deleteMilestone(DEFAULT_MILESTONE, {}, 'tester'), /需求池里程碑/)
   })
 })
 

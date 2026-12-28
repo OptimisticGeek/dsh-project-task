@@ -21,7 +21,7 @@ test('real browser: Doing now and the ready queue each cap at five in overview, 
     // org v2: milestones hang on a version (creation hard-gates on
     // --description 目标 + --deliverable 交付物); tasks attach directly to
     // milestones — the stage layer is retired (2026-12-28).
-    run(['version', 'create', 'v1.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    run(['version', 'create', 'v1.0.0', '--name', '测试版本', '--description', '目标/范围/验收口径', '--activate'], 'create version')
     const milestone = run(['milestone', 'create', '--name', '批量任务限量验收', '--description', '验证批量任务的队列限量', '--deliverable', '可验收交付物'], 'create milestone').milestone
     const create = (title, priority = 'P1') => run(['create', '--title', title, '--priority', priority, '--milestone', milestone.code], `create ${title}`).task.id
     const doing = []

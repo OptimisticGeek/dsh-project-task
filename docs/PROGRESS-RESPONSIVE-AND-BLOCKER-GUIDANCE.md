@@ -71,7 +71,7 @@
 ### 3.3 实现落点
 
 - `cordis.patch.yml` 的任务模式提示词新增【完成后有阻塞，必须主动请示】段落，明确触发条件、展示要素、推荐规则、提问工具使用与未获答复的处理。
-- `skill/project-task-board/SKILL.md`（`4.1.0-rc.9`）在「写回与收尾」与 Steps 中加入同一硬规则；软链接安装副本立即可读，新会话/刷新技能列表后加载最新规则。
+- `skill/project-task-board/SKILL.md`（该规则在 `4.1.0-rc.9` 时加入；当前技能版本为 `0.1.0`）在「写回与收尾」与 Steps 中加入同一硬规则；软链接安装副本立即可读，新会话/刷新技能列表后加载最新规则。
 - `lib/closeout.js`：只要存在 `blocked`，收口裁决文本会追加「必须主动请示：展示原因与等待对象、给出推荐推进方案及理由、询问选择其他方案或自行输入；未获真实答复前保持阻塞」，让 `ptask closeout` 每次都提醒 Agent，不依赖记忆。
 - `docs/PROJECT-LEADER.md` 增补面向负责人的说明；`test/project-leader-mode.test.mjs`、`test/closeout.test.mjs` 锁定提示词、技能与收口输出。
 
