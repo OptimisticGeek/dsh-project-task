@@ -244,6 +244,9 @@
     '可发版': 'Ready to release', '未就绪': 'Not ready', '已验收': 'Accepted',
     '{done}/{total} 已验收': '{done}/{total} accepted', '{n} 个待验收': '{n} awaiting acceptance',
     '发版于 {at}': 'Released {at}', '未发版': 'Unreleased', '已发版 · {at}': 'Released · {at}',
+    '发版日期：': 'Release date: ', '未记录发版时间': 'Not recorded',
+    '左右滑动查看': 'Swipe to view more', '向左查看版本': 'Scroll versions left', '向右查看版本': 'Scroll versions right',
+    '{done}/{total} 任务': '{done}/{total} tasks', '{done}/{total} 里程碑': '{done}/{total} milestones',
     '已发版（未记录发版时间）': 'Released (no release time recorded)',
     '版本列表': 'Versions', '版本详情': 'Version details', '当前激活': 'Active', '当前激活版本': 'Active version',
     '共 {n} 个版本': '{n} version(s)', '查看版本 {code} 的详情': 'View details of version {code}',
@@ -430,6 +433,9 @@
     archOpen: new Set(),
     verMsOpen: new Set(),
     feedOpen: false,
+    verScrollLeft: 0,
+    verSelectedShown: '',
+    verScrollTarget: null,
     sessionId: String(params.get('session') || params.get('sessionId') || '').trim(),
     currentUser: null,
     // Project progress is always shown by default; the session-only filter is
@@ -876,13 +882,36 @@
   function versionIsActive(v) {
     return !!v && (v.active === true || v.status === 'active')
   }
+  function versionReleasedMs(v) {
+    var ms = Date.parse(String((v && v.releasedAt) || ''))
+    return isFinite(ms) ? ms : 0
+  }
+  function versionReleaseDateText(v) {
+    if (!v || !v.releasedAt) return ''
+    var formatted = dayTime(v.releasedAt)
+    return formatted ? formatted.slice(0, 10) : ''
+  }
   function compareVersions(a, b) {
     var aa = versionIsActive(a) ? 0 : 1
     var ba = versionIsActive(b) ? 0 : 1
     if (aa !== ba) return aa - ba
-    var ao = Number(a.order) || 0
-    var bo = Number(b.order) || 0
-    if (ao !== bo) return ao - bo
+    // Released/archived cards read newest-release-first; planning stays after
+    // them in creation order. The active release train stays pinned first.
+    var ar = a && (a.status === 'released' || a.status === 'archived') ? 1 : 0
+    var br = b && (b.status === 'released' || b.status === 'archived') ? 1 : 0
+    if (ar !== br) return br - ar
+    if (ar && br) {
+      var at = versionReleasedMs(a)
+      var bt = versionReleasedMs(b)
+      if (at !== bt) return bt - at
+      var ao = Number(a.order) || 0
+      var bo = Number(b.order) || 0
+      if (ao !== bo) return bo - ao
+      return String(b.code || '').localeCompare(String(a.code || ''))
+    }
+    var pa = Number(a.order) || 0
+    var pb = Number(b.order) || 0
+    if (pa !== pb) return pa - pb
     return String(a.code || '').localeCompare(String(b.code || ''))
   }
   function versionListOf(c) {
@@ -1727,6 +1756,21 @@
     var name = make('div', 'ver-item__name', v.name || v.code)
     name.title = v.name || v.code
     btn.append(name)
+    var releaseDate = versionReleaseDateText(v)
+    var dateLine = make('div', 'ver-item__date')
+    dateLine.append(make('span', 'ver-item__date-label', t('发版日期：')))
+    if (releaseDate) {
+      var dateValue = make('time', '', releaseDate)
+      dateValue.dateTime = v.releasedAt
+      dateValue.title = dayTime(v.releasedAt)
+      dateLine.append(dateValue)
+      btn.dataset.releaseDate = releaseDate
+    } else {
+      var releasedStatus = status === 'released' || status === 'archived'
+      dateLine.append(make('span', 'ver-item__date-none', releasedStatus ? t('未记录发版时间') : t('未发版')))
+      btn.dataset.releaseDate = ''
+    }
+    btn.append(dateLine)
     var p = v.progress || {}
     var total = Math.max(0, Number(p.total) || 0)
     var done = Math.max(0, Number(p.done) || 0)
@@ -2243,9 +2287,84 @@
     return box
   }
 
+  var VERSION_SCROLL_THRESHOLD = 3
+  function updateVerScrollNav() {
+    var list = el('versionList')
+    if (!list || !list.classList.contains('ver-list--scroll')) return
+    var prevBtn = document.querySelector('.ver-scroll-btn--prev')
+    var nextBtn = document.querySelector('.ver-scroll-btn--next')
+    var nav = document.querySelector('.ver-scroll-nav')
+    var hint = document.querySelector('.ver-swipe-hint')
+    var max = Math.max(0, list.scrollWidth - list.clientWidth)
+    var overflow = max > 1
+    if (nav) nav.hidden = !overflow
+    if (hint) hint.hidden = !overflow
+    if (prevBtn) prevBtn.disabled = !overflow || list.scrollLeft <= 1
+    if (nextBtn) nextBtn.disabled = !overflow || list.scrollLeft >= max - 1
+  }
+  function scrollVersionList(direction) {
+    var list = el('versionList')
+    if (!list || !list.classList.contains('ver-list--scroll')) return
+    var card = list.querySelector('.ver-item')
+    var gap = 10
+    if (typeof window !== 'undefined' && window.getComputedStyle) {
+      var cs = window.getComputedStyle(list)
+      var parsedGap = parseFloat(cs.columnGap || cs.gap)
+      if (isFinite(parsedGap)) gap = parsedGap
+    }
+    var stride = (card ? card.getBoundingClientRect().width : 224) + gap
+    var max = Math.max(0, list.scrollWidth - list.clientWidth)
+    // Rapid clicks should keep advancing: base the next step on the pending
+    // smooth-scroll target rather than on the mid-animation scroll position.
+    var base = state.verScrollTarget !== null ? state.verScrollTarget : list.scrollLeft
+    var index = Math.round(base / stride)
+    var lastIndex = Math.ceil(max / stride)
+    var target = Math.max(0, Math.min(lastIndex, index + direction)) * stride
+    target = Math.max(0, Math.min(max, target))
+    if (Math.abs(target - Math.max(list.scrollLeft, base)) < 1) {
+      target = Math.max(0, Math.min(max, base + direction * stride))
+    }
+    state.verScrollLeft = target
+    state.verScrollTarget = target
+    clearTimeout(state.verScrollTimer)
+    state.verScrollTimer = setTimeout(function () { state.verScrollTarget = null }, 520)
+    if (typeof list.scrollTo === 'function') {
+      try { list.scrollTo({ left: target, behavior: 'smooth' }) } catch (e) { list.scrollLeft = target }
+    } else {
+      list.scrollLeft = target
+    }
+  }
+  function restoreVersionListState() {
+    var list = el('versionList')
+    if (!list) return
+    if (!list.classList.contains('ver-list--scroll')) {
+      state.verScrollLeft = 0
+      state.verSelectedShown = ''
+      return
+    }
+    var selected = selectedVersionOf(state.data || {})
+    var code = selected && selected.code ? selected.code : ''
+    var selectionChanged = !!(code && state.verSelectedShown !== code)
+    var restoreLeft = !selectionChanged && state.verScrollTarget !== null ? state.verScrollTarget : (state.verScrollLeft || 0)
+    list.scrollLeft = restoreLeft
+    state.verScrollTarget = null
+    if (code && state.verSelectedShown !== code) {
+      var card = list.querySelector('.ver-item.is-selected')
+      if (card) {
+        var lr = list.getBoundingClientRect()
+        var cr = card.getBoundingClientRect()
+        if (cr.left < lr.left) list.scrollLeft += cr.left - lr.left - 4
+        else if (cr.right > lr.right) list.scrollLeft += cr.right - lr.right + 4
+      }
+      state.verSelectedShown = code
+    }
+    state.verScrollLeft = list.scrollLeft
+    updateVerScrollNav()
+  }
   function renderVersions(c) {
     var frag = document.createDocumentFragment()
     var versions = versionListOf(c)
+    var manyVersions = versions.length >= VERSION_SCROLL_THRESHOLD
     if (!versions.length) {
       var emptySec = make('section', 'sec sec-versions-empty')
       emptySec.append(make('h2', 'sec-title', t('版本')))
@@ -2257,20 +2376,53 @@
       return frag
     }
     var selected = selectedVersionOf(c)
-    var layout = make('div', 'ver-layout' + (selected ? ' ver-layout--has-detail' : ''))
+    var layout = make('div', 'ver-layout' + (selected ? ' ver-layout--has-detail' : '') + (manyVersions ? ' ver-layout--many' : ''))
     var side = make('section', 'sec sec-ver-list')
     side.setAttribute('aria-label', t('版本列表'))
     var sideHead = make('div', 'sec-head')
     sideHead.append(make('h2', 'sec-title', t('版本列表')))
     sideHead.append(make('span', 'sec-hint', t('共 {n} 个版本', { n: versions.length })))
+    var swipeHint = null
+    if (manyVersions) {
+      swipeHint = make('span', 'sec-hint ver-swipe-hint', t('左右滑动查看'))
+      swipeHint.hidden = true
+      sideHead.append(swipeHint)
+      var nav = make('div', 'ver-scroll-nav')
+      nav.hidden = true
+      var prevBtn = make('button', 'ver-scroll-btn ver-scroll-btn--prev', '‹')
+      prevBtn.type = 'button'
+      prevBtn.title = t('向左查看版本')
+      prevBtn.setAttribute('aria-label', t('向左查看版本'))
+      prevBtn.addEventListener('click', function () { scrollVersionList(-1) })
+      var nextBtn = make('button', 'ver-scroll-btn ver-scroll-btn--next', '›')
+      nextBtn.type = 'button'
+      nextBtn.title = t('向右查看版本')
+      nextBtn.setAttribute('aria-label', t('向右查看版本'))
+      nextBtn.addEventListener('click', function () { scrollVersionList(1) })
+      nav.append(prevBtn, nextBtn)
+      sideHead.append(nav)
+    }
     side.append(sideHead)
     if (!versions.some(versionIsActive)) {
       side.append(make('div', 'ver-noactive', t('当前没有激活版本；可点开任意版本查看说明与验收情况。')))
     }
-    var list = make('div', 'ver-list')
+    var list = make('div', 'ver-list' + (manyVersions ? ' ver-list--scroll' : ''))
     list.id = 'versionList'
+    if (manyVersions) {
+      list.addEventListener('scroll', function () {
+        state.verScrollLeft = list.scrollLeft
+        if (state.verScrollTarget !== null && Math.abs(list.scrollLeft - state.verScrollTarget) <= 1) state.verScrollTarget = null
+        updateVerScrollNav()
+      }, { passive: true })
+    }
     versions.forEach(function (v) { list.append(versionListItem(v, !!selected && v.code === selected.code)) })
-    side.append(list)
+    if (manyVersions) {
+      var scroller = make('div', 'ver-scroller')
+      scroller.append(list)
+      side.append(scroller)
+    } else {
+      side.append(list)
+    }
     layout.append(side)
     if (!selected) {
       layout.append(make('div', 'ver-empty', t('还没有选中的版本')))
@@ -2393,6 +2545,7 @@
     box.append(renderHero(c, heroEmptyLabel))
     box.append(renderViewBar(c))
     box.append(renderActiveView(c))
+    restoreVersionListState()
     queuePfClampCheck()
   }
 
@@ -4383,6 +4536,7 @@
     else schedule(POLL_HIDDEN)
   })
   window.addEventListener('online', function () { clearTimeout(state.timer); poll() })
+  window.addEventListener('resize', function () { updateVerScrollNav() })
 
   el('retry').addEventListener('click', function () { poll() })
 

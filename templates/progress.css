@@ -421,6 +421,9 @@ a.trow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ver-item__k { flex: none; min-width: 36px; color: var(--muted); }
 .ver-item__v { min-width: 0; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ver-item__meta { min-width: 0; color: var(--muted); font-size: var(--type-xs); line-height: 1.5; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ver-item__date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 2px; min-width: 0; color: var(--muted); font-size: var(--type-xs); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.ver-item__date time { color: var(--text); font-weight: 650; white-space: nowrap; }
+.ver-item__date-none { color: var(--muted); }
 .ver-noactive { padding: 7px 10px; border-radius: var(--radius-ctrl); background: var(--amber-soft); color: var(--amber); font-size: var(--type-xs); font-weight: 600; line-height: 1.55; overflow-wrap: anywhere; }
 .sec-ver-detail { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin-bottom: 0; }
 .sec-ver-detail:focus { outline: none; }
@@ -886,6 +889,39 @@ a.ver-task:focus-visible { outline: 2px solid var(--accent); outline-offset: -2p
   .ver-layout--has-detail { grid-template-columns: minmax(200px, 248px) minmax(0, 1fr); }
   .sec-ver-list .ver-list { position: sticky; top: 12px; }
   .ver-layout > .sec { margin-bottom: 0; }
+}
+/* 版本数 >= 3：卡片条改为横向滑动（固定卡片宽度与间距，不压缩变形）；
+   宽屏同样让卡片条独占一行，详情在下方。 */
+.ver-swipe-hint[hidden], .ver-scroll-nav[hidden] { display: none !important; }
+.ver-scroll-nav { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.ver-scroll-btn { width: 28px; height: 28px; display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-ctrl); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-weight: 700; line-height: 1; cursor: pointer; }
+.ver-scroll-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.ver-scroll-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ver-scroll-btn:disabled { opacity: .38; cursor: default; }
+.ver-scroller { min-width: 0; }
+.ver-layout.ver-layout--many { grid-template-columns: minmax(0, 1fr); }
+.ver-layout.ver-layout--many .sec-ver-list .ver-list { position: static; top: auto; }
+.ver-layout .ver-list--scroll {
+  display: flex; flex-direction: row; flex-wrap: nowrap; align-items: stretch; gap: 10px;
+  overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; scroll-padding-inline: 2px;
+  -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+  padding: 4px 2px 10px; margin: -4px -2px 0;
+}
+.ver-layout .ver-list--scroll .ver-item {
+  flex: 0 0 224px; width: 224px; min-width: 224px; max-width: none;
+  padding: 12px 13px; gap: 5px; border-radius: var(--radius);
+  scroll-snap-align: start;
+}
+.ver-layout .ver-list--scroll .ver-item--active { padding-left: 11px; }
+.ver-layout .ver-list--scroll .ver-item__top { gap: 4px 6px; }
+.ver-layout .ver-list--scroll .ver-item__name {
+  font-size: var(--type-sm); white-space: normal; overflow: visible; text-overflow: clip;
+  overflow-wrap: anywhere; line-height: 1.4;
+}
+.ver-layout .ver-list--scroll .ver-item__meta {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  overflow-wrap: anywhere; line-height: 1.45;
 }
 @media (max-width: 620px) {
   a.next-row { grid-template-columns: auto auto minmax(0, 1fr); }

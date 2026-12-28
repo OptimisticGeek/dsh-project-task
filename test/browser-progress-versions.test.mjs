@@ -253,6 +253,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
           cls: item.className,
           pressed: item.getAttribute('aria-pressed'),
           text: item.innerText.replace(/\\s+/g, ' ').trim(),
+          date: item.querySelector('.ver-item__date')?.innerText.replace(/\\s+/g, ' ').trim() || '',
         })),
         code: document.getElementById('versionDetailCode')?.textContent || '',
         head: document.querySelector('.ver-head')?.innerText.replace(/\\s+/g, ' ').trim() || '',
@@ -403,7 +404,10 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.equal(view.selectedTab, 'viewTab-versions')
     assert.equal(view.labelledBy, 'viewTab-versions')
     assert.equal(view.code, 'v1.0.0')
-    assert.deepEqual(view.list.map((item) => item.code), ['v1.0.0', 'v1.1.0'], 'the active version is pinned first, then by order')
+    assert.deepEqual(view.list.map((item) => item.code), ['v1.0.0', 'v1.1.0'], 'the active version is pinned first, then planning versions by order')
+    assert.match(view.list[0].date, /^发版日期：\s*未发版$/, 'unreleased active version shows 未发版 as its release date')
+    assert.match(view.list[1].date, /^发版日期：\s*未发版$/, 'planning version shows 未发版 as its release date')
+    assert.equal(await page.evaluate("document.querySelectorAll('.ver-list--scroll, .ver-scroll-nav, .ver-layout--many').length"), 0, 'below three versions the compact list layout stays')
     assert.match(view.list[0].cls, /ver-item--active/)
     assert.match(view.list[0].cls, /is-selected/)
     assert.equal(view.list[0].pressed, 'true')
@@ -441,7 +445,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     const wideLayout = await layoutAt()
     assert.equal(wideLayout.columns, 2, 'wide/landscape uses a compact version rail + detail layout')
     assert.equal(wideLayout.rowCount, 2, 'wide rail stacks the compact version selectors')
-    assert.ok(wideLayout.listHeight <= 200, `wide compact rail stays short (${wideLayout.listHeight}px)`)
+    assert.ok(wideLayout.listHeight <= 250, `wide compact rail stays short while showing release dates (${wideLayout.listHeight}px)`)
     await page.setViewport(688, 865)
     await new Promise((resolve) => setTimeout(resolve, 140))
     const portraitLayout = await layoutAt()
