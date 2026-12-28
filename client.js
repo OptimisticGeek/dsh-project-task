@@ -169,7 +169,7 @@ window.__ModuleLoader__.load({
         priority: '优先级', status: '状态',
         tabBlocked: '被阻塞',
         done: '完成', block: '阻塞', unblock: '恢复', release: '释放', reopen: '恢复',
-        detail: '详情', openDetail: '打开任务详情链接', detailUnavailable: '详情链接暂不可用', save: '保存', close: '关闭',
+        detail: '详情', openDetail: '打开任务详情链接', detailUnavailable: '详情链接暂不可用', openInSession: '在会话中打开', save: '保存', close: '关闭',
         children: '子任务', parent: '父任务', history: '最近变更', notes: '备注',
         releaseMine: '释放我的',
         export: '导出', import: '导入', exportMd: '导出 Markdown', exportXlsx: '导出 Excel',
@@ -357,7 +357,7 @@ window.__ModuleLoader__.load({
         priority: 'Priority', status: 'Status',
         tabBlocked: 'Blocked',
         done: 'Done', block: 'Block', unblock: 'Unblock', release: 'Release', reopen: 'Reopen',
-        detail: 'Details', openDetail: 'Open task detail link', detailUnavailable: 'Detail link is temporarily unavailable', save: 'Save', close: 'Close',
+        detail: 'Details', openDetail: 'Open task detail link', detailUnavailable: 'Detail link is temporarily unavailable', openInSession: 'Open in session', save: 'Save', close: 'Close',
         children: 'Children', parent: 'Parent', history: 'Recent changes', notes: 'Notes',
         releaseMine: 'Release mine',
         export: 'Export', import: 'Import', exportMd: 'Export Markdown', exportXlsx: 'Export Excel',
@@ -639,6 +639,11 @@ window.__ModuleLoader__.load({
       '.dpt-focus-stats{display:flex;align-items:center;gap:5px;flex-wrap:wrap}',
       '.dpt-focus-stat{padding:2px 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:11px;color:var(--dsw-alias-label-secondary)}',
       '.dpt-focus-card{padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-left:3px solid var(--dsw-alias-brand-primary);border-radius:9px;background:var(--dsw-alias-bg-layer-1)}',
+      '.dpt-focus-primary{display:flex;flex-direction:column;gap:6px}',
+      '.dpt-focus-session-row{display:flex;justify-content:flex-end}',
+      '.dpt-focus-session-btn{height:24px;padding:0 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;font-weight:550;cursor:pointer;white-space:nowrap}',
+      '.dpt-focus-session-btn:hover{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}',
+      '.dpt-focus-session-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
       '.dpt-focus-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
       '.dpt-focus-kicker{color:var(--dsw-alias-brand-primary);font-weight:650}',
       '.dpt-focus-task-title{margin:5px 0 0;font-size:16px;line-height:1.35;font-weight:650}',
@@ -1027,6 +1032,29 @@ window.__ModuleLoader__.load({
          * when the native sidebar is unavailable, the browser handles target=_blank.
          */
         const dshService = (name) => (typeof ctx.get === 'function' ? ctx.get(name) : undefined)
+        /** Session id attached to a task: live holder session first, then creator session. */
+        const taskSessionId = (task) => {
+          if (!task || typeof task !== 'object') return ''
+          return String(task.holderSession || task.createdSession || '').trim()
+        }
+        /** True when the task has a linked session and DSH exposes the navigation service. */
+        const canOpenTaskSession = (task) => {
+          if (!taskSessionId(task)) return false
+          const workspace = dshService('uiWorkspace')
+          return Boolean(workspace && typeof workspace.openSession === 'function')
+        }
+        /** Navigate to the task's associated session through DSH uiWorkspace; best effort. */
+        const openTaskSession = (task) => {
+          const sessionId = taskSessionId(task)
+          const workspace = dshService('uiWorkspace')
+          if (!sessionId || !workspace || typeof workspace.openSession !== 'function') return false
+          try {
+            workspace.openSession(sessionId)
+            return true
+          } catch {
+            return false
+          }
+        }
         /**
          * Task-mode progress auto-reveal. This is a best-effort side effect
          * owned by the on-screen root conversation: it only wakes for the
@@ -1554,30 +1582,53 @@ window.__ModuleLoader__.load({
                   : null,
               ),
               primary
-                ? h(
-                    taskHref(primary.id) ? 'a' : 'section',
-                    {
-                      className: 'dpt-focus-card' + (taskHref(primary.id) ? ' dpt-focus-card--link' : ''),
-                      'data-task': primary.id,
-                      title: taskHref(primary.id) ? t('openDetail') : undefined,
-                      ...(taskHref(primary.id) ? taskLinkProps(taskHref(primary.id)) : {}),
-                    },
+                ? h('div', { className: 'dpt-focus-primary' }, [
                     h(
-                      'div',
-                      { className: 'dpt-focus-meta' },
-                      h('span', { className: 'dpt-focus-kicker' }, isDoing ? t('focusContinue') : t('focusDoNext')),
-                      h('span', { className: 'dpt-code' }, primary.id),
-                      h('span', { className: 'dpt-badge dpt-badge--' + primary.priority }, primary.priority),
-                      primary.holder ? h('span', null, `${t('owner')} ${primary.holder}${primary.holderSession ? '@' + String(primary.holderSession).replace(/^session-/, '').slice(0, 8) : ''}`) : null,
+                      taskHref(primary.id) ? 'a' : 'section',
+                      {
+                        key: 'card',
+                        className: 'dpt-focus-card' + (taskHref(primary.id) ? ' dpt-focus-card--link' : ''),
+                        'data-task': primary.id,
+                        title: taskHref(primary.id) ? t('openDetail') : undefined,
+                        ...(taskHref(primary.id) ? taskLinkProps(taskHref(primary.id)) : {}),
+                      },
+                      h(
+                        'div',
+                        { className: 'dpt-focus-meta' },
+                        h('span', { className: 'dpt-focus-kicker' }, isDoing ? t('focusContinue') : t('focusDoNext')),
+                        h('span', { className: 'dpt-code' }, primary.id),
+                        h('span', { className: 'dpt-badge dpt-badge--' + primary.priority }, primary.priority),
+                        primary.holder ? h('span', null, `${t('owner')} ${primary.holder}${primary.holderSession ? '@' + String(primary.holderSession).replace(/^session-/, '').slice(0, 8) : ''}`) : null,
+                      ),
+                      h('h3', { className: 'dpt-focus-task-title' }, primary.title),
+                      description ? h('p', { className: 'dpt-focus-desc' }, description) : null,
+                      h(
+                        'div',
+                        { className: 'dpt-focus-primary-actions' },
+                        h('span', { className: 'dpt-focus-more' + (taskHref(primary.id) ? '' : ' dpt-focus-more--off') }, taskHref(primary.id) ? t('detail') + ' ↗' : t('detailUnavailable')),
+                      ),
                     ),
-                    h('h3', { className: 'dpt-focus-task-title' }, primary.title),
-                    description ? h('p', { className: 'dpt-focus-desc' }, description) : null,
-                    h(
-                      'div',
-                      { className: 'dpt-focus-primary-actions' },
-                      h('span', { className: 'dpt-focus-more' + (taskHref(primary.id) ? '' : ' dpt-focus-more--off') }, taskHref(primary.id) ? t('detail') + ' ↗' : t('detailUnavailable')),
-                    ),
-                  )
+                    canOpenTaskSession(primary)
+                      ? h(
+                          'div',
+                          { key: 'session', className: 'dpt-focus-session-row' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'dpt-focus-session-btn',
+                              title: t('openInSession'),
+                              onClick: (event) => {
+                                if (event && typeof event.preventDefault === 'function') event.preventDefault()
+                                if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+                                openTaskSession(primary)
+                              },
+                            },
+                            t('openInSession'),
+                          ),
+                        )
+                      : null,
+                  ])
                 : h(
                     'div',
                     { className: 'dpt-focus-empty' },

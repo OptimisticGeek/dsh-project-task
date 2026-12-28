@@ -105,6 +105,7 @@ async function renderClient(state, options = {}) {
   const openedTabs = []
   const closedTabs = []
   const focusedTabs = []
+  const openedSessions = []
   if (Array.isArray(options.seedTabs)) openedTabs.push(...options.seedTabs.map((tab) => ({ session: options.mountedSession || 'session-test', ...tab })))
   const registeredTabs = []
   let nextTab = 0
@@ -301,6 +302,10 @@ async function renderClient(state, options = {}) {
         register: (definition) => { registeredTabs.push(definition); return () => {} },
       }
       if (name === 'configForms') return { get: (namespace) => ({ getSnapshot: () => ({ value: { linkOpening: namespace === 'ui-chat' ? options.linkOpening || 'sidebar' : undefined } }) }) }
+      if (name === 'uiWorkspace') {
+        if (options.noUiWorkspace) return undefined
+        return { openSession: (sessionId) => openedSessions.push(sessionId) }
+      }
       return undefined
     },
   }
@@ -348,6 +353,7 @@ async function renderClient(state, options = {}) {
   Object.defineProperty(tree, 'downloads', { value: downloads, enumerable: false })
   Object.defineProperty(tree, 'mockSettings', { value: mockSettings, enumerable: false })
   Object.defineProperty(tree, 'openedLinks', { value: openedLinks, enumerable: false })
+  Object.defineProperty(tree, 'openedSessions', { value: openedSessions, enumerable: false })
   Object.defineProperty(tree, 'externalLinks', { value: externalLinks, enumerable: false })
   Object.defineProperty(tree, 'mockSkills', { value: mockSkills, enumerable: false })
   Object.defineProperty(tree, 'confirmations', { value: confirmations, enumerable: false })
@@ -580,7 +586,7 @@ test('default view is the read-only focus board with one recommendation and no c
     assert.ok(nodeText(tree).includes('低优先整理'))
     assert.ok(!nodeText(tree).includes('已经做完的任务'), 'completed task stays out of the focus recommendation')
     assert.ok(nodeText(tree).includes('想做什么，直接告诉 Agent 即可'))
-    assert.deepEqual([...new Set(buttonLabels(tree))].sort(), ['任务全景', '刷新', '导出', '聚焦看板'].sort())
+    assert.deepEqual([...new Set(buttonLabels(tree))].sort(), ['任务全景', '刷新', '导出', '在会话中打开', '聚焦看板'].sort())
     const cardLink = findNode(tree, (node) => hasClass(node, 'dpt-focus-card'))
     assert.equal(cardLink.type, 'a', 'the recommended task item itself is a native link')
     assert.equal(cardLink.props.href, `http://127.0.0.1:41739/detail?id=prj_test#${high.task.id}`)
@@ -641,6 +647,43 @@ test('focus continues the acting person\'s in-progress task before queued work',
     assert.ok(!nodeText(card).includes('排队中的事项'))
     assert.match(nodeText(findNode(tree, (node) => hasClass(node, 'dpt-focus-next'))), /排队中的事项/)
     assertReadOnlySurface(tree)
+  })
+})
+
+test('focus card opens the linked task session through uiWorkspace when available', async () => {
+  await withRoot(async (root) => {
+    const doing = await act(root, CONFIG, { action: 'create', title: '关联会话的任务', priority: 'P1', by: 'tester' }, 'tester')
+    await act(root, CONFIG, { action: 'start', id: doing.task.id, by: 'tester' }, 'tester')
+    const state = await viewState(root)
+    const task = state.board.tasks.find((entry) => entry.id === doing.task.id)
+    task.holderSession = 'session-holder'
+    task.createdSession = 'session-created'
+
+    const tree = await renderClient(state)
+    const open = findNode(tree, (node) => node.type === 'button' && nodeText(node).trim() === '在会话中打开')
+    assert.ok(open, 'session action rendered for a task with a linked session')
+    let prevented = false
+    let stopped = false
+    open.props.onClick({ preventDefault: () => { prevented = true }, stopPropagation: () => { stopped = true } })
+    assert.equal(prevented, true)
+    assert.equal(stopped, true)
+    assert.deepEqual(tree.openedSessions, ['session-holder'], 'prefers the live holder session')
+    assertReadOnlySurface(tree)
+
+    // Falls back to the creator session when no holder session is recorded.
+    task.holderSession = null
+    const fallbackTree = await renderClient(state)
+    const fallback = findNode(fallbackTree, (node) => node.type === 'button' && nodeText(node).trim() === '在会话中打开')
+    fallback.props.onClick({ preventDefault() {}, stopPropagation() {} })
+    assert.deepEqual(fallbackTree.openedSessions, ['session-created'])
+
+    // Without a linked session or DSH's navigation service the action stays absent.
+    task.createdSession = null
+    const noSession = await renderClient(state)
+    assert.equal(findAllNodes(noSession, (node) => node.type === 'button' && nodeText(node).trim() === '在会话中打开').length, 0)
+    task.createdSession = 'session-created'
+    const noService = await renderClient(state, { noUiWorkspace: true })
+    assert.equal(findAllNodes(noService, (node) => node.type === 'button' && nodeText(node).trim() === '在会话中打开').length, 0)
   })
 })
 
