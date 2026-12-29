@@ -69,6 +69,12 @@ test('real browser: live overview renders the current-version cockpit (readiness
       set('oldDoneNew', { claimedAt: iso(now - 90 * 60 * 1000), doneAt: iso(now - 40 * 60 * 1000), statusChangedAt: iso(now - 40 * 60 * 1000), updatedAt: iso(now - 40 * 60 * 1000) })
       set('oldDoneOld', { claimedAt: iso(now - 100 * 60 * 1000), doneAt: iso(now - 70 * 60 * 1000), statusChangedAt: iso(now - 70 * 60 * 1000), updatedAt: iso(now - 70 * 60 * 1000) })
       set('blockedActual', { claimedAt: iso(now - 15 * 60 * 1000), statusChangedAt: iso(now - 14 * 60 * 1000), updatedAt: iso(now - 14 * 60 * 1000) })
+      // The fixture is created "now" by the CLI; place its creation before the
+      // version start so the burndown begins at the full scope and later drops
+      // only as the backdated completions land.
+      for (const task of board.tasks) {
+        if (Object.values(ids).includes(task.id)) task.createdAt = iso(now - 5 * 3600 * 1000)
+      }
       return { changedTasks: Object.values(ids) }
     })
     // Put the version start four hours back so the burndown covers the three
@@ -173,7 +179,7 @@ test('real browser: live overview renders the current-version cockpit (readiness
 
     let view = await snapshot()
     // T-0405: 拍板 tab badge counts all blocked items (widened aggregation).
-    assert.deepEqual(view.tabs, ['总览', '版本', '需求池', '协作', '拍板2', '分支'])
+    assert.deepEqual(view.tabs, ['总览', '版本', '需求池', '协作', '拍板2'])
     assert.deepEqual(view.sections, ['当前版本驾驶舱', '正在做', '接下来', '近期完成'])
     assert.match(view.counts, /1 进行中/, 'the doing group is counted first')
     assert.match(view.counts, /2 待开始/)

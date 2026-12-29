@@ -65,6 +65,6 @@ test('getTask returns evaluated preconditions, milestone, version and commits ar
     assert.equal(detail.version, null, 'the inbox belongs to no version')
     assert.equal(detail.preconditions[0].type, 'manual_confirm')
     assert.equal(detail.preconditions[0].satisfied, false)
-    assert.ok(Array.isArray(detail.relatedCommits))
+    assert.equal('relatedCommits' in detail, false, 'Git commit delivery tracking is removed')
   })
 })

@@ -31,7 +31,7 @@ test('plugin settings atomically save gear, limits, fine permissions and SuperAg
     const initial = await saveTaskModeSettings('/projects/a', {
       defaultProfile: 'milestone-chooser', limits: { maxParallel: 3, maxAttempts: 5 },
       permissions: { 'milestones.structure': 'self', 'approach.shared': 'notify' },
-      superAgent: { enabled: true, autoMerge: true, cleanupWorktrees: true, onFailure: 'continue' },
+      superAgent: { enabled: true, onFailure: 'continue' },
     }, file, { customId: 'project-1', customName: '项目自定义档位' })
     assert.equal(initial.defaultProfile, 'project-1')
     assert.equal(initial.profile.name, '项目自定义档位')
@@ -59,7 +59,8 @@ test('plugin settings atomically save gear, limits, fine permissions and SuperAg
     assert.equal(onlySuper.superAgent.enabled, true)
     assert.equal(normalizeLimits({ stopAfter: 'goal', autoContinue: true }).autoContinue, false, 'goal boundary always stops')
     assert.deepEqual(normalizeLimits({ stopAfter: 'task', autoContinue: true, maxParallelTasks: 2, waitAtCheckpoint: false, maxRounds: 99 }), { stopAfter: 'task', autoContinue: true, maxParallel: 2 })
-    assert.equal(projectPolicy('/projects/a', { file }).superAgent.cleanupWorktrees, true)
+    assert.equal('cleanupWorktrees' in projectPolicy('/projects/a', { file }).superAgent, false)
+    assert.equal('autoMerge' in projectPolicy('/projects/a', { file }).superAgent, false)
   })
 })
 
@@ -144,11 +145,12 @@ test('legacy conflicting limits and SuperAgent parallelism migrate into canonica
       defaultProfile: 'milestone-planner',
       limits: { stopAfter: 'milestone', autoContinue: false, waitAtCheckpoint: false, maxParallelTasks: 1, maxAttempts: 3, maxRounds: 4 },
       superAgent: { enabled: true, maxParallelMainSessions: 3, autoMerge: false, cleanupWorktrees: true, onFailure: 'pause' },
+
     } } }))
     const migrated = projectPolicy('/legacy', { file })
     assert.deepEqual(migrated.limits, { stopAfter: 'milestone', autoContinue: false, maxParallel: 3, maxAttempts: 3 })
     assert.equal('waitAtCheckpoint' in migrated.limits, false); assert.equal('maxRounds' in migrated.limits, false)
-    assert.deepEqual(migrated.superAgent, { enabled: true, autoMerge: false, cleanupWorktrees: true, onFailure: 'pause' })
+    assert.deepEqual(migrated.superAgent, { enabled: true, onFailure: 'pause' })
     await saveProjectDefault('/legacy', 'milestone-planner', {}, file)
     const raw = JSON.parse(await import('node:fs').then(({ readFileSync }) => readFileSync(file, 'utf8')))
     assert.deepEqual(Object.keys(raw.projects['/legacy'].limits).sort(), ['autoContinue', 'maxAttempts', 'maxParallel', 'stopAfter'])

@@ -122,13 +122,13 @@ test('real browser: project progress exposes six perspectives — overview cockp
     let view = await snapshot()
     assert.equal(view.title, 'browser-progress-views')
     // T-0405: the 拍板 tab widens to ALL blocked items, so its badge counts them.
-    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '版本', '需求池', '协作', '拍板1', '分支'], 'six non-overlapping perspectives are offered (进度 merged into 总览, 需求池 isolated)')
-    assert.deepEqual(view.tabs.map((tab) => tab.key), ['overview', 'versions', 'pool', 'coordination', 'decision', 'branches'])
+    assert.deepEqual(view.tabs.map((tab) => tab.label), ['总览', '版本', '需求池', '协作', '拍板1'], 'five non-overlapping perspectives are offered (进度 merged into 总览, 需求池 isolated; Git 分支 removed)')
+    assert.deepEqual(view.tabs.map((tab) => tab.key), ['overview', 'versions', 'pool', 'coordination', 'decision'])
     assert.equal(view.tablistRole, 'tablist')
     assert.equal(view.tablistLabel, '观测视角')
     assert.ok(view.tabs.every((tab) => tab.role === 'tab' && tab.controls === 'viewPanel'))
     assert.deepEqual(view.tabs.filter((tab) => tab.selected === 'true').map((tab) => tab.key), ['overview'])
-    assert.deepEqual(view.tabs.map((tab) => tab.tabIndex), ['0', '-1', '-1', '-1', '-1', '-1'])
+    assert.deepEqual(view.tabs.map((tab) => tab.tabIndex), ['0', '-1', '-1', '-1', '-1'])
     assert.equal(view.panelRole, 'tabpanel')
     assert.equal(view.panelLabelledBy, 'viewTab-overview')
     assert.equal(view.view, 'overview')
@@ -271,7 +271,7 @@ test('real browser: project progress exposes six perspectives — overview cockp
       current.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
       return { focus: document.activeElement?.id, selected: document.querySelector('.view-tab[aria-selected="true"]')?.id, url: location.pathname + location.search };
     })()`)
-    assert.deepEqual(afterArrowLeft, { focus: 'viewTab-branches', selected: 'viewTab-branches', url: `/progress?id=${encodeURIComponent(projectId)}&view=branches` }, 'ArrowLeft wraps to 分支')
+    assert.deepEqual(afterArrowLeft, { focus: 'viewTab-decision', selected: 'viewTab-decision', url: `/progress?id=${encodeURIComponent(projectId)}&view=decision` }, 'ArrowLeft wraps to the last perspective (拍板)')
 
     // A silent poll refresh keeps the selected perspective and updates live facts.
     await clickView('overview')
@@ -298,7 +298,7 @@ test('real browser: project progress exposes six perspectives — overview cockp
       await deep.goto(`${url}&view=${retired}`)
       await deep.waitFor("document.querySelector('#viewTab-overview')?.getAttribute('aria-selected') === 'true' && document.querySelector('.counts')", { label: `${retired} falls back to overview` })
       assert.equal(await deep.evaluate("document.querySelector('.view-tab[aria-selected=\"true\"]')?.textContent"), '总览')
-      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '版本', '需求池', '协作', '拍板1', '分支'])
+      assert.deepEqual(await deep.evaluate("[...document.querySelectorAll('.view-tab')].map((node) => node.textContent)"), ['总览', '版本', '需求池', '协作', '拍板1'])
     }
 
     // Both perspectives stay within a narrow right-sidebar width without horizontal scrolling.

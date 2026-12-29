@@ -32,7 +32,6 @@ import { contextCommand } from '../lib/cli/context-cmd.mjs'
 import { resCommand } from '../lib/cli/res.mjs'
 import { preCommand } from '../lib/cli/pre.mjs'
 import { causeCommand } from '../lib/cli/cause.mjs'
-import { gitCommand } from '../lib/cli/git.mjs'
 import { indexCommand } from '../lib/cli/index.mjs'
 import { adminCommand } from '../lib/cli/admin.mjs'
 import { migrateCommand } from '../lib/cli/migrate.mjs'
@@ -70,7 +69,6 @@ function isReadOnlyInvocation(command, args) {
   if (command === 'admin') return ['check', 'people', 'export', 'templates', 'backup-export'].includes(args[0])
   if (command === 'index') return ['status'].includes(args[0])
   if (command === 'policy') return ['show', 'profiles'].includes(args[0])
-  if (command === 'worktree') return args[0] === 'status' || args[0] === 'audit'
   if (command === 'superagent') return args[0] === 'status'
   return false
 }
@@ -115,7 +113,6 @@ const DOMAINS = {
   res: resCommand,
   pre: preCommand,
   cause: causeCommand,
-  git: gitCommand,
   index: indexCommand,
 }
 
@@ -253,11 +250,10 @@ export async function main(argv) {
   // Optional DSH integrations are loaded only when explicitly invoked. Core
   // ptask commands never import the DSH task-mode policy, SuperAgent ledger or
   // worktree registry, so ptask runs unchanged from any other AI tool.
-  if (parsed.command === 'policy' || parsed.command === 'worktree' || parsed.command === 'superagent') {
+  if (parsed.command === 'policy' || parsed.command === 'superagent') {
     ctx.positional = parsed.args
     await runProject(async () => {
       if (parsed.command === 'policy') return (await import('../lib/cli/policy.mjs')).policyCommand(ctx, flags)
-      if (parsed.command === 'worktree') return (await import('../lib/cli/worktree.mjs')).worktreeCommand(ctx, flags)
       return (await import('../lib/cli/superagent.mjs')).superagentCommand(ctx, flags)
     })
     return

@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 import { testEnv } from '../test-support/home.mjs'
+import { GUIDES } from '../lib/mcp/guides.mjs'
+import { SERVER_INSTRUCTIONS, TOOLS } from '../lib/mcp/tools.mjs'
 
 const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -123,4 +125,16 @@ test('task-mode persona stays slim and no bundled skill files are shipped', () =
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
   assert.equal(pkg.files.some((entry) => String(entry).startsWith('skill/')), false, 'package no longer ships skill files')
   assert.doesNotMatch(persona, /skill project-task-board|boss-communication|references\//, 'persona no longer points at deleted skill files')
+})
+
+test('MCP instructions, guides and tool schema stay within the agreed startup budgets', () => {
+  assert.ok(Buffer.byteLength(SERVER_INSTRUCTIONS, 'utf8') <= 8 * 1024, 'MCP instructions ≤ 8KB')
+  for (const [topic, guide] of Object.entries(GUIDES)) {
+    assert.ok(Buffer.byteLength(guide.text, 'utf8') <= 6 * 1024, `guide ${topic} ≤ 6KB`)
+  }
+  assert.ok(Buffer.byteLength(JSON.stringify(TOOLS), 'utf8') <= 16 * 1024, 'tool schema ≤ 16KB')
+  assert.deepEqual(TOOLS.map((tool) => tool.name).sort(), ['guide', 'inbox', 'milestone', 'status', 'task', 'version'])
+  const task = TOOLS.find((tool) => tool.name === 'task')
+  const actions = task.inputSchema.properties.action.enum
+  assert.equal(actions.length, 13, 'MCP task exposes 13 actions (heartbeat stays CLI-only)')
 })

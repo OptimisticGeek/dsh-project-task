@@ -119,12 +119,13 @@ test('MCP HTTP owner is shared by same-config stdio servers and stops when its o
   await writeFile(configFile, JSON.stringify({ enabled: true, http: { host: '127.0.0.1', port, path: '/mcp', token: '' } }))
   const statePath = path.join(cfgDir, 'mcp-state.json')
   const first = spawnServer(configFile)
-  const second = spawnServer(configFile)
+  let second = null
   try {
     await first.initialize()
     const owned = await waitState(statePath, (state) => state.state === 'ready' && state.pid === first.child.pid)
     assert.ok(await ping(owned.port))
 
+    second = spawnServer(configFile)
     await second.initialize()
     const shared = await waitState(statePath, (state) => state.state === 'ready' && state.pid === first.child.pid)
     assert.match(second.stderr(), /复用已有实例/)
@@ -143,7 +144,7 @@ test('MCP HTTP owner is shared by same-config stdio servers and stops when its o
     try { JSON.parse(readFileSync(statePath, 'utf8')) } catch { stateExists = false }
     assert.equal(stateExists, false, 'owner removes its state file on stdin close')
   } finally {
-    await Promise.all([first.close(), second.close()])
+    await Promise.all([first.close(), second?.close()])
     await rm(cfgDir, { recursive: true, force: true })
   }
 })
@@ -155,11 +156,12 @@ test('an active stdio follower automatically takes over when the HTTP owner exit
   await writeFile(configFile, JSON.stringify({ enabled: true, http: { host: '127.0.0.1', port, path: '/mcp', token: '' } }))
   const statePath = path.join(cfgDir, 'mcp-state.json')
   const owner = spawnServer(configFile)
-  const follower = spawnServer(configFile)
+  let follower = null
   try {
     await owner.initialize()
-    await follower.initialize()
     const owned = await waitState(statePath, (state) => state.state === 'ready' && state.pid === owner.child.pid)
+    follower = spawnServer(configFile)
+    await follower.initialize()
     assert.match(follower.stderr(), /复用已有实例/)
 
     owner.child.kill('SIGKILL')
@@ -175,7 +177,7 @@ test('an active stdio follower automatically takes over when the HTTP owner exit
     try { JSON.parse(readFileSync(statePath, 'utf8')) } catch { stateExists = false }
     assert.equal(stateExists, false, 'promoted follower removes its state on exit')
   } finally {
-    await Promise.all([owner.close(), follower.close()])
+    await Promise.all([owner.close(), follower?.close()])
     await rm(cfgDir, { recursive: true, force: true })
   }
 })
@@ -235,17 +237,18 @@ test('a live MCP HTTP owner with a different configuration is not silently repla
   const first = spawnServer(firstConfig)
   const secondConfig = path.join(cfgDir, 'mcp-second.json')
   await writeFile(secondConfig, JSON.stringify({ enabled: true, http: { host: '127.0.0.1', port, path: '/mcp', token: 'two' } }))
-  const second = spawnServer(secondConfig)
+  let second = null
   try {
     await first.initialize()
     const owned = await waitState(statePath, (state) => state.state === 'ready' && state.pid === first.child.pid)
+    second = spawnServer(secondConfig)
     const exit = await second.exited
     assert.notEqual(exit.code, 0)
     assert.match(second.stderr(), /不同配置运行/)
     assert.ok(await ping(owned.port, 'one'), 'the original owner keeps serving')
     assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pid, first.child.pid)
   } finally {
-    await Promise.all([first.close(), second.close()])
+    await Promise.all([first.close(), second?.close()])
     await rm(cfgDir, { recursive: true, force: true })
   }
 })

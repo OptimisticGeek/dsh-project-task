@@ -182,7 +182,7 @@ test('real browser: project progress is always shown; 仅当前会话 defaults o
     })`)
     assert.equal(legacyState.checked, false)
     assert.deepEqual(new Set(legacyState.doing), new Set([ids.aliceDoing, ids.aliceOtherDoing, ids.bobDoing]))
-    assert.deepEqual(legacyState.tabs, ['总览', '版本', '需求池', '协作', '拍板', '分支'])
+    assert.deepEqual(legacyState.tabs, ['总览', '版本', '需求池', '协作', '拍板'])
     await legacy.close()
 
     // A plain link without a session id: the checkbox is unavailable and no personal filtering is invented.

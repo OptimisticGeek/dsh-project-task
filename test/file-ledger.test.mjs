@@ -71,7 +71,7 @@ test('file ledger end-to-end: after migrate files, ptask commands read/write Mar
     const doneText = readFileSync(createdFile, 'utf8')
     assert.match(doneText, /\nstatus: done\n/)
     assert.match(doneText, /交付：文件读写闭环已验证/)
-    assert.match(doneText, /deliveredCommit: null|deliveredCommit: [0-9a-f]{40}/)
+    assert.doesNotMatch(doneText, /^deliveredCommit:/m, 'Git delivery fields are no longer written to Markdown')
 
     // read command sees the committed file state from the index
     const listed = okJson(run(['list']), 'list in file mode')

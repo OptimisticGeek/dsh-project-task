@@ -66,10 +66,11 @@ test('configFor merges supported project settings and ignores retired ones witho
 })
 
 test('configIssues reports every retired setting and treats supported keys as clean', () => {
-  const retired = Object.fromEntries(Object.keys(RETIRED_CONFIG_KEYS).map((key) => {
+  const retired = {}
+  for (const key of Object.keys(RETIRED_CONFIG_KEYS)) {
     const [parent, leaf] = key.split('.')
-    return [parent, { [leaf]: leaf === 'targets' ? ['claude'] : true }]
-  }))
+    retired[parent] = { ...(retired[parent] || {}), [leaf]: leaf === 'targets' ? ['claude'] : true }
+  }
   assert.deepEqual(configIssues(retired).retired.map((entry) => entry.key).sort(), Object.keys(RETIRED_CONFIG_KEYS).sort())
   assert.deepEqual(configIssues(retired).unknown, [])
   const supported = normalizeConfig({})

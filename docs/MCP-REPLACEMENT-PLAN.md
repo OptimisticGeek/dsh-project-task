@@ -463,3 +463,23 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 | **页面链接在 CLI 的定位** | 仅保留为 CLI 的页面/运维辅助（`status --links`/`task show --link`），不进入 MCP；不作为 MCP 能力或配置接口 | MCP 输出不返回链接；边界测试固定；页面链接随保留页面生成，失效页面不生成 |
 
 **本轮审计结论**：上述遗漏项均已形成明确决议并写入范围；Git 自动探测保留、其余 Git 全量删除，DSH 插件功能保留但不经 MCP 暴露，相关测试/无效页面/资源同步删除，参数仅作参考，配置读取归 MCP 内部。仍需在实现前确认的只剩 §9 中 D1–D5、D7–D13 等交易/实现选择（尤其 D5 HTTP 单实例所有权/端口回退注册、D4 端口/token 默认值、D3 SDK 依赖）；实施切片按 §10 及本表执行。
+
+---
+
+## 12. 0.5.0 实施状态（2026-12-29）
+
+已落地并提交：
+
+- **S1 动作目录冻结**：`lib/cli/catalog.mjs` 定义 10 命令 / 35 动作；`test/cli-command-contract.test.mjs` 钉住数量、动作与旧命令迁移提示；MCP 工具面保持 6 工具 / 28 动作并新增 schema/instructions/guide 体积预算测试。
+- **S2 新 CLI**：`lib/cli/main.mjs` 只路由新命令；旧顶层命令与旧动作返回 `INVALID` + 迁移提示；`detail serve` 内部入口改为 `bin/ptask-detail.mjs`；MCP 适配器改用新 CLI 参数和动作。
+- **S3 MCP 双传输**：stdio + 自动 streamable-http、6 工具 / 28 动作、资源、鉴权、Origin/Host、端口回退；MCP 内部读取配置。
+- **D5 主机所有权**：DSH Host 直接启动嵌入式 HTTP；同配置 stdio 复用；owner 退出后活跃 stdio 自动接管；`dshTransport=http` 注册实际 URL；多项目并发写入测试通过；旧 beta 状态文件可健康复用。
+- **S4 退场**：`skill/`、`lib/skills.js`、`ptask skill`、技能面板、`/skills`、旧技能测试与提示词引用删除；`doctor --repair` 安全清理旧链接。Git 管理模块/CLI/字段/表/配置/分支视图/相关测试删除，保留自动 Git 探测与提示词中的 Git 用法引导；任务模式提示词改用新 CLI。SuperAgent 台账去除分支/worktree/合并绑定，保留派工/报告/回退；policy/SuperAgent 不再由公开 CLI 路由。
+- **验证**：非浏览器测试（保留测试）与浏览器套件结果见 `docs/versions/v0.5.0.md`。
+
+仍未完成/未验证：
+
+- 真实 DSH 多会话实机（当前宿主仍运行旧插件代码，重启会中断会话；由 mock mcpManager 集成和独立多进程测试替代，需宿主重启后复核）。
+- 外部 MCP 宿主实机配置验证（D7）。
+- DSH 插件独有编排能力的独立工具化/验收（S6，含 policy/SuperAgent/delegation 的插件侧接口）。
+- 页面模板中无数据来源的旧 Git 渲染函数/CSS、旧 CLI handler 模块等只做了入口退场，未全部物理删除；详见版本说明“未完成/未验证”。

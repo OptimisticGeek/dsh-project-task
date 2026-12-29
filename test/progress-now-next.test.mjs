@@ -41,7 +41,7 @@ test('progress projection exposes holder@session, latest progress and ready task
   })
 })
 
-test('progress page merges 进度 into 总览 and isolates 需求池: action queues and delivery progress live once, with overview/versions/pool/coordination/decision/branches perspectives', () => {
+test('progress page merges 进度 into 总览 and isolates 需求池: action queues and delivery progress live once, with overview/versions/pool/coordination/decision perspectives', () => {
   const js = readFileSync(new URL('../templates/progress.js', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../templates/progress.css', import.meta.url), 'utf8')
   const detailJs = readFileSync(new URL('../templates/detail.js', import.meta.url), 'utf8')
@@ -58,8 +58,6 @@ test('progress page merges 进度 into 总览 and isolates 需求池: action que
   assert.equal(/function renderProgress\(c\)/.test(js), false, 'the standalone 进度 renderer is removed after the merge')
   const poolBody = js.match(/function renderPool\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
   assert.ok(poolBody.includes('c.poolTasks'), '需求池 tab renders only demand-pool tasks')
-  const branchesBody = js.match(/function renderBranches\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
-  assert.ok(branchesBody.includes('renderBranchPanel(c)'), 'branches view owns the branch panel')
   const decisionBody = js.match(/function renderDecision\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
   assert.ok(decisionBody.includes('renderAwaitingDecision(c)'), 'decision view owns the awaiting-decision panel')
   assert.equal(overviewBody.includes("'handoff'"), false, 'overview keeps the Up next wording')
@@ -67,7 +65,7 @@ test('progress page merges 进度 into 总览 and isolates 需求池: action que
   assert.ok(coordinationBody.includes("renderNext(c, 'handoff')"), 'coordination frames ready tasks as work to pick up')
   assert.equal(coordinationBody.includes('renderBranchPanel'), false, 'branch status is not repeated in coordination')
   const viewsBody = js.match(/var VIEWS = \[([\s\S]*?)\n  \]/)?.[1] || ''
-  assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'versions', 'pool', 'coordination', 'decision', 'branches'])
+  assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'versions', 'pool', 'coordination', 'decision'])
   assert.equal(/function render(?:Outcome|Delivery|Execution)\(/.test(js), false, 'overlapping perspective renderers were removed')
   // 总览驾驶舱：四张图形卡（发版就绪度、燃尽图、里程碑推进、待处理与风险），数据来自当前版本；不含重复的版本里程碑折叠列表。
   const dashboardBody = js.match(/function renderOverviewDashboard\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''
@@ -83,7 +81,7 @@ test('progress page merges 进度 into 总览 and isolates 需求池: action que
   assert.match(js, /'接下来': 'Up next'/)
   assert.match(js, /ownerBadge\(task\)/)
   assert.match(js, /c\.ready\[0\]/)
-  assert.match(js, /var ready = leaves\.filter/)
+  assert.match(js, /var readyAll = leaves\.filter/)
   assert.match(css, /a\.now-row/)
   assert.match(css, /a\.next-row/)
   assert.match(detailJs, /task\.holderLabel \|\| task\.holder/)

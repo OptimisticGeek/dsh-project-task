@@ -417,7 +417,6 @@
     { key: 'pool', label: '需求池', title: '需求池：暂不归属版本的临时想法、临时需求、创意与搁置项；不计入版本进度' },
     { key: 'coordination', label: '协作', title: '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验' },
     { key: 'decision', label: '拍板', title: '拍板：等你裁决的事项与推荐选项；仅在有非健康条目时显示角标' },
-    { key: 'branches', label: '分支', title: '分支：交付去向与活跃状态；仅在有非健康条目时显示角标' },
   ]
   var requestedView = params.get('view') || 'overview'
   // 「进度」与「总览」已融合：旧链接的 view=progress 落到总览。
@@ -4465,11 +4464,6 @@
       // The badge counts the same demand-pool-free blocked set as the page.
       var n = ((c && c.awaitingDecision) || []).length
       return n > 0 ? { count: n, cls: 'tab-badge--amber' } : null
-    }
-    if (key === 'branches') {
-      var counts = ((c && c.branchGraph) || data.branchGraph || {}).counts || {}
-      var risk = Number(counts.unmerged || 0) + Number(counts.local_only || 0)
-      return risk > 0 ? { count: risk, cls: 'tab-badge--red' } : null
     }
     return null
   }

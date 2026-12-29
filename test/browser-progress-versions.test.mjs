@@ -193,7 +193,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
       ctxVersion: document.getElementById('ctxVersion')?.textContent || '',
       url: location.pathname + location.search,
     }))()`)
-    assert.deepEqual(overview.tabs, ['总览', '版本', '需求池', '协作', '拍板1', '分支'], 'six tabs in the approved order; the decision badge counts blocked work')
+    assert.deepEqual(overview.tabs, ['总览', '版本', '需求池', '协作', '拍板1'], 'five tabs in the approved order; Git 分支 view is removed; the decision badge counts blocked work')
     assert.equal(overview.tabsFit, true)
     assert.ok(overview.overflow <= 0)
     assert.equal(overview.ctxProject, 'browser-progress-versions', 'context bar carries the project name')

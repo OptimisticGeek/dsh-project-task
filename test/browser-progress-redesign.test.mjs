@@ -187,7 +187,7 @@ test('real browser: isolated 需求池 tab, current-version cockpit overview (no
     })()`)
 
     // 3/4: tabs, merged 总览, no duplicate blocks.
-    assert.deepEqual(roots.tabs.map((tab) => tab.label), ['总览', '版本', '需求池', '协作', '拍板1', '分支'], '进度 is merged into 总览 and 需求池 is an independent tab')
+    assert.deepEqual(roots.tabs.map((tab) => tab.label), ['总览', '版本', '需求池', '协作', '拍板1'], '进度 is merged into 总览 and 需求池 is an independent tab; Git 分支 view is removed')
     assert.equal(roots.tabs.some((tab) => tab.key === 'progress'), false, 'no standalone 进度 tab remains')
     assert.equal(roots.tabs.find((tab) => tab.key === 'decision').badge, '1', 'decision badge counts only the version blocked task, not the demand-pool blocked item')
     assert.deepEqual(roots.overviewSections, ['当前版本驾驶舱', '正在做', '接下来', '近期完成'], 'the overview leads with the current-version cockpit, then action queues and recent work')
@@ -257,7 +257,7 @@ test('real browser: isolated 需求池 tab, current-version cockpit overview (no
     for (const title of ['需求池·临时想法', '需求池·探索中', '需求池·搁置需求']) assert.ok(poolView.text.includes(title), `需求池 tab shows ${title}`)
     assert.deepEqual(poolView.groups, ['进行中', '待开始', '阻塞'], 'demand-pool entries are grouped by status')
 
-    for (const key of ['overview', 'versions', 'coordination', 'decision', 'branches']) {
+    for (const key of ['overview', 'versions', 'coordination', 'decision']) {
       await page.click(`#viewTab-${key}`)
       await page.waitFor(`document.querySelector('#viewTab-${key}')?.getAttribute('aria-selected') === 'true'`, { label: `switch to ${key}` })
       const view = await page.evaluate(`(() => ({
