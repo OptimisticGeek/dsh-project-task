@@ -110,6 +110,16 @@ async function renderClient(state, options = {}) {
     storage: '~/.config/ptask/version-notes-prompt.json',
     warning: null,
   })
+  const mockHotVersions = {
+    ok: true,
+    projectId: 1,
+    projectName: 'demo',
+    hotVersions: 3,
+    defaultHotVersions: 3,
+    maxHotVersions: 20,
+    hot: ['v0.4.1', 'v0.4.0', 'v0.3.1', 'v0.2.0'],
+    storage: '~/.config/ptask/hot-versions.json',
+  }
   const confirmations = []
   // Optional mock of DSH's right sidebar for the task-mode progress watcher.
   const intervals = new Map()
@@ -246,6 +256,18 @@ async function renderClient(state, options = {}) {
             return jsonResponse({ ok: true, ...mockPrompt, saved: true, reset: input.reset === true })
           }
           return jsonResponse(mockPrompt)
+        }
+        if (text.includes('/settings/hot-versions')) {
+          if (method === 'POST') {
+            const input = JSON.parse(body)
+            const n = Number(input.hotVersions)
+            if (!Number.isInteger(n) || n < 0 || n > 20) {
+              return jsonResponse({ ok: false, code: 'INVALID', message: '活跃索引版本数 N 必须是 0–20 之间的整数' }, { ok: false, status: 400 })
+            }
+            mockHotVersions.hotVersions = n
+            return jsonResponse({ ...mockHotVersions, saved: true, affected: [{ projectId: 1, hot: ['v0.4.1'] }] })
+          }
+          return jsonResponse(mockHotVersions)
         }
         if (text.includes('/settings/task-mode')) {
           if (method === 'POST') {
@@ -455,7 +477,8 @@ async function renderClient(state, options = {}) {
   Object.defineProperty(tree, 'openedSessions', { value: openedSessions, enumerable: false })
   Object.defineProperty(tree, 'externalLinks', { value: externalLinks, enumerable: false })
   Object.defineProperty(tree, 'mockSkills', { value: mockSkills, enumerable: false })
-  Object.defineProperty(tree, 'mockPrompt', { value: mockPrompt, enumerable: false })
+        Object.defineProperty(tree, 'mockPrompt', { value: mockPrompt, enumerable: false })
+        Object.defineProperty(tree, 'mockHotVersions', { value: mockHotVersions, enumerable: false })
   Object.defineProperty(tree, 'confirmations', { value: confirmations, enumerable: false })
   Object.defineProperty(tree, 'watchRequests', { value: watchRequests, enumerable: false })
   Object.defineProperty(tree, 'badgeRequests', { value: badgeRequests, enumerable: false })
@@ -1180,12 +1203,12 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
           assert.equal(option('view', 'focus').props['aria-checked'], true)
           assert.equal(option('view', 'panorama').props['aria-checked'], false)
           assert.equal(option('sort', 'priority').props['aria-checked'], true)
-          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['▸ 技能', '任务全景', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存项目用户名', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
+          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['▸ 技能', '任务全景', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
           assert.equal(field('global-username').props.value, '')
           assert.equal(field('project-username').props.value, '')
           assert.equal(field('project-picker').props.value, '1')
           assert.equal(nodesByClass(settings, 'dpt-settings-select').length, 16, 'project picker, gear, stop point, failure and 12 permission selects')
-          assert.equal(nodesByClass(settings, 'dpt-settings-input').length, 4, 'two usernames plus two numeric task mode limits')
+          assert.equal(nodesByClass(settings, 'dpt-settings-input').length, 5, 'two usernames, two numeric task mode limits and the hot-version count N')
           await clickButton(settings, 'view', 'panorama')
           settings = await mountSettings()
           assert.equal(findNode(settings, (node) => node?.type === 'button' && node.props['data-setting'] === 'view' && node.props['data-value'] === 'panorama').props['aria-checked'], true)
@@ -1450,6 +1473,42 @@ test('plugin settings view, edit, save and restore the version-notes prompt', as
     assert.match(gets[0].url, /projectId=1/)
     assert.equal(tree.mockPrompt.custom, false)
     assert.equal(tree.mockPrompt.prompt, '# 默认版本说明提示词\n\n只写结论和三点重点。')
+  })
+})
+
+test('plugin settings view and save the active index version count N', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    const tree = await renderClient(state, {
+      surface: 'settings',
+      interact: [async ({ mountSettings }) => {
+        let settings = await mountSettings()
+        let section = findNode(settings, (node) => node.props?.['data-section'] === 'hot-versions')
+        assert.ok(section, 'the 活跃索引版本数 section exists on the plugin settings page')
+        assert.match(nodeText(section), /活跃索引版本数/)
+        let input = findNode(section, (node) => node.props?.['data-field'] === 'hot-versions')
+        assert.equal(input.type, 'input')
+        assert.equal(input.props.value, '3', 'default N=3 is loaded from settings')
+        assert.match(nodeText(findNode(section, (node) => node.props?.['data-field'] === 'hot-versions-meta')), /v0\.4\.1.*v0\.4\.0/)
+        input.props.onChange({ target: { value: '99' } })
+        settings = await mountSettings()
+        section = findNode(settings, (node) => node.props?.['data-section'] === 'hot-versions')
+        await findNode(section, (node) => node.props?.['data-action'] === 'save-hot-versions').props.onClick()
+        settings = await mountSettings()
+        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /必须是 0–20 之间的整数/)
+        section = findNode(settings, (node) => node.props?.['data-section'] === 'hot-versions')
+        findNode(section, (node) => node.props?.['data-field'] === 'hot-versions').props.onChange({ target: { value: '0' } })
+        settings = await mountSettings()
+        section = findNode(settings, (node) => node.props?.['data-section'] === 'hot-versions')
+        await findNode(section, (node) => node.props?.['data-action'] === 'save-hot-versions').props.onClick()
+        settings = await mountSettings()
+        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /活跃范围已保存/)
+        assert.equal(findNode(findNode(settings, (node) => node.props?.['data-section'] === 'hot-versions'), (node) => node.props?.['data-field'] === 'hot-versions').props.value, '0')
+      }],
+    })
+    const posts = tree.requests.filter((request) => request.method === 'POST' && request.url.includes('/settings/hot-versions')).map((request) => JSON.parse(request.body))
+    assert.deepEqual(posts, [{ hotVersions: 0, projectId: 1 }])
+    assert.equal(tree.mockHotVersions.hotVersions, 0)
   })
 })
 

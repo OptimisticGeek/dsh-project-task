@@ -63,7 +63,7 @@ test('ptask index CLI: status/init/sync --path/reconcile/verify/rebuild with cle
     assert.equal(status.counts.tasks, 1)
     assert.equal(status.counts.versions, 1)
     assert.equal(status.counts.milestones, 1)
-    assert.equal(status.fts, true)
+    assert.equal(status.fts, false); assert.equal(status.hot.versions[0], 'v0.1.0')
 
     // Modify one file and sync only that path through the CLI.
     const updated = { ...project.task, title: 'CLI 任务（同步后）', revision: 2 }

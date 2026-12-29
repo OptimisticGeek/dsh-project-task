@@ -273,6 +273,15 @@ window.__ModuleLoader__.load({
         settingsPromptSaved: '提示词已保存，新内容立即生效',
         settingsPromptResetDone: '已恢复默认提示词并保存生效',
         settingsPromptEmpty: '提示词不能为空',
+        settingsHotTitle: '活跃索引版本数',
+        settingsHotLabel: '除当前激活版本外，热库额外保留最近活跃的版本数量 N',
+        settingsHotHint: '热库只保留一个 SQLite 文件：当前激活版本 + N 个最近活跃版本 + 需求池。默认 3，可填 0–20；保存后立即按新范围重建活跃库，冷版本不建库、仍直接读文件。',
+        settingsHotStorage: '存储位置：~/.config/ptask/hot-versions.json',
+        settingsHotRange: '范围 0–20',
+        settingsHotSave: '保存活跃范围',
+        settingsHotSaving: '正在保存并重算…',
+        settingsHotSaved: '活跃范围已保存，热库已按新 N 重算',
+        settingsHotInvalid: '活跃索引版本数 N 必须是 0–20 之间的整数',
         settingsModeNeedProject: '请先初始化并打开一个项目',
         settingsModeNeedProfile: '请选择默认档位，或至少启用 SuperAgent',
         settingsModeSaving: '正在保存…',
@@ -475,6 +484,15 @@ window.__ModuleLoader__.load({
         settingsPromptSaved: 'Prompt saved; the new content is effective immediately',
         settingsPromptResetDone: 'Default prompt restored and saved',
         settingsPromptEmpty: 'The prompt cannot be empty',
+        settingsHotTitle: 'Active index versions',
+        settingsHotLabel: 'Extra recently active versions N kept hot besides the active version',
+        settingsHotHint: 'The hot index is a single SQLite file holding the active version + N most recently active other versions + the demand pool. Default 3, range 0–20; saving rebuilds the hot scope immediately, while cold versions stay as plain Markdown.',
+        settingsHotStorage: 'Stored at ~/.config/ptask/hot-versions.json',
+        settingsHotRange: 'Range 0–20',
+        settingsHotSave: 'Save hot scope',
+        settingsHotSaving: 'Saving and rebuilding…',
+        settingsHotSaved: 'Hot scope saved; the hot index was rebuilt for the new N',
+        settingsHotInvalid: 'Active index version count N must be an integer between 0 and 20',
         settingsModeTitle: 'Task mode settings',
         settingsModeNeedProject: 'Open or initialize a project first',
         settingsModeNeedProfile: 'Choose a default gear, or enable SuperAgent',
@@ -2325,6 +2343,8 @@ window.__ModuleLoader__.load({
           const [superAgent, setSuperAgent] = useState({})
           const [promptInfo, setPromptInfo] = useState(null)
           const [promptText, setPromptText] = useState('')
+          const [hotVersionsInfo, setHotVersionsInfo] = useState(null)
+          const [hotVersions, setHotVersions] = useState('')
           const [busy, setBusy] = useState('')
           const [message, setMessage] = useState(null)
           const mounted = useRef(true)
@@ -2381,6 +2401,18 @@ window.__ModuleLoader__.load({
             }
           }, [])
 
+          const loadHotVersions = useCallback(async (projectId) => {
+            try {
+              const data = await call('/settings/hot-versions?projectId=' + encodeURIComponent(projectId == null ? activeTaskProject?.id || '' : projectId))
+              if (mounted.current) {
+                setHotVersionsInfo(data)
+                setHotVersions(String(data.hotVersions ?? ''))
+              }
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            }
+          }, [])
+
           const loadSettings = useCallback(async () => {
             try {
               const data = await call('/settings?projectId=' + encodeURIComponent(activeTaskProject?.id || ''))
@@ -2389,10 +2421,11 @@ window.__ModuleLoader__.load({
               await loadSkills(data.selectedProjectId)
               await loadMode(data.selectedProjectId)
               await loadPrompt(data.selectedProjectId)
+              await loadHotVersions(data.selectedProjectId)
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             }
-          }, [loadSkills, loadMode, loadPrompt])
+          }, [loadSkills, loadMode, loadPrompt, loadHotVersions])
 
           useEffect(() => {
             const off = subscribeViewPrefs(setPrefsState)
@@ -2554,6 +2587,35 @@ window.__ModuleLoader__.load({
               setPromptInfo(data)
               setPromptText(data.prompt || '')
               setMessage({ kind: 'ok', text: reset ? t('settingsPromptResetDone') : t('settingsPromptSaved') })
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            } finally {
+              if (mounted.current) setBusy('')
+            }
+          }
+
+          const saveHotVersions = async () => {
+            const raw = String(hotVersions == null ? '' : hotVersions).trim()
+            const n = Number(raw)
+            const max = Number(hotVersionsInfo?.maxHotVersions ?? 20)
+            if (raw === '' || !Number.isInteger(n) || n < 0 || n > max) {
+              setMessage({ kind: 'err', text: t('settingsHotInvalid') })
+              return
+            }
+            setBusy('hot-versions')
+            setMessage(null)
+            try {
+              const data = await call('/settings/hot-versions', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ hotVersions: n, ...(selectedId ? { projectId: Number(selectedId) } : {}) }),
+              })
+              if (!mounted.current) return
+              setHotVersionsInfo(data)
+              setHotVersions(String(data.hotVersions ?? n))
+              const failed = Array.isArray(data.affected) ? data.affected.filter((item) => item && item.error) : []
+              if (failed.length) setMessage({ kind: 'err', text: `${t('settingsHotSaved')}: ${failed.map((item) => item.error).join('; ')}` })
+              else setMessage({ kind: 'ok', text: t('settingsHotSaved') })
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             } finally {
@@ -2808,6 +2870,51 @@ window.__ModuleLoader__.load({
                     'button',
                     { type: 'button', className: 'dpt-settings-action', 'data-action': 'reset-version-prompt', disabled: Boolean(busy) || !promptInfo, onClick: () => savePrompt(true) },
                     busy === 'prompt-reset' ? t('settingsPromptResetting') : t('settingsPromptReset'),
+                  ),
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dpt-settings-section', 'data-section': 'hot-versions' },
+              h('h3', { className: 'dpt-settings-section-title' }, t('settingsHotTitle')),
+              h(
+                'div',
+                { className: 'dpt-settings-card' },
+                h(
+                  'div',
+                  { className: 'dpt-settings-row' },
+                  h(
+                    'div',
+                    { className: 'dpt-settings-copy' },
+                    h('label', { className: 'dpt-settings-label', htmlFor: 'dpt-hot-versions' }, t('settingsHotLabel')),
+                    h('span', { className: 'dpt-settings-hint' }, t('settingsHotHint')),
+                    hotVersionsInfo ? h('span', { className: 'dpt-prompt-meta', 'data-field': 'hot-versions-meta' }, `${t('settingsHotRange')} · ${hotVersionsInfo.hot && hotVersionsInfo.hot.length ? hotVersionsInfo.hot.join(', ') : '—'} · ${t('settingsHotStorage')}`) : null,
+                  ),
+                  h(
+                    'div',
+                    { className: 'dpt-settings-control' },
+                    h('input', {
+                      id: 'dpt-hot-versions',
+                      type: 'number',
+                      className: 'dpt-settings-input',
+                      'data-field': 'hot-versions',
+                      min: 0,
+                      max: hotVersionsInfo?.maxHotVersions ?? 20,
+                      step: 1,
+                      value: hotVersions,
+                      disabled: Boolean(busy) || !hotVersionsInfo,
+                      onChange: (event) => setHotVersions(event.target.value),
+                    }),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'dpt-settings-actions' },
+                  h(
+                    'button',
+                    { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'save-hot-versions', disabled: Boolean(busy) || !hotVersionsInfo, onClick: saveHotVersions },
+                    busy === 'hot-versions' ? t('settingsHotSaving') : t('settingsHotSave'),
                   ),
                 ),
               ),

@@ -70,6 +70,52 @@ function spawnOldStampServer(port, home) {
   return child
 }
 
+/** An old-code detail service that answers /api/health, but slower than the first probe timeout. */
+function spawnSlowOldStampServer(port) {
+  const code = `import http from 'node:http'; const port = Number(process.argv[1]); http.createServer((req, res) => { setTimeout(() => { const body = JSON.stringify({ ok: true, service: 'ptask-detail', version: '0.1.0', pid: process.pid, port, codeStamp: 'old-stamp-for-test' }); res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }); res.end(body); }, 1000); }).listen(port, '127.0.0.1'); setInterval(() => {}, 1000);`
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code, String(port)], {
+    env: { ...process.env, PTASK_DETAIL_FALLBACK: '0' },
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  })
+  child.unref()
+  return child
+}
+
+/**
+ * A hung, own `detail serve` process: command line is our CLI, it holds the port
+ * with a TCP listener, and never answers HTTP (simulates a stalled old server).
+ */
+function spawnStalledOwnListener(port) {
+  const cliEntry = path.join(REPO_ROOT, 'bin', 'ptask.mjs')
+  const code = `const net = require('node:net'); const port = Number(process.argv[process.argv.length - 1]); net.createServer(() => {}).listen(port, '127.0.0.1'); setInterval(() => {}, 1000);`
+  const child = spawn(process.execPath, ['-e', code, cliEntry, 'detail', 'serve', '--port', String(port)], {
+    env: { ...process.env, PTASK_DETAIL_FALLBACK: '0' },
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  })
+  child.unref()
+  return child
+}
+
+async function waitListening(port, timeoutMs = 4000) {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const ok = await new Promise((resolve) => {
+      const socket = net.connect(port, '127.0.0.1')
+      const done = (value) => { try { socket.destroy() } catch { /* ignore */ } resolve(value) }
+      socket.setTimeout(300, () => done(false))
+      socket.once('connect', () => done(true))
+      socket.once('error', () => done(false))
+    })
+    if (ok) return true
+    if (Date.now() >= deadline) return false
+    await sleep(60)
+  }
+}
+
 function startForeignServer(port) {
   return new Promise((resolve, reject) => {
     const server = net.createServer((socket) => {
@@ -225,6 +271,57 @@ test('warm-up after a project command starts on the persisted port and auto-rest
     await sleep(120)
     if (savedEnv.HOME === undefined) delete process.env.HOME; else process.env.HOME = savedEnv.HOME
     if (savedEnv.USERPROFILE === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = savedEnv.USERPROFILE
+    await cleanupWorld(world)
+  }
+})
+
+test('a slow or stalled own detail service on the persisted port is evicted and restarted on that SAME port (no port drift)', async () => {
+  const world = await makeWorld()
+  const pids = new Set()
+  try {
+    const root = await initProject(world, 'detail-no-drift')
+    ok(runCli(world, root, ['create', '--title', '端口不漂移验收', '--json']), 'create task')
+    const portA = await freePort()
+    await persistDetailPort(portA, { home: world.home })
+
+    // 1) Old-code service is slow to answer health (1000ms > first 700ms probe): it must be restarted in place.
+    const slow = spawnSlowOldStampServer(portA)
+    pids.add(slow.pid)
+    assert.equal(await waitListening(portA), true, 'slow old-code server is listening')
+    const restarted = ok(runCli(world, root, ['detail', 'link', 'T-0001', '--json']), 'detail link while old health is slow')
+    assert.equal(restarted.port, portA, 'a slow health reply must not move the persisted port')
+    assert.notEqual(restarted.portChanged, true, 'no fallback port change is reported')
+    assert.equal(restarted.serviceRestarted, true, 'the slow old-code process was recognized and restarted')
+    const fresh = await waitHealth(portA)
+    assert.ok(fresh && fresh.codeStamp === DETAIL_CODE_STAMP && fresh.port === portA)
+    assert.notEqual(fresh.pid, slow.pid)
+    pids.add(fresh.pid)
+    assert.equal((await readRegistry(world)).port, portA)
+
+    // 2) Own detail process is completely stalled (holds the port, no HTTP reply): evict it and reuse the SAME port.
+    killPid(fresh.pid)
+    for (let i = 0; i < 40; i++) { if ((await probeDetailService(portA, { timeoutMs: 200 })).state === 'closed') break; await sleep(50) }
+    const stalled = spawnStalledOwnListener(portA)
+    pids.add(stalled.pid)
+    assert.equal(await waitListening(portA), true, 'stalled own listener holds the persisted port')
+    assert.equal((await probeDetailService(portA, { timeoutMs: 500 })).state, 'occupied', 'stalled listener does not answer health')
+    const revived = ok(runCli(world, root, ['detail', 'link', 'T-0001', '--json']), 'detail link while own listener is stalled')
+    assert.equal(revived.port, portA, 'a stalled own detail process is evicted, not bypassed with a new port')
+    assert.notEqual(revived.portChanged, true, 'no fallback port change is reported')
+    assert.equal(revived.serviceStarted, true)
+    assert.match(revived.url, new RegExp(`:${portA}/detail\\?id=`))
+    const after = await waitHealth(portA)
+    assert.ok(after && after.codeStamp === DETAIL_CODE_STAMP && after.port === portA)
+    assert.notEqual(after.pid, stalled.pid, 'the stalled process was replaced')
+    pids.add(after.pid)
+    assert.equal((await readRegistry(world)).port, portA, 'persisted port never changed')
+    const status = ok(runCli(world, root, ['detail', 'status', '--json']), 'detail status after recovery')
+    assert.equal(status.running, true)
+    assert.equal(status.port, portA)
+    assert.equal(status.codeStale, false)
+  } finally {
+    for (const pid of pids) killPid(pid)
+    await sleep(160)
     await cleanupWorld(world)
   }
 })

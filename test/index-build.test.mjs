@@ -7,8 +7,8 @@ import { normalizeTask } from '../lib/model.js'
 import { normalizeMilestoneEntry, normalizeVersionEntry } from '../lib/org.js'
 import { encodeDocument } from '../lib/docs/codec.js'
 import { milestoneLocation, taskLocation, versionLocation } from '../lib/docs/layout.js'
-import { openIndexDatabase, ensureSchema, isInitialized, INDEX_SCHEMA_VERSION, withTransaction, ftsAvailable } from '../lib/index/db.js'
-import { applyEntity, deleteDoc, removeFileByPath, removeTreeByPrefix, readFileRow } from '../lib/index/apply.js'
+import { openIndexDatabase, ensureSchema, isInitialized, INDEX_SCHEMA_VERSION, metaGet } from '../lib/index/db.js'
+import { readFileRow } from '../lib/index/apply.js'
 import { coldBuild, enumerateDocFiles } from '../lib/index/build.js'
 import { readSnapshot } from '../lib/index/fsutil.js'
 
@@ -19,12 +19,13 @@ function makeFixture() {
     const abs = path.join(root, ...location.path.split('/'))
     mkdirSync(path.dirname(abs), { recursive: true })
     writeFileSync(abs, encodeDocument(location.kind, entity), 'utf8')
+    return abs
   }
   const version = normalizeVersionEntry({ code: 'v0.1.0', name: '基线', description: '目标/范围/验收口径', status: 'active', order: 0, createdAt: '2026-12-29T00:00:00.000Z', updatedAt: '2026-12-29T00:00:00.000Z', revision: 1 })
   const milestone = normalizeMilestoneEntry({ code: 'M-0001', versionCode: 'v0.1.0', name: '里程碑一', description: '描述', status: 'active', order: 1, deliverable: '交付物', acceptanceCriteria: ['标准一'], createdAt: '2026-12-29T00:00:00.000Z', updatedAt: '2026-12-29T00:00:00.000Z', revision: 1 })
   const defaultMilestone = normalizeMilestoneEntry({ code: 'default', versionCode: null, name: '需求池', description: '', status: 'active', order: 0, createdAt: '2026-12-29T00:00:00.000Z', updatedAt: '2026-12-29T00:00:00.000Z', revision: 1 })
   const task = (id, extra = {}) => normalizeTask({
-    id, title: `任务 ${id}`, status: 'open', priority: 'P2', priorityRank: 2, milestoneCode: 'M-0001', holder: null, tags: ['alpha', 'beta'],
+    id, title: `任务 ${id}`, status: 'open', priority: 'P2', milestoneCode: 'M-0001', holder: null, tags: ['alpha', 'beta'],
     dependsOn: [{ id: 'T-0999', type: 'hard', note: '依赖' }], context: { goal: `目标-${id}` },
     createdAt: '2026-12-29T00:00:00.000Z', updatedAt: '2026-12-29T00:00:00.000Z', revision: 0,
     notes: `正文-${id}\n\n## 小节\n无特殊含义`, ...extra,
@@ -35,21 +36,21 @@ function makeFixture() {
   write(versionLocation('v0.1.0'), version)
   write(milestoneLocation({ id: 'M-0001', versionId: 'v0.1.0' }), milestone)
   write(milestoneLocation({ id: 'default', versionId: null }), defaultMilestone)
-  write(taskLocation({ id: 'T-0001', versionId: 'v0.1.0', milestoneId: 'M-0001' }), t1)
+  const t1Abs = write(taskLocation({ id: 'T-0001', versionId: 'v0.1.0', milestoneId: 'M-0001' }), t1)
   write(taskLocation({ id: 'T-0002', versionId: 'v0.1.0', milestoneId: 'M-0001' }), t2)
   write(taskLocation({ id: 'T-0100', versionId: null, milestoneId: 'default' }), poolTask)
   mkdirSync(path.join(root, 'docs', 'ptask'), { recursive: true })
   writeFileSync(path.join(root, 'docs', 'ptask', 'config.json'), '{"versioning":{}}', 'utf8')
   writeFileSync(path.join(root, 'docs', 'ptask', 'BOSS-INBOX.md'), '# inbox', 'utf8')
   writeFileSync(path.join(root, 'docs', 'ptask', 'v0.1.0', 'M-0001', 'notes.md'), '# loose note', 'utf8')
-  return { root, dbPath, version, milestone, defaultMilestone, tasks: { t1, t2, poolTask }, write }
+  return { root, dbPath, version, milestone, defaultMilestone, tasks: { t1, t2, poolTask }, t1Abs, write }
 }
 
 function count(db, table) {
   return Number(db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n)
 }
 
-test('cold build: indexes all whitelisted docs once, ignores non-docs, records unknown md, fills FTS and metadata', () => {
+test('cold build (v0.4.1): indexes hot docs once into thin summary tables, ignores loose files, fills metadata', () => {
   const fx = makeFixture()
   let db = null
   try {
@@ -58,39 +59,46 @@ test('cold build: indexes all whitelisted docs once, ignores non-docs, records u
     const { files, unknown } = enumerateDocFiles(fx.root, {})
     assert.equal(files.length, 6)
     assert.deepEqual(unknown.map((entry) => entry.path), ['docs/ptask/v0.1.0/M-0001/notes.md'])
-    const stats = coldBuild(db, { root: fx.root, config: {}, gitTree: 'tree-abc' })
+    const stats = coldBuild(db, { root: fx.root, config: {}, gitTree: 'tree-abc', n: 3 })
     assert.equal(stats.files, 6)
     assert.equal(stats.parsed, 6)
     assert.equal(stats.invalid, 0)
-    assert.equal(stats.unknown, 1)
+    assert.equal(stats.skippedCold, 0)
+    assert.deepEqual(stats.hotVersions, ['v0.1.0'])
     assert.equal(isInitialized(db), true)
     assert.equal(count(db, 'versions'), 1)
     assert.equal(count(db, 'milestones'), 2)
     assert.equal(count(db, 'tasks'), 3)
     assert.equal(count(db, 'files'), 6)
+    assert.equal(count(db, 'dirty_paths'), 0)
+    assert.equal(count(db, 'sync_errors'), 0)
+    assert.equal(metaGet(db, 'git_tree'), 'tree-abc')
+    assert.equal(metaGet(db, 'hot_versions'), 'v0.1.0')
+    assert.equal(metaGet(db, 'hot_n'), '3')
+    // Summary rows hold progress fields only; details remain in the Markdown file.
     const t1 = db.prepare('SELECT * FROM tasks WHERE id = ?').get('T-0001')
+    assert.equal(t1.title, '任务 T-0001')
+    assert.equal(t1.status, 'open')
+    assert.equal(t1.priority, 'P2')
     assert.equal(t1.milestone_id, 'M-0001')
-    assert.equal(t1.version_id, 'v0.1.0')
-    assert.equal(t1.invalid, 0)
-    assert.equal(JSON.parse(t1.data_json).notes, fx.tasks.t1.notes)
+    assert.equal(t1.archived, 0)
+    assert.equal(t1.done_at, null)
+    assert.equal('data_json' in t1, false)
     const pool = db.prepare('SELECT * FROM tasks WHERE id = ?').get('T-0100')
     assert.equal(pool.milestone_id, 'default')
-    assert.equal(pool.version_id, null)
     const defaultMs = db.prepare('SELECT * FROM milestones WHERE id = ?').get('default')
     assert.equal(defaultMs.version_id, null)
+    assert.equal(db.prepare('SELECT version_id FROM milestones WHERE id = ?').get('M-0001').version_id, 'v0.1.0')
     const file = readFileRow(db, 'docs/ptask/v0.1.0/M-0001/T-0001.md')
     assert.equal(file.kind, 'task')
-    assert.equal(file.doc_id, 'T-0001')
-    assert.equal(file.mtime_ns, String(readSnapshot(path.join(fx.root, 'docs', 'ptask', 'v0.1.0', 'M-0001', 'T-0001.md')).stat.mtimeNs))
-    assert.equal(count(db, 'task_tags'), 5)
-    assert.equal(count(db, 'task_deps'), 2)
-    const err = db.prepare('SELECT * FROM sync_errors WHERE path = ?').get('docs/ptask/v0.1.0/M-0001/notes.md')
-    assert.equal(err.code, 'UNKNOWN_DOC')
-    if (ftsAvailable(db)) {
-      const hits = db.prepare('SELECT rowid FROM tasks_fts WHERE tasks_fts MATCH ?').all('0001')
-      assert.equal(hits.length, 1, 'FTS finds the indexed task')
-      assert.equal(db.prepare('SELECT rowid FROM tasks_fts WHERE tasks_fts MATCH ?').all('已完成任务').length, 1, 'FTS indexes the title')
-    }
+    assert.equal(file.entity_id, 'T-0001')
+    assert.equal(file.invalid, 0)
+    assert.equal(file.mtime_ns, String(readSnapshot(fx.t1Abs).stat.mtimeNs))
+    assert.equal(file.sha256.length, 64)
+    // No relation tables, stats tables or FTS shadow tables exist in the new schema.
+    const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name)
+    assert.deepEqual(names.sort(), ['dirty_paths', 'files', 'meta', 'milestones', 'sync_errors', 'tasks', 'versions'])
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, INDEX_SCHEMA_VERSION)
     db.close()
   } finally {
     try { db?.close() } catch { /* ignore */ }
@@ -98,7 +106,7 @@ test('cold build: indexes all whitelisted docs once, ignores non-docs, records u
   }
 })
 
-test('cold build isolates invalid files and duplicate ids (invalid rows excluded, errors listed, other rows intact)', () => {
+test('cold build isolates invalid files and duplicate ids without disturbing valid summary rows', () => {
   const fx = makeFixture()
   let db = null
   try {
@@ -107,18 +115,18 @@ test('cold build isolates invalid files and duplicate ids (invalid rows excluded
     const dupAbs = path.join(fx.root, ...dupLoc.path.split('/'))
     writeFileSync(dupAbs, encodeDocument('task', fx.tasks.t1), 'utf8')
     db = openIndexDatabase(fx.dbPath)
-    const stats = coldBuild(db, { root: fx.root, config: {} })
-    assert.equal(stats.invalid, 1)
-    assert.ok(stats.duplicates >= 1)
-    assert.equal(count(db, 'tasks'), 2, 'T-0001 and T-0100 rows exist; T-0002 invalid file has no row')
+    const stats = coldBuild(db, { root: fx.root, config: {}, n: 3 })
+    assert.equal(stats.invalid, 1, 'malformed T-0002 file counted as invalid')
+    assert.ok(stats.duplicates >= 1, 'duplicate T-0001 detected')
+    assert.equal(count(db, 'tasks'), 1, 'only the unrelated pool task keeps a summary row; invalid and duplicated ids are excluded')
     const bad = db.prepare('SELECT * FROM sync_errors WHERE path = ?').get('docs/ptask/v0.1.0/M-0001/T-0002.md')
     assert.ok(bad && bad.code === 'INVALID')
-    const t1 = db.prepare('SELECT invalid FROM tasks WHERE id = ?').get('T-0001')
-    assert.equal(t1.invalid, 1, 'duplicate id excludes the entity')
-    const dupErrors = db.prepare("SELECT path FROM sync_errors WHERE code = 'DUPLICATE_ID'").all()
-    assert.equal(dupErrors.length, 2)
-    assert.equal(count(db, 'task_tags'), 1, 'relations of the conflicted task are dropped; pool task keeps its own')
-    if (ftsAvailable(db)) assert.equal(db.prepare('SELECT rowid FROM tasks_fts WHERE tasks_fts MATCH ?').all('0001').length, 0)
+    assert.equal(db.prepare('SELECT count(*) AS n FROM tasks WHERE id = ?').get('T-0002').n, 0, 'invalid document has no summary row')
+    assert.equal(db.prepare('SELECT count(*) AS n FROM tasks WHERE id = ?').get('T-0001').n, 0, 'duplicate id is excluded from the summary')
+    const dupErrors = db.prepare("SELECT path FROM sync_errors WHERE code = 'DUPLICATE_ID' ORDER BY path").all()
+    assert.deepEqual(dupErrors.map((row) => row.path), ['docs/ptask/_pool/default/T-0001.md', 'docs/ptask/v0.1.0/M-0001/T-0001.md'])
+    assert.equal(db.prepare('SELECT count(*) AS n FROM tasks WHERE id = ?').get('T-0100').n, 1, 'unrelated pool task stays intact')
+    assert.equal(db.prepare('SELECT count(*) AS n FROM milestones').get().n, 2)
     db.close()
   } finally {
     try { db?.close() } catch { /* ignore */ }
@@ -126,91 +134,28 @@ test('cold build isolates invalid files and duplicate ids (invalid rows excluded
   }
 })
 
-test('single-file apply touches only that entity row; stat-only does not rewrite entity; delete removes relations/FTS', () => {
+test('schema mismatch discards the old cache shape and rebuilds empty thin tables (cache is disposable)', () => {
   const fx = makeFixture()
   let db = null
   try {
     db = openIndexDatabase(fx.dbPath)
-    coldBuild(db, { root: fx.root, config: {} })
-    const before = {
-      versions: db.prepare('SELECT data_json FROM versions WHERE id = ?').get('v0.1.0').data_json,
-      milestones: db.prepare('SELECT data_json FROM milestones WHERE id = ?').get('M-0001').data_json,
-      t2: db.prepare('SELECT rowid, data_json FROM tasks WHERE id = ?').get('T-0002'),
-    }
-    const abs = path.join(fx.root, 'docs', 'ptask', 'v0.1.0', 'M-0001', 'T-0001.md')
-    const updated = { ...fx.tasks.t1, title: '任务 T-0001（已更新）', status: 'doing', revision: 3, notes: '新正文\n\n## 新小节\n内容' }
-    writeFileSync(abs, encodeDocument('task', updated), 'utf8')
-    const snap = readSnapshot(abs)
-    const loc = taskLocation({ id: 'T-0001', versionId: 'v0.1.0', milestoneId: 'M-0001' })
-    const changesBefore = Number(db.prepare('SELECT total_changes() AS n').get().n)
-    withTransaction(db, () => applyEntity(db, { location: loc, doc: updated, stat: snap.stat, sha256: snap.sha256, racy: false }))
-    const changes = Number(db.prepare('SELECT total_changes() AS n').get().n) - changesBefore
-    // deleteDoc (fts+tags+deps+task = up to 5) + insert task + tags + deps + fts + files upsert + error delete ≈ small constant
-    assert.ok(changes > 0 && changes < 25, `single-file apply wrote ${changes} row changes, expected only the touched entry`)
-    assert.equal(db.prepare('SELECT title, status FROM tasks WHERE id = ?').get('T-0001').title, '任务 T-0001（已更新）')
-    assert.equal(db.prepare('SELECT data_json FROM versions WHERE id = ?').get('v0.1.0').data_json, before.versions)
-    assert.equal(db.prepare('SELECT data_json FROM milestones WHERE id = ?').get('M-0001').data_json, before.milestones)
-    const t2After = db.prepare('SELECT rowid, data_json FROM tasks WHERE id = ?').get('T-0002')
-    assert.equal(t2After.rowid, before.t2.rowid, 'other task row untouched (same rowid)')
-    assert.equal(t2After.data_json, before.t2.data_json, 'other task data untouched')
-    if (ftsAvailable(db)) {
-      assert.equal(db.prepare('SELECT rowid FROM tasks_fts WHERE tasks_fts MATCH ?').all('"已更新"').length, 1)
-      assert.equal(db.prepare('SELECT rowid FROM tasks_fts WHERE tasks_fts MATCH ?').all('"正文"').length, 1, 'old notes text was removed from FTS (only T-0002 still has it)')
-    }
-
-    // stat-only refresh must not write any entity row
-    const entityBefore = db.prepare('SELECT rowid, title, data_json FROM tasks WHERE id = ?').get('T-0001')
-    const changesBefore2 = Number(db.prepare('SELECT total_changes() AS n').get().n)
-    withTransaction(db, () => db.prepare('UPDATE files SET mtime_ns = ?, size = ?, ino = ?, indexed_at = ? WHERE path = ?').run('1', 1, '1', '2026-12-29T09:00:00.000Z', loc.path))
-    assert.ok(Number(db.prepare('SELECT total_changes() AS n').get().n) - changesBefore2 <= 1)
-    const t1After = db.prepare('SELECT rowid, title, data_json FROM tasks WHERE id = ?').get('T-0001')
-    assert.equal(t1After.rowid, entityBefore.rowid)
-    assert.equal(t1After.title, entityBefore.title)
-    assert.equal(t1After.data_json, entityBefore.data_json)
-
-    // delete one task file: only its rows disappear
-    withTransaction(db, () => removeFileByPath(db, loc.path))
-    assert.equal(count(db, 'tasks'), 2)
-    assert.equal(db.prepare('SELECT id FROM tasks WHERE id = ?').get('T-0001'), undefined)
-    assert.equal(db.prepare('SELECT task_id FROM task_tags WHERE task_id = ?').get('T-0001'), undefined)
-    assert.equal(db.prepare('SELECT task_id FROM task_deps WHERE task_id = ?').get('T-0001'), undefined)
-    assert.equal(db.prepare('SELECT rowid FROM tasks WHERE id = ?').get('T-0002').rowid, before.t2.rowid)
-    assert.equal(readFileRow(db, loc.path), null)
-
-    // deleting the milestone directory prefix cascades through its files
-    withTransaction(db, () => removeTreeByPrefix(db, 'docs/ptask/v0.1.0/M-0001'))
-    assert.equal(db.prepare('SELECT id FROM tasks WHERE id = ?').get('T-0002'), undefined)
-    assert.equal(readFileRow(db, 'docs/ptask/v0.1.0/M-0001/info.md'), null)
-    assert.ok(count(db, 'versions') === 1, 'version info.md outside the prefix stays')
-    db.close()
-  } finally {
-    try { db?.close() } catch { /* ignore */ }
-    rmSync(fx.root, { recursive: true, force: true })
-  }
-})
-
-test('schema version mismatch rebuilds an empty schema (disposable cache); deleteDoc cleans one entity', () => {
-  const fx = makeFixture()
-  let db = null
-  try {
-    db = openIndexDatabase(fx.dbPath)
-    ensureSchema(db)
-    db.exec('PRAGMA user_version = 999')
-    const res = ensureSchema(db)
-    assert.equal(res.rebuilt, true)
-    assert.equal(Number(db.prepare('PRAGMA user_version').get().user_version), INDEX_SCHEMA_VERSION)
-    assert.equal(isInitialized(db), false, 'rebuilt schema must be cold-built before use')
-    coldBuild(db, { root: fx.root, config: {} })
-    const version = db.prepare('SELECT data_json FROM versions WHERE id = ?').get('v0.1.0')
-    withTransaction(db, () => deleteDoc(db, 'version', 'v0.1.0'))
-    assert.equal(db.prepare('SELECT data_json FROM versions WHERE id = ?').get('v0.1.0'), undefined)
-    assert.ok(version)
-    // A rebuild after deleting the database file gives the same entity content again.
-    db.close()
-    rmSync(fx.dbPath, { force: true })
-    db = openIndexDatabase(fx.dbPath)
-    coldBuild(db, { root: fx.root, config: {} })
-    assert.equal(db.prepare('SELECT count(*) AS n FROM tasks').get().n, 3)
+    // Simulate a v0.4.0 (schema v1) file: old tables with JSON/FTS/relation remnants.
+    db.exec('CREATE TABLE tasks (id TEXT PRIMARY KEY, data_json TEXT NOT NULL, invalid INTEGER NOT NULL DEFAULT 0)')
+    db.exec('CREATE TABLE task_tags (task_id TEXT, tag TEXT)')
+    db.exec('CREATE TABLE tasks_fts (title, notes)')
+    db.exec("INSERT INTO tasks(id, data_json) VALUES ('T-OLD', '{}')")
+    db.exec('PRAGMA user_version = 1')
+    const result = ensureSchema(db)
+    assert.equal(result.rebuilt, true)
+    assert.equal(result.fts, false)
+    const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name)
+    assert.deepEqual(names.sort(), ['dirty_paths', 'files', 'meta', 'milestones', 'sync_errors', 'tasks', 'versions'])
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, INDEX_SCHEMA_VERSION)
+    assert.equal(isInitialized(db), false)
+    assert.equal(db.prepare('SELECT count(*) AS n FROM tasks').get().n, 0, 'old rows are dropped, not migrated')
+    const stats = coldBuild(db, { root: fx.root, config: {}, n: 3 })
+    assert.equal(stats.parsed, 6)
+    assert.equal(count(db, 'tasks'), 3, 'Markdown is the source and rebuilds the new cache')
     db.close()
   } finally {
     try { db?.close() } catch { /* ignore */ }
