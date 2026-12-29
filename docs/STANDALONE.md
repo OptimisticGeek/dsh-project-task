@@ -9,7 +9,7 @@
 | **核心台账（独立）** | `bin/ptask.mjs`、`lib/daemon/` 本机常驻守护、`lib/cli/` 核心命令、`lib/service.js`、SQLite 存储、身份、依赖/版本/里程碑、备份导入导出、本机只读详情与进度网页 | 否 | 只需要 Node.js ≥ 24；不导入插件 Host/Client、不要求任何 DSH 环境变量或任务模式预设（仅在没有任何显式/git 身份时，才把 `DSH_SESSION_ID` 当可选兜底）。任何能执行 shell 的 AI 工具/终端都能用；首次常用命令自动启动纯 Node 本机守护进程，后续复用 |
 | **普通只读网页** | `ptask detail link`、`ptask progress link`、本机 `127.0.0.1` 服务 | 否 | 返回普通 HTTP 地址，可用 Edge/Chrome/Firefox 等任何浏览器查看；不依赖 DSH 右侧栏 |
 | **可选 DSH 呈现** | `index.js` Host 插件、`client.js` 任务页、Host `/progress-watch` 观察接口与右侧自动展示 | 是 | 在 DSH 中把同一台账显示为任务页/右侧项目进度（任务进入进行中时自动置前，尊重用户收起/关闭）；不改变其他环境的核心行为 |
-| **可选 DSH 任务模式** | `presets/task-mode`、`cordis.patch.yml` 负责人提示词、授权档位 `ptask policy`、SuperAgent/worktree 登记 | 是 | 仅 DSH 使用。CLI 对其命令采用**按需动态加载**；执行 `status/create/start/note/done/archive/...` 时不会加载这些模块，更不会要求 DSH 运行 |
+| **可选 DSH 任务模式** | `presets/task-mode`、`cordis.patch.yml` 负责人提示词、授权档位与任务模式设置 | 是 | 仅 DSH 使用。CLI 对其模块采用**按需动态加载**；执行 `status/create/start/note/done/archive/...` 时不会加载这些模块，更不会要求 DSH 运行 |
 
 核心使用不需要理解或安装后半张表的任何能力。把 ptask 配成其他 AI 工具的 shell 命令，或在项目规则里告诉它运行 `ptask ...` 即可。
 
@@ -96,7 +96,6 @@ ptask daemon stop --json        # 清理常驻进程与运行状态
 |---|---|---|
 | 任务模式预设、负责人提示词、档位运行限制 | DSH 新建会话选「任务模式」/ 插件设置 | 不可用也不必要；ptask 核心命令正常工作 |
 | `ptask policy ...` | 仅需 DSH 任务模式授权管理时显式调用 | 模块按需加载，命令仍可读写策略文件；核心命令不加载它 |
-| `ptask worktree ...`、`ptask superagent ...` | DSH Agent 执行真实 git 后登记事实 | 可选适配，不参与普通 ptask 生命周期；不执行任何 git |
 | 任务开始时自动展示右侧「项目进度」/ 任务页 UI | DSH 插件 Client + Host | 不加载也不要求；改用 `progress link`/`detail link` 的普通浏览器页面 |
 
 `ptask --help` 默认只列通用核心；`ptask help --all` 才列出可选 DSH 适配命令并明确标注，不会让非 DSH 用户误以为必须安装 DSH。
@@ -105,4 +104,4 @@ ptask daemon stop --json        # 清理常驻进程与运行状态
 
 `test/standalone-cli.test.mjs` 使用**脱离 DSH 的最小环境**启动真实 CLI：只保留 Node 与操作系统必要变量，另加 `CODEX_HOME`、`CLAUDE_CODE_ENTRYPOINT` 模拟其他 AI 工具，显式断言环境中没有 `DSH_*`、`ELECTRON_RUN_AS_NODE`。该用例固定 `PTASK_DAEMON=0` 验证脱离守护时的本地直跑；守护路径由 `test/daemon.test.mjs` 在独立临时 HOME/运行目录中验证同样只依赖 Node 内置模块。最小环境中完整执行：
 
-`init → whoami → create → start → note progress → note decision → done → ready → show --full → admin archive → 再建任务 → progress link → HTTP /api/health、/api/progress、/progress 页面`，全部成功；默认帮助不含 DSH/任务模式/SuperAgent/worktree 字样；可选 `policy show` 显式调用仍可用。详见[4.3.0 迭代说明](ITERATIONS-4.3.md)。
+`init → whoami → create → start → note progress → note decision → done → ready → show --full → admin archive → 再建任务 → progress link → HTTP /api/health、/api/progress、/progress 页面`，全部成功；默认帮助不含 DSH/任务模式/superagent/worktree 字样；`superagent` 命令已移除，可选 `policy show` 显式调用仍可用。详见[4.3.0 迭代说明](ITERATIONS-4.3.md)。

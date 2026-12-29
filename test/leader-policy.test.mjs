@@ -26,12 +26,11 @@ test('built-in gears have concrete names and cover every permission atom', () =>
   assert.ok(FIXED_BOUNDARIES.some((text) => text.includes('最终目标')))
 })
 
-test('plugin settings atomically save gear, limits, fine permissions and SuperAgent policy', async () => {
+test('plugin settings atomically save gear, limits and fine permissions', async () => {
   await withFile(async (file) => {
     const initial = await saveTaskModeSettings('/projects/a', {
       defaultProfile: 'milestone-chooser', limits: { maxParallel: 3, maxAttempts: 5 },
       permissions: { 'milestones.structure': 'self', 'approach.shared': 'notify' },
-      superAgent: { enabled: true, onFailure: 'continue' },
     }, file, { customId: 'project-1', customName: '项目自定义档位' })
     assert.equal(initial.defaultProfile, 'project-1')
     assert.equal(initial.profile.name, '项目自定义档位')
@@ -43,24 +42,11 @@ test('plugin settings atomically save gear, limits, fine permissions and SuperAg
     assert.equal(initial.limits.maxAttempts, 5)
     assert.equal(initial.limits.stopAfter, 'milestone')
     assert.equal(initial.limits.autoContinue, false)
-    assert.equal(initial.superAgent.enabled, true)
-    assert.equal(initial.superAgent.onFailure, 'continue')
-    const again = await saveTaskModeSettings('/projects/a', { superAgent: { enabled: false } }, file, { customId: 'project-1' })
-    assert.equal(again.superAgent.enabled, false)
-    assert.equal(again.superAgent.onFailure, 'continue', 'partial SuperAgent update keeps other values')
-    assert.equal(again.limits.maxParallel, 3, 'parallel limit lives only in limits')
-    assert.equal(again.defaultProfile, 'project-1', 'saving SuperAgent alone keeps gear')
-    await assert.rejects(saveTaskModeSettings('/projects/a', { superAgent: { onFailure: 'explode' } }, file), (error) => error.code === 'INVALID')
+    assert.equal('superAgent' in initial, false, 'SuperAgent is no longer part of the policy')
+    await assert.rejects(saveTaskModeSettings('/projects/a', {}, file), (error) => error.code === 'INVALID')
     await assert.rejects(saveTaskModeSettings('/projects/a', { defaultProfile: 'missing', limits: { maxAttempts: 2 } }, file), (error) => error.code === 'NOT_FOUND')
-    const fallback = await saveTaskModeSettings('/projects/a', { superAgent: { onFailure: 'fallback-current' } }, file)
-    assert.equal(fallback.superAgent.onFailure, 'fallback-current')
-    const onlySuper = await saveTaskModeSettings('/projects/b', { superAgent: { enabled: true } }, file)
-    assert.equal(onlySuper.configured, false)
-    assert.equal(onlySuper.superAgent.enabled, true)
     assert.equal(normalizeLimits({ stopAfter: 'goal', autoContinue: true }).autoContinue, false, 'goal boundary always stops')
     assert.deepEqual(normalizeLimits({ stopAfter: 'task', autoContinue: true, maxParallelTasks: 2, waitAtCheckpoint: false, maxRounds: 99 }), { stopAfter: 'task', autoContinue: true, maxParallel: 2 })
-    assert.equal('cleanupWorktrees' in projectPolicy('/projects/a', { file }).superAgent, false)
-    assert.equal('autoMerge' in projectPolicy('/projects/a', { file }).superAgent, false)
   })
 })
 
@@ -138,7 +124,7 @@ test('switching to a stricter gear resets limits and partial custom updates stay
   })
 })
 
-test('legacy conflicting limits and SuperAgent parallelism migrate into canonical keys', async () => {
+test('legacy conflicting limits migrate into canonical keys and legacy SuperAgent state is dropped', async () => {
   await withFile(async (file) => {
     const { writeFile } = await import('node:fs/promises')
     await writeFile(file, JSON.stringify({ version: 1, gears: {}, projects: { '/legacy': {
@@ -148,12 +134,12 @@ test('legacy conflicting limits and SuperAgent parallelism migrate into canonica
 
     } } }))
     const migrated = projectPolicy('/legacy', { file })
-    assert.deepEqual(migrated.limits, { stopAfter: 'milestone', autoContinue: false, maxParallel: 3, maxAttempts: 3 })
+    assert.deepEqual(migrated.limits, { stopAfter: 'milestone', autoContinue: false, maxParallel: 1, maxAttempts: 3 })
     assert.equal('waitAtCheckpoint' in migrated.limits, false); assert.equal('maxRounds' in migrated.limits, false)
-    assert.deepEqual(migrated.superAgent, { enabled: true, onFailure: 'pause' })
+    assert.equal('superAgent' in migrated, false)
     await saveProjectDefault('/legacy', 'milestone-planner', {}, file)
     const raw = JSON.parse(await import('node:fs').then(({ readFileSync }) => readFileSync(file, 'utf8')))
     assert.deepEqual(Object.keys(raw.projects['/legacy'].limits).sort(), ['autoContinue', 'maxAttempts', 'maxParallel', 'stopAfter'])
-    assert.equal('maxParallelMainSessions' in raw.projects['/legacy'].superAgent, false)
+    assert.equal('superAgent' in raw.projects['/legacy'], false)
   })
 })

@@ -267,7 +267,7 @@ window.__ModuleLoader__.load({
         settingsHotSaved: '活跃范围已保存，热库已按新 N 重算',
         settingsHotInvalid: '活跃索引版本数 N 必须是 0–20 之间的整数',
         settingsModeNeedProject: '请先初始化并打开一个项目',
-        settingsModeNeedProfile: '请选择默认档位，或至少启用 SuperAgent',
+        settingsModeNeedProfile: '请选择默认档位',
         settingsModeSaving: '正在保存…',
         settingsModeSave: '保存任务模式设置',
         settingsModeSaved: '任务模式设置已保存，下一次读取策略的负责人将立即采用',
@@ -284,8 +284,6 @@ window.__ModuleLoader__.load({
         settingsLimitAutoLabel: '边界后自动续跑',
         settingsLimitAutoHint: '到达任务/里程碑边界后汇报并继续；仅对用户已明确启动的持续目标有效。最终目标总会停止，不代替用户开工。',
         settingsLimitParallelLabel: '并行上限（单负责人）',
-        settingsLimitParallelLeadsLabel: '并行主会话上限',
-        settingsLimitParallelHint: '未启用 SuperAgent：负责人自身同时持有的 doing 任务上限；启用后：并行主会话上限（每个主会话只做一个任务）。',
         settingsLimitAttemptsLabel: '同一问题最多尝试次数',
         settingsLimitAttemptsHint: '防止死循环重试',
         settingsPermissionsTitle: '权限配置（任务模式）',
@@ -293,15 +291,6 @@ window.__ModuleLoader__.load({
         settingsPermissionAsk: '先请示',
         settingsPermissionNotify: '先做后报',
         settingsPermissionSelf: '自主处理',
-        settingsSuperAgentTitle: 'SuperAgent 配置',
-        settingsSuperAgentHint: 'SuperAgent 是项目协调主会话，不亲自编码；它把互不关联的里程碑任务派给多个独立主会话。Git 分支与 worktree 已不再由插件管理，代码集成由用户或 Agent 自行处理。修改后点上方“保存任务模式设置”生效。',
-        settingsSuperAgentEnabled: '启用 SuperAgent',
-        settingsSuperAgentEnabledHint: '关闭时只使用单主会话模式，不创建 SuperAgent 派工',
-        settingsSuperAgentFailure: '主会话失败或阻塞时',
-        settingsSuperAgentFailureHint: '控制 SuperAgent 遇到失败后的默认动作',
-        settingsSuperAgentFailurePause: '暂停新派发，等待处理',
-        settingsSuperAgentFailureContinue: '继续其他独立任务',
-        settingsSuperAgentFailureFallback: '回退到当前会话继续',
         filteredEmptyTitle: '没有符合条件的任务',
         filteredEmptyHint: '调整状态颜色或负责人筛选即可查看其他任务。',
         panoMilestone: '里程碑',
@@ -508,7 +497,7 @@ window.__ModuleLoader__.load({
         settingsHotInvalid: 'Active index version count N must be an integer between 0 and 20',
         settingsModeTitle: 'Task mode settings',
         settingsModeNeedProject: 'Open or initialize a project first',
-        settingsModeNeedProfile: 'Choose a default gear, or enable SuperAgent',
+        settingsModeNeedProfile: 'Choose a default gear',
         settingsModeSaving: 'Saving…',
         settingsModeSave: 'Save task mode settings',
         settingsModeSaved: 'Task mode settings saved; leaders read the new policy immediately',
@@ -524,8 +513,6 @@ window.__ModuleLoader__.load({
         settingsLimitAutoLabel: 'Continue after a boundary',
         settingsLimitAutoHint: 'Report and continue at a task/milestone boundary; only inside an explicitly started sustained goal. The final goal always stops; never starts work for the user.',
         settingsLimitParallelLabel: 'Parallel limit (single leader)',
-        settingsLimitParallelLeadsLabel: 'Parallel main Session limit',
-        settingsLimitParallelHint: 'Without SuperAgent: doing tasks held by the leader. With SuperAgent: concurrent main Sessions, one delivered task each.',
         settingsLimitAttemptsLabel: 'Attempts per problem',
         settingsLimitAttemptsHint: 'Prevents endless retries',
         settingsPermissionsTitle: 'Permissions (task mode)',
@@ -533,15 +520,6 @@ window.__ModuleLoader__.load({
         settingsPermissionAsk: 'Ask first',
         settingsPermissionNotify: 'Decide and report',
         settingsPermissionSelf: 'Act autonomously',
-        settingsSuperAgentTitle: 'SuperAgent',
-        settingsSuperAgentHint: 'SuperAgent is a coordinating main Session that does not code. It dispatches independent milestone tasks to multiple main Sessions. Git branches and worktrees are no longer managed by the plugin; code integration is left to the user or Agent. Use Save task mode settings above to apply changes.',
-        settingsSuperAgentEnabled: 'Enable SuperAgent',
-        settingsSuperAgentEnabledHint: 'When off, only the single-leader task mode is used',
-        settingsSuperAgentFailure: 'When a lead fails or blocks',
-        settingsSuperAgentFailureHint: 'Default SuperAgent behavior after failure',
-        settingsSuperAgentFailurePause: 'Pause new dispatches and wait',
-        settingsSuperAgentFailureContinue: 'Continue other independent tasks',
-        settingsSuperAgentFailureFallback: 'Fall back to the current Session and continue',
         filteredEmptyTitle: 'No tasks match these filters',
         filteredEmptyHint: 'Adjust the status colour or owner filter to see other tasks.',
         panoMilestone: 'Milestone',
@@ -2382,7 +2360,6 @@ window.__ModuleLoader__.load({
           const [modeProfile, setModeProfile] = useState('')
           const [modeLimits, setModeLimits] = useState({})
           const [modePermissions, setModePermissions] = useState({})
-          const [superAgent, setSuperAgent] = useState({})
           const [promptInfo, setPromptInfo] = useState(null)
           const [promptText, setPromptText] = useState('')
           const [hotVersionsInfo, setHotVersionsInfo] = useState(null)
@@ -2413,7 +2390,6 @@ window.__ModuleLoader__.load({
             setModeProfile(data.defaultProfile || '')
             setModeLimits({ ...(data.limits || {}) })
             setModePermissions({ ...(data.permissions || {}) })
-            setSuperAgent({ ...(data.superAgent || {}) })
           }
 
           const loadMode = useCallback(async (projectId) => {
@@ -2563,14 +2539,14 @@ window.__ModuleLoader__.load({
               setMessage({ kind: 'err', text: t('settingsModeNeedProject') })
               return
             }
-            if (!modeProfile && !superAgent.enabled) {
+            if (!modeProfile) {
               setMessage({ kind: 'err', text: t('settingsModeNeedProfile') })
               return
             }
             setBusy('task-mode')
             setMessage(null)
             try {
-              const payload = { projectId: Number(selectedId), superAgent }
+              const payload = { projectId: Number(selectedId) }
               if (modeProfile) {
                 payload.defaultProfile = modeProfile
                 payload.limits = modeLimits
@@ -2865,7 +2841,7 @@ window.__ModuleLoader__.load({
                     h('input', { type: 'checkbox', 'data-field': 'limit-auto-continue', checked: Boolean(modeLimits.autoContinue), disabled: (modeLimits.stopAfter || 'milestone') === 'goal', onChange: (event) => setModeLimits({ ...modeLimits, autoContinue: event.target.checked }) }),
                     h('span', {}, t('settingsLimitAutoLabel')),
                   ),
-                  h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t(superAgent.enabled ? 'settingsLimitParallelLeadsLabel' : 'settingsLimitParallelLabel')),
+                  h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsLimitParallelLabel')),
                     h('input', { type: 'number', className: 'dpt-settings-input', 'data-field': 'limit-max-parallel', min: 1, max: 8, value: modeLimits.maxParallel == null ? '' : modeLimits.maxParallel, onChange: (event) => setModeLimits({ ...modeLimits, maxParallel: Number(event.target.value) }) })),
                   h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsLimitAttemptsLabel')),
                     h('input', { type: 'number', className: 'dpt-settings-input', 'data-field': 'limit-max-attempts', min: 1, max: 20, value: modeLimits.maxAttempts == null ? '' : modeLimits.maxAttempts, onChange: (event) => setModeLimits({ ...modeLimits, maxAttempts: Number(event.target.value) }) })),
@@ -2896,27 +2872,8 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'dpt-settings-section', 'data-section': 'superagent', hidden: settingsGroup !== 'task' },
-              h('h3', { className: 'dpt-settings-section-title' }, t('settingsSuperAgentTitle')),
-              h(
-                'div',
-                { className: 'dpt-settings-card dpt-mode-card' },
-                h(
-                  'div',
-                  { className: 'dpt-settings-checks' },
-                  h('label', { className: 'dpt-settings-check' }, h('input', { type: 'checkbox', 'data-field': 'superagent-enabled', checked: Boolean(superAgent.enabled), onChange: (event) => setSuperAgent({ ...superAgent, enabled: event.target.checked }) }), h('span', {}, t('settingsSuperAgentEnabled'))),
-                ),
-                h('div', { className: 'dpt-settings-grid' },
-                  h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsSuperAgentFailure')),
-                    h('select', { className: 'dpt-settings-select', 'data-field': 'superagent-on-failure', value: superAgent.onFailure || 'pause', onChange: (event) => setSuperAgent({ ...superAgent, onFailure: event.target.value }) }, [['pause', t('settingsSuperAgentFailurePause')], ['continue', t('settingsSuperAgentFailureContinue')], ['fallback-current', t('settingsSuperAgentFailureFallback')]].map(([value, text]) => h('option', { key: value, value }, text)))),
-                ),
-              ),
-              h(
-                'div',
-                { className: 'dpt-settings-actions' },
-                h('button', { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'save-task-mode', disabled: Boolean(busy) || !selectedId, onClick: saveTaskMode }, busy === 'task-mode' ? t('settingsModeSaving') : t('settingsModeSave')),
-              ),
-              h('p', { className: 'dpt-settings-foot' }, t('settingsSuperAgentHint')),
+              { className: 'dpt-settings-actions', 'data-section': 'task-actions', hidden: settingsGroup !== 'task' },
+              h('button', { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'save-task-mode', disabled: Boolean(busy) || !selectedId, onClick: saveTaskMode }, busy === 'task-mode' ? t('settingsModeSaving') : t('settingsModeSave')),
             ),
             h(
               'div',

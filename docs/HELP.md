@@ -5,7 +5,7 @@
 ## 1. 边界
 
 - 项目任务事实保存在项目 `docs/ptask/`（新项目由文件账本承载；旧 SQLite 自动迁移）。DSH「任务」页是只读视图；任务操作由 Agent 通过 `ptask` CLI 或 MCP 完成。
-- DSH 插件自己的编排/代理能力（任务模式、SuperAgent、policy/limits、delegation、goal/ask、进度页自动展开）保留在插件侧，不走新 CLI / MCP。
+- DSH 插件自己的编排/代理能力（任务模式、policy/limits、delegation、goal/ask、进度页自动展开）保留在插件侧，不走新 CLI / MCP。
 - Git 仅保留自动探测（完成版本/证据提示、Git 作者回退、索引快速路径）；分支、worktree、合并、标签、推送等直接使用 `git`，ptask 不再提供工具、字段或门禁。
 
 ## 2. 日常流程
@@ -62,7 +62,7 @@ ptask backup import backup.json
 ptask mcp serve                            # 启动 stdio + 自动本地 HTTP MCP；配置由 MCP 内部读取
 ```
 
-- MCP 工具：`status`、`task`、`version`、`milestone`、`inbox`、`guide`（6 工具 / 28 动作）。不暴露 `heartbeat`、页面链接、Git 管理、SuperAgent/policy/delegation、配置读取。
+- MCP 工具：`status`、`task`、`version`、`milestone`、`inbox`、`guide`（6 工具 / 28 动作）。不暴露 `heartbeat`、页面链接、Git 管理、policy/delegation、配置读取。
 - `project` / `session` / `actor` 只作定位与参考，不是严格流程约束、租约或授权凭证。
 - 旧顶层短命令（`start`、`done`、`show`、`closeout`、`policy`、`worktree`、`admin`、`skill` 等）会返回“已移除”与迁移提示；旧调用请按 `docs/MCP-REPLACEMENT-PLAN.md` §3.4 迁移。
 
@@ -83,4 +83,5 @@ ptask mcp serve                            # 启动 stdio + 自动本地 HTTP MC
 | `ptask migrate files --dry-run` | `ptask migrate --dry-run` |
 | `ptask skill ...` | 已移除；`ptask doctor --repair` 清理旧链接 |
 | `ptask worktree/git ...` | 已移除；直接使用 `git` |
-| `ptask policy/superagent ...` | 已移出 CLI/MCP；由 DSH 插件自身承载 |
+| `ptask policy ...` | 已移出公开 CLI/MCP；由 DSH 插件自身承载 |
+| `ptask superagent ...` | 已移除；不再支持 SuperAgent 多主会话派工 |

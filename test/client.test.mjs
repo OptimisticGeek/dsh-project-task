@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BUILTIN_PROFILES, PERMISSION_GROUPS, PERMISSION_ITEMS, PERMISSION_LABELS, SUPERAGENT_DEFAULTS, LIMIT_LABELS } from '../lib/leader-policy.js'
+import { BUILTIN_PROFILES, PERMISSION_GROUPS, PERMISSION_ITEMS, PERMISSION_LABELS, LIMIT_LABELS } from '../lib/leader-policy.js'
 import vm from 'node:vm'
 import { act, getState } from '../lib/service.js'
 import { normalizeConfig } from '../lib/config.js'
@@ -97,7 +97,7 @@ async function renderClient(state, options = {}) {
     configured: false, defaultProfile: null, permissions: null, limits: null,
     profiles: Object.entries(BUILTIN_PROFILES).map(([id, gear]) => ({ id, name: gear.name, description: gear.description, builtin: true, permissions: gear.permissions, limits: gear.limits })),
     groups: PERMISSION_GROUPS.map((group) => ({ ...group, items: group.items.map((key) => ({ key, label: PERMISSION_ITEMS[key], level: 'ask' })) })),
-    permissionLabels: PERMISSION_LABELS, limitLabels: LIMIT_LABELS, superAgent: { ...SUPERAGENT_DEFAULTS }, notice: '该项目尚未选择默认档位',
+    permissionLabels: PERMISSION_LABELS, limitLabels: LIMIT_LABELS, notice: '该项目尚未选择默认档位',
   })
   const defaultPrompt = '# 默认版本说明提示词\n\n只写结论和三点重点。'
   const mockPrompt = structuredClone(options.prompt || {
@@ -327,7 +327,6 @@ async function renderClient(state, options = {}) {
               }
               mockMode.configured = true; mockMode.defaultProfile = selected.id; mockMode.permissions = selected.permissions; mockMode.limits = input.limits || selected.limits
             }
-            if (input.superAgent) mockMode.superAgent = { ...mockMode.superAgent, ...input.superAgent }
             mockMode.notice = '已加载项目默认档位；保存档位或限制不等于自动开工。'
             return jsonResponse({ ...mockMode, saved: true })
           }
@@ -1256,7 +1255,7 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
           assert.equal(field('global-username').props.value, '')
           assert.equal(field('project-username').props.value, '')
           assert.equal(field('project-picker').props.value, '1')
-          assert.equal(nodesByClass(settings, 'dpt-settings-select').length, 17, 'project picker, gear, stop point, failure, 12 permission selects and the MCP transport')
+          assert.equal(nodesByClass(settings, 'dpt-settings-select').length, 16, 'project picker, gear, stop point, 12 permission selects and the MCP transport')
           assert.equal(nodesByClass(settings, 'dpt-settings-input').length, 9, 'two usernames, two numeric task mode limits, the hot-version count N, and four MCP inputs')
           await clickButton(settings, 'view', 'panorama')
           settings = await mountSettings()
@@ -1348,7 +1347,7 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
   })
 })
 
-test('plugin settings edit mode limits, fine permissions and SuperAgent config and persist them', async () => {
+test('plugin settings edit mode limits and fine permissions and persist them', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
     let settings = null
@@ -1365,8 +1364,6 @@ test('plugin settings edit mode limits, fine permissions and SuperAgent config a
         settings = await mountSettings()
         findNode(settings, (node) => node.props?.['data-field'] === 'limit-stop-after').props.onChange({ target: { value: 'goal' } })
         settings = await mountSettings()
-        findNode(settings, (node) => node.props?.['data-field'] === 'superagent-enabled').props.onChange({ target: { checked: true } })
-        settings = await mountSettings()
         findNode(settings, (node) => node.props?.['data-field'] === 'limit-max-parallel').props.onChange({ target: { value: '4' } })
         settings = await mountSettings()
         await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'save-task-mode').props.onClick()
@@ -1375,7 +1372,6 @@ test('plugin settings edit mode limits, fine permissions and SuperAgent config a
         assert.match(findNode(settings, (node) => node.props?.['data-field'] === 'mode-profile').props.value, /project-1/)
         assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'limit-stop-after').props.value, 'goal')
         assert.equal(findNode(settings, (node) => node.props?.['data-permission'] === 'milestones.structure').props.value, 'self')
-        assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'superagent-enabled').props.checked, true)
         assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'limit-max-parallel').props.value, 4)
       }],
     })
@@ -1385,9 +1381,8 @@ test('plugin settings edit mode limits, fine permissions and SuperAgent config a
     assert.equal(saved[0].limits.stopAfter, 'goal')
     assert.equal(saved[0].permissions['milestones.structure'], 'self')
     assert.equal(saved[0].permissions['scope.adjust'], 'ask')
-    assert.equal(saved[0].superAgent.enabled, true)
     assert.equal(saved[0].limits.maxParallel, 4)
-    assert.equal(saved[0].superAgent.maxParallelMainSessions, undefined)
+    assert.equal('superAgent' in saved[0], false)
   })
 })
 
@@ -1406,7 +1401,7 @@ test('settings page groups features into tabs and hides inactive groups', async 
         assert.equal(tab('task').props['aria-pressed'], true)
         for (const id of ['content', 'mcp', 'data']) assert.equal(tab(id).props['aria-pressed'], false)
         const visible = {
-          task: ['task-mode', 'permissions', 'superagent'],
+          task: ['task-mode', 'permissions', 'task-actions'],
           content: ['version-prompt', 'hot-versions'],
           mcp: ['mcp'],
           data: ['view', 'identity', 'backup'],

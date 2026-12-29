@@ -54,7 +54,7 @@ test('policy show --json --brief projects only the startup fields while preservi
     assert.equal(brief.status, 0, brief.stderr)
     assert.deepEqual(
       Object.keys(brief.data).sort(),
-      ['configured', 'defaultProfile', 'fixedBoundaries', 'limits', 'ok', 'permissions', 'profile', 'superAgent'],
+      ['configured', 'defaultProfile', 'fixedBoundaries', 'limits', 'ok', 'permissions', 'profile'],
     )
     assert.equal(brief.data.ok, true)
     assert.equal(brief.data.configured, true)
@@ -62,7 +62,6 @@ test('policy show --json --brief projects only the startup fields while preservi
     assert.deepEqual(brief.data.profile, { id: 'milestone-chooser', name: '自选里程碑推进' })
     assert.deepEqual(brief.data.permissions, full.data.permissions)
     assert.deepEqual(brief.data.limits, full.data.limits)
-    assert.deepEqual(brief.data.superAgent, full.data.superAgent)
     assert.deepEqual(brief.data.fixedBoundaries, full.data.fixedBoundaries)
     for (const omitted of ['profiles', 'groups', 'permissionLabels', 'limitLabels', 'notice', 'projectRoot', 'path']) {
       assert.equal(omitted in brief.data, false, `brief omits ${omitted}`)

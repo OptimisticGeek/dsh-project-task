@@ -4,6 +4,8 @@
 > 暂定版本号：`v0.5.0`（版本号与发布节奏待确认；当前版本记录最新为 v0.4.1）。
 > 规划日期：2026-12-29。
 > 事实基线：本仓库当前实现与 `docs/versions/` 版本记录；本机安装的 DSH 0.4.0-rc.1 中 `dsh-mcp-client` / `dsh-mcp-resources` / `dsh-mcp-manager` 的 README 与包信息。其他 DSH 版本差异待确认。
+>
+> **实施后记（2026-12-30，T-0497）**：SuperAgent 已整体移除（设置页、`leader-policy.json` 字段与保存/迁移逻辑、任务模式提示词、派工台账、旧 CLI handler/schema、专项测试和 `docs/SUPERAGENT.md`）。下文凡写“保留 SuperAgent / 多主会话派工 / 派工与回退”的段落均为规划时口径，已不再生效；当前任务模式只保留单负责人、子代理、policy/limits 等通用能力。
 
 ## 0. 已确认方向与结论摘要
 
@@ -11,12 +13,12 @@
 
 - **彻底移除 skills（不恢复）**：删除 `skill/project-task-board`、`skill/boss-communication` 及任何 skill 安装/加载入口，不再以旧技能内容/旧目录恢复；后续如需要 skills，将作为全新设计重新编写，不从旧 skill 迁移/恢复。
 - **旧版 CLI 全部移除**：现有 27 个顶层命令、131 个动作全部下线，不保留旧命令、旧短命令或隐藏别名；下一版存在的是**新精简 CLI**。
-- **保留 MCP + CLI 双入口，但二者只做项目任务管理**：MCP 与新 CLI 共用同一任务管理核心动作和校验；MCP 按业务场景暴露；**编排与代理类能力（SuperAgent、subagent/delegation、policy/limits、goal/ask/决策卡、进度自动展示、插件配置与生命周期等）只属于 DSH 插件**，不进入 MCP，也不进入新 CLI。
+- **保留 MCP + CLI 双入口，但二者只做项目任务管理**：MCP 与新 CLI 共用同一任务管理核心动作和校验；MCP 按业务场景暴露；**编排与代理类能力（subagent/delegation、policy/limits、goal/ask/决策卡、进度自动展示、插件配置与生命周期等）只属于 DSH 插件**，不进入 MCP，也不进入新 CLI。SuperAgent 多主会话派工随后于 T-0497 整体移除。
 - **DSH 插件独有能力与项目任务管理接口隔离**：DSH 插件可调用/组合项目任务管理核心，但其编排/代理能力通过 DSH 插件自身的工具/preset/提示词/设置页提供，绝不复用 MCP 工具名或新 CLI 命令；MCP/新 CLI 也不得反向暴露或代理这些编排动作。
 - **MCP 同时支持 stdio 与 streamable-http，且 MCP 服务运行时自动启用 HTTP**：不需要单独启动/打开 HTTP；stdio 或插件 Host 的 MCP 服务一运行，本地 HTTP 端点随即可用；端口、路径、监听地址、token 等细节仍由插件配置统一管理。
 - **MCP 与 HTTP 默认本地运行**：stdio 是进程内标准输入输出；HTTP 只监听 `127.0.0.1`；页面 HTTP 服务同样默认本地回环。
 - **MCP 从业务场景设计**：只暴露项目状态、任务、版本、里程碑、老板指令和使用指南；内部实现、运维命令与高级编排不进入默认 MCP 面。
-- **DSH 插件功能保留、不通过 MCP 对外暴露**：DSH 插件的编排/代理功能（SuperAgent、policy/limits、delegation、task-mode、goal/ask、进度页自动展示等）全部保留在 DSH 插件自身接口/preset/提示词/设置页；外部 MCP 系统看不到、调不到这些能力。
+- **DSH 插件功能保留、不通过 MCP 对外暴露**：DSH 插件的编排/代理功能（policy/limits、delegation、task-mode、goal/ask、进度页自动展示等）保留在 DSH 插件自身接口/preset/提示词/设置页；外部 MCP 系统看不到、调不到这些能力。SuperAgent 多主会话派工已随 T-0497 移除。
 - **除自动 Git 探测外，Git 功能全量移除**：仅保留自动 Git 探测（如版本/完成证据所需的仓库 hash 等自动读取）；worktree、分支、合并、标签、推送、钩子、分支审计/交付追踪/合并门禁等其余 Git 功能连同相关代码、配置、页面、数据和测试全部移除；Git 用法仅由 DSH 插件提示词引导，不由插件/MCP 代做。
 - **无效资源与页面一并移除**：因 Git/旧 CLI/旧 skills 退场而失效的页面、路由、静态资源、设置项、API、文案、导出数据和测试全部删除，不保留死页面/死接口。
 - **会话/身份参数只作参考**：MCP/CLI 暴露 `session`/`actor`/`project` 等参数入口，如何传递由外部工具自行决定；这些参数只作参考信息，不作为严格流程约束/强制门禁/租约失败条件（不等于对外授权系统）。
@@ -115,7 +117,7 @@
 | `ptask backup` | `export`、`import` | 整项目备份导出/导入（替代 `admin backup-export/import`） |
 | `ptask mcp` | `serve` | 只启动 MCP 服务；传输/端口/路径/鉴权等由 MCP 内部读取服务级配置并自动启用 HTTP；不通过 CLI 参数暴露配置细节 |
 
-> 新 CLI：5 个业务命令 + 5 个运维命令 = **10 个顶层命令**；业务动作 29 + 运维动作 6 = **35 个动作**。其中 MCP 默认业务动作 28 个；`heartbeat` 1 不进入 MCP（仅 CLI 便利动作，不是强制租约/流程约束）；`guide` 是 MCP 特有的使用说明兜底工具（不属于业务动作）。`policy`、`superagent` 与一切编排/代理能力不属于新 CLI 或 MCP：功能保留在 DSH 插件自身接口，不通过 MCP 对外暴露（见 §3.2C/§4.1）。Git 除自动探测外全部移除（代码/配置/页面/数据/测试）；Agent 直接使用 git，插件仅以提示词引导。
+> 新 CLI：5 个业务命令 + 5 个运维命令 = **10 个顶层命令**；业务动作 29 + 运维动作 6 = **35 个动作**。其中 MCP 默认业务动作 28 个；`heartbeat` 1 不进入 MCP（仅 CLI 便利动作，不是强制租约/流程约束）；`guide` 是 MCP 特有的使用说明兜底工具（不属于业务动作）。`policy` 与一切通用编排/代理能力不属于新 CLI 或 MCP：功能保留在 DSH 插件自身接口，不通过 MCP 对外暴露（见 §3.2C/§4.1）；`superagent` 已整体移除（T-0497）。Git 除自动探测外全部移除（代码/配置/页面/数据/测试）；Agent 直接使用 git，插件仅以提示词引导。
 
 #### C. DSH 插件独有（既不进新 CLI，也不进 MCP）
 
@@ -123,7 +125,6 @@
 
 - task-mode preset/persona、会话项目上下文注入（含子代理）；
 - subagent/delegation 委派与主代理交付；
-- SuperAgent 协调者/主代理派工、收集、合并、冲突与失败回退（`superAgent` 相关全部动作）；
 - policy/profiles/levels、`limits`、授权与请示规则；
 - goal 集成、ask-user 决策卡/阻塞请示、进度页自动展开/详情链接与页面交互；
 - 插件设置、MCP/HTTP 服务配置/启停/状态、安装卸载、技能清理、daemon/索引等插件宿主运维；
@@ -163,7 +164,7 @@
 | `daemon`（4） | **删除** | 常驻 worker 继续内部存在/自动管理；`PTASK_DAEMON=0` 仍可直跑，`doctor` 显示状态并修复 |
 | `worktree`（5） | **删除** | worktree 属于 Git 自身能力；连同相关代码/配置/页面/数据/测试全部移除，不由插件/MCP/新 CLI 登记/校验；仅提示词引导 Agent 直接使用 git |
 | `policy`（5） | **移除旧 CLI/MCP 入口；功能保留在 DSH 插件** | 授权档位、limits、profiles 属于 DSH 插件编排/代理能力，不再属于新 CLI 或 MCP；由 DSH 插件自身 preset/设置/上下文保留，不对外部 MCP 暴露 |
-| `superagent`（7） | **移除旧 CLI/MCP 入口；功能保留在 DSH 插件** | SuperAgent 功能完整保留在 DSH 插件自身接口/工具中；不再提供旧 CLI/MCP 命令，不通过 MCP 对外部系统暴露 |
+| `superagent`（7） | **移除旧 CLI/MCP 入口；能力已整体移除（T-0497）** | 设置项、策略字段、提示词、派工台账、handler/schema 与专项测试全部删除；不再提供 SuperAgent 多主会话派工 |
 | `backup`（新） | 新增 | 对应旧 `admin backup-export/import` |
 | `mcp`（新） | 新增 | MCP 服务启动入口 |
 
@@ -186,7 +187,8 @@
 | `ptask index rebuild` / `verify` | `ptask doctor --repair` / `ptask doctor` |
 | `ptask skill install/remove` | 移除；旧链接由 `ptask doctor --repair` 清理 |
 | `ptask admin delete/purge`、`timeline`、`res/pre/cause`、`git` | 无直接替代；确认下线或按 D1 确认；Git 能力不得加回为插件/MCP/CLI 工具，只能由 Agent 直接使用 git |
-| `ptask policy ...`、`ptask superagent ...` | 不在新 CLI/MCP 中；功能保留在 DSH 插件自身接口（仅供 DSH 内部/用户，不通过 MCP 对外暴露） |
+| `ptask policy ...` | 不在新 CLI/MCP 中；授权档位保留在 DSH 插件设置与插件侧接口（仅供 DSH 内部/用户，不通过 MCP 对外暴露） |
+| `ptask superagent ...` | 已移除；不再支持 SuperAgent 多主会话派工 |
 | `ptask worktree ...`、`ptask git ...` | 无替代工具；相关 Git 功能全移除（仅自动 Git 探测保留），由 Agent 直接使用 git，插件仅提示词引导 |
 
 ---
@@ -200,7 +202,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 | 类别 | 内容 | 是否进入 MCP | 承载方式 |
 |---|---|---|---|
 | Agent 核心项目任务管理业务 | 任务管理、版本管理、里程碑管理、老板指令、使用指南 | **是（6 工具 / 28 业务动作）** | MCP tools + `ptask://guide/*` |
-| DSH 插件编排与代理能力（独有，**保留**） | SuperAgent 协调/派工/收集/合并/回退；subagent/delegation；task-mode preset/persona；policy/profiles/limits/授权；goal 集成、ask-user/决策卡/阻塞请示；进度页自动展开/详情链接/页面交互；会话/项目上下文注入（含子代理）；插件设置、MCP/HTTP 服务配置/生命周期 | **否** | **DSH 插件自身接口**（插件工具/preset/提示词/设置页/宿主服务）；**功能保留，仅供 DSH 内部/用户使用，不向外部 MCP 暴露**；不进入新 CLI，不与项目任务管理接口混用 |
+| DSH 插件编排与代理能力（独有，**保留**；SuperAgent 除外） | subagent/delegation；task-mode preset/persona；policy/profiles/limits/授权；goal 集成、ask-user/决策卡/阻塞请示；进度页自动展开/详情链接/页面交互；会话/项目上下文注入（含子代理）；插件设置、MCP/HTTP 服务配置/生命周期。SuperAgent 多主会话派工已于 T-0497 移除 | **否** | **DSH 插件自身接口**（插件工具/preset/提示词/设置页/宿主服务）；**功能保留，仅供 DSH 内部/用户使用，不向外部 MCP 暴露**；不进入新 CLI，不与项目任务管理接口混用 |
 | Git 功能（除自动探测外全部移除） | 自动 Git 探测（版本/完成证据内部读取）保留；worktree、分支、合并、标签、推送、钩子、分支审计、交付追踪等全部移除 | **否（且不作为插件/MCP/CLI 工具或接口）** | 仅自动探测内部保留；代码/配置/页面/数据/测试全部清理；Agent 直接使用 git，插件只在 task-mode 提示词中引导用法 |
 | 页面功能 | 任务页、进度页、详情页、设置页的视图/筛选/排序/图表、详情/进度/总览链接、`/api/dsh-project-task/*`、`/progress`、`/api/progress`、`/api/detail`、`/api/structure` 等页面 HTTP 接口 | **否** | 页面/插件 HTTP 层；继续独立可用并单独验证 |
 | 插件基础设施 | 插件设置、MCP/HTTP 服务配置/启停/状态、安装/启用/卸载、daemon、技能清理、MCP 配置展示 | **否** | DSH 插件设置页/宿主、新 CLI 运维命令 |
@@ -210,7 +212,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 补充边界：
 
 - **页面链接不进入 MCP**：`status`/`task show` 不返回进度页/详情页 URL；用户可见链接由保留的页面/插件运行环境或新 CLI 的页面辅助能力负责。MCP 只返回任务编号、业务状态与下一步。
-- **编排/代理与 policy/limits 不进入 MCP（也不进入新 CLI），但 DSH 插件功能保留**：SuperAgent、subagent/delegation、task-mode preset/persona、授权档位/limits、goal/ask/决策卡等全部保留在 DSH 插件自身接口与上下文注入中；不提供 MCP 工具/资源，不在 MCP `status` 回传，也不作为新 CLI 命令；不向外部 MCP 系统暴露。插件不能把编排接口伪装成任务管理工具，MCP/CLI 也不能反向代理编排动作。
+- **编排/代理与 policy/limits 不进入 MCP（也不进入新 CLI），但 DSH 插件功能保留**：subagent/delegation、task-mode preset/persona、授权档位/limits、goal/ask/决策卡等保留在 DSH 插件自身接口与上下文注入中（SuperAgent 已随 T-0497 移除）；不提供 MCP 工具/资源，不在 MCP `status` 回传，也不作为新 CLI 命令；不向外部 MCP 系统暴露。插件不能把编排接口伪装成任务管理工具，MCP/CLI 也不能反向代理编排动作。
 - **Git 除自动探测外全部移除**：仅保留自动 Git 探测（版本/完成证据所需仓库信息内部读取，保留 `version.auto`/`version.require`/`version.gitDir` 等自动探测相关配置）；worktree、分支、合并、标签、推送、钩子、分支审计、交付追踪、`git link/hook/sync`、worktree/merge 登记与门禁等全部移除，且**相关代码、配置、页面、数据字段、路由、静态资源和测试一并删除**，不做只读兼容页面。仅 DSH 插件提示词中保留 Git 用法引导文本，不提供工具/命令/接口/门禁。
 - **会话/身份参数只作参考，不作严格约束**：MCP/CLI 提供可选的 `session`/`actor`/`project` 参数入口（`DSH_SESSION_ID` 可由外部工具自行决定如何传入/映射），服务端仅记录/参考，不因缺失或不一致拒绝流程，不设置强制会话租约/TTL/身份校验门禁。`heartbeat` 不作为 MCP 工具暴露；新 CLI 仍可保留 `task heartbeat` 作为便利动作，但不是强制流程约束。
 - **页面/插件验证独立**：保留页面接口可用性不等于 MCP 能力；无效页面/视图/路由/资源随 Git/旧入口退场删除，MCP 验证与保留页面验证分别进行（验证矩阵见 §6）。
@@ -235,7 +237,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 
 **明确不进入 MCP（也不进入新 CLI 的编排面）**：
 
-- **DSH 插件编排/代理能力（保留在 DSH 插件，不向外部 MCP 暴露）**：SuperAgent 全部动作、subagent/delegation、task-mode preset/persona、policy/profiles/limits/授权、goal/ask/决策卡/阻塞请示、会话/项目上下文编排、进度页自动展开与页面交互、插件设置与 MCP/HTTP 生命周期、daemon/安装卸载等；
+- **DSH 插件编排/代理能力（保留在 DSH 插件，不向外部 MCP 暴露；SuperAgent 已移除）**：subagent/delegation、task-mode preset/persona、policy/profiles/limits/授权、goal/ask/决策卡/阻塞请示、会话/项目上下文编排、进度页自动展开与页面交互、插件设置与 MCP/HTTP 生命周期、daemon/安装卸载等；
 - **Git 功能（除自动探测外全部移除）**：worktree、分支、合并、标签、推送、钩子、分支审计、worktree 登记/合并登记/清理登记、交付追踪等；不提供工具/命令/接口/页面/数据/测试，仅提示词引导 Agent 直接用 git；自动 Git 探测保留在内部；
 - 页面/视图/链接：保留任务页、进度页、详情页、设置页及其有效视图/链接/HTTP 接口；移除因 Git/旧入口退场而无效的页面/视图/路由/静态资源；
 - 插件功能：插件设置、MCP/HTTP 配置与启停/状态、安装/卸载、daemon、索引/热库、doctor/migrate/backup、skill 清理；配置读取/校验由 MCP 内部完成，不作为 MCP 工具/资源暴露；
@@ -263,7 +265,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 - **输出**：统一 `{ ok, summary, data?, nextStep? }`；失败 `{ ok:false, error:{ code, message, hint? } }` + MCP `isError`。不返回页面 URL/进度页/详情页链接、插件配置/服务状态、文件路径、索引/热库细节、原始 JSON 快照、堆栈、环境变量；`show` 才返回必要业务详情；长文本有界截断并给后续读取方式。`code` 保留稳定业务语义供自动化处理。
 - **工具描述**：只写“何时用、动作是什么、必要参数/限制、返回什么”；长规则放 `ptask://guide/*`；工具描述不重复整篇 references。`guide` 与 resources 同源，避免两套文档。
 - **默认上下文**：MCP 服务/插件配置提供项目默认值、操作者默认值与会话默认值；调用方可显式传 `project`、`session`、`actor`（见 §5.4）。DSH 插件在每会话 systemPrompt context 注入当前项目标识与根路径，模型调用 MCP 时可传递；参数如何传入由外部工具自行决定，服务端只记录/参考。policy/limits 等插件策略由 DSH 插件上下文注入，不作为 MCP 字段，也不当作服务端授权。
-- **MCP 不提供**：MCP prompts、资源订阅、动态数据 resources、页面/插件/编排/代理/运维动作、强制绕过、内部调试字段、配置读取/解析接口。`guide` 只承载项目任务管理的使用说明；DSH 插件编排/代理规则（task-mode、SuperAgent、delegation、policy、请示决策卡等）由插件自身维护，不进入 `ptask://guide/*`。`guide` 是 resources 不可用宿主的兜底。
+- **MCP 不提供**：MCP prompts、资源订阅、动态数据 resources、页面/插件/编排/代理/运维动作、强制绕过、内部调试字段、配置读取/解析接口。`guide` 只承载项目任务管理的使用说明；DSH 插件编排/代理规则（task-mode、delegation、policy、请示决策卡等）由插件自身维护，不进入 `ptask://guide/*`。`guide` 是 resources 不可用宿主的兜底。
 
 ---
 
@@ -332,18 +334,18 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 |---|---|---|
 | 页面/HTTP 接口回归 | **仅保留有效页面**：任务页 API、进度页 `/progress`+`/api/progress`（去掉分支/交付等随 Git 移除的视图）、详情页 `/detail`+`/api/detail`+`/api/structure`（去掉 Git/工作树信息）、设置页保留接口；i18n/响应式不回归；**无效页面/路由/静态资源已删除** | **先按退场清单删除 Git/旧入口相关页面测试及无效视图**；保留并跑有效部分的 `client.test.mjs`、`http-host-half.test.mjs`、`progress-*.test.mjs`、`detail-*.test.mjs`、`i18n-pages.test.mjs`、`browser-progress*.test.mjs`、`browser-detail*.test.mjs`、`browser-theme-default.test.mjs` 等；新增设置页 MCP 配置往返/隐藏 token/删除无效路由测试 |
 | 页面与 MCP 数据一致性 | MCP 写入（建项/开工/写回/阻塞/完成/版本/里程碑）后保留页面/接口刷新可见；新 CLI 写入后 MCP 读取可见；页面只读控制仍不提供写入口 | 新 `test/page-mcp-integration.test.mjs`：同一临时项目用 MCP 调用写入，再请求保留的 `/api/progress`、`/api/detail`、`/api/structure` 断言状态/证据/里程碑；真实浏览器 smoke 打开保留的进度/详情页；已删除页面不纳入 |
-| MCP stdio 协议 | 握手、instructions、`tools/list`、`guide`、resources 读取（若宿主支持）、错误/超时、取消、重连、并发调用；**工具清单中不得出现 SuperAgent/policy/subagent/delegation 等编排/代理能力，也不得出现 worktree/分支/合并/标签/推送等 Git 工具，也不得暴露配置读取接口** | 新 `test/mcp-stdio.test.mjs`：启动 `ptask mcp serve`（传输配置由 MCP 内部读取），官方 SDK/DSH 客户端驱动，覆盖 6 默认工具/28 业务动作的业务流及非法参数；断言工具/资源清单与 DSH 插件独有能力、Git 自身能力隔离；检查 instructions/资源体积 |
+| MCP stdio 协议 | 握手、instructions、`tools/list`、`guide`、resources 读取（若宿主支持）、错误/超时、取消、重连、并发调用；**工具清单中不得出现 SuperAgent/policy/subagent/delegation 等编排/代理能力，也不得出现 worktree/分支/合并/标签/推送等 Git 工具，也不得暴露配置读取接口**（SuperAgent 已整体移除） | 新 `test/mcp-stdio.test.mjs`：启动 `ptask mcp serve`（传输配置由 MCP 内部读取），官方 SDK/DSH 客户端驱动，覆盖 6 默认工具/28 业务动作的业务流及非法参数；断言工具/资源清单与 DSH 插件独有能力、Git 自身能力隔离；检查 instructions/资源体积 |
 | MCP streamable-http 协议与自动启用 | MCP 服务经插件 Host/stdio/独立 CLI 任一入口启动时自动启用本地 HTTP；关闭 MCP/卸载插件同步停止 HTTP；无可单独关闭 HTTP 的态；端点路径、回环绑定、Origin/Host（含 IPv6/非回环拒绝）、token 存储与脱敏、端口被占/回退并更新 DSH 注册 URL、单实例 owner、多 DSH 进程复用/冲突、并发连接、超时、codeStale 重启、配置热重载（配置读取/解析由 MCP 内部） | 新 `test/mcp-http.test.mjs`：分别通过插件 Host、插件拉起的 stdio 服务、`ptask mcp serve` 启动，断言 HTTP 端点自动出现；DSH `dsh-mcp-client`（streamable-http）与独立 HTTP 客户端调用；MCP 关闭/卸载后断言 HTTP 端口释放；占端口/无效配置/重启/鉴权失败/双开冲突用例；确认非回环默认拒绝且非回环必须显式开启+非空 token；确认无外部配置读取接口 |
 | CLI 新旧契约 | 新 10 命令/35 动作全部可路由、参数/错误/JSON 结果符合新 schema；旧 CLI 的 131 个动作及旧调用形态（顶层短命令、已删子动作、旧全局参数 `--root/--by`）全部不可用并提示迁移；**同名新命令（如 status/task/version）按新契约有效，不能按顶层名称一刀切断言**；新 CLI 不含 `worktree/git` 命令；**相关旧测试用例按退场清单移除** | 新 `test/cli-actions-contract.test.mjs`：按动作快照逐项 `--help`/dry 调用；对旧动作/旧调用形态快照断言非零且错误包含“已移除/查看迁移映射”；同名新命令按新 schema 正例断言；`--json` envelope 与 MCP 结构 parity；动作快照断言无 Git 工具；检查测试清理矩阵无遗漏旧 Git/skill/CLI 测试 |
 | 双入口 parity | 同一业务动作经 MCP、HTTP、新 CLI 执行后：状态/证据/索引一致，错误码语义一致；并发写不丢/不双写 | 新 `test/parity-mcp-cli.test.mjs`：同一临时世界分别走三条路径；并发 start/done/block 与索引更新断言；文件账本与旧全局 SQLite 模式各跑一次 |
 | 插件配置与自动注册 | 用户可在插件设置页编辑服务级配置；MCP 内部负责读取/校验/应用（不暴露外部配置读取接口）；DSH 插件按配置自动注册；设置保存后服务重启/端口/状态正确；无 mcpManager 的旧 DSH 有明确降级提示；配置损坏/越权 host 拒绝 | 新 `test/plugin-settings-mcp.test.mjs`/`test/mcp-host-reload.test.mjs` 与 `test/client.test.mjs`；DSH 实机设置页保存后观察实际监听与工具列表；MCP 内部配置文件读取/优先级单测；断言 MCP 工具/资源/外部页面 API 无配置读取入口 |
-| DSH 真实会话集成 | task-mode 会话中 MCP 工具发现/调用；进度页自动展开与详情/进度链接（插件/页面侧行为，不由 MCP 返回）；子代理与 goal/policy 等 DSH 插件独有能力保留并正常注入；升级后新工具发现；**真实 DSH 中 MCP 写入后页面轮询能读到** | 新 `test/dsh-mcp-integration.test.mjs`（可复用的桥夹具）+ 手动 DSH 实机清单；DSH 插件独有编排接口（SuperAgent/policy/delegation/task-mode）继续跑现有/改写后的插件侧测试，**不经 MCP**；保留 `project-leader-mode` 断言改为插件侧新 persona/MCP 版本 |
+| DSH 真实会话集成 | task-mode 会话中 MCP 工具发现/调用；进度页自动展开与详情/进度链接（插件/页面侧行为，不由 MCP 返回）；子代理与 goal/policy 等 DSH 插件独有能力保留并正常注入（SuperAgent 已移除）；升级后新工具发现；**真实 DSH 中 MCP 写入后页面轮询能读到** | 新 `test/dsh-mcp-integration.test.mjs`（可复用的桥夹具）+ 手动 DSH 实机清单；DSH 插件独有编排接口（policy/delegation/task-mode）继续跑现有/改写后的插件侧测试，**不经 MCP**（SuperAgent 已移除）；保留 `project-leader-mode` 断言改为插件侧新 persona/MCP 版本 |
 | 外部宿主 | 至少一个非 DSH MCP 客户端按通用 stdio 与 HTTP 配置成功调用 6 工具/资源；工具命名/输出/错误可读；session/actor/project 仅作参考输入 | 按 D7 清单在真实宿主（如 Codex/Claude）做配置冒烟，记录配置片段与结果；验证不传/错传参考参数不阻断流程，不涉及 DSH 插件编排能力 |
 | 旧入口/迁移 | `skill/` 不再存在于发布包与加载列表；旧 skill 链接被安全清理（不删副本）；旧 CLI 脚本无兼容别名；**除自动 Git 探测外的 Git 代码/配置/页面/数据/测试已删除**；旧项目/旧 SQLite 的保留业务数据可读，MCP/CLI 写入索引一致；回退旧版可读回新数据（Git 字段清理策略按迁移结果） | 新 `test/skills-removed.test.mjs`：扫描包内无 `skill/`、加载目录无旧技能；旧链接/副本夹具测试；升级/回退演练记录；`ptask migrate` 与 `migrate files` 回归；新增 Git 退场扫描（无 branchAudit/worktree/git hook/分支页面/相关测试引用，自动探测保留）；自定义 preset/旧会话引用旧技能与旧 CLI 的扫描断言 |
 
 页面接口与 MCP 是两条独立验收线：页面验证证明页面/HTTP 功能正常（不是 MCP 能力）；MCP 验证证明 agent 业务工具与双传输正常。`MCP 写入→页面可见` 只用于验证同一数据核心，不把页面功能纳入 MCP 工具面。
 
-补充必测用例（按本轮确认口径）：①`session`/`actor`/`project` 参数缺失、错传、不同值均不阻断正常流程（只记录/参考，不作为严格租约或身份约束）；②**MCP/新 CLI 工具/资源/命令清单永远不出现 SuperAgent/policy/subagent/delegation 等编排/代理能力，也不出现 worktree/分支/合并/标签/推送/钩子/分支审计等 Git 工具，也不出现配置读取接口**；③`guide` 与 `ptask://guide/*` 内容一致性（只含任务管理使用说明；Git 用法引导在 DSH 插件提示词中）；④端口被占回退后 DSH 实际连接地址与设置页显示一致、旧 URL 不残留；⑤多项目/多 DSH 进程端口/单实例锁；⑥旧版插件回退读取 v0.5 写入的保留业务数据与热库重建；⑦**DSH 插件独有编排/代理接口（SuperAgent、policy、delegation、task-mode、进度页自动展开）保留且与项目任务管理 MCP/新 CLI 分开验收，不通过 MCP 对外暴露**；⑧Git 相关代码/配置/页面/数据/测试退场扫描通过，仅自动 Git 探测保留；⑨无效页面/路由/静态资源/文档/预设旧引用已删除，相关旧测试已移除，无 CI 残留引用。
+补充必测用例（按本轮确认口径）：①`session`/`actor`/`project` 参数缺失、错传、不同值均不阻断正常流程（只记录/参考，不作为严格租约或身份约束）；②**MCP/新 CLI 工具/资源/命令清单永远不出现 SuperAgent/policy/subagent/delegation 等编排/代理能力，也不出现 worktree/分支/合并/标签/推送/钩子/分支审计等 Git 工具，也不出现配置读取接口**；③`guide` 与 `ptask://guide/*` 内容一致性（只含任务管理使用说明；Git 用法引导在 DSH 插件提示词中）；④端口被占回退后 DSH 实际连接地址与设置页显示一致、旧 URL 不残留；⑤多项目/多 DSH 进程端口/单实例锁；⑥旧版插件回退读取 v0.5 写入的保留业务数据与热库重建；⑦**DSH 插件独有编排/代理接口（policy、delegation、task-mode、进度页自动展开）保留且与项目任务管理 MCP/新 CLI 分开验收，不通过 MCP 对外暴露**（SuperAgent 已移除，仅保留“不得出现”的边界断言）；⑧Git 相关代码/配置/页面/数据/测试退场扫描通过，仅自动 Git 探测保留；⑨无效页面/路由/静态资源/文档/预设旧引用已删除，相关旧测试已移除，无 CI 残留引用。
 
 验证命令统一纳入 CI；涉及真实浏览器/DSH/外部宿主的测试需在发布记录中给出实机证据，不能用单元测试代替声称“页面/MCP 正常”。
 
@@ -353,14 +355,14 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 
 ### 7.1 skills 彻底移除（不恢复；后续需要时重新编写）
 
-1. 删除 `skill/project-task-board/**` 与 `skill/boss-communication/**`、从 `package.json.files` 移除并更新 README/安装文档/版本记录；**旧 skills 不恢复，不作为后续 skills 的来源**。`project-task-board` 中属于项目任务管理的必要使用说明可放入 `ptask://guide/*`；编排/代理部分（task-mode、delegation、SuperAgent、policy/请示等）和 `boss-communication` 内容归 DSH 插件自身提示词/资源维护（归属见 D11），不进入 MCP guide。后续如重新引入 skills，将按新设计从零编写，不沿用旧技能文件/入口/规则。
+1. 删除 `skill/project-task-board/**` 与 `skill/boss-communication/**`、从 `package.json.files` 移除并更新 README/安装文档/版本记录；**旧 skills 不恢复，不作为后续 skills 的来源**。`project-task-board` 中属于项目任务管理的必要使用说明可放入 `ptask://guide/*`；编排/代理部分（task-mode、delegation、policy/请示等）和 `boss-communication` 内容归 DSH 插件自身提示词/资源维护（归属见 D11），不进入 MCP guide。后续如重新引入 skills，将按新设计从零编写，不沿用旧技能文件/入口/规则。
 2. 删除 `ptask skill` 域与所有 skill 安装/加载入口；`ptask doctor --repair` 或升级清理只删除解析到本插件旧技能源目录的链接/junction，不删除用户复制目录、其他技能或任务数据；无法自动清理的副本报告路径给用户。后续若新增 skills，使用新设计的新入口，不恢复旧 `ptask skill` 行为。
 3. DSH 技能目录不再出现旧技能；已打开会话需新会话/刷新技能列表。task-mode persona 同步切换为 MCP/新 CLI 规则，不再引用 skill 路径或旧 CLI 语法。
 
 ### 7.2 旧 CLI 全部移除的影响
 
 - v0.5.0 起旧 CLI 的 131 个动作及旧调用形态全部不可用，**不保留隐藏别名**；执行旧动作/旧参数返回明确错误并指向迁移映射（错误信息不伪造成功）；同名的新命令（如 `status`/`task`/`version`）按新契约有效。
-- 新 CLI 10 命令/35 动作是唯一 CLI 面（只含项目任务管理与运维，不含 Git 工具）；脚本按 §3.4 映射改造。旧 `policy/superagent` 脚本不再有 CLI/MCP 替代：功能保留在 DSH 插件自身接口，非 DSH 宿主无法使用；旧 `worktree/git` 脚本不再有插件/MCP/CLI 替代，Git 功能除自动探测外全部移除，Agent 直接使用 git。被删除且无替代的旧能力（`res/pre/cause`、`timeline`、`admin` 破坏/批量动作等）按 D1 确认；除明确移除的 Git 相关数据外，旧数据字段只读保留，不自动改写。
+- 新 CLI 10 命令/35 动作是唯一 CLI 面（只含项目任务管理与运维，不含 Git 工具）；脚本按 §3.4 映射改造。旧 `policy` 脚本不再有 CLI/MCP 替代：通用授权档位保留在 DSH 插件自身接口，非 DSH 宿主无法使用；`superagent` 已随 T-0497 整体移除、无替代；旧 `worktree/git` 脚本不再有插件/MCP/CLI 替代，Git 功能除自动探测外全部移除，Agent 直接使用 git。被删除且无替代的旧能力（`res/pre/cause`、`timeline`、`admin` 破坏/批量动作等）按 D1 确认；除明确移除的 Git 相关数据外，旧数据字段只读保留，不自动改写。
 - 回退：v0.5.0 出问题可回退到上一插件版本，仅作紧急回滚（旧版本自带旧 CLI/skills，不属于本方案的 skills 恢复路径；本方案仍为彻底移除、不恢复旧 skills）；**Git 相关字段/数据/页面/配置清理后旧版无法恢复这些 Git 数据**，升级前必须备份并记录回退差异；非 Git 业务数据保持兼容。回退不会自动恢复已删除的旧技能链接，用户需按旧版重新安装。
 
 ### 7.3 已有项目与用户迁移步骤
@@ -413,7 +415,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 
 | 编号 | 待确认问题 | 建议/影响 |
 |---|---|---|
-| D1 | §3.3 删除清单逐项确认（`res/pre/cause`、`timeline`、`admin` 批量/破坏动作、`git` 等）；DSH 插件编排/代理能力的实现范围（功能保留、不经 MCP 对外暴露） | 已确认 `policy/superagent` 功能保留在 DSH 插件、不是新 CLI/MCP；当前新 CLI 按 10 命令/35 动作计数；Git 除自动探测外全部移除（不在本项待确认）；需确认剩余删除清单与插件侧实现/验收范围 |
+| D1 | §3.3 删除清单逐项确认（`res/pre/cause`、`timeline`、`admin` 批量/破坏动作、`git` 等）；DSH 插件编排/代理能力的实现范围（功能保留、不经 MCP 对外暴露） | 已确认 `policy` 功能保留在 DSH 插件、不是新 CLI/MCP；`superagent` 随后于 T-0497 整体移除；当前新 CLI 按 10 命令/35 动作计数；Git 除自动探测外全部移除（不在本项待确认）；需确认剩余删除清单与插件侧实现/验收范围 |
 | D2 | 新动作名称与语义是否按本方案（如 `complete` 代替 `done`、`--takeover` 代替 `takeover`、`--blocked-by` 放入 `milestone update`、`version update` 承担状态/归档）？ | 影响自动化脚本迁移与工具描述；需在动作目录冻结前确认 |
 | D3 | MCP SDK 依赖策略：新增/内置官方 `@modelcontextprotocol/server` 还是最小协议实现？ | 建议官方 SDK 锁版本；需确认零依赖/离线安装承诺与包体积 |
 | D4 | 服务级配置键名/默认值（MCP 内部读取与应用）：MCP 运行时 HTTP 自动启用（已确认口径）；HTTP 默认端口（建议 41740）、token 默认关闭还是必填、非回环 host 的显式授权方式；页面详情端口兼容策略 | **已按实现冻结**：默认 127.0.0.1:41740 /mcp、token 默认空（仅回环可用）；非回环 host 必须显式 `allowRemote` + 非空 token；HTTP 随 MCP 服务自动启用；配置读取/校验/应用由 MCP 内部完成；设置页只写 `mcp.json`、状态来自 `mcp-state.json`（T-0492 已实现） |
@@ -435,13 +437,13 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 ## 10. 推进切片与验收
 
 1. **S1 动作目录冻结**：建立项目任务管理单一动作注册表：新 CLI 10 命令/35 动作、MCP 6 工具/28 业务动作、旧 CLI 删除清单/迁移映射；生成 CLI 路由、MCP schema、help 与快照测试；跑通核心 API 适配。**MCP/新 CLI 动作目录与 DSH 插件编排/代理接口、Git 自身能力分表维护，禁止交叉；Git 清理范围/测试/页面退场清单同步冻结。**
-2. **S2 新 CLI**：落地 10 命令/35 动作；旧 CLI 的 131 个动作及旧调用形态全部返回“已移除”及映射（同名新命令按新契约有效）；删除 `ptask skill`；将 `res/pre/cause/admin/policy/superagent/worktree/git` 等公开面移除；旧 `policy/superagent` 功能保留在 DSH 插件自身接口（不经 MCP 对外），旧 `worktree/git` 及 Git 其余功能全移除（仅自动 Git 探测保留），旧数据按迁移/退场清单清理或只读保留（Git 数据不留存）。
+2. **S2 新 CLI**：落地 10 命令/35 动作；旧 CLI 的 131 个动作及旧调用形态全部返回“已移除”及映射（同名新命令按新契约有效）；删除 `ptask skill`；将 `res/pre/cause/admin/policy/superagent/worktree/git` 等公开面移除；旧 `policy` 功能保留在 DSH 插件自身接口（不经 MCP 对外），`superagent` 随后于 T-0497 整体移除；旧 `worktree/git` 及 Git 其余功能全移除（仅自动 Git 探测保留），旧数据按迁移/退场清单清理或只读保留（Git 数据不留存）。
 3. **S3 MCP 双传输**：实现 MCP 服务（`ptask mcp serve`/插件 Host）的 stdio 与自动启用的 streamable-http、6 个默认工具（含 `guide`）、instructions/resources；完成协议握手/工具/资源/错误/超时/并发/重连/重启/HTTP 自动启停与安全测试；MCP 内部读取服务级配置（工具/外部 API 不暴露配置读取）；**工具/资源清单不得包含 SuperAgent/policy/delegation 等编排/代理能力，也不得包含 worktree/分支/合并/标签/推送等 Git 工具**。
-4. **S4 彻底移除 skills、Git 退场与 DSH 插件集成**：删除 `skill/`、清理旧链接，**不恢复旧 skills**（后续如需要将从零重新编写）；删除 Git（除自动探测外）相关代码/配置/页面/数据/测试与无效页面/资源；插件 `mcpManager` 按配置自动注册（stdio/http 单一 `dshTransport`，避免重复工具）；重写 task-mode persona 与 `index.js` 上下文（Git 用法改用提示词引导）；页面设置页增加 MCP 配置与状态；**DSH 插件独有编排/代理功能（SuperAgent、policy、delegation、goal/ask、进度页自动展示等）全部保留、由插件自身接口/preset 提供且不通过 MCP 对外暴露，并与 MCP/新 CLI 分别验收**；真实 DSH 会话端到端与保留页面回归。
+4. **S4 彻底移除 skills、Git 退场与 DSH 插件集成**：删除 `skill/`、清理旧链接，**不恢复旧 skills**（后续如需要将从零重新编写）；删除 Git（除自动探测外）相关代码/配置/页面/数据/测试与无效页面/资源；插件 `mcpManager` 按配置自动注册（stdio/http 单一 `dshTransport`，避免重复工具）；重写 task-mode persona 与 `index.js` 上下文（Git 用法改用提示词引导）；页面设置页增加 MCP 配置与状态；**DSH 插件独有编排/代理功能（policy、delegation、goal/ask、进度页自动展示等）保留、由插件自身接口/preset 提供且不通过 MCP 对外暴露，并与 MCP/新 CLI 分别验收**（SuperAgent 已于 T-0497 移除）；真实 DSH 会话端到端与保留页面回归。
 5. **S5 迁移与预算验收**：v0.4.1 启动基线测量；instructions/guide/工具定义体积门禁；旧 CLI→新 CLI 映射/回退演练；真实项目 parity；至少一个外部宿主（D7）；旧库/文件账本/保留页面/MCP/新 CLI 全链路；Git 字段/配置/页面/测试退场扫描与数据迁移校验。
 6. **S6（后续）**：按 D1/D2 确认 DSH 插件编排接口实现细节；**skills 不恢复；后续如需要新 skills，从零重新设计/编写，不沿用旧技能文件或入口**；任何编排能力不回流到 MCP/新 CLI，任何 Git 能力不由插件/MCP/CLI 包装。
 
-验收最低要求：发布包无 `skill/` 与旧技能入口（skills 不恢复；后续如需要重新编写）；旧 CLI 的 131 个动作及旧调用形态全部不可用且有迁移映射（同名新命令按新契约有效）；新 CLI 10 命令/35 动作与动作快照一致；MCP 服务运行时自动启用本地 HTTP，stdio/streamable-http 均可完成 §4.3 业务场景；保留页面 API/页面回归全通过且 MCP/新 CLI 写入页面可见；插件配置可控制 MCP 监听/端口/鉴权并由 MCP 内部读取生效；**Git 除自动探测外的代码/配置/页面/数据/测试全部移除且无效页面/资源无残留；非 Git 业务数据兼容并完成 Git 字段迁移/清理**；启动/文档预算在约定上限内；**MCP/新 CLI 只含项目任务管理能力，SuperAgent/policy/delegation 等 DSH 插件功能保留但不通过 MCP 对外暴露，Git 能力不由插件/MCP/CLI 提供工具或接口，边界测试通过**；阻塞项 D5（HTTP 自动启用的所有权/端口注册）关闭且其余待确认项显式接受风险后再发版（D6 已按“参数只作参考”确认，不再阻塞）。
+验收最低要求：发布包无 `skill/` 与旧技能入口（skills 不恢复；后续如需要重新编写）；旧 CLI 的 131 个动作及旧调用形态全部不可用且有迁移映射（同名新命令按新契约有效）；新 CLI 10 命令/35 动作与动作快照一致；MCP 服务运行时自动启用本地 HTTP，stdio/streamable-http 均可完成 §4.3 业务场景；保留页面 API/页面回归全通过且 MCP/新 CLI 写入页面可见；插件配置可控制 MCP 监听/端口/鉴权并由 MCP 内部读取生效；**Git 除自动探测外的代码/配置/页面/数据/测试全部移除且无效页面/资源无残留；非 Git 业务数据兼容并完成 Git 字段迁移/清理**；启动/文档预算在约定上限内；**MCP/新 CLI 只含项目任务管理能力，policy/delegation 等 DSH 插件功能保留但不通过 MCP 对外暴露（SuperAgent 已移除），Git 能力不由插件/MCP/CLI 提供工具或接口，边界测试通过**；阻塞项 D5（HTTP 自动启用的所有权/端口注册）关闭且其余待确认项显式接受风险后再发版（D6 已按“参数只作参考”确认，不再阻塞）。
 
 ---
 
@@ -452,7 +454,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 | 原遗漏项 | 本轮确认决议 | 实施要求 |
 |---|---|---|
 | **插件内现有 Git 功能只从新 CLI/MCP 隐藏不够** | **除自动 Git 探测外，Git 其余功能全部移除**：worktree、分支/合并、标签/推送、hooks/sync、branchAudit、分支图/交付追踪、worktree/merge 登记与门禁等；相关**代码、配置、页面、数据、测试**全部删除 | 建立 Git 退场清单并逐项删除；仅保留自动 Git 探测及 `version.auto/require/gitDir` 等所需配置；升级前备份，执行一次性 Git 字段/表/配置清理，旧页面/字段不留存；DSH 提示词只保留 Git 用法引导文本 |
-| **旧 CLI/MCP 的 `policy/superagent` 删除后 DSH 功能风险** | **DSH 插件功能保留，但不通过 MCP 对外暴露**；SuperAgent、policy/limits、delegation、task-mode、goal/ask、进度页自动展示等继续由 DSH 插件自身接口/preset/提示词/设置承载 | MCP 工具/资源清单与外部宿主均看不到这些能力；插件内部可使用任务管理核心，但不新增第二套任务规则；DSH 插件侧接口/验收单独进行，不计入 MCP 对外能力 |
+| **旧 CLI/MCP 的 `policy/superagent` 删除后 DSH 功能风险** | **DSH 插件功能保留，但不通过 MCP 对外暴露**；policy/limits、delegation、task-mode、goal/ask、进度页自动展示等继续由 DSH 插件自身接口/preset/提示词/设置承载；SuperAgent 随后于 T-0497 整体移除，不再保留 | MCP 工具/资源清单与外部宿主均看不到这些能力；插件内部可使用任务管理核心，但不新增第二套任务规则；DSH 插件侧接口/验收单独进行，不计入 MCP 对外能力 |
 | **旧测试/CI 残留** | **相关测试用例一并移除**（Git、旧 CLI、旧 skills、已删能力/页面），不得保留与新边界冲突的断言 | 提交测试退场/新增清单；新增 MCP/新 CLI/保留页面/边界测试；CI 全绿且无旧命令/Git/编排入口残留引用；DSH 插件侧测试保留并适配插件自身接口 |
 | **无效页面/资源/文案/预设残留** | **无效资源和页面一并移除**：进度页分支视图/分支图/分支警告/交付卡、详情页 Git/工作树信息、相关路由/静态资源/API/locale、旧 docs/README/HELP/INTRO、旧 preset/自定义 preset 引用等 | 页面/接口/资源退场清单；保留的任务/进度/详情/设置页面继续验证；移除页面不纳入回归；发布前扫描无死路由/死资源/旧命令文案 |
 | **无自动 Git 后的 `done` 规则** | **自动 Git 探测保留**，`version.auto/require/gitDir` 等自动探测语义与 `done` 的证据/版本门禁沿用可用行为；无需按“完全去掉 Git”重定义 | 只删除自动探测以外的 Git 功能；保留自动探测所需配置与测试；旧 `done`/版本行为不因本轮 Git 退场而破坏；旧 Git 字段清理不改变任务/版本/证据主体数据 |
@@ -474,10 +476,11 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 - **S2 新 CLI**：`lib/cli/main.mjs` 只路由新命令；旧顶层命令与旧动作返回 `INVALID` + 迁移提示；`detail serve` 内部入口改为 `bin/ptask-detail.mjs`；MCP 适配器改用新 CLI 参数和动作。
 - **S3 MCP 双传输**：stdio + 自动 streamable-http、6 工具 / 28 动作、资源、鉴权、Origin/Host、端口回退；MCP 内部读取配置。
 - **D5 主机所有权**：DSH Host 直接启动嵌入式 HTTP；同配置 stdio 复用；owner 退出后活跃 stdio 自动接管；`dshTransport=http` 注册实际 URL；多项目并发写入测试通过；旧 beta 状态文件可健康复用。
-- **S4 退场**：`skill/`、`lib/skills.js`、`ptask skill`、技能面板、`/skills`、旧技能测试与提示词引用删除；`doctor --repair` 安全清理旧链接。Git 管理模块/CLI/字段/表/配置/分支视图/相关测试删除，保留自动 Git 探测与提示词中的 Git 用法引导；任务模式提示词改用新 CLI。SuperAgent 台账去除分支/worktree/合并绑定，保留派工/报告/回退；policy/SuperAgent 不再由公开 CLI 路由。
+- **S4 退场**：`skill/`、`lib/skills.js`、`ptask skill`、技能面板、`/skills`、旧技能测试与提示词引用删除；`doctor --repair` 安全清理旧链接。Git 管理模块/CLI/字段/表/配置/分支视图/相关测试删除，保留自动 Git 探测与提示词中的 Git 用法引导；任务模式提示词改用新 CLI。SuperAgent 台账先去除分支/worktree/合并绑定；随后 T-0497 将 SuperAgent 设置项、`leader-policy` 字段、提示词、台账、handler/schema、专项测试与文档整体移除。`policy` 仍保留在插件侧且不由公开 CLI 路由。
 - **D7 外部宿主 WorkBuddy（T-0494）**：WorkBuddy 5.13.2 Desktop 的 MCP 客户端以 stdio 加载 `ptask`（`custom-mcp:ptask state=ready`，缓存 6 工具）；WorkBuddy 内置 CodeBuddy CLI 2.185.0 对 stdio 与 HTTP 的 `mcp list` 健康检查均 `✓ Connected`；独立非 DSH MCP 客户端通过两种传输调用 6 工具并读取 4 个 guide 资源成功，错误可读，缺省/任意参考参数不阻断只读调用。未验证 WorkBuddy Agent 由模型自动选择并调用工具。
 - **T-0492 设置页 MCP 配置与运行状态**：设置页新增「MCP 服务」区，表单可编辑 enabled/dshTransport/http.host/port/path/allowRemote/token（token 不回显），运行状态读取 `mcp-state.json`，无 mcpManager 时显示降级提示；新增 `GET/POST /api/dsh-project-task/settings/mcp`，POST 只写 `mcp.json`。新增 `lib/mcp/host.mjs` 监听 `mcp.json`，由 MCP 内部校验并重启 HTTP/重新注册 DSH；非法配置保留上一有效服务并把 `applyError` 写入 `mcp-state.json`。受限验证 60/60 通过（含 client、HTTP、host runtime、MCP 回归）。未验证真实 DSH 设置页保存后的宿主内重载/重新注册。
 - **T-0496 设置页功能分组**：插件设置页按「任务 / 内容与索引 / MCP 服务 / 显示与数据」四个页签分组，默认任务组；只显示当前分组（其余 `hidden`），任务视图归入显示与数据。`test/client.test.mjs` 27/27 通过；真实 DSH 页面视觉待宿主重启复核。
+- **T-0497 SuperAgent 移除**：删除设置页 SuperAgent 勾选/失败策略与文案、`leader-policy.json` 的 `superAgent` 读写/迁移（保存时清除旧字段）、任务模式提示词中的 SuperAgent/独立主会话/cua 兜底、`lib/superagent.js`、`lib/cli/superagent.mjs`、`test/superagent.test.mjs` 与 `docs/SUPERAGENT.md`；CLI schema/catalog/`policy --brief` 不再含 `superagent`。受影响测试 46/46 通过，另补 CLI 回归 9/9 通过；真实 DSH 设置页待宿主重启复核，全量串行未重跑。
 - **验证**：非浏览器测试（保留测试）与浏览器套件结果见 `docs/versions/v0.5.0.md`。
 
 仍未完成/未验证：
@@ -485,5 +488,5 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 - 真实 DSH 宿主 owner 已在宿主重启后验证（PID 62652、HTTP tools/list 6 工具、两个独立真实 stdio MCP 会话进程复用并成功调用 status）；两个 GUI 会话同时操作未单独展开，证据见 T-0493。
 - WorkBuddy 外部宿主配置冒烟与 6 工具/4 资源双传输调用已完成（T-0494）；WorkBuddy Agent 由模型自动选择并调用 ptask 工具未验证（内置 CLI 未登录，桌面 UI 对话未驱动）。
 - T-0492/T-0496 的真实 DSH 设置页（分组页签布局、保存后服务重启/重新注册与页面交互）需在宿主重启后复核；当前由 client 渲染测试与 host runtime（mock mcpManager + 真实 HTTP owner）覆盖。T-0492/T-0496 后尚未重跑全量串行测试。
-- DSH 插件独有编排能力的独立工具化/验收（S6，含 policy/SuperAgent/delegation 的插件侧接口）。
+- DSH 插件独有编排能力的独立工具化/验收（S6，含 policy/delegation 的插件侧接口；SuperAgent 已移除，不在此列）。
 - 旧 CLI handler 模块仍作测试适配器/内部兼容使用；页面旧 Git 渲染代码已于 T-0491 删除。

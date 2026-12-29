@@ -72,7 +72,7 @@ ptask dep ...                              # 依赖管理
 ptask suggest                              # 排序建议
 ```
 
-**模板**：[任务派工契约](templates/task-dispatch-contract.md)——建单、SuperAgent 派工、子代理委派共用同一契约。
+**模板**：[任务派工契约](templates/task-dispatch-contract.md)——建单与子代理委派共用同一契约。
 
 ### 2.3 执行
 
@@ -255,7 +255,6 @@ ptask admin backup-export ...
 **已具备（本项目现状）**
 - 档位 `outcome-owner`（`configured=true`）。
 - 进度页 + 老板 inbox 异步通道。
-- SuperAgent（`enabled=true`、`autoMerge=true`、`cleanupWorktrees=true`、`onFailure=fallback-current`）。
 - git 交付跟踪（`git link` / `sync`）。
 
 **落地状态（2026-12-28）**
@@ -290,7 +289,7 @@ ptask admin backup-export ...
 | 卫生 | `ptask doctor`（org v2 体检）/ `reclaim-stale` / `worktree audit` |
 | 迁移 | `ptask migrate org-v2 [--dry-run]`（旧库结构一次性迁移，自动全量备份）/ `ptask migrate version-v0.1.0 [--dry-run]`（版本编码一次性迁移，先全量备份、幂等） |
 | 批量 | `ptask daemon run` / `daemon status` |
-| 并行 | `ptask superagent dispatch` / `start` / `report` / `collect` |
+| 并行 | 任务模式负责人按 `limits.maxParallel` 自己同时持有的 doing 任务数；SuperAgent 多主会话派工已移除 |
 
 ## 附：2026-12-28 层级迁移决策（org v2）
 

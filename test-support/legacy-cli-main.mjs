@@ -69,7 +69,6 @@ function isReadOnlyInvocation(command, args) {
   if (command === 'admin') return ['check', 'people', 'export', 'templates', 'backup-export'].includes(args[0])
   if (command === 'index') return ['status'].includes(args[0])
   if (command === 'policy') return ['show', 'profiles'].includes(args[0])
-  if (command === 'superagent') return args[0] === 'status'
   return false
 }
 
@@ -248,14 +247,11 @@ export async function main(argv) {
   }
 
   // Optional DSH integrations are loaded only when explicitly invoked. Core
-  // ptask commands never import the DSH task-mode policy, SuperAgent ledger or
-  // worktree registry, so ptask runs unchanged from any other AI tool.
-  if (parsed.command === 'policy' || parsed.command === 'superagent') {
+  // ptask commands never import the DSH task-mode policy or worktree registry,
+  // so ptask runs unchanged from any other AI tool.
+  if (parsed.command === 'policy') {
     ctx.positional = parsed.args
-    await runProject(async () => {
-      if (parsed.command === 'policy') return (await import('../lib/cli/policy.mjs')).policyCommand(ctx, flags)
-      return (await import('../lib/cli/superagent.mjs')).superagentCommand(ctx, flags)
-    })
+    await runProject(async () => (await import('../lib/cli/policy.mjs')).policyCommand(ctx, flags))
     return
   }
 

@@ -26,10 +26,10 @@ test('task-mode persona keeps DSH-only orchestration rules and no longer points 
   assert.equal(existsSync(new URL('../skill', import.meta.url)), false, 'bundled skills are removed')
   for (const phrase of [
     '完成一个任务或一轮收尾后', '主动向用户逐条展示阻塞项', '实际调用提问工具', '推荐项放首位', '跳过、空白、未答复、超时或取消都不是批准',
-    '用户选择授权档位，负责人不自行扩权', 'SuperAgent', '把子代理当作交付任务的执行者', '慎重使用工作流',
+    '用户选择授权档位，负责人不自行扩权', '把子代理当作交付任务的执行者', '慎重使用工作流',
     '不后台发送通知', '与用户的交流只能是在当前 DSH 会话正常显示的消息',
   ]) assert.ok(patch.includes(phrase), `missing key plugin rule: ${phrase}`)
-  for (const obsolete of ['skill project-task-board', 'boss-communication', 'references/', 'ptask skill']) {
-    assert.equal(patch.includes(obsolete), false, `deleted skill reference must not remain: ${obsolete}`)
+  for (const obsolete of ['skill project-task-board', 'boss-communication', 'references/', 'ptask skill', 'SuperAgent', 'SA 契约', '新建独立主会话', 'cua 模拟']) {
+    assert.equal(patch.includes(obsolete), false, `removed capability reference must not remain: ${obsolete}`)
   }
 })
