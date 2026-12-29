@@ -417,8 +417,8 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 | D2 | 新动作名称与语义是否按本方案（如 `complete` 代替 `done`、`--takeover` 代替 `takeover`、`--blocked-by` 放入 `milestone update`、`version update` 承担状态/归档）？ | 影响自动化脚本迁移与工具描述；需在动作目录冻结前确认 |
 | D3 | MCP SDK 依赖策略：新增/内置官方 `@modelcontextprotocol/server` 还是最小协议实现？ | 建议官方 SDK 锁版本；需确认零依赖/离线安装承诺与包体积 |
 | D4 | 服务级配置键名/默认值（MCP 内部读取与应用）：MCP 运行时 HTTP 自动启用（已确认口径）；HTTP 默认端口（建议 41740）、token 默认关闭还是必填、非回环 host 的显式授权方式；页面详情端口兼容策略 | 默认必须保持本机安全；非回环 host 必须显式开启且配置非空 token，缺一拒绝启动；配置读取/解析/应用属于 MCP 内部功能，不暴露外部接口；具体端口/键名影响设置页与外部宿主文档 |
-| D5 | MCP 服务自动启用 HTTP 的所有权与进程模型：插件 Host、stdio 进程、独立 CLI 谁是单实例 owner？多 stdio 进程如何复用同一 HTTP；端口回退如何同步更新 DSH 注册 URL；多 DSH 进程/多项目如何复用或冲突？ | **阻塞项**：建议插件 Host 作为本地 HTTP 唯一 owner，独立 CLI/stdio 入口复用该 owner 并用单实例锁；需验证启动开销、锁、端口回退注册、升级重启。**beta 原型结果（v0.5.0-beta）**：同一配置下首个 stdio 服务可作为 HTTP owner，其他同配置 stdio 服务复用实际端点，端口回退记录在状态文件，SIGKILL 遗留状态可接管，owner 退出会关闭 HTTP；DSH 插件 Host 已直接启动嵌入式 HTTP 作为长期 owner，`dshTransport=http` 注册使用端口回退后的实际 URL，owner 退出后活跃 stdio 跟随进程自动接管，多项目并发写入已测；真实 DSH 多会话实机验证待宿主重启后复核，D5 暂不再作为实现阻塞项，但发版前仍需复核 |
-| D7 | 首批验证的外部宿主（Codex/Claude/ZCode/WorkBuddy/Trae 哪些） | 决定配置文档、实机测试与 resources 兜底范围 |
+| D5 | MCP 服务自动启用 HTTP 的所有权与进程模型：插件 Host、stdio 进程、独立 CLI 谁是单实例 owner？多 stdio 进程如何复用同一 HTTP；端口回退如何同步更新 DSH 注册 URL；多 DSH 进程/多项目如何复用或冲突？ | **阻塞项**：建议插件 Host 作为本地 HTTP 唯一 owner，独立 CLI/stdio 入口复用该 owner 并用单实例锁；需验证启动开销、锁、端口回退注册、升级重启。**beta 原型结果（v0.5.0-beta）**：同一配置下首个 stdio 服务可作为 HTTP owner，其他同配置 stdio 服务复用实际端点，端口回退记录在状态文件，SIGKILL 遗留状态可接管，owner 退出会关闭 HTTP；DSH 插件 Host 已直接启动嵌入式 HTTP 作为长期 owner，`dshTransport=http` 注册使用端口回退后的实际 URL，owner 退出后活跃 stdio 跟随进程自动接管，多项目并发写入已测；真实 DSH 宿主 owner 已在宿主重启后复核（T-0493），两个 GUI 会话同时操作未单独展开，D5 暂不再作为实现阻塞项 |
+| D7 | 首批验证的外部宿主（Codex/Claude/ZCode/WorkBuddy/Trae 哪些） | **已确认首批验证 WorkBuddy**（5.13.2 Desktop + 内置 CodeBuddy CLI 2.185.0）：stdio/HTTP 配置冒烟、6 工具/4 资源调用与错误用例完成，证据见 T-0494；**WorkBuddy Agent 由模型自动选择并调用工具未验证** |
 | D8 | 最低 DSH 版本与旧宿主处理；协议版本兼容范围（2026-07-28/旧版） | 影响升级提示/手动配置；需核对发布包实际安装版本 |
 | D9 | 启动/文档预算数值与测量方法（先在 v0.4.1 测当前基线；instructions ≤8KB/guide ≤6KB 等为建议） | 旧 5,554 tokens 只是 v0.2.0 历史参考 |
 | D10 | 旧数据中 `res/pre/cause` 等非 Git 字段是否只读保留、详情页是否继续显示、后续是否清理 | 建议只读保留、不自动删除；Git 相关字段已按本轮确认全部移除（不在此项）；需确认非 Git 旧页面/导出兼容 |
@@ -475,12 +475,13 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 - **S3 MCP 双传输**：stdio + 自动 streamable-http、6 工具 / 28 动作、资源、鉴权、Origin/Host、端口回退；MCP 内部读取配置。
 - **D5 主机所有权**：DSH Host 直接启动嵌入式 HTTP；同配置 stdio 复用；owner 退出后活跃 stdio 自动接管；`dshTransport=http` 注册实际 URL；多项目并发写入测试通过；旧 beta 状态文件可健康复用。
 - **S4 退场**：`skill/`、`lib/skills.js`、`ptask skill`、技能面板、`/skills`、旧技能测试与提示词引用删除；`doctor --repair` 安全清理旧链接。Git 管理模块/CLI/字段/表/配置/分支视图/相关测试删除，保留自动 Git 探测与提示词中的 Git 用法引导；任务模式提示词改用新 CLI。SuperAgent 台账去除分支/worktree/合并绑定，保留派工/报告/回退；policy/SuperAgent 不再由公开 CLI 路由。
+- **D7 外部宿主 WorkBuddy（T-0494）**：WorkBuddy 5.13.2 Desktop 的 MCP 客户端以 stdio 加载 `ptask`（`custom-mcp:ptask state=ready`，缓存 6 工具）；WorkBuddy 内置 CodeBuddy CLI 2.185.0 对 stdio 与 HTTP 的 `mcp list` 健康检查均 `✓ Connected`；独立非 DSH MCP 客户端通过两种传输调用 6 工具并读取 4 个 guide 资源成功，错误可读，缺省/任意参考参数不阻断只读调用。未验证 WorkBuddy Agent 由模型自动选择并调用工具。
 - **验证**：非浏览器测试（保留测试）与浏览器套件结果见 `docs/versions/v0.5.0.md`。
 
 仍未完成/未验证：
 
 - 真实 DSH 宿主 owner 已在宿主重启后验证（PID 62652、HTTP tools/list 6 工具、两个独立真实 stdio MCP 会话进程复用并成功调用 status）；两个 GUI 会话同时操作未单独展开，证据见 T-0493。
-- 外部 MCP 宿主实机配置验证（D7，T-0494）。
+- WorkBuddy 外部宿主配置冒烟与 6 工具/4 资源双传输调用已完成（T-0494）；WorkBuddy Agent 由模型自动选择并调用 ptask 工具未验证（内置 CLI 未登录，桌面 UI 对话未驱动）。
 - 插件设置页 MCP 配置与运行状态（T-0492）。
 - DSH 插件独有编排能力的独立工具化/验收（S6，含 policy/SuperAgent/delegation 的插件侧接口）。
 - 旧 CLI handler 模块仍作测试适配器/内部兼容使用；页面旧 Git 渲染代码已于 T-0491 删除。
