@@ -322,7 +322,7 @@
     '剩余 {remaining}/{total}': 'Remaining {remaining}/{total}',
     '剩余 {n}': 'Remaining {n}',
     '剩余任务数': 'Tasks remaining',
-    '当前版本未取消任务的剩余量随时间变化；纵轴为剩余任务数（共 {total} 个）。': 'Remaining tasks in the current version over time (cancelled tasks excluded); the vertical axis counts tasks remaining (total {total}).',
+  '当前版本未取消任务的剩余量随时间变化：进行中、阻塞、待开始都算剩余，已完成才从剩余中扣除，新增任务会让剩余上升；纵轴为剩余任务数（共 {total} 个）。': 'Remaining work in the current version over time: in progress, blocked and not-started tasks all count as remaining; a task leaves the remaining count only when completed; newly created tasks raise the remaining count (cancelled tasks excluded). Total {total}.',
     '当前版本还没有任务；在版本里程碑下创建任务后会显示燃尽图。': 'No tasks in the current version yet; the burndown appears once tasks are created under its milestones.',
     '当前版本燃尽图：共 {total} 个任务，区间 {range}，当前剩余 {remaining} 个': 'Current version burndown: {total} tasks, {range}, {remaining} remaining',
     '统计区间：{range}': 'Range: {range}',
@@ -4071,22 +4071,33 @@
       }
       if (times[times.length - 1] < endMs - 1000) times.push(endMs)
     }
-    var completions = []
-    scope.forEach(function (task) {
-      if (task.group !== 'done') return
-      var ms = Date.parse(String(task.doneAt || ''))
-      if (!isFinite(ms)) ms = Date.parse(String(task.lastActivityAt || task.updatedAt || ''))
-      if (!isFinite(ms)) ms = endMs
-      completions.push(Math.min(endMs, Math.max(startMs, ms)))
+    // 逐时间点口径：剩余 = 当时已创建且尚未完成的任务（进行中 / 阻塞 / 待开始都算剩余）；
+    // 已完成的任务到达 doneAt 才从剩余中扣除（燃尽的是已完成）；已取消任务全程不计入。
+    // 版本开始后才新增的任务，在创建之前不出现；任务完成信息缺失时按区间末端处理。
+    var entries = scope.map(function (task) {
+      var createdMs = Date.parse(String(task.createdAt || ''))
+      if (!isFinite(createdMs)) createdMs = startMs
+      var isDone = task.group === 'done'
+      var doneMs = NaN
+      if (isDone) {
+        doneMs = Date.parse(String(task.doneAt || task.statusChangedAt || task.lastActivityAt || task.updatedAt || ''))
+        if (!isFinite(doneMs)) doneMs = endMs
+        doneMs = Math.min(endMs, Math.max(startMs, doneMs))
+      }
+      return { createdMs: Math.min(createdMs, endMs), isDone: isDone, doneMs: doneMs }
     })
     model.unit = unit
     model.startMs = startMs
     model.endMs = endMs
     model.times = times
     model.points = times.map(function (t) {
-      var finished = 0
-      completions.forEach(function (doneAt) { if (doneAt <= t) finished += 1 })
-      return total - finished
+      var remaining = 0
+      entries.forEach(function (entry) {
+        if (entry.createdMs > t) return // 该时间点任务尚未创建
+        if (entry.isDone && entry.doneMs <= t) return // 已完成并到完成时间，已燃尽
+        remaining += 1
+      })
+      return remaining
     })
     model.labels = times.map(function (t) { return ovStamp(t, unit !== 'day') })
     model.first = model.points[0]
@@ -4153,7 +4164,7 @@
     head.append(make('h3', 'ov-card__title', t('燃尽图')))
     head.append(make('span', 'ov-card__meta', t('剩余 {remaining}/{total}', { remaining: model.remaining, total: model.total })))
     card.append(head)
-    card.append(make('p', 'ov-card__q', t('当前版本未取消任务的剩余量随时间变化；纵轴为剩余任务数（共 {total} 个）。', { total: model.total })))
+    card.append(make('p', 'ov-card__q', t('当前版本未取消任务的剩余量随时间变化：进行中、阻塞、待开始都算剩余，已完成才从剩余中扣除，新增任务会让剩余上升；纵轴为剩余任务数（共 {total} 个）。', { total: model.total })))
     if (!model.total) {
       card.append(make('div', 'ov-empty-note', t('当前版本还没有任务；在版本里程碑下创建任务后会显示燃尽图。')))
       return card

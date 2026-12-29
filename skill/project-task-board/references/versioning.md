@@ -6,7 +6,7 @@
 ## 层级与版本规则
 
 - 层级：版本 → 里程碑 → 任务（→ 子任务可选）；任务直接挂里程碑，版本经里程碑派生。阶段层已弃用（2026-12-28），不再创建阶段；`ptask stage` 命令族已移除。
-- 默认编码 `v{x.y.z}`：新项目首次自动 `v0.1.0`，之后默认次版本递增 `v0.2.0`，修订版显式写如 `v0.1.1`；显式合法编码优先。项目可在 `docs/ptask/config.json` 的 `versioning` 节点配置 `format`/`pattern`/`autoIncrement`/`notesDir`/`archiveDir`/`notesPrompt`；只有内置 `v{x.y.z}`/`v{x.y}` 支持自动编号，自定义正则或其他模板须显式编码。版本说明生成提示词在 **DSH 插件配置 →「提示词」** 中查看、编辑、保存或恢复默认（本机 `~/.config/ptask/version-notes-prompt.json`，保存/恢复后立即生效，已打开旧页面刷新后生效；进度页不再显示提示词）；`ptask version prompt [--json]` 查看当前生效内容与来源。
+- 默认编码 `v{x.y.z}`：**版本号必须由用户确认，禁止自动编号或自动创建版本（2026-12-29 老板决定；反例 v0.3.1 系自动创建）。** 需要新建版本时：①先运行 `ptask version suggest`（只读）拿到带理由的候选版本号（通常为次版本/修订/主版本；`v{x.y}` 或自定义格式候选可能更少或为空）；②用提问工具把候选发给用户，推荐项放首位并用中文标明“推荐”，每个选项说明会发生什么，允许用户另选或自行输入；③等用户明确选定后才以该显式编码执行 `ptask version create <已确认的版本号> --name ... --description "目标/范围/验收口径"`。`version create` 省略编码会 `INVALID` 并列出候选，不得绕过或猜一个号；`versioning.autoIncrement` 只决定候选顺序。项目可在 `docs/ptask/config.json` 的 `versioning` 节点配置 `format`/`pattern`/`autoIncrement`/`notesDir`/`archiveDir`/`notesPrompt`；只有内置 `v{x.y.z}`/`v{x.y}` 支持自动编号，自定义正则或其他模板须显式编码。版本说明生成提示词在 **DSH 插件配置 →「提示词」** 中查看、编辑、保存或恢复默认（本机 `~/.config/ptask/version-notes-prompt.json`，保存/恢复后立即生效，已打开旧页面刷新后生效；进度页不再显示提示词）；`ptask version prompt [--json]` 查看当前生效内容与来源。
 - **创建里程碑前先查重**：先 `ptask milestone list --version <版本>` / `ptask version get <版本>` 查看已有里程碑：内容是否重叠？能否调整既有里程碑的名称/目标/交付物/验收标准（`ptask milestone update`）来适配？是否确有必要新建？能调整不新建；确属新的可验收交付物才新建。里程碑、版本预期目标、里程碑目标后续都可按用户要求修改（`version update --description`；`milestone update --description --deliverable --criteria`），改后说明原因；进度页里程碑展开显示目标/交付物/验收标准，版本页预期目标按「背景/现状/痛点/目标/范围/验收口径」等标签分块并列表化。
 - 状态 `planning → active → released → archived`，同一时刻仅一个 active；基线 `v0.1.0` 不可删除；版本号即发版号。
 - 立项 = 建版本：`--description` 写清**目标（一句话价值）/ 范围 / 验收口径**（必填，缺失 `INVALID`），作为版本说明“一句话结论 / 本版重点”的预期目标；未写版本说明时进度页版本页头部「预期目标（版本说明对照）」与 `ptask version notes` 先展示这段预期目标。版本创建时不自动创建空里程碑，里程碑按需用 `milestone create` 显式创建（避免空默认里程碑阻塞验收/发版）。
@@ -55,7 +55,7 @@ ptask migrate default-done --milestone M-0037 --dry-run
 ptask migrate default-done --milestone M-0037
 ```
 
-- `version create`：位置参数编码可缺省（内置格式自动编号）；`--name` 与 `--description` 必填；`--activate` 创建即激活（已有 active 时保留 planning 并警告）。
+- `version create <已确认的版本号>`：版本编码必填且必须由用户事先确认（位置参数或 `--code`；禁止自动编号，缺省直接 `INVALID` 并给出候选提示）；创建前先用 `version suggest` 取候选并提问用户。`--name` 与 `--description` 必填；`--activate` 创建即激活（已有 active 时保留 planning 并警告）。`version suggest [--json]` 只读输出候选 `{code, kind, reason}`，不创建任何版本。
 - `version note`：`--milestone <M-xxxx>` 必填，里程碑须归属该版本（`default` 需求池或跨版本报 `INVALID`，不存在报 `NOT_FOUND`）；`--text` 与 `--file` 二选一给正文，`--append` 追加，`--title` 写一级标题（缺省用里程碑名称）。
 - `milestone list --active` 只列 `status=active` 的里程碑（含默认需求池），默认输出保持不变；`milestone list --version v0.1.0` 只看某版本；`milestone create --accept-mode self|user|customer` 指定验收方式。
 - 存量项目版本编码升级：`ptask migrate version-v0.1.0 [--dry-run]`（先全量备份、幂等，历史 `doneVersion` 不改写）；阶段层退役迁移：`ptask migrate org-v2 [--dry-run]`。两件独立迁移，详见 [admin.md](admin.md)。

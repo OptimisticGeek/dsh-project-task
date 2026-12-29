@@ -44,16 +44,31 @@ async function withRoot(runTest) {
   }
 }
 
-test('version create auto-numbers from v0.1.0, validates v{x.y.z} codes and creates no empty default milestone', async () => {
+test('version numbers are user-confirmed: create refuses an omitted code with candidates, validates v{x.y.z} codes and creates no empty default milestone', async () => {
   await withRoot(async (root) => {
-    // Auto numbering: a fresh project starts at v0.1.0; the next automatic
-    // minor is v0.2.0 (explicit codes always win).
-    const first = json(root, ['version', 'create', '--name', '层级重构', '--description', '目标/范围/验收口径'])
+    // Boss decision 2026-12-29: never auto-number or auto-create a version.
+    // Omitting the code fails and lists candidates for the user to choose from.
+    const refused = json(root, ['version', 'create', '--name', '层级重构', '--description', '目标/范围/验收口径'])
+    assert.equal(refused.status, 5)
+    assert.match(refused.stderr, /版本号必须由用户确认/)
+    assert.match(refused.stderr, /v0\.1\.0/)
+    const refusedList = json(root, ['version', 'list'])
+    assert.equal(refusedList.data.versions.length, 0, 'a refused create must not create any version')
+
+    const suggestions = json(root, ['version', 'suggest'])
+    assert.equal(suggestions.status, 0, suggestions.stderr)
+    assert.ok(suggestions.data.candidates.length >= 2)
+    assert.equal(suggestions.data.autoCreate, false)
+    assert.ok(suggestions.data.candidates.every((entry) => entry.code && entry.reason))
+    assert.equal(json(root, ['version', 'list']).data.versions.length, 0, 'suggest is read-only')
+
+    // After the user confirms a code, the explicit create succeeds.
+    const first = json(root, ['version', 'create', suggestions.data.candidates[0].code, '--name', '层级重构', '--description', '目标/范围/验收口径'])
     assert.equal(first.status, 0, first.stderr)
-    assert.equal(first.data.version.code, 'v0.1.0')
+    assert.equal(first.data.version.code, suggestions.data.candidates[0].code)
     assert.equal(first.data.version.status, 'planning')
     assert.equal(first.data.milestone, undefined, 'no implicit placeholder milestone is created')
-    const firstListed = json(root, ['milestone', 'list', '--version', 'v0.1.0'])
+    const firstListed = json(root, ['milestone', 'list', '--version', first.data.version.code])
     assert.equal(firstListed.status, 0, firstListed.stderr)
     assert.equal(firstListed.data.milestones.length, 0, 'a fresh version has no milestones until one is created')
 
@@ -61,7 +76,10 @@ test('version create auto-numbers from v0.1.0, validates v{x.y.z} codes and crea
     assert.equal(second.status, 0, second.stderr)
     assert.equal(second.data.version.code, 'v1.1.0')
     const third = json(root, ['version', 'create', '--name', '第三版', '--description', '目标/范围/验收口径'])
-    assert.equal(third.data.version.code, 'v1.2.0', 'auto numbering bumps the minor of the highest code and resets patch')
+    assert.equal(third.status, 5)
+    assert.match(third.stderr, /版本号必须由用户确认/)
+    const afterThird = json(root, ['version', 'list'])
+    assert.equal(afterThird.data.versions.length, 2, 'omitted codes never create a version')
     const patch = json(root, ['version', 'create', 'v1.1.1', '--name', '修订版', '--description', '目标/范围/验收口径'])
     assert.equal(patch.status, 0, patch.stderr)
     assert.equal(patch.data.version.code, 'v1.1.1', 'explicit patch releases are allowed')
@@ -85,7 +103,7 @@ test('version create auto-numbers from v0.1.0, validates v{x.y.z} codes and crea
     assert.match(noGoal.stderr + JSON.stringify(noGoal.data), /明确目标|--description/)
 
     const listed = json(root, ['version', 'list'])
-    assert.equal(listed.data.versions.length, 4, 'only the four accepted creations survive the refusals')
+    assert.equal(listed.data.versions.length, 3, 'only the three explicit accepted creations survive the refusals')
     assert.equal(listed.data.currentVersion, null, 'nothing is active yet')
     const text = run(root, ['version', 'list'])
     assert.match(text.stdout, /v0\.1\.0 层级重构 \[planning\]/)

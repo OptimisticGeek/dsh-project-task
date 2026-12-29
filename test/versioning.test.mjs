@@ -129,7 +129,7 @@ test('legacy v0.0 baseline reads as v0.1.0 and upgradeV1ToV2 uses the new baseli
   assert.equal(upgraded.org.milestones.find((entry) => entry.code === 'M-0001').versionSeq, 1)
 })
 
-test('project config versioning custom pattern and patch increment work through the CLI', async () => {
+test('project config versioning custom pattern works and omitted codes are always refused (no auto numbering)', async () => {
   await withRoot(async (root) => {
     mkdirSync(path.join(root, 'docs', 'ptask'), { recursive: true })
     writeFileSync(path.join(root, 'docs', 'ptask', 'config.json'), JSON.stringify({
@@ -137,7 +137,10 @@ test('project config versioning custom pattern and patch increment work through 
     }), 'utf8')
     const noAuto = json(root, ['version', 'create', '--name', '自定义格式', '--description', '目标/范围/验收口径'])
     assert.equal(noAuto.status, 5)
-    assert.match(noAuto.stderr, /无法自动编号|显式指定/)
+    assert.match(noAuto.stderr, /版本号必须由用户确认/)
+    const noCandidates = json(root, ['version', 'suggest'])
+    assert.equal(noCandidates.status, 0, noCandidates.stderr)
+    assert.deepEqual(noCandidates.data.candidates, [], 'custom patterns yield no derivable candidates')
     const explicit = json(root, ['version', 'create', 'release-1', '--name', '自定义格式', '--activate', '--description', '目标/范围/验收口径'])
     assert.equal(explicit.status, 0, explicit.stderr)
     assert.equal(explicit.data.version.code, 'release-1')
@@ -152,12 +155,18 @@ test('project config versioning custom pattern and patch increment work through 
     writeFileSync(path.join(root, 'docs', 'ptask', 'config.json'), JSON.stringify({
       versioning: { autoIncrement: 'patch' },
     }), 'utf8')
-    const first = json(root, ['version', 'create', '--name', '修订流', '--description', '目标/范围/验收口径'])
-    assert.equal(first.status, 0, first.stderr)
-    assert.equal(first.data.version.code, 'v0.1.0')
-    const second = json(root, ['version', 'create', '--name', '补丁', '--description', '目标/范围/验收口径'])
-    assert.equal(second.status, 0, second.stderr)
-    assert.equal(second.data.version.code, 'v0.1.1')
+    // autoIncrement only orders/sets the suggested candidates; it never
+    // creates or fills in a version number on its own.
+    const omitted = json(root, ['version', 'create', '--name', '修订流', '--description', '目标/范围/验收口径'])
+    assert.equal(omitted.status, 5)
+    assert.match(omitted.stderr, /版本号必须由用户确认/)
+    const suggested = json(root, ['version', 'suggest'])
+    assert.equal(suggested.status, 0, suggested.stderr)
+    assert.equal(suggested.data.candidates[0].code, 'v0.1.0', 'patch preference starts from the initial code on an empty project')
+    const explicit = json(root, ['version', 'create', 'v0.1.0', '--name', '修订流', '--description', '目标/范围/验收口径'])
+    assert.equal(explicit.status, 0, explicit.stderr)
+    const after = json(root, ['version', 'suggest'])
+    assert.equal(after.data.candidates[0].code, 'v0.1.1', 'a user-confirmed patch is offered as the first candidate')
   })
 })
 

@@ -22,7 +22,8 @@ function json(result, label) {
 }
 
 // 总览图表调整验收：任务构成图移除；近期交付趋势改为当前版本燃尽图。
-// 燃尽图口径：当前版本未取消的叶子任务；剩余 = 总任务数 − 截至该时间点已完成数；
+// 燃尽图口径：当前版本未取消的叶子任务；每个时间点剩余 = 当时已创建且未完成的任务
+// （进行中、阻塞、待开始都算剩余），已完成的任务到达 doneAt 才从剩余扣除；
 // 纵轴为剩余任务数；版本无截止日期，不画理想线；跨度 >2 天按日、否则按小时/15 分钟。
 test('real browser: overview burndown tracks remaining current-version tasks over time (cancelled excluded, no ideal line) and the task mix card is gone', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
   const world = await makeWorld()
@@ -67,9 +68,11 @@ test('real browser: overview burndown tracks remaining current-version tasks ove
         task.statusChangedAt = doneAt
         task.updatedAt = doneAt
       }
+      // All seven tasks existed before the version window started (scope is constant 6 after excluding the cancelled one).
+      for (const task of board.tasks) task.createdAt = iso(now - 4 * DAY)
       set('doneEarly', iso(now - 2 * DAY))
       set('doneLate', iso(now - 1 * DAY))
-      return { changedTasks: [ids.doneEarly, ids.doneLate] }
+      return { changedTasks: board.tasks.map((task) => task.id) }
     })
     await orgStoreFor(root, ORG_CONFIG).mutate('burndown_version_start', 'tester', (org) => {
       const version = org.versions.find((entry) => entry.code === 'v1.0.0')
@@ -159,6 +162,77 @@ test('real browser: overview burndown tracks remaining current-version tasks ove
     assert.equal(narrow.cards, 4)
     assert.deepEqual(narrow.cardOverflow, [])
     assert.ok(narrow.svgWidth > 0)
+  } finally {
+    if (browser) await browser.close()
+    if (started) await started.close()
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})
+
+test('real browser: burndown counts doing/blocked/open as remaining, burns only done, and rises when a task is added mid-window', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+  const world = await makeWorld()
+  let started = null
+  let browser = null
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    const root = await initProject(world, 'browser-progress-burndown-accuracy')
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    const run = (args, label) => json(runCli(world, root, [...args, '--by', 'tester', '--json']), label || args.join(' '))
+    run(['version', 'create', 'v1.0.0', '--name', '燃尽口径验收', '--description', '目标/范围/验收口径', '--activate'], 'create version')
+    const milestone = run(['milestone', 'create', '--name', '燃尽口径里程碑', '--description', '验证剩余与燃尽口径', '--deliverable', '可验收交付物'], 'create milestone').milestone
+    const create = (title) => run(['create', '--title', title, '--priority', 'P1', '--milestone', milestone.code], `create ${title}`).task.id
+    const ids = { done: create('已完成任务'), doing: create('进行中任务'), blocked: create('阻塞任务'), open: create('待开始任务'), late: create('中途新增任务') }
+    run(['start', ids.done], 'start done')
+    run(['done', ids.done, '--version', 'v1.0.0', '--evidence', '完成'], 'done done')
+    run(['start', ids.doing], 'start doing')
+    run(['start', ids.blocked], 'start blocked')
+    run(['block', ids.blocked, '--reason', '等待外部确认'], 'block blocked')
+    const DAY = 24 * 60 * 60 * 1000
+    const now = Date.now()
+    const iso = (ms) => new Date(ms).toISOString()
+    const d = new Date(now); d.setDate(d.getDate() - 1); d.setHours(23, 59, 59, 999)
+    const prevSample = d.getTime()
+    const lateMs = prevSample < now - 60000 ? Math.floor((prevSample + now) / 2) : now - 30000
+    await storeFor(root, CONFIG).mutate('burndown_accuracy_times', 'tester', (board) => {
+      for (const task of board.tasks) task.createdAt = iso(now - 4 * DAY)
+      const done = board.tasks.find((item) => item.id === ids.done)
+      done.doneAt = iso(now - 2 * DAY)
+      done.statusChangedAt = iso(now - 2 * DAY)
+      done.updatedAt = iso(now - 2 * DAY)
+      // The late task is created after the previous daily sample and before "now".
+      board.tasks.find((item) => item.id === ids.late).createdAt = iso(lateMs)
+      return { changedTasks: board.tasks.map((task) => task.id) }
+    })
+    await orgStoreFor(root, ORG_CONFIG).mutate('burndown_accuracy_start', 'tester', (org) => {
+      const version = org.versions.find((entry) => entry.code === 'v1.0.0')
+      version.createdAt = iso(now - 3 * DAY)
+      version.activatedAt = iso(now - 3 * DAY)
+      return { changed: ['v1.0.0'] }
+    })
+    const registry = await readRegistry(world)
+    const [projectId] = Object.keys(registry.projects)
+    const port = await freePort()
+    started = await startDetailServer({ home: world.home, port })
+    browser = await launchBrowser({ width: 1000, height: 1100, language: 'zh-CN' })
+    const page = await browser.newPage()
+    await page.setViewport(1000, 1100)
+    await page.goto(`http://127.0.0.1:${port}/progress?id=${encodeURIComponent(projectId)}`)
+    await page.waitFor("document.querySelector('.sec-overview-dashboard .ov-card--burndown .ov-burn-svg')", { label: 'burndown chart rendered' })
+    const view = await page.evaluate(`(() => {
+      const burn = document.querySelector('.sec-overview-dashboard .ov-card--burndown');
+      return {
+        meta: burn?.querySelector('.ov-card__meta')?.textContent || '',
+        dots: [...(burn?.querySelectorAll('.ov-burn-dot') || [])].map((dot) => dot.querySelector('title')?.textContent || ''),
+      };
+    })()`)
+    const values = view.dots.map((text) => Number((text.match(/· 剩余 (\d+)$/) || [])[1]))
+    assert.ok(values.length >= 3, `daily samples: ${values.join(' → ')}`)
+    // 5 non-cancelled tasks: 1 done + doing + blocked + open + late-created open. Remaining = 4 now.
+    assert.equal(values[values.length - 1], 4, `doing/blocked/open stay in remaining; only done burns: ${values.join(' → ')}`)
+    assert.ok(values.some((value, index) => index > 0 && value > values[index - 1]), `adding a task mid-window raises remaining: ${values.join(' → ')}`)
+    assert.equal(view.meta, '剩余 4/5')
   } finally {
     if (browser) await browser.close()
     if (started) await started.close()

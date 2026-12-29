@@ -90,11 +90,17 @@ test('version codes follow v{x.y.z} and nextVersionCode bumps the minor from the
   assert.equal(nextVersionCode([{ code: 'v2.3.4' }]), 'v2.4.0', 'minor bump resets the patch')
 })
 
-test('createVersion auto-codes, requires a name, and does not create an empty default milestone', async () => {
+test('createVersion never auto-codes: requires a user-confirmed explicit code and a name, and creates no empty default milestone', async () => {
   const root = path.join(process.env.TEST_HOME_ROOT || process.env.USERPROFILE, 'org-v2-create')
   const store = orgStoreFor(root, {})
   await store.mutate('seed', 'test', (org) => { org.versions = []; org.milestones = [org.milestones.find((entry) => entry.code === DEFAULT_MILESTONE)] })
-  const first = await store.createVersion({ name: '层级模型重构', description: '目标/范围/验收口径' }, 'test')
+  await assert.rejects(
+    () => store.createVersion({ name: '层级模型重构', description: '目标/范围/验收口径' }, 'test'),
+    (error) => error.code === 'INVALID' && /版本号必须由用户确认/.test(error.message) && /v0\.1\.0/.test(error.message),
+    'omitting the code must fail with candidate hints instead of auto-numbering',
+  )
+  assert.equal((await store.read()).versions.length, 0, 'a refused create leaves the org untouched')
+  const first = await store.createVersion({ code: 'v0.1.0', name: '层级模型重构', description: '目标/范围/验收口径' }, 'test')
   assert.equal(first.result.version.code, 'v0.1.0')
   assert.equal(first.result.milestone, undefined, 'no implicit placeholder milestone is created')
   const explicit = await store.createVersion({ code: 'V4.10.0', name: '显式版本', description: '目标/范围/验收口径' }, 'test')

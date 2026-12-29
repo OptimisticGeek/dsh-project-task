@@ -25,7 +25,12 @@ Thumbs.db
 **/docs/ptask/.local-project.json
 
 # Personal deliverables and machine-local data must never enter git
-# (analysis artifacts, session logs, real project ledgers — especially other projects' data).
+# (analysis artifacts, session logs).
 deliverables/
-docs/ptask/
+# v0.4.0 (file-as-source): entity documents under docs/ptask (versions / milestones / tasks)
+# ARE the source of truth and are tracked by git. Machine-local sidecars at the root
+# (config.json, BOSS-INBOX.md, .boss-inbox-state.json, _meta/, write lock) stay ignored.
+docs/ptask/*
+!docs/ptask/_pool/
+!docs/ptask/v*/
 _skill_probe.mjs

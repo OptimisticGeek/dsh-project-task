@@ -29,10 +29,10 @@
 | `history.enabled` / `history.path` | `true` / `docs/ptask/history.jsonl` | 独立日志 |
 | `version.auto` / `version.require` | `true` / `true` | 自动取 git 短 hash / 取不到时拒绝完成 |
 | `version.gitDir` | `''` | 仓库目录（相对项目根；`git link` 写入） |
-| `versioning.format` | `v{x.y.z}` | 版本域默认编码格式（内置 `v{x.y.z}`、`v{x.y}` 支持自动编号；其他模板如 `release-{x}` 须显式编码） |
+| `versioning.format` | `v{x.y.z}` | 版本域默认编码格式（内置 `v{x.y.z}`、`v{x.y}` 可推导候选供用户选择；其他模板如 `release-{x}` 由用户直接给编码；版本号必须由用户确认，禁止自动编号） |
 | `versioning.pattern` | —（由 `format` 推导） | 自定义版本编码正则，优先于 `format`；配置自定义正则时不支持自动递增，`version create` 必须显式给编码；无论格式如何，`version create` 的 `--description`（目标/范围/验收口径，预期目标）必填 |
-| `versioning.autoIncrement` | `minor` | 自动编号递增位（`major`/`minor`/`patch`），只对内置 `v{x.y.z}`/`v{x.y}` 生效；次版本递增时 patch 归零，修订版显式写（如 `v0.1.1`） |
-| `versioning.initial` | `v0.1.0`（`v{x.y}` 预设为 `v0.1`） | 可选扩展：首个自动编号的版本编码 |
+| `versioning.autoIncrement` | `minor` | 候选版本号的首选递增位（`major`/`minor`/`patch`），只影响 `version suggest` 的候选顺序（内置 `v{x.y.z}`/`v{x.y}`），不会自动创建版本；次版本递增时 patch 归零，修订版显式写（如 `v0.1.1`） |
+| `versioning.initial` | `v0.1.0`（`v{x.y}` 预设为 `v0.1`） | 可选扩展：空项目上 `version suggest` 的首个候选版本编码 |
 | `versioning.notesDir` | `docs/versions` | 里程碑版本文档与版本说明目录（必须留在项目根内的相对路径） |
 | `versioning.archiveDir` | `docs/versions/archive`（只配 `notesDir` 时默认 `<notesDir>/archive`） | 发版后归档里程碑版本文档副本的目录（必须留在项目根内的相对路径；`..`/绝对路径/`.` 报 `PATH_INVALID`） |
 | `ui.enabled` | `true` | 是否挂载只读任务视图；主视图固定为聚焦看板，次入口为任务全景 |

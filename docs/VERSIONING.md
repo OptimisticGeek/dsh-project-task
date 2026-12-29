@@ -16,8 +16,8 @@
 |---|---|
 | 默认格式 | `v{x.y.z}`，如 `v0.1.0`、`v0.2.0`、`v0.1.1`；版本编码**就是**发版号。版本号统一使用小写 `v`，不使用大写 `V`（如写 `v0.1.0` 而不是 `V0.1.0`） |
 | 起始版本 | 新项目从 `v0.1.0` 起；`v0.1.0` 是**保留的基线版本**，不可删除 |
-| 自动编号 | 默认次版本递增：`v0.1.0` → `v0.2.0`（patch 归零）；显式传入合法编码优先，如修订版 `v0.1.1` |
-| 自定义格式 | 项目可在 `docs/ptask/config.json` 的 `versioning` 节点配置格式；只有内置 `v{x.y.z}` 与 `v{x.y}` 支持自动推导下一个编号，自定义 `pattern` 正则或其他 `format` 模板需要显式给编码 |
+| 版本号确认 | **版本号必须由用户确认，禁止自动编号/自动创建版本。** 需要新建版本时先运行 `ptask version suggest` 获取带理由的候选版本号，用提问工具让用户选择（推荐项放首位，允许另选或自行输入），用户选定后再用显式编码执行 `version create`；`version create` 缺少编码直接 `INVALID` 并列出候选提示 |
+| 候选推导 | `version suggest` 只读计算候选：内置 `v{x.y.z}` 给出次版本/修订/主版本候选并附理由（`autoIncrement` 决定首选顺序），`v{x.y}` 只给出次版本候选；自定义 `pattern` 或其他 `format` 模板不推导候选，由用户直接给出合法编码。候选不会自动落库 |
 | 版本状态 | `planning → active → released`，均可归档为 `archived`；**同一时刻仅一个 active**（发布火车） |
 | 里程碑标签 | `<版本号>-M<版本内序号>`，如 `v0.1.0-M1`（内部编码 `M-xxxx` 始终不变） |
 | 创建时预期目标 | 不新增字段，前置现有目标字段为硬标准：版本创建 `--description` **必填**（按“目标（一句话价值）/ 范围 / 验收口径”写）；里程碑创建 `--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）**必填**，`--criteria`（验收标准）建议填写、缺失只软警告。它们是版本说明 / 里程碑版本文档的预期目标（见 §3.4） |
@@ -47,22 +47,22 @@
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `format` | `v{x.y.z}` | 版本编码格式。内置 `v{x.y.z}` 与 `v{x.y}` 支持自动编号；其他模板（如 `release-{x}`）或自定义命名不支持自动递增，需显式给编码；更自由的命名请同时配置 `pattern` |
-| `pattern` | — | 自定义段正则（如 `^release-\\d+$`），**优先于 `format`**；用于无法用模板概括的项目格式，配置后需显式给编码 |
-| `autoIncrement` | `minor` | 自动编号递增位：`major` / `minor` / `patch`。只对内置 `v{x.y.z}` / `v{x.y}` 的自动编号生效；默认次版本递增时修订位归零（`v0.1.3` → `v0.2.0`），`autoIncrement=patch` 时递增修订位（`v0.1.3` → `v0.1.4`）；通常修订版直接显式写合法编码。内置 `v{x.y}` 预设固定按次版本递增 |
+| `format` | `v{x.y.z}` | 版本编码格式。内置 `v{x.y.z}` 与 `v{x.y}` 可推导候选版本号；其他模板（如 `release-{x}`）或自定义命名不推导候选，需用户直接给出显式编码；更自由的命名请同时配置 `pattern` |
+| `pattern` | — | 自定义段正则（如 `^release-\\d+$`），**优先于 `format`**；用于无法用模板概括的项目格式，配置后必须由用户给出符合格式的编码，`version suggest` 返回空候选 |
+| `autoIncrement` | `minor` | 候选版本号的首选递增位：`major` / `minor` / `patch`。只影响 `version suggest` 的候选顺序（内置 `v{x.y.z}` / `v{x.y}`）；默认次版本递增时修订位归零（`v0.1.3` → `v0.2.0`），`autoIncrement=patch` 时修订位递增（`v0.1.3` → `v0.1.4`）；在空项目上只作为首选候选，不会自动创建任何版本。`v{x.y}` 预设固定按次版本递增 |
 | `notesDir` | `docs/versions` | 里程碑版本文档与版本说明目录（必须是项目内相对路径） |
 | `archiveDir` | `docs/versions/archive`（只配 `notesDir` 时默认改为 `<notesDir>/archive`） | 发版后归档里程碑版本文档副本的目录（必须是项目内相对路径） |
 | `notesPrompt` | `docs/templates/version-notes-prompt.md` | 项目级默认提示词文件（必须是项目内相对文件路径）；优先于插件内置默认提示词，但低于 DSH 插件配置中保存的自定义提示词。项目文件不存在或不可读时自动回退到插件内置提示词，并在 `ptask version prompt` 显示回退警告 |
-| `initial`（可选扩展） | `v0.1.0`（`v{x.y}` 预设下 `v0.1`） | 首个自动编号的编码；一般无需修改 |
+| `initial`（可选扩展） | `v0.1.0`（`v{x.y}` 预设下 `v0.1`） | 项目还没有任何版本时，`version suggest` 给出的首个候选编码；一般无需修改 |
 
-- **用户格式优先**：项目配置的命名规则以用户指定为准；任何显式传入的版本编码只要符合项目格式，就优先于自动编号。
-- **自定义格式需要显式编码**：配置了自定义 `pattern` 正则（或使用内置预设之外的其他 `format` 模板）时，ptask 不自动递增版本号，`version create` 必须带符合格式的合法编码；省略编码会报 `INVALID`。
+- **用户格式优先**：项目配置的命名规则以用户指定为准；任何显式传入的版本编码只要符合项目格式就可以创建，但必须先经用户确认。
+- **所有格式都必须显式编码**：无论默认格式还是自定义 `pattern`/其他 `format` 模板，`version create` 都必须带符合格式的合法编码；省略编码一律报 `INVALID`（提示先向用户提问并给出候选）。自定义格式下 `version suggest` 返回空候选，由用户直接给出编码。
 - **非法配置是硬错误**：未知 `format` 且无可用 `pattern`、非法正则、`autoIncrement` 不在 `major/minor/patch` 内、`versioning` 不是对象等，都会以 `PARSE_ERROR` 报出原因，不会静默回退默认值。`notesDir`/`archiveDir` 必须是**项目根内**的相对路径（`..`、绝对路径、盘符或 `.` 都会被拒绝并报 `PATH_INVALID`），防止版本文件写到项目之外。
 - 例：某项目发行号用 `release-1`、`release-2`……则配置
   ```json
   { "versioning": { "format": "release-{x}", "pattern": "^release-\\d+$" } }
   ```
-  之后 `ptask version create release-3 --name "..." --description "目标/范围/验收口径"`；显式编码必须符合该格式；省略编码不会自动递增，会报 `INVALID`；无论什么格式，`--description` 都必填。
+  之后由用户确认版本号，例如 `release-3`，再执行 `ptask version create release-3 --name "..." --description "目标/范围/验收口径"`；显式编码必须符合该格式；省略编码一律报 `INVALID`（不会推导或自动创建）；无论什么格式，`--description` 都必填。
 - **版本说明生成提示词可配置（DSH 插件配置）**：在 DSH 的插件配置页打开「任务」→「提示词」区（`TaskSettings` 的 `data-section="version-prompt"`），可直接查看、编辑当前提示词并点击「保存提示词」；「恢复默认」会清除自定义覆盖并恢复默认提示词。默认提示词保留为插件内置的 `docs/templates/version-notes-prompt.md`（项目有同名默认文件时以项目文件为默认值）。
   - **存储位置**：自定义提示词保存在本机插件配置 `~/.config/ptask/version-notes-prompt.json`（`{ version: 1, prompt, updatedAt }`；恢复默认写入 `prompt: null`，对所有项目生效；可用环境变量 `PTASK_VERSION_PROMPT_PATH` 覆盖路径）。优先级：插件设置自定义提示词 > 项目默认提示词文件（`notesPrompt` 配置） > 插件内置提示词。
   - **生效方式**：保存或恢复默认后立即写入本机文件并立即生效（下一次读取即新内容），无需重启；`ptask version prompt` 每次调用实时读取，已打开的旧进度页刷新即可。进度页**不再显示**提示词内容或配置区域（旧版本仅在页面展示提示词，现已移至 DSH 插件配置）。
@@ -251,10 +251,13 @@ docs/versions/
 ## 6. 新建版本与迁移
 
 ```bash
-# 新项目/新迭代：省略编码自动编号（新项目 v0.1.0；之后默认 v0.2.0）；--description 必填，写清“目标（一句话价值）/ 范围 / 验收口径”，作为版本说明的预期目标
-ptask version create --name "下一迭代" --description "目标/范围/验收口径" --activate
-# 显式编码：符合项目格式时优先（如修订版）
-ptask version create v0.1.1 --name "修订发布" --description "目标/范围/验收口径"
+# 第一步：只读获取带理由的候选版本号（不会创建版本）
+ptask version suggest
+# 第二步：用提问工具把候选（推荐项放首位）发给用户，等用户选定或自行输入版本号
+# 第三步：使用用户确认的版本号创建；--description 必填，写清“目标（一句话价值）/ 范围 / 验收口径”
+ptask version create v0.4.0 --name "下一迭代" --description "目标/范围/验收口径" --activate
+# 用户选定修订版时同样显式传入
+ptask version create v0.3.2 --name "修订发布" --description "目标/范围/验收口径"
 # 其他既有命令
 ptask version list
 ptask version get v0.1.0
@@ -289,7 +292,8 @@ ptask version delete v0.2.0          # 仅当版本下已无里程碑；v0.1.0 �
 
 ## 8. 常见问题
 
-- **新项目第一个版本是什么？** `v0.1.0`。默认次版本递增，下一个自动编号是 `v0.2.0`；要发修订版就显式写 `v0.1.1`。
+- **新项目第一个版本是什么？** 候选从 `v0.1.0` 起，但版本号必须由用户确认；确认 `v0.1.0` 后创建它。之后需要新版本时先 `ptask version suggest` 拿候选（例如次版本、修订版、主版本）再问用户，用户选定哪个才创建哪个，不存在“下一个自动编号”。
+- **`version create` 不写版本号会怎样？** 报 `INVALID`（退出码 5），提示“版本号必须由用户确认，禁止自动编号创建版本”，并列出建议先询问用户的候选及理由；不会创建任何版本。先运行 `ptask version suggest`，用提问工具取得用户选择后再带显式版本号创建。
 - **`version create` 不填 `--description` 会怎样？** 报 `INVALID`（退出码 5，提示“新建版本必须有明确目标：--description \"目标/范围/验收口径\"…”），不会创建版本。按“目标（一句话价值）/ 范围 / 验收口径”补齐后重试即可；`--description` 无论默认格式还是自定义格式都必填。
 - **`milestone create` 缺字段会怎样？** 缺 `--description`（预期达成什么结果与范围）或 `--deliverable`（可验收的预期交付物）报 `INVALID` 拦截；缺 `--criteria`（验收标准）只软警告、不拦截，但建议填写，因为三者是里程碑版本文档的预期目标。
 - **创建时写的 `description` 和版本说明是什么关系？** `description` 是创建时的**预期目标**（版本：目标/范围/验收口径；里程碑：预期结果与范围 + 交付物 + 验收标准），版本说明 / 里程碑版本文档是交付后对照它写下的**实际结果**。未写版本文档时，进度页版本页头部「预期目标（版本说明对照）」与 `ptask version notes` 先展示这段预期目标；交付/发版时只对照预期目标写实际结果（已达成 / 未达成或偏差），不重新定义目标；目标确需调整时用 `version update` / `milestone update` 更新并说明原因。

@@ -34,7 +34,7 @@
 **标准化动作**
 - **立项就是建版本**：版本 = 一次迭代 / 发布火车。立项时把**目标（一句话价值）/ 范围 / 验收口径**写进版本 `--description`——**必填**，缺失报 `INVALID` 不创建版本；它作为版本说明的预期目标与版本验收的对照依据。交付/发版时只对照这段预期目标写实际结果，不重新定义目标；版本说明未写时，进度页版本页「预期目标（版本说明对照）」与 `ptask version notes` 先展示这段预期目标。
 - **需求池不是版本范围**：无版本归属的 `default` 里程碑显示名为「需求池」（内部编码 `default` 不变、`versionCode=null` 不归属任何版本、永远不可删除），用来收存临时想法、临时需求或创意。临时想法/需求/创意用 `ptask create --title "..."` 放入需求池（不指定里程碑）；版本迭代时从需求池**选择性认领**——`ptask update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 把它移入当前版本里程碑并推进；需求池条目**不计入**当前版本进度/版本清空。明确属于当前版本的新工作直接挂当前版本里程碑（`ptask create --title "..." --milestone <M-xxxx>`）。
-- **版本命名**：默认 `v{x.y.z}`，新项目首次自动编号 `v0.1.0`，之后默认次版本递增下一个 `v0.2.0`（patch 归零），修订版显式写 `v0.1.1`；项目可在 `docs/ptask/config.json` 的 `versioning` 节点自定义格式（`format`/`pattern`/`autoIncrement`/`notesDir`/`archiveDir`，可选 `initial`），显式合法编码优先；用户格式为准（详见 [VERSIONING.md](VERSIONING.md)）。
+- **版本命名**：默认 `v{x.y.z}`；**版本号必须由用户确认，禁止自动编号/自动创建版本**——需要新版本时先 `ptask version suggest` 获取带理由的候选，用提问工具让用户选择后再用显式编码 `version create <已确认的版本号>`，省略编码报 `INVALID`。项目可在 `docs/ptask/config.json` 的 `versioning` 节点自定义格式（`format`/`pattern`/`autoIncrement`/`notesDir`/`archiveDir`，可选 `initial`），`autoIncrement` 只决定候选首选顺序；用户格式为准（详见 [VERSIONING.md](VERSIONING.md)）。
 - **版本文档与版本说明（里程碑级）**：每个里程碑在交付/验收时用 `ptask version note <版本> --milestone <M-xxxx>` 写自己的版本文档 `docs/versions/${version}_M-xxxx.md`（完整里程碑内部编码，如 `docs/versions/v0.1.0_M-0031.md`；按「关键变更 / 验证 / 注意」组织，约 150–300 字），任务不再写版本说明；默认同步刷新版本说明 `docs/versions/${version}.md`（从里程碑文档汇总提炼或人工定稿，约 300–600 字）。两类文档都只对照创建时的预期目标写实际结果（达成/未达成或偏差），不重新定义目标。发版时 `version release` 定稿版本说明并把里程碑文档归档到 `docs/versions/archive/${version}/`（保留可恢复副本与 `manifest.json`，活动目录只留最终 `${version}.md`）。写作标准（9 条，含对照预期目标写结果）与带预期目标的输入材料见 [版本说明生成提示词](templates/version-notes-prompt.md) v1.1。
 - 版本创建不自动创建空里程碑；需要时用 `ptask milestone create` 显式创建（带目标/交付物/验收标准），避免空里程碑阻塞验收与发版。
 - 里程碑 = 版本内对外可验收检查点。**新建硬门槛**：`--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填，缺失直接 INVALID 拦截；`--criteria`（验收标准）建议填写，缺失只软警告。三者是里程碑版本文档的预期目标。建前必须能回答三问：① 对外可验收的交付物是什么；② 为何既有里程碑覆盖不了；③ 达成如何判定。
@@ -176,9 +176,9 @@ ptask admin backup-export ...
 
 ### 3.5 编号规则（org v2）
 
-- **版本号** 默认 `v{x.y.z}`（如 `v0.1.0`、`v0.2.0`），格式 `/^v\d+\.\d+\.\d+$/`；**版本号即发版号**。新项目首次自动编号从 `v0.1.0` 起，之后默认 `autoIncrement=minor` 次版本递增、patch 归零（`v0.1.0` → `v0.2.0`）；修订版/hotfix 由显式编码表达（如 `v0.1.1`）。**显式合法编码永远优先于自动编号**。
-- **项目自定义格式**：`docs/ptask/config.json` 的 `versioning` 节点可配 `format`（默认 `v{x.y.z}`，内置 `v{x.y}`）、`pattern`（自定义正则，优先于 `format`）、`autoIncrement`（`major|minor|patch`，默认 `minor`）、`notesDir`（默认 `docs/versions`）、`archiveDir`（默认 `docs/versions/archive`），可选 `initial`（首个自动编号，默认 `v0.1.0`）。项目/用户指定格式以用户格式为准；只有内置 `v{x.y.z}` 与 `v{x.y}` 支持自动编号，自定义正则或其他模板格式新建版本必须显式给编码；非法 `versioning` 配置报 `PARSE_ERROR`（不静默回退）。详见 [VERSIONING.md](VERSIONING.md)。
-- **v0.1.0** = 保留的基线版本（不可删除）：新项目自动编号从它开始；存量项目经 `ptask migrate version-v0.1.0` 把旧历史基线与旧两段式版本（如原 `v4.10`）合并为唯一 `v0.1.0`（active、未发版、不可删除；迁移先全量备份、幂等，历史任务 `doneVersion` 不改写）。
+- **版本号** 默认 `v{x.y.z}`（如 `v0.1.0`、`v0.2.0`），格式 `/^v\d+\.\d+\.\d+$/`；**版本号即发版号**。版本号必须由用户确认，禁止自动编号/自动创建：先 `ptask version suggest` 取候选（带理由）并用提问工具让用户选择，选定后再用显式编码 `version create <已确认的版本号>`；修订版/hotfix 由用户确认其编码（如 `v0.1.1`）。`autoIncrement` 只决定候选首选顺序。
+- **项目自定义格式**：`docs/ptask/config.json` 的 `versioning` 节点可配 `format`（默认 `v{x.y.z}`，内置 `v{x.y}`）、`pattern`（自定义正则，优先于 `format`）、`autoIncrement`（`major|minor|patch`，默认 `minor`）、`notesDir`（默认 `docs/versions`）、`archiveDir`（默认 `docs/versions/archive`），可选 `initial`（空项目首个候选，默认 `v0.1.0`）。所有格式新建版本都必须由用户确认显式编码，`version suggest` 只是只读候选；项目/用户指定格式以用户格式为准；自定义正则或其他模板格式不推导候选，由用户直接给出编码；非法 `versioning` 配置报 `PARSE_ERROR`（不静默回退）。详见 [VERSIONING.md](VERSIONING.md)。
+- **v0.1.0** = 保留的基线版本（不可删除）：新项目首个候选从它开始（仍须用户确认）；存量项目经 `ptask migrate version-v0.1.0` 把旧历史基线与旧两段式版本（如原 `v4.10`）合并为唯一 `v0.1.0`（active、未发版、不可删除；迁移先全量备份、幂等，历史任务 `doneVersion` 不改写）。
 - **里程碑标签** `<版本号>-M<版本内序号>`（如 `v0.1.0-M1`），派生自 versionCode + versionSeq；**内部编码 M-xxxx 全局唯一、永不改变**；任务 T-xxxx 同样不变。
 - **Git 标签**：每次 `git push` 代码按当前 active 版本编码打 annotated tag 并随分支推送；**不为里程碑打 git tag**（里程碑标签只用于台账/页面显示）。版本已 `released`/`archived` 时标签不可移动，先建并激活下一版本；详见 [VERSIONING.md](VERSIONING.md) §5.1。
 - **创建时写清预期目标（不新增字段）**：版本创建 `--description` 必填（目标（一句话价值）/ 范围 / 验收口径），缺失报 `INVALID`；里程碑创建 `--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填，`--criteria`（验收标准）建议填写、缺失只软警告；它们分别是版本说明与里程碑版本文档的预期目标。版本说明未写时，进度页版本页头部「预期目标（版本说明对照）」与 `ptask version notes` 先展示版本 `--description`，并提示交付后对照预期目标写实际结果。
@@ -299,7 +299,7 @@ ptask admin backup-export ...
 - **阶段层完全弃用**：阶段数据整体丢弃——不保留、不转标签、不留迁移日志。`ptask stage` 命令族与 `--stage`/`--stages` 参数退役（遇到即 INVALID 拒绝并指路 `--milestone`/`--version`）。
 - **v0.1.0 = 保留的基线版本**（不可删除）：承载迁移前全部里程碑；旧历史基线在读取时归一化为 v0.1.0，并由版本编码迁移写入数据库。
 - **一次性迁移**：`ptask migrate org-v2 [--dry-run]`——执行前自动全量备份数据库作回退点，单事务改写全部项目（阶段实体丢弃、里程碑归入基线版本 v0.1.0、tasks 表 stage_code → milestone_code）。旧数据读取时也会内存升级（normalizeOrg），但显式迁移才落盘。
-- **版本号即发版号**：版本编码（默认 `v{x.y.z}`，如 `v0.1.0`、`v0.2.0`）就是发版号；新项目自动从 v0.1.0 起、默认次版本递增，修订版显式写（如 v0.1.1）；项目可在 `versioning` 自定义格式。
+- **版本号即发版号**：版本编码（默认 `v{x.y.z}`，如 `v0.1.0`、`v0.2.0`）就是发版号；版本号必须由用户确认，禁止自动编号/自动创建（先 `version suggest` 取候选并提问用户，再用显式编码创建）；项目可在 `versioning` 自定义格式。
 - **存量合并（2026-12-28 后续确认）**：旧历史基线与旧两段式版本（如原 `v4.10`）由 `ptask migrate version-v0.1.0 [--dry-run]` 合并进唯一 `v0.1.0`（active、未发版、不可删除；先全量备份、幂等，历史 `doneVersion` 不改写）；现行规则见 §3.5 与 [VERSIONING.md](VERSIONING.md)。
 
 ## 附：需要确认 / 可调事项
