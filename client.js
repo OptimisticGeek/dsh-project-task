@@ -208,8 +208,14 @@ window.__ModuleLoader__.load({
         sortUpdated: '状态 → 最近更新',
         sortCreated: '状态 → 创建时间',
         prefsSavedHint: '筛选与排序偏好会自动保存，重新打开后继续使用。',
-        settingsTitle: '任务视图',
-        settingsSubtitle: '调整任务页的默认显示方式。',
+        settingsTitle: '插件设置',
+        settingsSubtitle: '按功能分组配置任务、MCP、提示词与数据。',
+        settingsGroupsLabel: '设置分组',
+        settingsGroupTask: '任务',
+        settingsGroupContent: '内容与索引',
+        settingsGroupMcp: 'MCP 服务',
+        settingsGroupData: '显示与数据',
+        settingsViewSectionTitle: '任务视图',
         settingsViewLabel: '默认视图',
         settingsViewHint: '打开任务页时先展示的内容',
         settingsSortLabel: '任务全景排序',
@@ -442,8 +448,14 @@ window.__ModuleLoader__.load({
         sortUpdated: 'Status → Recently updated',
         sortCreated: 'Status → Created',
         prefsSavedHint: 'Filters and sorting are saved automatically for your next visit.',
-        settingsTitle: 'Task view',
-        settingsSubtitle: 'Choose how the Tasks tab opens and orders work.',
+        settingsTitle: 'Plugin settings',
+        settingsSubtitle: 'Configure tasks, MCP, prompts, and data by group.',
+        settingsGroupsLabel: 'Settings groups',
+        settingsGroupTask: 'Task',
+        settingsGroupContent: 'Content & index',
+        settingsGroupMcp: 'MCP service',
+        settingsGroupData: 'Display & data',
+        settingsViewSectionTitle: 'Task view',
         settingsViewLabel: 'Default view',
         settingsViewHint: 'What to show first when you open the Tasks tab',
         settingsSortLabel: 'Panorama order',
@@ -844,6 +856,12 @@ window.__ModuleLoader__.load({
       '.dpt-settings-head{display:flex;flex-direction:column;gap:3px}',
       '.dpt-settings-title{margin:0;font-size:16px;font-weight:650;letter-spacing:-.01em}',
       '.dpt-settings-sub{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px}',
+      '.dpt-settings-tabs{display:flex;flex-wrap:wrap;gap:4px;align-self:flex-start;max-width:100%;padding:3px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2)}',
+      '.dpt-settings-tab{display:inline-flex;align-items:center;height:30px;padding:0 12px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}',
+      '.dpt-settings-tab:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1)}',
+      '.dpt-settings-tab--on{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l2);font-weight:650;box-shadow:0 1px 2px color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent)}',
+      '.dpt-settings-tab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
+      '.dpt-settings [hidden]{display:none!important}',
       '.dpt-settings-card{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
       '.dpt-settings-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 16px;flex-wrap:wrap}',
       '.dpt-settings-row+.dpt-settings-row{border-top:1px solid var(--dsw-alias-border-l1)}',
@@ -2373,6 +2391,7 @@ window.__ModuleLoader__.load({
           const [mcpConfig, setMcpConfig] = useState(null)
           const [mcpToken, setMcpToken] = useState('')
           const [mcpClearToken, setMcpClearToken] = useState(false)
+          const [settingsGroup, setSettingsGroup] = useState('task')
           const [busy, setBusy] = useState('')
           const [message, setMessage] = useState(null)
           const mounted = useRef(true)
@@ -2784,6 +2803,16 @@ window.__ModuleLoader__.load({
             if (mcpConfig && mcpConfig.enabled === false) return t('settingsMcpRuntimeDisabled')
             return t('settingsMcpRuntimeStopped')
           })()
+          const settingsGroups = [
+            ['task', t('settingsGroupTask')],
+            ['content', t('settingsGroupContent')],
+            ['mcp', t('settingsGroupMcp')],
+            ['data', t('settingsGroupData')],
+          ]
+          const chooseSettingsGroup = (group) => {
+            setSettingsGroup(group)
+            setMessage(null)
+          }
           return h(
             'section',
             { className: 'dpt-settings', 'aria-label': t('settingsTitle') },
@@ -2796,7 +2825,19 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'dpt-settings-section', 'data-section': 'task-mode' },
+              { className: 'dpt-settings-tabs', role: 'group', 'aria-label': t('settingsGroupsLabel') },
+              settingsGroups.map(([id, label]) => h('button', {
+                key: id,
+                type: 'button',
+                className: 'dpt-settings-tab' + (settingsGroup === id ? ' dpt-settings-tab--on' : ''),
+                'data-settings-tab': id,
+                'aria-pressed': settingsGroup === id,
+                onClick: () => chooseSettingsGroup(id),
+              }, label)),
+            ),
+            h(
+              'div',
+              { className: 'dpt-settings-section', 'data-section': 'task-mode', hidden: settingsGroup !== 'task' },
               h('h3', { className: 'dpt-settings-section-title' }, t('settingsModeTitle')),
               h(
                 'div',
@@ -2834,7 +2875,7 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'dpt-settings-section', 'data-section': 'permissions' },
+              { className: 'dpt-settings-section', 'data-section': 'permissions', hidden: settingsGroup !== 'task' },
               h('h3', { className: 'dpt-settings-section-title' }, t('settingsPermissionsTitle')),
               h(
                 'div',
@@ -2855,7 +2896,7 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'dpt-settings-section', 'data-section': 'superagent' },
+              { className: 'dpt-settings-section', 'data-section': 'superagent', hidden: settingsGroup !== 'task' },
               h('h3', { className: 'dpt-settings-section-title' }, t('settingsSuperAgentTitle')),
               h(
                 'div',
@@ -2879,7 +2920,7 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'dpt-settings-section', 'data-section': 'version-prompt' },
+              { className: 'dpt-settings-section', 'data-section': 'version-prompt', hidden: settingsGroup !== 'content' },
               h('h3', { className: 'dpt-settings-section-title' }, t('settingsPromptTitle')),
               h(
                 'div',
@@ -2923,7 +2964,7 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'dpt-settings-section', 'data-section': 'hot-versions' },
+              { className: 'dpt-settings-section', 'data-section': 'hot-versions', hidden: settingsGroup !== 'content' },
               h('h3', { className: 'dpt-settings-section-title' }, t('settingsHotTitle')),
               h(
                 'div',
@@ -2968,7 +3009,7 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'dpt-settings-section', 'data-section': 'mcp' },
+              { className: 'dpt-settings-section', 'data-section': 'mcp', hidden: settingsGroup !== 'mcp' },
               h('h3', { className: 'dpt-settings-section-title' }, t('settingsMcpTitle')),
               mcpConfig
                 ? h(
@@ -3043,20 +3084,26 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'dpt-settings-card' },
-              row('view', t('settingsViewLabel'), t('settingsViewHint'), [
-                [VIEW_FOCUS, t('viewFocus')],
-                [VIEW_PANORAMA, t('viewPanorama')],
-              ]),
-              row('sort', t('settingsSortLabel'), t('settingsSortHint'), [
-                ['priority', t('sortPriority')],
-                ['updated', t('sortUpdated')],
-                ['created', t('sortCreated')],
-              ]),
+              { className: 'dpt-settings-section', 'data-section': 'view', hidden: settingsGroup !== 'data' },
+              h('h3', { className: 'dpt-settings-section-title' }, t('settingsViewSectionTitle')),
+              h(
+                'div',
+                { className: 'dpt-settings-card' },
+                row('view', t('settingsViewLabel'), t('settingsViewHint'), [
+                  [VIEW_FOCUS, t('viewFocus')],
+                  [VIEW_PANORAMA, t('viewPanorama')],
+                ]),
+                row('sort', t('settingsSortLabel'), t('settingsSortHint'), [
+                  ['priority', t('sortPriority')],
+                  ['updated', t('sortUpdated')],
+                  ['created', t('sortCreated')],
+                ]),
+              ),
+              h('p', { className: 'dpt-settings-foot' }, t('settingsFoot')),
             ),
             h(
               'div',
-              { className: 'dpt-settings-section' },
+              { className: 'dpt-settings-section', 'data-section': 'identity', hidden: settingsGroup !== 'data' },
               h('h3', { className: 'dpt-settings-section-title' }, t('settingsAccountTitle')),
               h(
                 'div',
@@ -3101,7 +3148,7 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'dpt-settings-section' },
+              { className: 'dpt-settings-section', 'data-section': 'backup', hidden: settingsGroup !== 'data' },
               h('h3', { className: 'dpt-settings-section-title' }, t('settingsBackupTitle')),
               h(
                 'div',
@@ -3121,7 +3168,6 @@ window.__ModuleLoader__.load({
               ),
             ),
             message ? h('p', { className: 'dpt-settings-message dpt-settings-message--' + message.kind, role: 'status' }, message.text) : null,
-            h('p', { className: 'dpt-settings-foot' }, t('settingsFoot')),
           )
         }
 

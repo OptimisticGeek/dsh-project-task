@@ -1252,7 +1252,7 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
           assert.equal(option('view', 'focus').props['aria-checked'], true)
           assert.equal(option('view', 'panorama').props['aria-checked'], false)
           assert.equal(option('sort', 'priority').props['aria-checked'], true)
-          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务全景', '保存 MCP 配置', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '刷新运行状态', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
+          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '保存 MCP 配置', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '内容与索引', '刷新运行状态', '显示与数据', 'MCP 服务', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
           assert.equal(field('global-username').props.value, '')
           assert.equal(field('project-username').props.value, '')
           assert.equal(field('project-picker').props.value, '1')
@@ -1388,6 +1388,54 @@ test('plugin settings edit mode limits, fine permissions and SuperAgent config a
     assert.equal(saved[0].superAgent.enabled, true)
     assert.equal(saved[0].limits.maxParallel, 4)
     assert.equal(saved[0].superAgent.maxParallelMainSessions, undefined)
+  })
+})
+
+test('settings page groups features into tabs and hides inactive groups', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    const tree = await renderClient(state, {
+      surface: 'settings',
+      interact: [async ({ mountSettings }) => {
+        let settings = await mountSettings()
+        const tab = (id) => findNode(settings, (node) => node?.type === 'button' && node.props?.['data-settings-tab'] === id)
+        const section = (id) => findNode(settings, (node) => node.props?.['data-section'] === id)
+        const tabbar = findNode(settings, (node) => hasClass(node, 'dpt-settings-tabs'))
+        assert.equal(tabbar.props.role, 'group')
+        assert.equal(tabbar.props['aria-label'], '设置分组')
+        assert.equal(tab('task').props['aria-pressed'], true)
+        for (const id of ['content', 'mcp', 'data']) assert.equal(tab(id).props['aria-pressed'], false)
+        const visible = {
+          task: ['task-mode', 'permissions', 'superagent'],
+          content: ['version-prompt', 'hot-versions'],
+          mcp: ['mcp'],
+          data: ['view', 'identity', 'backup'],
+        }
+        const assertGroup = (group) => {
+          for (const [id, sections] of Object.entries(visible)) {
+            for (const sectionId of sections) {
+              assert.equal(section(sectionId).props.hidden, id !== group, `${sectionId} visibility in group ${group}`)
+            }
+          }
+        }
+        assertGroup('task')
+        await tab('mcp').props.onClick()
+        settings = await mountSettings()
+        assert.equal(tab('mcp').props['aria-pressed'], true)
+        assert.equal(tab('task').props['aria-pressed'], false)
+        assertGroup('mcp')
+        await tab('content').props.onClick()
+        settings = await mountSettings()
+        assertGroup('content')
+        await tab('data').props.onClick()
+        settings = await mountSettings()
+        assertGroup('data')
+        await tab('task').props.onClick()
+        settings = await mountSettings()
+        assertGroup('task')
+      }],
+    })
+    assert.equal(tree.requests.some((request) => request.method === 'POST'), false, 'switching groups must not write settings')
   })
 })
 
