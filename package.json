@@ -1,6 +1,6 @@
 {
   "name": "dsh-project-task",
-  "version": "0.1.0",
+  "version": "0.5.0-beta",
   "type": "module",
   "description": "DeepSeek Harness 任务插件：版本/里程碑/任务层级、默认 v{x.y.z} 版本规范与里程碑级版本文档/发版说明归档、依赖与就绪、可配置用户名、原生侧栏详情链接；全局 SQLite 主库与项目 JSON 快照备份；Web 进度页 + 全局 ptask CLI + 内置纯 JS Excel 导出",
   "license": "SEE LICENSE IN LICENSE",
@@ -47,6 +47,7 @@
     "lib/*.js",
     "lib/cli/*.mjs",
     "lib/daemon/*.mjs",
+    "lib/mcp/*.mjs",
     "templates/*.html",
     "templates/detail.js",
     "templates/detail.css",

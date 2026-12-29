@@ -13,6 +13,7 @@ import { API_CHANNEL, registerConnectionRoutes, registerHttp } from './lib/http.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { resolveProjectRoot } from './lib/project.js'
 import { storeFor } from './lib/store.js'
 import { counts } from './lib/model.js'
@@ -146,6 +147,30 @@ export function apply(ctx, rawConfig) {
       for (const id of agentSessionIds(agent)) liveAgents.delete(id)
       publishLive()
       agentScopes.delete(agent.id)
+    }
+  })
+
+  // 0.5.0-beta: expose the local project-task MCP service to the host. The
+  // service reads its own plugin-managed config and always enables its local
+  // HTTP endpoint when it runs. If mcpManager is unavailable (older DSH), the
+  // plugin keeps working without MCP and logs a diagnostic.
+  ctx.inject(['mcpManager'], (scoped) => {
+    try {
+      if (!scoped.mcpManager) return
+      scoped.effect(() => {
+        const bin = fileURLToPath(new URL('./bin/ptask.mjs', import.meta.url))
+        const registration = scoped.mcpManager.register('ptask', {
+          transport: 'stdio',
+          command: process.execPath,
+          args: [bin, 'mcp', 'serve'],
+          env: { ELECTRON_RUN_AS_NODE: '1' },
+        })
+        return () => {
+          try { registration?.dispose?.() } catch { /* best effort */ }
+        }
+      })
+    } catch (error) {
+      ctx.logger?.warn?.(`${name}: 注册 MCP 服务失败：${error?.message || error}`)
     }
   })
 
