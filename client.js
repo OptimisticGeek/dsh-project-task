@@ -392,6 +392,38 @@ window.__ModuleLoader__.load({
         settingsMcpApplyError: '新配置未应用',
         settingsMcpStorage: '配置位置',
         settingsMcpStateStorage: '状态位置',
+        settingsMcpSyncTitle: '配置复制与同步',
+        settingsMcpSyncHint: '只复制配置和写入目标文件，不测试连接、不管理 MCP 运行时；同步会合并已有条目并保留其他配置。',
+        settingsMcpSyncTransportLabel: '同步传输方式',
+        settingsMcpSyncTransportHint: '决定复制片段和同步配置使用本地进程（stdio）还是 HTTP。',
+        settingsMcpSyncStdio: 'stdio（本地进程）',
+        settingsMcpSyncHttp: 'http（Streamable HTTP）',
+        settingsMcpCopyLabel: '复制格式',
+        settingsMcpCopyHint: '生成可直接粘贴到目标配置文件的片段，并标明格式；若已设置 token，片段会包含 Bearer token，请只粘贴到可信位置。',
+        settingsMcpCopyAction: '复制配置',
+        settingsMcpCopyBusy: '正在生成…',
+        settingsMcpCopied: '已复制 {format} 配置片段',
+        settingsMcpCopySecret: '（包含 Bearer token）',
+        settingsMcpCopyUnsupported: '当前环境不支持剪贴板写入，请检查浏览器权限',
+        settingsMcpSyncAgentsLabel: '外部 agent 目标',
+        settingsMcpSyncAgentsHint: '勾选要同步的 agent，并确认每个 agent 的配置文件路径；支持多个目标一次写入。',
+        settingsMcpSyncFileLabel: '配置文件',
+        settingsMcpSyncExternalAction: '同步到所选 agent',
+        settingsMcpSyncExternalBusy: '正在同步…',
+        settingsMcpSyncNone: '请至少选择一个外部 agent',
+        settingsMcpSynced: '已同步到 {count} 个外部 agent；已有配置已合并。',
+        settingsMcpSyncDshTitle: '同步到 DSH agent',
+        settingsMcpSyncDshHint: '使用 DSH 原生 mcp-manager 配置行写入当前 profile；若 DSH 已通过本插件自动注册 ptask，则不会重复写入。',
+        settingsMcpSyncDshAction: '同步到 DSH agent',
+        settingsMcpSyncDshBusy: '正在同步…',
+        settingsMcpSyncDshAuto: 'DSH 已通过插件自动注册 ptask，无需重复写入',
+        settingsMcpSyncDshPath: 'Profile patch',
+        settingsMcpSyncDshUnavailable: '当前 DSH 缺少 mcpManager/configEditor，无法写入',
+        settingsMcpSyncDshInserted: '已写入 DSH MCP 配置行（mcp-server-ptask）',
+        settingsMcpSyncDshUpdated: '已更新 DSH MCP 配置行（mcp-server-ptask）',
+        settingsMcpSyncDshAlready: 'DSH 已通过插件自动注册 ptask，未新增重复配置',
+        settingsMcpSyncDshChecking: '正在检查 DSH 配置…',
+        settingsMcpSyncDisabled: 'MCP 服务当前已禁用；复制仍可用，同步前请先启用并保存。',
       },
       en: {
         nav: 'Tasks', title: 'Tasks', loading: 'Loading tasks …', refresh: 'Refresh',
@@ -621,6 +653,38 @@ window.__ModuleLoader__.load({
         settingsMcpApplyError: 'New config was not applied',
         settingsMcpStorage: 'Config file',
         settingsMcpStateStorage: 'State file',
+        settingsMcpSyncTitle: 'Copy & sync',
+        settingsMcpSyncHint: 'Only copies config and writes target files; it does not test connections or manage the MCP runtime. Sync merges existing entries and preserves other settings.',
+        settingsMcpSyncTransportLabel: 'Sync transport',
+        settingsMcpSyncTransportHint: 'Chooses whether copied snippets and synced configs use a local process (stdio) or HTTP.',
+        settingsMcpSyncStdio: 'stdio (local process)',
+        settingsMcpSyncHttp: 'http (Streamable HTTP)',
+        settingsMcpCopyLabel: 'Copy format',
+        settingsMcpCopyHint: 'Generates a paste-ready snippet for the target file and names its format. If a token is set, the snippet includes the Bearer token; paste only into trusted locations.',
+        settingsMcpCopyAction: 'Copy config',
+        settingsMcpCopyBusy: 'Generating…',
+        settingsMcpCopied: 'Copied {format} config snippet',
+        settingsMcpCopySecret: '(includes Bearer token)',
+        settingsMcpCopyUnsupported: 'Clipboard write is unavailable; check browser permissions',
+        settingsMcpSyncAgentsLabel: 'External agent targets',
+        settingsMcpSyncAgentsHint: 'Pick the agents to sync and confirm each agent config path; multiple targets are written in one go.',
+        settingsMcpSyncFileLabel: 'Config file',
+        settingsMcpSyncExternalAction: 'Sync to selected agents',
+        settingsMcpSyncExternalBusy: 'Syncing…',
+        settingsMcpSyncNone: 'Select at least one external agent',
+        settingsMcpSynced: 'Synced {count} external agent(s); existing config was merged.',
+        settingsMcpSyncDshTitle: 'Sync to DSH agent',
+        settingsMcpSyncDshHint: 'Writes a DSH-native mcp-manager row into the current profile. If DSH already has ptask through this plugin auto-registration, no duplicate row is added.',
+        settingsMcpSyncDshAction: 'Sync to DSH agent',
+        settingsMcpSyncDshBusy: 'Syncing…',
+        settingsMcpSyncDshAuto: 'DSH already has ptask through plugin auto-registration; no duplicate write is needed',
+        settingsMcpSyncDshPath: 'Profile patch',
+        settingsMcpSyncDshUnavailable: 'This DSH lacks mcpManager/configEditor; cannot write',
+        settingsMcpSyncDshInserted: 'Added the DSH MCP row (mcp-server-ptask)',
+        settingsMcpSyncDshUpdated: 'Updated the DSH MCP row (mcp-server-ptask)',
+        settingsMcpSyncDshAlready: 'DSH already has ptask through plugin auto-registration; no duplicate row was added',
+        settingsMcpSyncDshChecking: 'Checking DSH config…',
+        settingsMcpSyncDisabled: 'MCP service is disabled; copy still works, but enable and save it before syncing.',
       },
     }
 
@@ -642,6 +706,35 @@ window.__ModuleLoader__.load({
       }
       if (payload && payload.ok === false) throw new Error(payload.message || '操作失败')
       return payload
+    }
+
+    /** Copy text through the Clipboard API, with a legacy textarea fallback. */
+    async function writeClipboard(text) {
+      try {
+        const clipboard = window.navigator && window.navigator.clipboard
+        if (clipboard && typeof clipboard.writeText === 'function') {
+          await clipboard.writeText(text)
+          return true
+        }
+      } catch {
+        /* fall back to execCommand below */
+      }
+      try {
+        const doc = window.document
+        if (!doc || !doc.body || typeof doc.createElement !== 'function' || typeof doc.execCommand !== 'function') return false
+        const area = doc.createElement('textarea')
+        area.value = text
+        area.setAttribute('readonly', '')
+        area.style.position = 'fixed'
+        area.style.left = '-9999px'
+        doc.body.appendChild(area)
+        area.select()
+        const copied = doc.execCommand('copy')
+        doc.body.removeChild(area)
+        return copied === true
+      } catch {
+        return false
+      }
     }
 
     /** Order by `order`, then code; `lastCode` is pinned to the end. */
@@ -860,6 +953,12 @@ window.__ModuleLoader__.load({
       '.dpt-settings-field{display:flex;flex-direction:column;gap:5px;min-width:0}',
       '.dpt-settings-field .dpt-settings-select,.dpt-settings-field .dpt-settings-input{width:100%;min-width:0}',
       '.dpt-settings-check{flex-direction:row;align-items:center;gap:7px;align-self:end;min-height:30px;font-size:12.5px;color:var(--dsw-alias-label-primary);cursor:pointer}',
+      '.dpt-settings-sync-head{display:flex;flex-direction:column;gap:2px;padding:12px 16px 2px}',
+      '.dpt-settings-sync-actions{padding:0 16px 10px}',
+      '.dpt-settings-sync-agents{display:flex;flex-direction:column;gap:6px;padding:6px 16px 10px;border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.dpt-settings-sync-target{display:flex;align-items:center;gap:10px;min-height:30px}',
+      '.dpt-settings-sync-target .dpt-settings-check{flex:0 0 auto;align-self:center;min-height:24px;min-width:96px}',
+      '.dpt-settings-sync-target .dpt-settings-input{flex:1 1 260px;min-width:0}',
       '.dpt-settings-checks{display:flex;flex-wrap:wrap;gap:8px 20px;padding:6px 4px 10px}',
       '.dpt-settings-checks .dpt-settings-check{min-height:24px;align-self:center}',
       '.dpt-mode-notice{padding:0 4px 8px}',
@@ -926,7 +1025,7 @@ window.__ModuleLoader__.load({
       '.dpt-pano-scope-link{padding:1px 2px;border-radius:5px;gap:6px}',
       '.dpt-pano-scope-link--static{cursor:default}',
       '.dpt-pano-scope-link:not(.dpt-pano-scope-link--static):hover .dpt-pano-versionbox-name,.dpt-pano-scope-link:not(.dpt-pano-scope-link--static):hover .dpt-pano-milestone-name{color:var(--dsw-alias-brand-primary);text-decoration:underline;text-underline-offset:3px}',
-      '@media (max-width:520px){.dpt-settings-row{align-items:stretch;gap:10px}.dpt-settings-control,.dpt-settings-form{width:100%}.dpt-settings-option{flex:1 1 auto}.dpt-settings-input,.dpt-settings-select{flex:1 1 160px;min-width:0}.dpt-settings-form{justify-content:flex-start}}',
+      '@media (max-width:520px){.dpt-settings-row{align-items:stretch;gap:10px}.dpt-settings-control,.dpt-settings-form{width:100%}.dpt-settings-option{flex:1 1 auto}.dpt-settings-input,.dpt-settings-select{flex:1 1 160px;min-width:0}.dpt-settings-form{justify-content:flex-start}.dpt-settings-sync-target{flex-wrap:wrap}.dpt-settings-sync-target .dpt-settings-input{flex-basis:100%}}',
       // ── Calm list redesign (T-0268) ─────────────────────────────────────
       // Hierarchy is carried by type, spacing and hairlines instead of nested
       // bordered cards. Colour is reserved for status dots, tiny progress
@@ -2368,6 +2467,10 @@ window.__ModuleLoader__.load({
           const [mcpConfig, setMcpConfig] = useState(null)
           const [mcpToken, setMcpToken] = useState('')
           const [mcpClearToken, setMcpClearToken] = useState(false)
+          const [mcpSync, setMcpSync] = useState(null)
+          const [mcpSyncTransport, setMcpSyncTransport] = useState('stdio')
+          const [mcpSyncTargets, setMcpSyncTargets] = useState({})
+          const [mcpCopyFormat, setMcpCopyFormat] = useState('generic-json')
           const [settingsGroup, setSettingsGroup] = useState('task')
           const [busy, setBusy] = useState('')
           const [message, setMessage] = useState(null)
@@ -2443,6 +2546,29 @@ window.__ModuleLoader__.load({
             }
           }, [adoptMcp])
 
+          const adoptMcpSync = useCallback((data, keepDraft = false) => {
+            if (!mounted.current) return
+            setMcpSync(data)
+            if (keepDraft) return
+            const config = data && data.config ? data.config : {}
+            setMcpSyncTransport(config.transport === 'http' ? 'http' : 'stdio')
+            const targets = {}
+            for (const target of config.targets || []) {
+              if (!target || !target.id) continue
+              targets[target.id] = { enabled: target.enabled === true, file: target.file || '' }
+            }
+            setMcpSyncTargets(targets)
+          }, [])
+
+          const loadMcpSync = useCallback(async (keepDraft = false) => {
+            try {
+              const data = await call('/settings/mcp-sync')
+              adoptMcpSync(data, keepDraft)
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            }
+          }, [adoptMcpSync])
+
           const loadSettings = useCallback(async () => {
             try {
               const data = await call('/settings?projectId=' + encodeURIComponent(activeTaskProject?.id || ''))
@@ -2452,10 +2578,11 @@ window.__ModuleLoader__.load({
               await loadPrompt(data.selectedProjectId)
               await loadHotVersions(data.selectedProjectId)
               await loadMcp()
+              await loadMcpSync()
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             }
-          }, [loadMode, loadPrompt, loadHotVersions, loadMcp])
+          }, [loadMode, loadPrompt, loadHotVersions, loadMcp, loadMcpSync])
 
           useEffect(() => {
             const off = subscribeViewPrefs(setPrefsState)
@@ -2670,6 +2797,85 @@ window.__ModuleLoader__.load({
             }
           }
 
+          const updateMcpSyncTarget = (id, patch) => {
+            setMcpSyncTargets((current) => ({
+              ...current,
+              [id]: { ...(current[id] || { enabled: false, file: '' }), ...patch },
+            }))
+          }
+
+          const copyMcp = async () => {
+            setBusy('mcp-copy')
+            setMessage(null)
+            try {
+              const data = await call('/settings/mcp-sync', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ action: 'copy', format: mcpCopyFormat, transport: mcpSyncTransport }),
+              })
+              if (!data || typeof data.snippet !== 'string') throw new Error(t('settingsMcpCopyUnsupported'))
+              if (!(await writeClipboard(data.snippet))) throw new Error(t('settingsMcpCopyUnsupported'))
+              if (!mounted.current) return
+              const label = data.label || data.format || mcpCopyFormat
+              setMessage({
+                kind: 'ok',
+                text: t('settingsMcpCopied').replace('{format}', label) + (data.containsSecret ? ' ' + t('settingsMcpCopySecret') : ''),
+              })
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            } finally {
+              if (mounted.current) setBusy('')
+            }
+          }
+
+          const syncMcpExternal = async () => {
+            const selected = Object.values(mcpSyncTargets).filter((target) => target && target.enabled === true)
+            if (!selected.length) {
+              setMessage({ kind: 'err', text: t('settingsMcpSyncNone') })
+              return
+            }
+            setBusy('mcp-sync')
+            setMessage(null)
+            try {
+              const data = await call('/settings/mcp-sync', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ action: 'sync', transport: mcpSyncTransport, targets: mcpSyncTargets }),
+              })
+              if (!mounted.current) return
+              if (data.view) adoptMcpSync(data.view, false)
+              setMessage({ kind: 'ok', text: t('settingsMcpSynced').replace('{count}', String((data.results || []).length)) })
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            } finally {
+              if (mounted.current) setBusy('')
+            }
+          }
+
+          const syncMcpDsh = async () => {
+            setBusy('mcp-sync-dsh')
+            setMessage(null)
+            try {
+              const data = await call('/settings/mcp-sync', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ action: 'dsh', transport: mcpSyncTransport }),
+              })
+              if (!mounted.current) return
+              if (data.view) adoptMcpSync(data.view, false)
+              const key = data.action === 'already-registered'
+                ? 'settingsMcpSyncDshAlready'
+                : data.action === 'updated'
+                  ? 'settingsMcpSyncDshUpdated'
+                  : 'settingsMcpSyncDshInserted'
+              setMessage({ kind: 'ok', text: t(key) })
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            } finally {
+              if (mounted.current) setBusy('')
+            }
+          }
+
           const exportBackup = async () => {
             if (!selectedId) {
               setMessage({ kind: 'err', text: t('settingsNeedProject') })
@@ -2778,6 +2984,14 @@ window.__ModuleLoader__.load({
             if (mcpRuntime.state === 'stale') return t('settingsMcpRuntimeStale')
             if (mcpConfig && mcpConfig.enabled === false) return t('settingsMcpRuntimeDisabled')
             return t('settingsMcpRuntimeStopped')
+          })()
+          const mcpSyncDsh = mcpSync && mcpSync.dsh ? mcpSync.dsh : null
+          const mcpSyncDshLabel = (() => {
+            if (!mcpSync) return t('settingsMcpSyncDshChecking')
+            if (!mcpSyncDsh) return t('settingsMcpSyncDshUnavailable')
+            if (mcpSyncDsh.autoRegistered) return t('settingsMcpSyncDshAuto')
+            if (!mcpSyncDsh.available) return t('settingsMcpSyncDshUnavailable')
+            return `${t('settingsMcpSyncDshPath')}: ${mcpSyncDsh.patchFile || '—'}`
           })()
           const settingsGroups = [
             ['task', t('settingsGroupTask')],
@@ -3036,6 +3250,97 @@ window.__ModuleLoader__.load({
                 ),
                 mcpRuntime.applyError ? h('p', { className: 'dpt-settings-message dpt-settings-message--err', 'data-field': 'mcp-apply-error' }, `${t('settingsMcpApplyError')} — ${mcpRuntime.applyError}`) : null,
               ),
+              mcpSync
+                ? h(
+                    'div',
+                    { className: 'dpt-settings-card', 'data-section': 'mcp-sync' },
+                    h(
+                      'div',
+                      { className: 'dpt-settings-sync-head' },
+                      h('span', { className: 'dpt-settings-label' }, t('settingsMcpSyncTitle')),
+                      h('span', { className: 'dpt-settings-hint' }, t('settingsMcpSyncHint')),
+                    ),
+                    mcpSync.config && mcpSync.config.enabled === false
+                      ? h('p', { className: 'dpt-settings-message dpt-settings-message--err', 'data-field': 'mcp-sync-disabled' }, t('settingsMcpSyncDisabled'))
+                      : null,
+                    h(
+                      'div',
+                      { className: 'dpt-settings-grid' },
+                      h(
+                        'label',
+                        { className: 'dpt-settings-field' },
+                        h('span', { className: 'dpt-settings-label' }, t('settingsMcpSyncTransportLabel')),
+                        h(
+                          'select',
+                          { className: 'dpt-settings-select', 'data-field': 'mcp-sync-transport', value: mcpSyncTransport, disabled: Boolean(busy), onChange: (event) => setMcpSyncTransport(event.target.value === 'http' ? 'http' : 'stdio') },
+                          [['stdio', t('settingsMcpSyncStdio')], ['http', t('settingsMcpSyncHttp')]].map(([value, text]) => h('option', { key: value, value }, text)),
+                        ),
+                        h('span', { className: 'dpt-settings-hint' }, t('settingsMcpSyncTransportHint')),
+                      ),
+                      h(
+                        'div',
+                        { className: 'dpt-settings-field' },
+                        h('span', { className: 'dpt-settings-label' }, t('settingsMcpCopyLabel')),
+                        h(
+                          'div',
+                          { className: 'dpt-settings-form' },
+                          h(
+                            'select',
+                            { className: 'dpt-settings-select', 'data-field': 'mcp-sync-format', value: mcpCopyFormat, disabled: Boolean(busy), onChange: (event) => setMcpCopyFormat(event.target.value) },
+                            (mcpSync.copyFormats || []).map((format) => h('option', { key: format.id, value: format.id }, format.label)),
+                          ),
+                          h('button', { type: 'button', className: 'dpt-settings-action', 'data-action': 'copy-mcp', disabled: Boolean(busy), onClick: copyMcp }, busy === 'mcp-copy' ? t('settingsMcpCopyBusy') : t('settingsMcpCopyAction')),
+                        ),
+                        h('span', { className: 'dpt-settings-hint' }, t('settingsMcpCopyHint')),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dpt-settings-row' },
+                      h(
+                        'div',
+                        { className: 'dpt-settings-copy' },
+                        h('span', { className: 'dpt-settings-label' }, t('settingsMcpSyncAgentsLabel')),
+                        h('span', { className: 'dpt-settings-hint' }, t('settingsMcpSyncAgentsHint')),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dpt-settings-sync-agents' },
+                      ((mcpSync.config && mcpSync.config.targets) || []).map((target) => {
+                        const draft = mcpSyncTargets[target.id] || { enabled: target.enabled === true, file: target.file || '' }
+                        return h(
+                          'div',
+                          { key: target.id, className: 'dpt-settings-sync-target', 'data-agent': target.id },
+                          h(
+                            'label',
+                            { className: 'dpt-settings-check' },
+                            h('input', { type: 'checkbox', 'data-field': `mcp-sync-agent-${target.id}`, checked: draft.enabled === true, disabled: Boolean(busy), onChange: (event) => updateMcpSyncTarget(target.id, { enabled: event.target.checked }) }),
+                            h('span', {}, target.label || target.id),
+                          ),
+                          h('input', { type: 'text', className: 'dpt-settings-input', 'data-field': `mcp-sync-agent-${target.id}-file`, value: draft.file || '', disabled: Boolean(busy), 'aria-label': `${target.label || target.id} ${t('settingsMcpSyncFileLabel')}`, onChange: (event) => updateMcpSyncTarget(target.id, { file: event.target.value }) }),
+                        )
+                      }),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dpt-settings-actions dpt-settings-sync-actions' },
+                      h('button', { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'sync-mcp-external', disabled: Boolean(busy), onClick: syncMcpExternal }, busy === 'mcp-sync' ? t('settingsMcpSyncExternalBusy') : t('settingsMcpSyncExternalAction')),
+                      h('button', { type: 'button', className: 'dpt-settings-action', 'data-action': 'sync-mcp-dsh', disabled: Boolean(busy) || Boolean(mcpSyncDsh && !mcpSyncDsh.available), onClick: syncMcpDsh }, busy === 'mcp-sync-dsh' ? t('settingsMcpSyncDshBusy') : t('settingsMcpSyncDshAction')),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dpt-settings-row' },
+                      h(
+                        'div',
+                        { className: 'dpt-settings-copy' },
+                        h('span', { className: 'dpt-settings-label' }, t('settingsMcpSyncDshTitle')),
+                        h('span', { className: 'dpt-settings-hint' }, t('settingsMcpSyncDshHint')),
+                        h('span', { className: 'dpt-settings-hint', 'data-field': 'mcp-sync-dsh-info' }, mcpSyncDshLabel + (mcpSyncDsh && mcpSyncDsh.message ? ` · ${mcpSyncDsh.message}` : '')),
+                      ),
+                    ),
+                  )
+                : null,
               mcpInfo ? h('p', { className: 'dpt-settings-foot', 'data-field': 'mcp-storage' }, `${t('settingsMcpStorage')}: ${mcpInfo.storage} · ${t('settingsMcpStateStorage')}: ${mcpInfo.stateStorage}`) : null,
               h('p', { className: 'dpt-settings-foot' }, t('settingsMcpHint')),
             ),

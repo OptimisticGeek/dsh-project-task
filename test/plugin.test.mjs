@@ -53,7 +53,7 @@ test('the portable route is mounted on /api as soon as connection exists', () =>
   for (const factory of effects) factory()
   assert.equal(webRoutes.length, 1)
   assert.deepEqual({ kind: webRoutes[0].kind, path: webRoutes[0].path }, { kind: 'prefix', path: '/dsh-project-task' })
-  assert.equal(fetchRoutes.length, 15)
+  assert.equal(fetchRoutes.length, 16)
   assert.ok(fetchRoutes.every((route) => route.path.startsWith('/api/dsh-project-task/')))
   const methodsOf = (suffix) => fetchRoutes.find((route) => route.path === `/api/dsh-project-task${suffix}`)?.methods
   for (const suffix of ['/health', '/sessions/alive', '/state', '/progress-watch', '/session-badges', '/task', '/export', '/settings', '/settings/export']) assert.deepEqual(methodsOf(suffix), ['GET'])
@@ -62,6 +62,7 @@ test('the portable route is mounted on /api as soon as connection exists', () =>
 assert.deepEqual(methodsOf('/settings/version-prompt'), ['GET', 'POST'])
 assert.deepEqual(methodsOf('/settings/hot-versions'), ['GET', 'POST'])
   assert.deepEqual(methodsOf('/settings/mcp'), ['GET', 'POST'])
+  assert.deepEqual(methodsOf('/settings/mcp-sync'), ['GET', 'POST'])
   assert.ok(fetchRoutes.some((route) => route.path === '/api/dsh-project-task/state'))
   assert.equal(fetchRoutes.some((route) => ['/action', '/version', '/timeline'].some((suffix) => route.path.endsWith(suffix))), false)
 })

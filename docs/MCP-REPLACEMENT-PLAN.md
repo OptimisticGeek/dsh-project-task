@@ -481,6 +481,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 - **T-0492 设置页 MCP 配置与运行状态**：设置页新增「MCP 服务」区，表单可编辑 enabled/dshTransport/http.host/port/path/allowRemote/token（token 不回显），运行状态读取 `mcp-state.json`，无 mcpManager 时显示降级提示；新增 `GET/POST /api/dsh-project-task/settings/mcp`，POST 只写 `mcp.json`。新增 `lib/mcp/host.mjs` 监听 `mcp.json`，由 MCP 内部校验并重启 HTTP/重新注册 DSH；非法配置保留上一有效服务并把 `applyError` 写入 `mcp-state.json`。受限验证 60/60 通过（含 client、HTTP、host runtime、MCP 回归）。未验证真实 DSH 设置页保存后的宿主内重载/重新注册。
 - **T-0496 设置页功能分组**：插件设置页按「任务 / 内容与索引 / MCP 服务 / 显示与数据」四个页签分组，默认任务组；只显示当前分组（其余 `hidden`），任务视图归入显示与数据。`test/client.test.mjs` 27/27 通过；真实 DSH 页面视觉待宿主重启复核。
 - **T-0497 SuperAgent 移除**：删除设置页 SuperAgent 勾选/失败策略与文案、`leader-policy.json` 的 `superAgent` 读写/迁移（保存时清除旧字段）、任务模式提示词中的 SuperAgent/独立主会话/cua 兜底、`lib/superagent.js`、`lib/cli/superagent.mjs`、`test/superagent.test.mjs` 与 `docs/SUPERAGENT.md`；CLI schema/catalog/`policy --brief` 不再含 `superagent`。受影响测试 46/46 通过，另补 CLI 回归 9/9 通过；真实 DSH 设置页待宿主重启复核，全量串行未重跑。
+- **T-0498 MCP 配置复制与同步**：MCP 设置页新增配置复制与多 agent 同步；支持通用 JSON、DSH patch、Codex TOML、Claude Code、Cursor、Kimi Code、ZCode、Antigravity、WorkBuddy；外部文件合并保留其他条目，先校验全部目标再写入，失败不改原文件；DSH 通过 `configEditor` 写入 `@deepseek-ai/dsh-mcp-manager/server` 配置行；支持 stdio 与 HTTP。详见 [MCP 配置复制与同步](MCP-SYNC.md)。
 - **验证**：非浏览器测试（保留测试）与浏览器套件结果见 `docs/versions/v0.5.0.md`。
 
 仍未完成/未验证：

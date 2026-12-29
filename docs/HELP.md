@@ -63,6 +63,7 @@ ptask mcp serve                            # 启动 stdio + 自动本地 HTTP MC
 ```
 
 - MCP 工具：`status`、`task`、`version`、`milestone`、`inbox`、`guide`（6 工具 / 28 动作）。不暴露 `heartbeat`、页面链接、Git 管理、policy/delegation、配置读取。
+- MCP 设置页还支持复制配置片段与同步到外部 agent / DSH；只复制和写入配置，不测试连接、不管理运行时。支持的目标与默认写入路径见 [MCP 配置复制与同步](MCP-SYNC.md)。
 - `project` / `session` / `actor` 只作定位与参考，不是严格流程约束、租约或授权凭证。
 - 旧顶层短命令（`start`、`done`、`show`、`closeout`、`policy`、`worktree`、`admin`、`skill` 等）会返回“已移除”与迁移提示；旧调用请按 `docs/MCP-REPLACEMENT-PLAN.md` §3.4 迁移。
 

@@ -87,6 +87,7 @@ ptask status
 - 轻量流程、阻塞、交接、验收证据和归档口径见 [使用帮助](docs/HELP.md)；参数细节用 `ptask <命令> --help`，完整行为以 [设计规格](SPEC.md) 为准。
 - **设置页分组**：「插件 → 任务」的插件配置页按「任务」「内容与索引」「MCP 服务」「显示与数据」四个分组页签展示，默认打开任务组，只显示当前分组，避免长列表一次铺开；任务模式/权限、提示词/活跃索引、MCP 配置、任务视图/身份/备份分别归入对应分组。
 - **MCP 服务配置**：「插件 → 任务」配置区的「MCP 服务」可设置启用/禁用、DSH 自动注册传输（stdio / streamable-http）、本地 HTTP 监听地址/端口/路径、允许非回环监听和 Bearer token，并显示来自 `~/.config/ptask/mcp-state.json` 的运行状态与最近应用错误；token 不在页面或日志回显。保存只写入 `~/.config/ptask/mcp.json`，MCP 运行时在后台校验并自动重启/重新注册；默认 `127.0.0.1:41740/mcp`，非回环监听必须显式允许并提供非空 token。
+- **MCP 配置复制与同步**：同一设置区可把 `ptask` 的 MCP 配置生成并复制为通用 JSON、DSH patch、Codex TOML、Claude Code、Cursor、Kimi Code、ZCode、Antigravity 或 WorkBuddy 格式；可按 agent 分别指定配置文件并一次同步多个外部 agent，已有条目保留、格式错误整体拒绝且不改原文件。DSH agent 走 DSH 原生 `mcp-manager`/`configEditor` 配置行，已由插件自动注册时不重复写入。支持 stdio 与 Streamable HTTP；支持的目标、默认写入路径和字段见 [MCP 配置复制与同步](docs/MCP-SYNC.md)。
 
 ## 安装与更新
 
