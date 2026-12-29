@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { testEnv } from '../test-support/home.mjs'
 import { GUIDES } from '../lib/mcp/guides.mjs'
 import { SERVER_INSTRUCTIONS, TOOLS } from '../lib/mcp/tools.mjs'
+import { actionsOf } from '../lib/cli/catalog.mjs'
 
 const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -137,4 +138,10 @@ test('MCP instructions, guides and tool schema stay within the agreed startup bu
   const task = TOOLS.find((tool) => tool.name === 'task')
   const actions = task.inputSchema.properties.action.enum
   assert.equal(actions.length, 13, 'MCP task exposes 13 actions (heartbeat stays CLI-only)')
+  assert.deepEqual(actions, actionsOf('task').filter((action) => action !== 'heartbeat'), 'MCP task actions derive from the CLI catalog')
+  for (const tool of ['version', 'milestone', 'inbox']) {
+    assert.deepEqual(TOOLS.find((entry) => entry.name === tool).inputSchema.properties.action.enum, actionsOf(tool), `MCP ${tool} actions derive from the CLI catalog`)
+  }
+  const total = ['task', 'version', 'milestone', 'inbox'].reduce((sum, tool) => sum + TOOLS.find((entry) => entry.name === tool).inputSchema.properties.action.enum.length, 0) + 1
+  assert.equal(total, 28, 'MCP exposes 28 business actions including status')
 })
