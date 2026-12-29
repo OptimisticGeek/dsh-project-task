@@ -150,23 +150,56 @@ export function apply(ctx, rawConfig) {
     }
   })
 
-  // 0.5.0-beta: expose the local project-task MCP service to the host. The
-  // service reads its own plugin-managed config and always enables its local
-  // HTTP endpoint when it runs. If mcpManager is unavailable (older DSH), the
-  // plugin keeps working without MCP and logs a diagnostic.
+  // 0.5.0-beta: the DSH plugin host is the long-lived HTTP owner. It starts
+  // the embedded MCP HTTP endpoint itself (so the endpoint survives individual
+  // stdio tool processes) and registers the MCP service with the host manager.
+  // When dshTransport=http the registration carries the actual URL, including
+  // any port fallback; stdio remains the default and its child reuses the
+  // host-owned endpoint. If mcpManager is unavailable (older DSH), the plugin
+  // keeps working without MCP and logs a diagnostic.
   ctx.inject(['mcpManager'], (scoped) => {
     try {
       if (!scoped.mcpManager) return
       scoped.effect(() => {
-        const bin = fileURLToPath(new URL('./bin/ptask.mjs', import.meta.url))
-        const registration = scoped.mcpManager.register('ptask', {
-          transport: 'stdio',
-          command: process.execPath,
-          args: [bin, 'mcp', 'serve'],
-          env: { ELECTRON_RUN_AS_NODE: '1' },
+        let disposed = false
+        let registration = null
+        let service = null
+        const ready = (async () => {
+          const { startHostMcpService } = await import('./lib/mcp/server.mjs')
+          const started = await startHostMcpService()
+          service = started
+          if (disposed) {
+            await started.close().catch(() => {})
+            return
+          }
+          if (!started.enabled) return
+          if (started.config.dshTransport === 'http') {
+            registration = scoped.mcpManager.register('ptask', {
+              transport: 'streamable-http',
+              url: started.url,
+              ...(started.config.http.token
+                ? { headers: { Authorization: `Bearer ${started.config.http.token}` } }
+                : {}),
+            })
+          } else {
+            const bin = fileURLToPath(new URL('./bin/ptask.mjs', import.meta.url))
+            registration = scoped.mcpManager.register('ptask', {
+              transport: 'stdio',
+              command: process.execPath,
+              args: [bin, 'mcp', 'serve'],
+              env: { ELECTRON_RUN_AS_NODE: '1' },
+            })
+          }
+        })().catch(async (error) => {
+          if (service) await service.close().catch(() => {})
+          if (!disposed) ctx.logger?.warn?.(`${name}: 启动/注册 MCP 服务失败：${error?.message || error}`)
         })
         return () => {
+          disposed = true
           try { registration?.dispose?.() } catch { /* best effort */ }
+          registration = null
+          if (service) service.close().catch(() => {})
+          else void ready
         }
       })
     } catch (error) {

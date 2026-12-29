@@ -148,6 +148,38 @@ test('MCP HTTP owner is shared by same-config stdio servers and stops when its o
   }
 })
 
+test('an active stdio follower automatically takes over when the HTTP owner exits', async () => {
+  const cfgDir = mkdtempSync(path.join(os.tmpdir(), 'ptask-mcp-takeover-cfg-'))
+  const port = await freePort()
+  const configFile = path.join(cfgDir, 'mcp.json')
+  await writeFile(configFile, JSON.stringify({ enabled: true, http: { host: '127.0.0.1', port, path: '/mcp', token: '' } }))
+  const statePath = path.join(cfgDir, 'mcp-state.json')
+  const owner = spawnServer(configFile)
+  const follower = spawnServer(configFile)
+  try {
+    await owner.initialize()
+    await follower.initialize()
+    const owned = await waitState(statePath, (state) => state.state === 'ready' && state.pid === owner.child.pid)
+    assert.match(follower.stderr(), /复用已有实例/)
+
+    owner.child.kill('SIGKILL')
+    await owner.exited
+    const taken = await waitState(statePath, (state) => state.state === 'ready' && state.pid === follower.child.pid, 8000)
+    assert.equal(taken.port, owned.port, 'the follower takes over the recorded endpoint after the owner dies')
+    assert.match(follower.stderr(), /已由本进程接管/)
+    assert.ok(await ping(taken.port))
+
+    await follower.close()
+    await wait(150)
+    let stateExists = true
+    try { JSON.parse(readFileSync(statePath, 'utf8')) } catch { stateExists = false }
+    assert.equal(stateExists, false, 'promoted follower removes its state on exit')
+  } finally {
+    await Promise.all([owner.close(), follower.close()])
+    await rm(cfgDir, { recursive: true, force: true })
+  }
+})
+
 test('a stale MCP HTTP owner is taken over after its process dies', async () => {
   const cfgDir = mkdtempSync(path.join(os.tmpdir(), 'ptask-mcp-stale-cfg-'))
   const port = await freePort()

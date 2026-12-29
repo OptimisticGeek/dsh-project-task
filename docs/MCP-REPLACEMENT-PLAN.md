@@ -417,7 +417,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 | D2 | 新动作名称与语义是否按本方案（如 `complete` 代替 `done`、`--takeover` 代替 `takeover`、`--blocked-by` 放入 `milestone update`、`version update` 承担状态/归档）？ | 影响自动化脚本迁移与工具描述；需在动作目录冻结前确认 |
 | D3 | MCP SDK 依赖策略：新增/内置官方 `@modelcontextprotocol/server` 还是最小协议实现？ | 建议官方 SDK 锁版本；需确认零依赖/离线安装承诺与包体积 |
 | D4 | 服务级配置键名/默认值（MCP 内部读取与应用）：MCP 运行时 HTTP 自动启用（已确认口径）；HTTP 默认端口（建议 41740）、token 默认关闭还是必填、非回环 host 的显式授权方式；页面详情端口兼容策略 | 默认必须保持本机安全；非回环 host 必须显式开启且配置非空 token，缺一拒绝启动；配置读取/解析/应用属于 MCP 内部功能，不暴露外部接口；具体端口/键名影响设置页与外部宿主文档 |
-| D5 | MCP 服务自动启用 HTTP 的所有权与进程模型：插件 Host、stdio 进程、独立 CLI 谁是单实例 owner？多 stdio 进程如何复用同一 HTTP；端口回退如何同步更新 DSH 注册 URL；多 DSH 进程/多项目如何复用或冲突？ | **阻塞项**：建议插件 Host 作为本地 HTTP 唯一 owner，独立 CLI/stdio 入口复用该 owner 并用单实例锁；需验证启动开销、锁、端口回退注册、升级重启。**beta 原型结果（v0.5.0-beta）**：同一配置下首个 stdio 服务可作为 HTTP owner，其他同配置 stdio 服务复用实际端点，端口回退记录在状态文件，SIGKILL 遗留状态可接管，owner 退出会关闭 HTTP；但 DSH 宿主直接 owner、owner 退出后其他活跃 stdio 自动接管、`dshTransport=http` 的注册 URL 回填、多项目/高并发仍待验证，仍阻塞发版 |
+| D5 | MCP 服务自动启用 HTTP 的所有权与进程模型：插件 Host、stdio 进程、独立 CLI 谁是单实例 owner？多 stdio 进程如何复用同一 HTTP；端口回退如何同步更新 DSH 注册 URL；多 DSH 进程/多项目如何复用或冲突？ | **阻塞项**：建议插件 Host 作为本地 HTTP 唯一 owner，独立 CLI/stdio 入口复用该 owner 并用单实例锁；需验证启动开销、锁、端口回退注册、升级重启。**beta 原型结果（v0.5.0-beta）**：同一配置下首个 stdio 服务可作为 HTTP owner，其他同配置 stdio 服务复用实际端点，端口回退记录在状态文件，SIGKILL 遗留状态可接管，owner 退出会关闭 HTTP；DSH 插件 Host 已直接启动嵌入式 HTTP 作为长期 owner，`dshTransport=http` 注册使用端口回退后的实际 URL，owner 退出后活跃 stdio 跟随进程自动接管，多项目并发写入已测；真实 DSH 多会话实机验证待宿主重启后复核，D5 暂不再作为实现阻塞项，但发版前仍需复核 |
 | D7 | 首批验证的外部宿主（Codex/Claude/ZCode/WorkBuddy/Trae 哪些） | 决定配置文档、实机测试与 resources 兜底范围 |
 | D8 | 最低 DSH 版本与旧宿主处理；协议版本兼容范围（2026-07-28/旧版） | 影响升级提示/手动配置；需核对发布包实际安装版本 |
 | D9 | 启动/文档预算数值与测量方法（先在 v0.4.1 测当前基线；instructions ≤8KB/guide ≤6KB 等为建议） | 旧 5,554 tokens 只是 v0.2.0 历史参考 |
