@@ -101,12 +101,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .ctx-left { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
 .ctx-tools { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 6px 12px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .ctx-meta { min-width: 0; max-width: 100%; overflow-wrap: anywhere; color: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
-.ctx-branches { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; max-width: 100%; }
-.ctx-branch { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); line-height: 1.65; }
-.ctx-branch__repo { flex: none; color: var(--text); font-weight: 650; }
-.ctx-branch__sep { flex: none; color: var(--muted); opacity: .65; }
-.ctx-branch__name { min-width: 0; color: var(--accent); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ctx-worktrees { color: var(--muted); white-space: nowrap; }
 .ctx-last { color: var(--muted); font-size: var(--type-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ctx-last--failed { color: var(--red); font-weight: 650; }
 .ctx-badge { flex: none; font-size: var(--type-xs); color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 1px 10px; background: var(--surface); white-space: nowrap; }
@@ -324,33 +318,6 @@ h1#task-title, h1.scope-title {
 .decision-delivery-body { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--type-sm); overflow-wrap: anywhere; }
 .decision-delivery-points { margin: 2px 0 0; padding-left: 18px; }
 
-/* 交付去向（结论卡内） */
-.git-delivery { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); display: grid; gap: 9px; min-width: 0; }
-/* git 去向已移入「技术与归档信息」折叠（§3.7）：折叠体内作首块，分隔线改下边。 */
-.git-delivery--fold { margin: 0 0 var(--space-4); padding: 0 0 var(--space-4); border-top: 0; border-bottom: 1px solid var(--line); }
-.git-delivery-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.git-delivery-title { color: var(--muted); font-size: var(--type-xs); font-weight: 700; letter-spacing: .03em; }
-.git-state { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: var(--radius-pill); border: 1px solid var(--line); font-size: var(--type-xs); font-weight: 650; line-height: 1.5; }
-.git-state--ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, var(--line)); background: var(--green-soft); }
-.git-state--warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); background: var(--amber-soft); }
-.git-state--info { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); background: var(--accent-soft); }
-.git-state--danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--line)); background: var(--red-soft); }
-.git-state--muted { color: var(--muted); background: transparent; }
-.git-reason { margin: 0; color: var(--text); font-size: var(--type-sm); line-height: 1.55; overflow-wrap: anywhere; }
-.git-reason--warn { color: var(--amber); }
-.git-reason--danger { color: var(--red); }
-.git-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 7px 16px; margin: 0; }
-.git-fact { min-width: 0; }
-.git-fact dt { color: var(--muted); font-size: var(--type-xs); line-height: 1.45; }
-.git-fact dd { margin: 1px 0 0; color: var(--text); font-size: var(--type-sm); line-height: 1.5; overflow-wrap: anywhere; }
-.git-fact code, .git-snapshot { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--type-xs); }
-.git-contain { display: flex; flex-wrap: wrap; gap: 5px 7px; margin: 0; padding: 0; list-style: none; }
-.git-contain li { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--muted); font-size: var(--type-xs); line-height: 1.55; overflow-wrap: anywhere; }
-.git-contain li.is-yes { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, var(--line)); }
-.git-contain li.is-no { color: var(--muted); }
-.git-contain li.is-warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); }
-.git-snapshot { color: var(--muted); font-size: var(--type-xs); line-height: 1.5; overflow-wrap: anywhere; }
-.git-snapshot--warn { color: var(--amber); }
 .detail-delivery-row { overflow-wrap: anywhere; }
 
 /* Person 标签：姓名与会话后缀作为不可拆单元 */

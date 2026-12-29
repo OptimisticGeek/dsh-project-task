@@ -52,7 +52,7 @@
     '打开里程碑详情 · {code}': 'Open milestone detail · {code}',
     '{n} 项活跃任务': '{n} active tasks', '{n} 项已归档': '{n} archived', '暂无任务': 'No tasks',
     '{n} 个版本': '{n} versions', '查看里程碑 →': 'View milestone →',
-    '打开里程碑 {code}：{name}': 'Open milestone {code}: {name}', '{label}关键状态': '{label} key status', '分支 {branch}': 'Branch {branch}',
+    '打开里程碑 {code}：{name}': 'Open milestone {code}: {name}', '{label}关键状态': '{label} key status',
     '没有找到这个页面': 'Page not found', '项目结构已发生变化，请从项目总览重新进入。': 'The project structure changed; re-enter from the project overview.',
     '页面数据已重新读取，不会展示其他里程碑。': 'Page data was re-read; other milestones are never shown.',
     '已登记项目': 'Registered project', '项目总览': 'Project overview', '项目': 'Project', '活跃任务': 'Active tasks', '{n} 个': '{n}',
@@ -89,19 +89,8 @@
     '上游依赖 {id} 未找到': 'Upstream dependency {id} not found', '点击展开关系图': 'Expand relationship graph',
     '查看完整说明': 'View full description',
     '已结束任务': 'Finished tasks', '展开其余 {n} 项任务': 'Show {n} more tasks',
-    '我 · {s}': 'Me · {s}', '我': 'Me', '分支': 'Branch', '← 项目进度': '← Project progress',
+    '我 · {s}': 'Me · {s}', '我': 'Me', '← 项目进度': '← Project progress',
     '返回项目进度并保留当前会话与视角': 'Back to project progress with the current session and view preserved',
-    '{repo} · 分支 {branch}': '{repo} · branch {branch}', '分离 HEAD': 'Detached HEAD',
-    '另有 {n} 个工作树': '{n} more worktrees',
-    '多仓库工作区：显示各主检出仓库的当前分支': 'Multi-repository workspace: current branch of each primary checkout',
-    '链接工作树不逐一展开，仅计数；这里显示各仓库主检出的当前分支。': 'Linked worktrees are counted rather than listed; this shows the current branch of each repository\'s primary checkout.',
-    '已合并主分支': 'Merged to main', '仅本地主分支': 'Local main only', '活跃分支': 'Active branch', '疑似遗漏': 'Likely missed', '待核验': 'Needs verification',
-    '本地主分支 {main} 与远端主分支 {remote}/{main} 均已包含该提交。': 'Both local main {main} and remote {remote}/{main} contain this commit.',
-    '本地主分支 {main} 已包含该提交。': 'Local main {main} contains this commit.',
-    '本地主分支 {main} 已包含该提交，远端主分支 {remote}/{main} 尚未包含。': 'Local main {main} contains this commit; remote {remote}/{main} does not yet.',
-    '尚未进入主分支，仍被活跃分支包含：{branches}。': 'Not in main yet; still contained by active branches: {branches}.', '有活跃分支': 'an active branch',
-    '既未进入主分支，也未被任何活跃分支包含。': 'Not contained by main or any active branch.',
-    '当前尚无足够信息核验该提交的合并去向。': 'Not enough information to verify where this commit has been merged yet.',
     // P1 框架对齐新增 chrome（ctxbar / hero meta 行 / 折叠堆 / 骨架 / 轮询）。
     '重试': 'Retry', '最近写回': 'Last write-back', '最近写回 {at}': 'Last write-back {at}',
     '读取失败': 'Read failed', '暂时读不到最新进度': 'Cannot read the latest progress',
@@ -639,103 +628,6 @@
     byId('acceptance-action').textContent = expanded ? t('收起') : t('展开');
   }
 
-  function gitStateCopy(snap, git, task) {
-    var state = snap ? snap.state : 'unknown';
-    var repo = git.repo || {};
-    var mainName = (repo && repo.defaultBranch) || String((snap && snap.mainRef) || '').replace(/^refs\/(heads|remotes\/[^/]+)\//, '') || 'main';
-    var remoteName = (repo && repo.remoteName) || 'origin';
-    // One short colour-coded badge per state replaces the old verbose status
-    // paragraph and containment chips. Hover keeps the precise explanation.
-    if (state === 'mainline') {
-      return { cls: 'ok', label: t('已合并主分支'), hint: snap.remoteMainContains ? t('本地主分支 {main} 与远端主分支 {remote}/{main} 均已包含该提交。', { main: mainName, remote: remoteName }) : t('本地主分支 {main} 已包含该提交。', { main: mainName }), text: '' };
-    }
-    if (state === 'local_main_only') {
-      return { cls: 'warn', label: t('仅本地主分支'), hint: t('本地主分支 {main} 已包含该提交，远端主分支 {remote}/{main} 尚未包含。', { main: mainName, remote: remoteName }), text: '' };
-    }
-    if (state === 'tracked') {
-      return { cls: 'info', label: t('活跃分支'), hint: t('尚未进入主分支，仍被活跃分支包含：{branches}。', { branches: (snap.activeBranches || []).join('、') || t('有活跃分支') }), text: '' };
-    }
-    if (state === 'orphaned') {
-      var risk = snap.riskSince ? '自 ' + formatDate(snap.riskSince) + ' 起持续处于该状态。' : '';
-      var notice = snap.alertTaskId ? '已创建提醒任务 ' + snap.alertTaskId + '。' : '';
-      return { cls: 'danger', label: t('疑似遗漏'), hint: t('既未进入主分支，也未被任何活跃分支包含。'), text: t('交付提交既未进入主分支，也未被任何活跃分支包含。') + risk + notice };
-    }
-    return { cls: 'muted', label: t('待核验'), hint: t('当前尚无足够信息核验该提交的合并去向。'), text: '' };
-  }
-
-  // The single "分支" fact is the last place the delivery lives now: main wins
-  // once the commit is contained there; otherwise the recorded last branch is
-  // used, then any still-active branch containing the commit.
-  function displayedBranchOf(task, git, snap, repo) {
-    var mainName = (repo && repo.defaultBranch) || String((snap && snap.mainRef) || '').replace(/^refs\/(heads|remotes\/[^/]+)\//, '') || 'main';
-    if (snap && (snap.localMainContains === true || snap.remoteMainContains === true)) return mainName;
-    var recorded = String((snap && snap.sourceBranch) || git.doneBranch || '').trim();
-    if (recorded) return recorded;
-    var active = snap && Array.isArray(snap.activeBranches) ? snap.activeBranches.filter(Boolean) : [];
-    return active[0] || t('未记录');
-  }
-
-  function renderGitDelivery(task) {
-    var box = byId('git-delivery');
-    box.replaceChildren();
-    var git = task.git || null;
-    var terminal = task.status === 'done' || task.archived === true;
-    // Older projects may have no background snapshot yet, but their completed
-    // task still recorded a real branch (and possibly a commit). Show that
-    // factual receipt in the neutral unknown state instead of hiding the whole
-    // delivery destination; never infer merge status from those legacy fields.
-    if (!terminal || !git || (!git.snapshot && !git.repo && !git.doneBranch && !git.deliveredCommit)) {
-      box.hidden = true;
-      delete box.dataset.gitState;
-      return;
-    }
-    box.hidden = false;
-    var snap = git.snapshot || null;
-    var repo = git.repo || null;
-    var state = snap ? snap.state : 'unknown';
-    box.dataset.gitState = state;
-    var copy = gitStateCopy(snap, git, task);
-    var danger = copy.cls === 'danger';
-    var head = node('div', 'git-delivery-head');
-    head.appendChild(node('span', 'git-delivery-title', t('交付去向')));
-    var stateBadge = node('span', 'git-state git-state--' + copy.cls, copy.label);
-    stateBadge.title = copy.hint || '';
-    head.appendChild(stateBadge);
-    box.appendChild(head);
-    if (danger) box.appendChild(node('p', 'git-reason git-reason--danger', copy.text));
-
-    var facts = node('dl', 'git-facts');
-    var fact = function (label, value, title, mono) {
-      var item = node('div', 'git-fact');
-      item.appendChild(node('dt', '', label));
-      var dd = node('dd', '');
-      var content = mono ? node('code', '', value) : document.createTextNode(value);
-      dd.appendChild(content);
-      if (title) dd.title = title;
-      item.appendChild(dd);
-      facts.appendChild(item);
-    };
-    if (git.deliveredCommit) {
-      fact(t('交付提交'), git.deliveredCommit.slice(0, 7), git.deliveredCommit, true);
-      if (git.versionLabel && git.versionLabel !== git.deliveredCommit.slice(0, 7)) fact(t('版本标签'), git.versionLabel);
-    } else if (git.versionLabel) {
-      fact(t('版本标签'), git.versionLabel, git.versionSource === 'manual' ? t('人工填写，不是 git 提交') : '');
-    } else {
-      fact(t('交付版本'), t('未记录'));
-    }
-    fact(t('分支'), displayedBranchOf(task, git, snap, repo));
-    box.appendChild(facts);
-
-    var footer = '';
-    var footerWarn = false;
-    if (repo && repo.scannedAt) {
-      footer = t('检测于 {date}', { date: formatDate(repo.scannedAt) });
-      if (repo.stale) { footer += ' · ' + t('数据可能已过期，等待后台刷新'); footerWarn = true; }
-      if (repo.scanOk === false) { footer += ' · ' + t('上次同步失败：{error}', { error: repo.error || t('未知错误') }); footerWarn = true; }
-    }
-    if (footer) box.appendChild(node('div', 'git-snapshot' + (footerWarn ? ' git-snapshot--warn' : ''), footer));
-  }
-
   function renderDecisionKey(task) {
     var decisions = Array.isArray(task.decisions) ? task.decisions.slice().reverse() : [];
     var list = byId('decision-key-list');
@@ -962,8 +854,6 @@
     var history = task.history || [];
     byId('history-count').textContent = history.length ? t('最近 {n} 条', { n: history.length }) : '';
     renderLog('history-list', history, t('暂无历史记录。'), 'history', task);
-    // git 交付去向沉入「技术与归档信息」折叠（§3.7：结论卡脚不再放 git 块）。
-    renderGitDelivery(task);
     var technical = byId('technical-list');
     technical.replaceChildren();
     technicalRows(task).forEach(function (row) {
@@ -992,16 +882,6 @@
     if (task.doneAt || versionLabel) {
       rows.push([t('完成信息'), [versionLabel ? t('版本 {version}', { version: versionLabel }) : '', task.doneAt ? formatDate(task.doneAt) : ''].filter(Boolean).join(' · '), true]);
     }
-    var gitInfo = task.git || null;
-    if (gitInfo && gitInfo.deliveredCommit) rows.push([t('完整交付提交'), gitInfo.deliveredCommit, true]);
-    if (task.mergedInto || task.mergeCommit || task.mergedAt) {
-      rows.push([t('合并登记'), [task.mergedInto ? t('合入 {branch}', { branch: task.mergedInto }) : '', task.mergeCommit || '', task.mergedAt ? formatDate(task.mergedAt) : ''].filter(Boolean).join(' · '), true]);
-    } else if (task.worktreeBase) {
-      rows.push([t('登记集成分支'), task.worktreeBase + ' · ' + t('尚未登记合并'), true]);
-    }
-    if (task.worktreePath) rows.push([t('工作树'), t('已登记，尚未清理'), true]);
-    else if (task.mergedInto) rows.push([t('工作树'), t('未登记或已清理'), true]);
-    if (gitInfo && gitInfo.snapshot && gitInfo.snapshot.checkedAt) rows.push([t('交付状态检测'), formatDate(gitInfo.snapshot.checkedAt), true]);
     if (task.archived || task.archivedAt) {
       rows.push([t('归档信息'), [task.archivedAt ? formatDate(task.archivedAt) : t('已归档'), displayActor(task, task.archivedBy || '')].filter(Boolean).join(' · '), true]);
     }
@@ -1238,31 +1118,6 @@
 
     var tools = node('div', 'ctx-tools');
     var metaBox = node('span', 'ctx-meta');
-    var repositories = Array.isArray(info.repositories) ? info.repositories : [];
-    if (repositories.length) {
-      var branches = node('span', 'ctx-branches');
-      branches.title = t('多仓库工作区：显示各主检出仓库的当前分支');
-      var worktrees = 0;
-      repositories.forEach(function (repo) {
-        var name = String(repo.name || '');
-        var branchName = String(repo.branch || '');
-        var chip = node('span', 'ctx-branch');
-        chip.title = t('{repo} · 分支 {branch}', { repo: name, branch: branchName || t('分离 HEAD') });
-        chip.appendChild(node('span', 'ctx-branch__repo', name));
-        chip.appendChild(node('span', 'ctx-branch__sep', '·'));
-        chip.appendChild(node('span', 'ctx-branch__name', branchName || t('分离 HEAD')));
-        branches.appendChild(chip);
-        worktrees += Number(repo.worktreeCount) || 0;
-      });
-      if (worktrees > 0) {
-        var more = node('span', 'ctx-worktrees', t('另有 {n} 个工作树', { n: worktrees }));
-        more.title = t('链接工作树不逐一展开，仅计数；这里显示各仓库主检出的当前分支。');
-        branches.appendChild(more);
-      }
-      metaBox.appendChild(branches);
-    } else if (info.branch) {
-      metaBox.appendChild(node('span', '', t('分支 {branch}', { branch: info.branch })));
-    }
     var lastWrite = info.lastWrite;
     if (lastWrite && lastWrite.failed) {
       var failed = node('span', 'ctx-last ctx-last--failed', t('最近写回') + ' · ' + t('读取失败'));
@@ -2390,8 +2245,6 @@
       if (task.updatedAt && (!lastWriteAt || task.updatedAt > lastWriteAt)) lastWriteAt = task.updatedAt;
     });
     renderContextNav(project, crumbs, {
-      branch: data.branch || null,
-      repositories: Array.isArray(data.repositories) ? data.repositories : [],
       lastWrite: { at: lastWriteAt || data.generatedAt || null },
     });
 
@@ -2621,7 +2474,6 @@
     var milestones = payload.milestones || [];
     var versions = payload.versions || [];
     return JSON.stringify([
-      payload.branch, (payload.repositories || []).length,
       versions.map(function (version) {
         return [version && version.code, version && version.status, version && version.progress && version.progress.done, version && version.progress && version.progress.total];
       }),

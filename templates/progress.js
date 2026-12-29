@@ -542,37 +542,6 @@
   function isPoolTask(task) {
     return !!task && (task.milestoneCode === POOL_MILESTONE || (!task.milestoneCode && !task.versionCode))
   }
-  function stripPoolItem(item, poolIds) {
-    if (!item || typeof item !== 'object') return item
-    var copy = Object.assign({}, item)
-    if (item.attribution && typeof item.attribution === 'object') {
-      copy.attribution = Object.assign({}, item.attribution, {
-        linkedTasks: (item.attribution.linkedTasks || []).filter(function (task) { return !poolIds[task.id] }),
-        pendingTasks: (item.attribution.pendingTasks || []).filter(function (task) { return !poolIds[task.id] }),
-      })
-    }
-    if (item.pushDetail && typeof item.pushDetail === 'object') {
-      copy.pushDetail = Object.assign({}, item.pushDetail, {
-        linkedTasks: (item.pushDetail.linkedTasks || []).filter(function (task) { return !poolIds[task.id] }),
-      })
-    }
-    return copy
-  }
-  function stripPoolPanel(panel, poolIds) {
-    if (!panel || typeof panel !== 'object') return panel
-    var copy = Object.assign({}, panel)
-    if (Array.isArray(panel.items)) copy.items = panel.items.map(function (item) { return stripPoolItem(item, poolIds) })
-    if (panel.trunk) copy.trunk = stripPoolItem(panel.trunk, poolIds)
-    return copy
-  }
-  function stripPoolFromBranchGraph(graph, poolIds) {
-    if (!graph || !Object.keys(poolIds).length) return graph
-    var copy = Object.assign({}, graph)
-    if (graph.repo) copy.repo = stripPoolPanel(graph.repo, poolIds)
-    if (Array.isArray(graph.repositories)) copy.repositories = graph.repositories.map(function (panel) { return stripPoolPanel(panel, poolIds) })
-    return copy
-  }
-
   // ===== 派生（与 lib/progress-data.js 口径一致：叶子、含归档、排除取消） =====
   function leafTasks(d) { return (d.tasks || []).filter(function (x) { return x.role !== 'container' }) }
   var MILESTONE_STATE_RANK = { doing: 0, partial: 1, open: 2, blocked: 3, done: 4, archived: 5 }
@@ -639,10 +608,6 @@
       })
       progressFeed = { total: scopedItems.length, capped: feedRaw.capped, items: scopedItems, byMilestone: scopedMilestones }
     }
-    // Branches are repository subjects, independent of task lists and of the
-    // session task filter (visibleData removes tasks, never branch facts); only
-    // demand-pool task references are stripped from attribution rows.
-    var branchGraph = stripPoolFromBranchGraph(d.branchGraph || null, allPoolIds)
     var g = { doing: 0, open: 0, blocked: 0, done: 0, cancelled: 0 }
     leaves.forEach(function (x) { if (Object.prototype.hasOwnProperty.call(g, x.group)) g[x.group] += 1 })
     var total = g.doing + g.open + g.blocked + g.done
@@ -730,7 +695,7 @@
     var visibleIds = {}
     projectTasks.forEach(function (task) { visibleIds[task.id] = true })
     var awaitingDecision = (d.awaitingDecision || []).filter(function (item) { return !!item && !poolIds[item.id] && !!visibleIds[item.id] })
-    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, branchGraph: branchGraph, bossInbox: d.bossInbox || null, awaitingDecision: awaitingDecision, progressFeed: progressFeed, versions: versions, versionGroups: versionGroups, unversionedItems: unversionedItems, currentVersion: d.currentVersion || null, poolTasks: poolTasks, poolIds: poolIds }
+    return { g: g, total: total, rate: rate, blocked: blocked, stale: stale, ms: ms, msStates: orderedStates, frontier: frontier, lastAt: lastAt, doing: doing, recentDone: recentDone, ready: ready, leaves: leaves, bossInbox: d.bossInbox || null, awaitingDecision: awaitingDecision, progressFeed: progressFeed, versions: versions, versionGroups: versionGroups, unversionedItems: unversionedItems, currentVersion: d.currentVersion || null, poolTasks: poolTasks, poolIds: poolIds }
   }
   function msState(m) {
     var s = m.effectiveStatus || m.status
@@ -796,29 +761,6 @@
     var meta = el('ctxMeta')
     meta.replaceChildren()
     if (d) {
-      var repositories = Array.isArray(d.repositories) ? d.repositories : []
-      if (repositories.length) {
-        var branches = make('span', 'ctx-branches')
-        branches.title = t('多仓库工作区：显示各主检出仓库的当前分支')
-        var worktrees = 0
-        repositories.forEach(function (repo) {
-          var name = String(repo.name || '')
-          var branch = String(repo.branch || '')
-          var chip = make('span', 'ctx-branch')
-          chip.title = t('{repo} · 分支 {branch}', { repo: name, branch: branch || t('分离 HEAD') })
-          chip.append(make('span', 'ctx-branch__repo', name))
-          chip.append(make('span', 'ctx-branch__sep', '·'))
-          chip.append(make('span', 'ctx-branch__name', branch || t('分离 HEAD')))
-          branches.append(chip)
-          worktrees += Number(repo.worktreeCount) || 0
-        })
-        if (worktrees > 0) {
-          var more = make('span', 'ctx-worktrees', t('另有 {n} 个工作树', { n: worktrees }))
-          more.title = t('链接工作树不逐一展开，仅计数；这里显示各仓库主检出的当前分支。')
-          branches.append(more)
-        }
-        meta.append(branches)
-      } else if (d.branch) meta.append(make('span', '', t('分支 {branch}', { branch: d.branch })))
       if (c.lastAt) {
         var writeAt = make('span', 'ctx-last', t('最近写回 {at}', { at: formatWhen(c.lastAt) }))
         writeAt.title = dayTime(c.lastAt)
@@ -3275,405 +3217,6 @@
     return bossWrite
   }
 
-  // ===== 分支状态（以分支为主体，仅总览显示） =====
-  // Every row is a repository branch, never a task. The branch scanner writes
-  // each branch's merge verdict into SQLite; this page only renders that
-  // projection. State is expressed once at group level, never repeated as a
-  // badge on every card.
-  function branchFact(label, value, cls, title) {
-    var fact = make('span', 'bt-fact' + (cls ? ' ' + cls : ''))
-    fact.append(make('span', 'bt-fact__label', label))
-    var val = make(cls && cls.indexOf('bt-fact--code') >= 0 ? 'code' : 'span', 'bt-fact__value', value)
-    if (title) val.title = title
-    fact.append(val)
-    return fact
-  }
-  // Local-vs-remote push fact. Returns null when there is nothing worth
-  // showing (no remote, remote-only branch, or fully in sync unless
-  // includeSync). ahead = unpushed local commits; behind = remote-only commits.
-  function pushStatusText(push, isDefault, defaultName, includeSync) {
-    if (!push) return null
-    if (push.hasRemoteTwin !== true) {
-      return isDefault ? t('本地 {branch} 尚未推送到远端', { branch: defaultName }) : t('仅本地，尚未推送到远端')
-    }
-    var ahead = Number(push.ahead) || 0
-    var behind = Number(push.behind) || 0
-    var b = isDefault ? defaultName : null
-    if (ahead > 0 && behind > 0) return b ? t('本地 {branch} 领先 {ahead}、落后 {behind} 个提交', { branch: b, ahead: ahead, behind: behind }) : t('本地领先 {ahead}、落后 {behind} 个提交', { ahead: ahead, behind: behind })
-    if (ahead > 0) return b ? t('本地 {branch} 领先 {ahead} 个提交，尚未推送', { branch: b, ahead: ahead }) : t('本地领先 {ahead} 个提交，尚未推送', { ahead: ahead })
-    if (behind > 0) return b ? t('本地 {branch} 落后 {behind} 个提交', { branch: b, behind: behind }) : t('本地落后 {behind} 个提交', { behind: behind })
-    return includeSync ? t('已与远端同步') : null
-  }
-  function pendingReasonText(task) {
-    var version = task.version || '—'
-    switch (task.reason) {
-      case 'already_in_main': return t('版本 {v} 在主分支，不在本分支', { v: version })
-      case 'commit_not_found': return t('记录的提交 {v} 在仓库中找不到', { v: version })
-      case 'no_commit_hash': return t('完成版本“{v}”不是可解析的提交 hash', { v: version })
-      case 'ambiguous_repository': return t('提交 {v} 存在于多个仓库，无法判定归属', { v: version })
-      case 'ambiguous_branch': return t('多个仓库存在同名分支，无法仅凭分支名判定归属')
-      default: return t('记录的提交 {v} 不在本分支独有历史中', { v: version })
-    }
-  }
-  function displayCommitSubject(value) {
-    return String(value || '').replace(/V(\d+\.\d+\.\d+)/g, 'v$1')
-  }
-  function branchTaskLookup(id) {
-    var tasks = (state.data && state.data.tasks) || []
-    for (var i = 0; i < tasks.length; i += 1) if (tasks[i] && tasks[i].id === id) return tasks[i]
-    return null
-  }
-  function branchTaskVersionOf(ref) {
-    var live = branchTaskLookup(ref && ref.id)
-    var rawVersion = live && live.versionCode ? live.versionCode : (ref && ref.version)
-    var version = ''
-    if (rawVersion) {
-      var textVersion = String(rawVersion)
-      version = /^[vV]\d+\.\d+/.test(textVersion) || textVersion.length <= 12 ? displayVersion(textVersion) : ''
-    }
-    return {
-      version: version,
-      title: (live && live.title) || (ref && ref.title) || '',
-    }
-  }
-  // Branch task rows name the version and task that are carried/unpushed on
-  // this branch; the anchor text stays the bare task id for quick copying.
-  function branchTaskRef(ref, opts) {
-    opts = opts || {}
-    var info = branchTaskVersionOf(ref)
-    var version = info.version
-    var title = info.title
-    var entry = make('span', 'bt-task-ref')
-    if (version && opts.showVersion !== false) entry.append(make('span', 'bt-task-version', version))
-    var aria = title ? t('打开任务 {id} 详情：{title}', { id: ref.id, title: title }) : t('打开任务 {id} 详情', { id: ref.id })
-    var link = detailLink(ref.id, ref.id, aria, opts.pending ? 'bt-task bt-task--pending' : 'bt-task')
-    link.title = aria
-    entry.append(link)
-    if (title) {
-      var titleEl = make('span', 'bt-task-title', title)
-      titleEl.title = title
-      entry.append(titleEl)
-    }
-    if (opts.why) entry.append(make('span', 'bt-pending__why', opts.why))
-    return entry
-  }
-  // Unpushed tasks are grouped by version in a vertical timeline: each version
-  // appears once as a node with its tasks beneath, so ownership reads at a
-  // glance in both portrait and landscape.
-  function branchTaskTimeline(refs) {
-    var order = {}
-    ;((state.data && state.data.versions) || []).forEach(function (version, index) {
-      if (version && version.code) order[version.code] = index
-    })
-    var groups = []
-    var byKey = {}
-    ;(refs || []).forEach(function (ref) {
-      var info = branchTaskVersionOf(ref)
-      var key = info.version || ''
-      if (!byKey[key]) {
-        byKey[key] = { version: info.version, tasks: [] }
-        groups.push(byKey[key])
-      }
-      byKey[key].tasks.push(ref)
-    })
-    groups.sort(function (left, right) {
-      if (!left.version && right.version) return 1
-      if (left.version && !right.version) return -1
-      var lo = order[left.version] === undefined ? -1 : order[left.version]
-      var ro = order[right.version] === undefined ? -1 : order[right.version]
-      if (lo !== ro) return ro - lo
-      return String(right.version || '').localeCompare(String(left.version || ''))
-    })
-    var wrap = make('div', 'bt-task-timeline')
-    groups.forEach(function (group) {
-      var box = make('div', 'bt-timeline-group')
-      box.dataset.version = group.version || ''
-      var head = make('div', 'bt-timeline-head')
-      head.append(make('span', 'bt-timeline-node'))
-      head.append(make('span', 'bt-task-version' + (group.version ? '' : ' bt-task-version--unassigned'), group.version || t('未归属版本')))
-      head.append(make('span', 'bt-timeline-count', t('{n} 个任务', { n: group.tasks.length })))
-      box.append(head)
-      var list = make('div', 'bt-timeline-tasks')
-      group.tasks.forEach(function (ref) {
-        var row = make('div', 'bt-timeline-task')
-        row.append(branchTaskRef(ref, { showVersion: false }))
-        list.append(row)
-      })
-      box.append(list)
-      wrap.append(box)
-    })
-    return wrap
-  }
-  function commitVersionNode(commit) {
-    var assigned = commit && commit.versionCode ? displayVersion(commit.versionCode) : ''
-    var badge = make('span', 'bt-commit__version' + (assigned ? '' : ' bt-commit__version--unassigned'), assigned || t('未归属版本'))
-    badge.title = assigned ? t('按提交时间判定所属版本') : t('提交时间无法唯一判定版本，保留未归属')
-    return badge
-  }
-  function renderBranchAttribution(item) {
-    var box = make('div', 'bt-attrib')
-    var info = item.attribution
-    if (!info) {
-      box.append(make('div', 'bt-attrib__waiting', t('任务归属尚未分析，等待下次 Git 同步')))
-      return box
-    }
-    var linked = make('div', 'bt-attrib__row bt-attrib__row--tasks')
-    linked.append(make('span', 'bt-attrib__label', t('分支内任务')))
-    var linkedValue = make('span', 'bt-attrib__value')
-    if (info.linkedTasks.length) {
-      info.linkedTasks.forEach(function (task) {
-        linkedValue.append(branchTaskRef(task))
-      })
-    } else {
-      linkedValue.append(make('span', 'bt-attrib__none', t('暂无已确认任务')))
-    }
-    linked.append(linkedValue)
-    box.append(linked)
-    if (info.pendingTasks.length) {
-      var pending = make('div', 'bt-attrib__row bt-attrib__row--pending')
-      pending.append(make('span', 'bt-attrib__label', t('归属待核对')))
-      var pendingValue = make('span', 'bt-attrib__value')
-      info.pendingTasks.forEach(function (task) {
-        var entry = make('span', 'bt-pending')
-        entry.append(branchTaskRef(task, { pending: true, why: pendingReasonText(task) }))
-        pendingValue.append(entry)
-      })
-      pending.append(pendingValue)
-      box.append(pending)
-    }
-    var unknown = make('div', 'bt-attrib__row bt-attrib__row--unknown')
-    unknown.append(make('span', 'bt-attrib__label', t('未知提交记录')))
-    var unknownValue = make('span', 'bt-attrib__value bt-attrib__value--stack')
-    if (info.unattributedCommits.length) {
-      info.unattributedCommits.forEach(function (commit) {
-        var line = make('span', 'bt-commit')
-        line.append(commitVersionNode(commit))
-        var sha = make('code', 'bt-commit__sha', String(commit.sha).slice(0, 7))
-        sha.title = commit.sha
-        line.append(sha)
-        if (commit.subject) {
-          var subjectText = displayCommitSubject(commit.subject)
-          var subject = make('span', 'bt-commit__subject', subjectText)
-          subject.title = subjectText
-          line.append(subject)
-        }
-        var commitTitle = commit.subject ? displayCommitSubject(commit.subject) : ''
-        line.title = commitTitle ? commit.sha + ' · ' + commitTitle : commit.sha
-        unknownValue.append(line)
-      })
-      var remaining = (info.unattributedCommitCount || info.unattributedCommits.length) - info.unattributedCommits.length
-      if (remaining > 0) unknownValue.append(make('span', 'bt-attrib__none', t('另有 {n} 条未列出', { n: remaining })))
-    } else {
-      unknownValue.append(make('span', 'bt-attrib__none bt-attrib__none--clear', info.uniqueCommitCount > 0 ? t('无（{n} 个分支独有提交均已关联任务）', { n: info.uniqueCommitCount }) : t('无')))
-    }
-    unknown.append(unknownValue)
-    if (info.unattributedCommits.length || info.unattributedCommitCount > 0) {
-      unknownValue.append(make('div', 'bt-commit-hint', t('未关联任务的提交按提交时间是否落在版本激活～发版时段内判断所属版本；无法判定的保留未归属（提交说明中的版本号/任务号不作为归属依据）')))
-    }
-    box.append(unknown)
-    return box
-  }
-  // Unpushed-work block for branches ahead of their remote twin: the tasks
-  // that delivered unpushed commits plus the unpushed commits themselves, in
-  // the same visual language as the lonely-branch attribution block.
-  function renderPushDetail(item) {
-    var info = item.pushDetail
-    if (!info) return null
-    var box = make('div', 'bt-attrib bt-push')
-    var tasks = make('div', 'bt-attrib__row bt-attrib__row--tasks')
-    tasks.append(make('span', 'bt-attrib__label', t('未推送任务')))
-    var tasksValue = make('span', 'bt-attrib__value')
-    if (info.linkedTasks.length) {
-      tasksValue.append(branchTaskTimeline(info.linkedTasks))
-    } else {
-      tasksValue.append(make('span', 'bt-attrib__none', t('未推送提交均无关联任务')))
-    }
-    tasks.append(tasksValue)
-    box.append(tasks)
-    var commits = make('div', 'bt-attrib__row bt-attrib__row--unknown')
-    commits.append(make('span', 'bt-attrib__label', t('未推送提交记录')))
-    var commitsValue = make('span', 'bt-attrib__value bt-attrib__value--stack')
-    if (info.unpushedCommits.length) {
-      info.unpushedCommits.forEach(function (commit) {
-        var line = make('span', 'bt-commit')
-        line.append(commitVersionNode(commit))
-        var sha = make('code', 'bt-commit__sha', String(commit.sha).slice(0, 7))
-        sha.title = commit.sha
-        line.append(sha)
-        if (commit.subject) {
-          var subjectText = displayCommitSubject(commit.subject)
-          var subject = make('span', 'bt-commit__subject', subjectText)
-          subject.title = subjectText
-          line.append(subject)
-        }
-        var commitTitle = commit.subject ? displayCommitSubject(commit.subject) : ''
-        line.title = commitTitle ? commit.sha + ' · ' + commitTitle : commit.sha
-        commitsValue.append(line)
-      })
-      var remaining = (info.unpushedCommitCount || info.unpushedCommits.length) - info.unpushedCommits.length
-      if (remaining > 0) commitsValue.append(make('span', 'bt-attrib__none', t('另有 {n} 条未列出', { n: remaining })))
-    } else {
-      commitsValue.append(make('span', 'bt-attrib__none bt-attrib__none--clear', info.uniqueCommitCount > 0 ? t('无（{n} 个未推送提交均已关联任务）', { n: info.uniqueCommitCount }) : t('无')))
-    }
-    commits.append(commitsValue)
-    if (info.unpushedCommits.length || info.unpushedCommitCount > 0) {
-      commitsValue.append(make('div', 'bt-commit-hint', t('未关联任务的提交按提交时间是否落在版本激活～发版时段内判断所属版本；无法判定的保留未归属（提交说明中的版本号/任务号不作为归属依据）')))
-    }
-    box.append(commits)
-    return box
-  }
-  function renderBranchItem(item) {
-    // Each branch is a flat list card (no timeline rail or marker). The
-    // default branch is the trunk target (blue); independent branches are
-    // not yet merged into it (violet). The card carries the branch's own
-    // facts; state colour comes from the item class via --bt.
-    var isDefault = item.isDefault === true
-    var normal = item.normal === true
-    var stateKey = isDefault ? 'default' : (normal ? 'merged' : 'lonely')
-    var li = make('li', 'bt-item bt-item--' + stateKey)
-    li.dataset.btBranch = item.name
-    li.dataset.btState = stateKey
-    li.dataset.btLonely = (normal || isDefault) ? 'false' : 'true'
-    var card = make('article', 'bt-card')
-    var titleRow = make('div', 'bt-title-row')
-    var branchName = make('code', 'bt-branch', item.name)
-    branchName.title = item.name
-    titleRow.append(branchName)
-    if (item.scope === 'remote') titleRow.append(make('span', 'bt-scope', t('仅远端')))
-    if (item.tipAt) {
-      var time = make('time', 'bt-when', formatWhen(item.tipAt))
-      time.dateTime = item.tipAt
-      time.title = t('最新提交于 {at}', { at: dayTime(item.tipAt) })
-      titleRow.append(time)
-    }
-    card.append(titleRow)
-    var facts = make('div', 'bt-facts')
-    // Group headers already state the merge verdict, and repository meta names
-    // the default branch. Cards therefore carry only branch-specific facts.
-    if (item.tip) facts.append(branchFact(t('最新提交'), String(item.tip).slice(0, 7), 'bt-fact--code bt-fact--commit', item.tip))
-    // Push status is shown only when it carries information (unpushed local
-    // commits, remote-only commits, or a branch with no remote twin yet).
-    var pushText = pushStatusText(item.push, isDefault, item.name, false)
-    if (pushText) facts.append(branchFact(t('推送状态'), pushText, 'bt-fact--push', pushText))
-    if (Array.isArray(item.contains) && item.contains.length) facts.append(branchFact(t('已并入的分支'), item.contains.join('、'), 'bt-fact--contains', item.contains.join('、')))
-    // Supplemental facts carry longer prose: keep them after the primary
-    // identity facts and let each occupy its own label/value row so the value
-    // wraps under itself instead of orphaning the label.
-    if (!normal && item.patchEquivalent) facts.append(branchFact(t('内容状态'), t('内容已在 {target}（补丁等价）', { target: item.patchEquivalentIn || 'main' }), 'bt-fact--equivalent'))
-    if (!normal && item.dirty && Number(item.dirty.total) > 0) {
-      facts.append(branchFact(t('工作区'), t('{n} 处未提交改动（已跟踪 {tracked}，未跟踪 {untracked}）', { n: item.dirty.total, tracked: item.dirty.tracked, untracked: item.dirty.untracked }), 'bt-fact--dirty'))
-    }
-    card.append(facts)
-    if (!normal && !isDefault) card.append(renderBranchAttribution(item))
-    var pushBlock = renderPushDetail(item)
-    if (pushBlock) card.append(pushBlock)
-    li.append(card)
-    return li
-  }
-  function lonelyItemsOf(panel) {
-    var all = Array.isArray(panel && panel.items) ? panel.items : []
-    return all.filter(function (item) { return item && item.lonely === true })
-  }
-  function branchCountsNode(lonelyCount) {
-    var summary = make('div', 'bt-counts')
-    var count = Number(lonelyCount) || 0
-    if (count > 0) {
-      var chip = make('span', 'bt-count bt-count--lonely')
-      chip.append(make('span', 'bt-count__dot'), make('span', '', t('独立分支')), make('b', '', String(count)))
-      summary.append(chip)
-    }
-    return summary
-  }
-  // One repository's branches as a single flat list: the default branch plus
-  // every independent branch, newest first, five at a time with an expand
-  // control. No collapsible groups and no timeline rail; each branch is a card
-  // carrying its own facts. Merged-into-default, merged-elsewhere, local-only
-  // and unverified rows stay in the API snapshot but are not rendered.
-  function branchRepoBody(panel, repoKey) {
-    var fragment = document.createDocumentFragment()
-    var repo = panel.repo || {}
-    var defaultName = repo.defaultBranch || (panel.trunk && panel.trunk.name) || 'main'
-    var totalBranches = Number(panel.counts && panel.counts.total) || 0
-    var meta = make('div', 'bt-meta')
-    meta.append(make('span', 'bt-meta__branch', defaultName + (repo.remoteName ? ' · ' + repo.remoteName + '/' + defaultName : '')))
-    if (panel.scanned) {
-      meta.append(make('span', 'bt-meta__total', totalBranches > 0 ? t('共 {n} 个分支', { n: totalBranches }) : t('仅默认分支，无其他分支')))
-    }
-    if (repo.scannedAt) meta.append(make('span', '', t('检测于 {at}', { at: formatWhen(repo.scannedAt) })))
-    if (repo.stale) meta.append(make('span', 'bt-meta__warn', t('数据可能已过期')))
-    if (repo.scanOk === false) meta.append(make('span', 'bt-meta__warn', t('后台核验失败')))
-    if (!panel.scanned) meta.append(make('span', 'bt-meta__warn', t('待后台核验')))
-    fragment.append(meta)
-    if (!panel.scanned) {
-      fragment.append(make('div', 'bt-empty', t('尚无分支扫描结果')))
-      return fragment
-    }
-    var branches = []
-    if (panel.trunk && panel.trunk.name) branches.push(Object.assign({ isDefault: true }, panel.trunk))
-    lonelyItemsOf(panel).forEach(function (item) { branches.push(item) })
-    branches.sort(function (left, right) {
-      var lt = Date.parse(left.tipAt || '')
-      var rt = Date.parse(right.tipAt || '')
-      return ((isFinite(rt) ? rt : 0) - (isFinite(lt) ? lt : 0)) || String(left.name).localeCompare(String(right.name))
-    })
-    var listKey = 'branches:flat:' + (repoKey || 'single')
-    var expanded = state.moreOpen.has(listKey)
-    var shown = expanded ? branches : branches.slice(0, BRANCH_LIST_PAGE_SIZE)
-    var list = make('ol', 'bt-list')
-    shown.forEach(function (item) { list.append(renderBranchItem(item)) })
-    fragment.append(list)
-    if (branches.length > BRANCH_LIST_PAGE_SIZE) {
-      var btn = make('button', 'done-more bt-more', expanded ? t('收起分支列表') : t('展开查看全部（余 {n} 条）', { n: branches.length - shown.length }))
-      btn.type = 'button'
-      btn.setAttribute('aria-expanded', String(expanded))
-      btn.addEventListener('click', function () {
-        if (state.moreOpen.has(listKey)) state.moreOpen.delete(listKey)
-        else state.moreOpen.add(listKey)
-        render()
-      })
-      var moreRow = make('div', 'bt-more-row')
-      moreRow.append(btn)
-      fragment.append(moreRow)
-    }
-    return fragment
-  }
-  function renderBranchPanel(c) {
-    var graph = c && c.branchGraph
-    if (!graph) return null
-    // Workspace roots are not repositories themselves; each nested primary
-    // checkout has its own panel. A single repository keeps the flat layout.
-    var panels = Array.isArray(graph.repositories) && graph.repositories.length
-      ? graph.repositories.filter(function (panel) { return panel && panel.repo })
-      : (graph.repo ? [graph] : [])
-    if (!panels.length) return null
-    var workspace = graph.workspace === true
-    var totalLonely = 0
-    panels.forEach(function (panel) {
-      totalLonely += lonelyItemsOf(panel).length
-    })
-    var sec = make('section', 'sec bt-sec bt-sec--overview')
-    sec.dataset.btView = 'overview'
-    sec.setAttribute('aria-label', t('分支'))
-    var heading = make('div', 'sec-head bt-head')
-    heading.append(make('h2', 'sec-title', t('分支')))
-    sec.append(heading)
-    sec.append(branchCountsNode(totalLonely))
-    if (!workspace) {
-      sec.append(branchRepoBody(panels[0], null))
-      return sec
-    }
-    panels.forEach(function (panel) {
-      var box = make('div', 'bt-repo-panel')
-      box.dataset.btRepo = panel.name || ''
-      var head = make('div', 'bt-repo-head')
-      head.append(make('h3', 'bt-repo-name', panel.name || ''))
-      box.append(head)
-      box.append(branchRepoBody(panel, panel.name || ''))
-      sec.append(box)
-    })
-    return sec
-  }
-
   function ownerGroups(c) {
     var groups = []
     var byName = {}
@@ -4329,16 +3872,6 @@
     return empty
   }
 
-  // T-0398: 分支 tab — delivery去向 panel with its own empty note.
-  function renderBranches(c) {
-    var branches = renderBranchPanel(c)
-    if (branches) return branches
-    var empty = make('section', 'sec sec-branches')
-    empty.append(make('h2', 'sec-title', t('分支')))
-    empty.append(emptyNote(t('暂无分支状态——仓库未扫描或无分支。')))
-    return empty
-  }
-
   // R1 (continuous loop): compact read-only status of BOSS-INBOX.md — counts
   // plus the newest few instructions with their response state. Renders only
   // when the project actually has instructions, so the page stays clean.
@@ -4476,7 +4009,6 @@
     else if (state.view === 'versions') panel.append(renderVersions(c))
     else if (state.view === 'pool') panel.append(renderPool(c))
     else if (state.view === 'decision') panel.append(renderDecision(c))
-    else if (state.view === 'branches') panel.append(renderBranches(c))
     else panel.append(renderOverview(c))
     return panel
   }
@@ -4499,15 +4031,6 @@
       document.title = (LANG === 'en' ? 'Project progress · ' : '项目进度 · ') + (data.project && data.project.name ? data.project.name : '')
       // Include the minute bucket so relative freshness labels and the recent
       // completion window move even when no new write arrives.
-      var graph = data.branchGraph || null
-      var graphPanels = graph ? (Array.isArray(graph.repositories) && graph.repositories.length ? graph.repositories : (graph.repo ? [graph] : [])) : []
-      var graphSignal = []
-      var repoSignal = []
-      graphPanels.forEach(function (panel) {
-        var panelRepo = panel.repo || {}
-        ;(panel.items || []).forEach(function (item) { graphSignal.push([panel.name || null, item.name, item.state, item.tip, item.tipAt, item.mergedInto, item.contains]) })
-        repoSignal.push([panel.name || null, panelRepo.scannedAt, panelRepo.stale, panelRepo.scanOk, panel.scanned, panel.trunk && panel.trunk.tip])
-      })
       // Version facts (docs notes/milestone documents/archives, release check) are
       // part of the fingerprint so a silent poll refreshes the 版本 tab even
       // when no task row changed.
@@ -4535,7 +4058,7 @@
         ])
       })
       versionSignal.push(data.currentVersion ? [data.currentVersion.code, data.currentVersion.status] : null)
-      var fp = JSON.stringify([data.revision, data.branch, (data.tasks || []).length, graphSignal, repoSignal, versionSignal, Math.floor(Date.now() / 60000)])
+      var fp = JSON.stringify([data.revision, (data.tasks || []).length, versionSignal, Math.floor(Date.now() / 60000)])
       if (fp !== state.lastFingerprint) { state.lastFingerprint = fp; render() }
       hideError()
     } catch (error) {

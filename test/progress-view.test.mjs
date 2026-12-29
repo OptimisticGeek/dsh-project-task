@@ -68,7 +68,7 @@ test('progress page assets are self-contained, read-mostly (two restricted write
   assert.doesNotMatch(js, /已同步|定时刷新|实时 ·|连接中断|正在连接|上次同步/, 'script never renders sync status copy')
   assert.match(js, /visibilitychange/); assert.match(js, /暂时读不到最新进度/); assert.match(js, /不会把旧数据当作最新进度/)
   assert.match(js, /textContent/); assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
-  assert.match(js, /d\.branch/); assert.doesNotMatch(js, /branchMismatch|错分支写入会被 ptask 拒绝|未绑定分支/)
+  assert.doesNotMatch(js, /d\.branch|branchGraph|ctx-branch|renderBranchPanel|错分支写入会被 ptask 拒绝|未绑定分支/, 'Git branch rendering is removed from the progress page')
   assert.doesNotMatch(html + js + css, /branch-warn/)
   // 总览是当前版本驾驶舱：四张图形卡（发版就绪度、燃尽图、里程碑推进、待处理与风险）；
   // 「任务构成」图已移除，燃尽图使用页面内 SVG 绘制；旧版里程碑折叠列表已移除，
@@ -97,7 +97,7 @@ test('progress page assets are self-contained, read-mostly (two restricted write
   assert.match(js, /fetch\('\/api\/boss-instruction'/)
   assert.match(js, /fetch\('\/api\/task-action'/)
   assert.match(css, /prefers-color-scheme: dark/); assert.match(css, /prefers-reduced-motion/)
-  assert.match(css, /\.ov-card/); assert.match(css, /\.ov-grid/); assert.match(css, /\.ov-burn-line/); assert.match(css, /\.bt-sec/)
+  assert.match(css, /\.ov-card/); assert.match(css, /\.ov-grid/); assert.match(css, /\.ov-burn-line/); assert.doesNotMatch(css, /\.bt-|\.ctx-branch/, 'Git branch panel styles are removed')
   assert.doesNotMatch(css, /\.ov-status|\.ov-trend-chart|\.ov-fallback-list/, 'removed task mix/trend styles are cleaned up')
 })
 
