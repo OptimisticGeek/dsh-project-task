@@ -146,4 +146,4 @@ ptask doctor
 npm test
 ```
 
-测试使用 Node 内置运行器，覆盖模型、新 CLI、MCP、存储与并发、迁移、导出导入、HTTP 与客户端。源码可用，许可证为 **MIT + NO CLAUDE License 1.0（MITNC-1.0）**，并非 OSI 开源许可；权利范围、排除方与历史版本见 [LICENSE](LICENSE)。
+`npm test` 只运行新 CLI/MCP/skills 退场的快速核心回归；发版前需要完整覆盖时再运行 `npm run test:full`（串行全量，含真实浏览器用例，耗时较长）。日常开发只跑受影响文件的针对性测试。源码可用，许可证为 **MIT + NO CLAUDE License 1.0（MITNC-1.0）**，并非 OSI 开源许可；权利范围、排除方与历史版本见 [LICENSE](LICENSE)。

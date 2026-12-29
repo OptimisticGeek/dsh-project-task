@@ -27,7 +27,8 @@
     "dsh": ">=0.1.5-rc.2"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test test/cli-command-contract.test.mjs test/mcp-beta.test.mjs test/mcp-beta-flow.test.mjs test/mcp-beta-owner.test.mjs test/mcp-beta-host.test.mjs test/mcp-beta-concurrency.test.mjs test/skills-removed.test.mjs",
+    "test:full": "node --test --test-concurrency=1"
   },
   "bin": {
     "ptask": "./bin/ptask.mjs"
