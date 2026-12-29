@@ -470,7 +470,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 
 已落地并提交：
 
-- **S1 动作目录冻结**：`lib/cli/catalog.mjs` 定义 10 命令 / 35 动作；`test/cli-command-contract.test.mjs` 钉住数量、动作与旧命令迁移提示；MCP 工具面保持 6 工具 / 28 动作并新增 schema/instructions/guide 体积预算测试。
+- **S1 动作目录冻结**：`lib/cli/catalog.mjs` 定义 10 命令 / 35 动作；`test/cli-command-contract.test.mjs` 钉住数量、动作与旧命令迁移提示；MCP 工具面保持 6 工具 / 28 动作，动作枚举从 CLI 目录派生（task 过滤 heartbeat），并新增 schema/instructions/guide 体积预算测试。
 - **S2 新 CLI**：`lib/cli/main.mjs` 只路由新命令；旧顶层命令与旧动作返回 `INVALID` + 迁移提示；`detail serve` 内部入口改为 `bin/ptask-detail.mjs`；MCP 适配器改用新 CLI 参数和动作。
 - **S3 MCP 双传输**：stdio + 自动 streamable-http、6 工具 / 28 动作、资源、鉴权、Origin/Host、端口回退；MCP 内部读取配置。
 - **D5 主机所有权**：DSH Host 直接启动嵌入式 HTTP；同配置 stdio 复用；owner 退出后活跃 stdio 自动接管；`dshTransport=http` 注册实际 URL；多项目并发写入测试通过；旧 beta 状态文件可健康复用。
@@ -479,7 +479,8 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 
 仍未完成/未验证：
 
-- 真实 DSH 多会话实机（当前宿主仍运行旧插件代码，重启会中断会话；由 mock mcpManager 集成和独立多进程测试替代，需宿主重启后复核）。
-- 外部 MCP 宿主实机配置验证（D7）。
+- 真实 DSH 宿主 owner 已在宿主重启后验证（PID 62652、HTTP tools/list 6 工具、两个独立真实 stdio MCP 会话进程复用并成功调用 status）；两个 GUI 会话同时操作未单独展开，证据见 T-0493。
+- 外部 MCP 宿主实机配置验证（D7，T-0494）。
+- 插件设置页 MCP 配置与运行状态（T-0492）。
 - DSH 插件独有编排能力的独立工具化/验收（S6，含 policy/SuperAgent/delegation 的插件侧接口）。
-- 页面模板中无数据来源的旧 Git 渲染函数/CSS、旧 CLI handler 模块等只做了入口退场，未全部物理删除；详见版本说明“未完成/未验证”。
+- 旧 CLI handler 模块仍作测试适配器/内部兼容使用；页面旧 Git 渲染代码已于 T-0491 删除。
