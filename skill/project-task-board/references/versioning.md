@@ -1,7 +1,7 @@
 # 版本、里程碑与版本文档（按需）
 
 > 何时读：创建或调整版本/里程碑、写里程碑版本文档或版本说明、发版归档、核对文档覆盖、运行版本编码迁移时。
-> 规则全文见 `docs/VERSIONING.md`（先读 §1、§3.4–3.5、§4–§5、§7）；写作标准与提示词 v1.1 见 `docs/templates/version-notes-prompt.md`。
+> 规则全文见 `docs/VERSIONING.md`（先读 §1、§3.4–3.5、§4–§5、§7）；写作标准与提示词 v1.2 见 `docs/templates/version-notes-prompt.md`。
 
 ## 层级与版本规则
 
@@ -25,7 +25,7 @@
 ## 版本文档与版本说明
 
 - **版本文档按里程碑编写**：每个里程碑在交付/验收时写 `docs/versions/${version}_M-xxxx.md`（完整里程碑内部编码，如 `docs/versions/v0.1.0_M-0031.md`）；任务不再写版本说明，交付用 `done --evidence ... --version ...` 留证。
-- 写法按提示词 v1.1 的 9 条标准（清晰明了、简单易懂、先讲重点；结论先行、只写最终结果、读者视角、分清主次、篇幅克制、准确不夸大、日常表达、不脑补、对照预期目标写结果）与模式 A：一句话结果 + `关键变更` ≤3 + `验证` ≤2 + `注意` 0–2，约 150–300 字。写前先读创建时的预期目标（版本 `--description`；里程碑 `--description`/`--deliverable`/`--criteria`），只写实际结果与偏差。
+- 写法按提示词 v1.2 的 10 条标准（清晰明了、简单易懂、先讲重点；结论先行、只写最终结果、读者视角、分清主次、篇幅克制、准确不夸大、日常表达、不脑补、对照预期目标写结果）与模式 A：一句话结果 + `关键变更` ≤3 + `验证` ≤2 + `注意` 0–2，约 150–300 字。写前先读创建时的预期目标（版本 `--description`；里程碑 `--description`/`--deliverable`/`--criteria`），只写实际结果与偏差。
 - `ptask version note` 默认同步刷新版本说明 `docs/versions/${version}.md`；只写里程碑文档暂不刷新加 `--no-sync`，之后用 `ptask version compile <版本>` 合并为 `主要变更` / `使用与验证` / `注意事项` 三节。正文多节时用 `--file <路径>` 读草稿，或 `--text` 传入带真实换行的字符串（字面量 `\n` 不会自动换行）。
 - `ptask version notes <版本>` 查看版本说明、开发中里程碑版本文档与归档副本（含预期目标）；发版前对照版本预期目标按模式 B 定稿：一句话结论 + `本版重点` ≤3 + `主要变更` 按主题合并 + `使用与验证` + `注意事项`，约 300–600 字；`ptask version compile <版本> [--notes-file <路径>]` 可定稿，人工定稿默认保留、`--force` 才覆盖。
 - `ptask version release <版本> [--notes-file <路径>]` 定稿版本说明并把活动里程碑文档归档到 `docs/versions/archive/<版本>/`（保留可恢复副本与 `manifest.json`，活动目录只留最终 `<版本>.md`），记 `releasedAt`；发版结果返回里程碑文档覆盖（`coverage`: required/documented/missing/complete）与版本说明来源（compiled/manual/existing/fallback），缺文档只提示不拦截、不自动补写。`done` 与里程碑验收在文档缺失或滞后时返回 `docHint` 只读提示，不自动改写或覆盖现有文档。
