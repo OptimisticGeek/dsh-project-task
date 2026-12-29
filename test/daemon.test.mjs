@@ -398,16 +398,21 @@ test('a resident worker started before lib changes is reported stale by CLI and 
       assert.equal(stale.codeStale, true)
       assert.notEqual(stale.codeStamp, stale.codeStampCurrent)
 
-      const warned = run(sb, ['whoami', '--json'], { cwd: root })
-      assert.equal(warned.status, 0, warned.stderr)
-      assert.match(warned.stderr, /代码已更新.*仍运行旧代码.*ptask daemon restart/)
-      assert.equal(JSON.parse(warned.stdout).ok, true, 'warning never corrupts JSON stdout')
+      // Startup/upgrade freshness: the next command automatically replaces the stale
+      // worker (no manual `daemon restart`), so it runs the newly installed code.
+      const refreshed = run(sb, ['whoami', '--json'], { cwd: root })
+      assert.equal(refreshed.status, 0, refreshed.stderr)
+      assert.doesNotMatch(refreshed.stderr, /仍运行旧代码/)
+      assert.equal(JSON.parse(refreshed.stdout).ok, true, 'warning never corrupts JSON stdout')
+      const after = parse(run(sb, ['daemon', 'status', '--json']), 'status after auto refresh')
+      assert.equal(after.running, true)
+      assert.equal(after.codeStale, false, 'a stale worker was replaced automatically on the next command')
+      assert.equal(after.codeStamp, after.codeStampCurrent)
 
       const doctor = run(sb, ['--root', root, 'doctor', '--json'], { cwd: root })
       assert.equal(doctor.status, 0, doctor.stderr)
       const daemonCheck = JSON.parse(doctor.stdout).checks.find((check) => check.name === 'daemon')
-      assert.equal(daemonCheck.status, 'warn')
-      assert.match(daemonCheck.detail, /代码指纹.*daemon restart/)
+      assert.equal(daemonCheck.status, 'ok')
     } finally {
       await utimes(target, original.atime, original.mtime)
     }
