@@ -85,6 +85,7 @@ ptask status
 - 任务编号 `T-0001` 起单调分配，不复用；新建默认不指派负责人。
 - 完成必须带可复核证据；非 git 项目需显式传 `--version`。简单任务可完成后 `done --backfill --version <版本> --evidence "..."` 补记，不伪造认领过程。
 - 轻量流程、阻塞、交接、验收证据和归档口径见 [使用帮助](docs/HELP.md)；参数细节用 `ptask <命令> --help`，完整行为以 [设计规格](SPEC.md) 为准。
+- **MCP 服务配置**：「插件 → 任务」配置区的「MCP 服务」可设置启用/禁用、DSH 自动注册传输（stdio / streamable-http）、本地 HTTP 监听地址/端口/路径、允许非回环监听和 Bearer token，并显示来自 `~/.config/ptask/mcp-state.json` 的运行状态与最近应用错误；token 不在页面或日志回显。保存只写入 `~/.config/ptask/mcp.json`，MCP 运行时在后台校验并自动重启/重新注册；默认 `127.0.0.1:41740/mcp`，非回环监听必须显式允许并提供非空 token。
 
 ## 安装与更新
 

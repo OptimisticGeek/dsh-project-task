@@ -13,7 +13,6 @@ import { API_CHANNEL, registerConnectionRoutes, registerHttp } from './lib/http.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { resolveProjectRoot } from './lib/project.js'
 import { storeFor } from './lib/store.js'
 import { counts } from './lib/model.js'
@@ -150,56 +149,35 @@ export function apply(ctx, rawConfig) {
     }
   })
 
-  // 0.5.0-beta: the DSH plugin host is the long-lived HTTP owner. It starts
-  // the embedded MCP HTTP endpoint itself (so the endpoint survives individual
-  // stdio tool processes) and registers the MCP service with the host manager.
-  // When dshTransport=http the registration carries the actual URL, including
-  // any port fallback; stdio remains the default and its child reuses the
-  // host-owned endpoint. If mcpManager is unavailable (older DSH), the plugin
-  // keeps working without MCP and logs a diagnostic.
+  // 0.5.0-beta: the DSH plugin host is the long-lived HTTP owner. The host MCP
+  // runtime starts the embedded HTTP endpoint itself (so the endpoint survives
+  // individual stdio tool processes), registers the service with the host
+  // manager, and watches the MCP config file so settings saved by the user
+  // page are validated/applied internally. When dshTransport=http the
+  // registration carries the actual URL, including any port fallback; stdio
+  // remains the default and its child reuses the host-owned endpoint. If
+  // mcpManager is unavailable (older DSH), the plugin keeps working without
+  // MCP and logs a diagnostic.
   ctx.inject(['mcpManager'], (scoped) => {
     try {
       if (!scoped.mcpManager) return
       scoped.effect(() => {
         let disposed = false
-        let registration = null
-        let service = null
+        let runtime = null
         const ready = (async () => {
-          const { startHostMcpService } = await import('./lib/mcp/server.mjs')
-          const started = await startHostMcpService()
-          service = started
-          if (disposed) {
-            await started.close().catch(() => {})
-            return
-          }
-          if (!started.enabled) return
-          if (started.config.dshTransport === 'http') {
-            registration = scoped.mcpManager.register('ptask', {
-              transport: 'streamable-http',
-              url: started.url,
-              ...(started.config.http.token
-                ? { headers: { Authorization: `Bearer ${started.config.http.token}` } }
-                : {}),
-            })
-          } else {
-            const bin = fileURLToPath(new URL('./bin/ptask.mjs', import.meta.url))
-            registration = scoped.mcpManager.register('ptask', {
-              transport: 'stdio',
-              command: process.execPath,
-              args: [bin, 'mcp', 'serve'],
-              env: { ELECTRON_RUN_AS_NODE: '1' },
-            })
-          }
-        })().catch(async (error) => {
-          if (service) await service.close().catch(() => {})
+          const { startHostMcpRuntime } = await import('./lib/mcp/host.mjs')
+          if (disposed) return
+          runtime = startHostMcpRuntime({ mcpManager: scoped.mcpManager, logger: ctx.logger })
+          await runtime.start()
+        })().catch((error) => {
           if (!disposed) ctx.logger?.warn?.(`${name}: 启动/注册 MCP 服务失败：${error?.message || error}`)
         })
         return () => {
           disposed = true
-          try { registration?.dispose?.() } catch { /* best effort */ }
-          registration = null
-          if (service) service.close().catch(() => {})
-          else void ready
+          if (runtime) void runtime.dispose()
+          else void ready.then(() => {
+            if (runtime) return runtime.dispose()
+          })
         }
       })
     } catch (error) {

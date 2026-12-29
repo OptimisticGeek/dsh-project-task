@@ -370,8 +370,10 @@ batch:      { claimLimit: 3 }
 - POST `/settings/username` → `{scope:"global", username}` 或 `{scope:"project", projectId, username}`；保存后返回最新设置摘要，并刷新已打开任务页的身份。
 - GET `/settings/export?projectId=…` → 从 SQLite 生成完整 `ptask.snapshot` 附件（`application/json`）；不写项目文件。
 - POST `/settings/import` → `{projectId, text|dataBase64}`，解析并事务性导入备份，返回任务／归档计数与最新设置；导入后刷新任务页。
+- GET `/settings/mcp` → 返回设置页可编辑的 MCP 配置字段（`mcp.json`；token 只返回 `tokenSet`，不显式回显）、`mcp-state.json` 运行状态及 `mcpManagerAvailable` 降级标记；配置读取仅用于本地设置页编辑。
+- POST `/settings/mcp` → 只写入 `mcp.json`（保留未知字段与未修改 token，token 可显式清除）；MCP 运行时在内部读取、校验并应用，运行/失败状态由 `mcp-state.json` 提供，不在该 POST 中校验或启动服务，也不通过 MCP 工具/资源或 CLI 参数暴露配置读取。
 
-`/action`、`/import`、`/skills`、`/version`、`/timeline`、`/people` 等旧任务写接口不挂载。非声明方法返回 405 `METHOD_NOT_ALLOWED` 与 Allow；POST 仅限两个设置端点并要求本机插件客户端头 `x-dsh-project-task-client: 1`。设置写入是插件自己的配置／备份能力，不是任务编辑。`ui.defaultTab` 已停用；`ui.enabled` 仍控制是否挂载视图。CLI 的 `admin people` 等能力不受影响。
+`/action`、`/import`、`/skills`、`/version`、`/timeline`、`/people` 等旧任务写接口不挂载。非声明方法返回 405 `METHOD_NOT_ALLOWED` 与 Allow；POST 仅限设置／备份端点并要求本机插件客户端头 `x-dsh-project-task-client: 1`。设置写入是插件自己的配置／备份能力，不是任务编辑。`ui.defaultTab` 已停用；`ui.enabled` 仍控制是否挂载视图。CLI 的 `admin people` 等能力不受影响。
 
 **统一头部与导航。** 「聚焦看板」与「任务全景」两个只读视图切换按钮，加导出、刷新。首次使用默认打开聚焦看板，之后沿用最近一次选择的视图；该选择也会在设置的默认视图中同步显示。标题区只显示“任务／只读视图”或加载状态，不显示路径、revision、命令或操作步骤。主界面只在任务全景保留负责人筛选下拉，不提供自由输入框、排序下拉、技能按钮、校验按钮或任务写入按钮。
 
@@ -500,7 +502,7 @@ batch:      { claimLimit: 3 }
 - `project-discovery`：无快照全新 `init/create`、嵌套 cwd SQLite 优先发现、详情登记不要求快照；旧快照升级导入后删除且删除整个 `docs/ptask` 后仍可发现／登记；损坏 JSON 或结构错误保留所有原文件、错误列出保留路径且可修复重试；显式 `migrate --dry-run` 不删除，实际迁移保留隐藏安全副本。
 - `global-username-default`：首次打开全局库用 HOME 的 git `user.name` 初始化；`~/.gitconfig` 优先于 `~/.config/git/config`；不读仓库本地配置；显式清空后再次打开仍为空。
 - `usernames-settings`：全局回退、项目覆盖、清空回落、非 git 作者配置名可用于 CLI 创建、原生设置 API 用户名保存／备份下载／导入错误、旧 POST 客户端头与只读边界。
-- `http-host-half`：精确注册 8 条 API 路由（6 个 GET、仅用户名与导入 2 个 POST）；旧任务写路径 405。`client`：推荐卡／备选／全景叶子与父任务都是原生链接；普通左键调用模拟 `sidebarRight.openTab('browser',{params:{url}})`、`new-tab` 偏好回落 `window.open`、修饰键交还浏览器；旧弹窗 DOM／样式／`/task` 请求消失；设置页视图／排序、用户名、JSON 导出导入交互。
+- `http-host-half`：精确注册当前插件 API 路由（含只读任务／进度路由与设置／备份 GET／POST 路由）；旧任务写路径 405。`client`：推荐卡／备选／全景叶子与父任务都是原生链接；普通左键调用模拟 `sidebarRight.openTab('browser',{params:{url}})`、`new-tab` 偏好回落 `window.open`、修饰键交还浏览器；旧弹窗 DOM／样式／`/task` 请求消失；设置页视图／排序、用户名、JSON 导出导入交互。
 - `detail-server`：登记、端口、只读 API 严格校验与安全、外部备份导入后实时数据更新、后台自启、已移除协议拒绝；新界面回归确认任务链接走右侧栏。
 
 ## 18. 任务详情与只读服务

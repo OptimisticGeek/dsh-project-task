@@ -336,7 +336,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 | MCP streamable-http 协议与自动启用 | MCP 服务经插件 Host/stdio/独立 CLI 任一入口启动时自动启用本地 HTTP；关闭 MCP/卸载插件同步停止 HTTP；无可单独关闭 HTTP 的态；端点路径、回环绑定、Origin/Host（含 IPv6/非回环拒绝）、token 存储与脱敏、端口被占/回退并更新 DSH 注册 URL、单实例 owner、多 DSH 进程复用/冲突、并发连接、超时、codeStale 重启、配置热重载（配置读取/解析由 MCP 内部） | 新 `test/mcp-http.test.mjs`：分别通过插件 Host、插件拉起的 stdio 服务、`ptask mcp serve` 启动，断言 HTTP 端点自动出现；DSH `dsh-mcp-client`（streamable-http）与独立 HTTP 客户端调用；MCP 关闭/卸载后断言 HTTP 端口释放；占端口/无效配置/重启/鉴权失败/双开冲突用例；确认非回环默认拒绝且非回环必须显式开启+非空 token；确认无外部配置读取接口 |
 | CLI 新旧契约 | 新 10 命令/35 动作全部可路由、参数/错误/JSON 结果符合新 schema；旧 CLI 的 131 个动作及旧调用形态（顶层短命令、已删子动作、旧全局参数 `--root/--by`）全部不可用并提示迁移；**同名新命令（如 status/task/version）按新契约有效，不能按顶层名称一刀切断言**；新 CLI 不含 `worktree/git` 命令；**相关旧测试用例按退场清单移除** | 新 `test/cli-actions-contract.test.mjs`：按动作快照逐项 `--help`/dry 调用；对旧动作/旧调用形态快照断言非零且错误包含“已移除/查看迁移映射”；同名新命令按新 schema 正例断言；`--json` envelope 与 MCP 结构 parity；动作快照断言无 Git 工具；检查测试清理矩阵无遗漏旧 Git/skill/CLI 测试 |
 | 双入口 parity | 同一业务动作经 MCP、HTTP、新 CLI 执行后：状态/证据/索引一致，错误码语义一致；并发写不丢/不双写 | 新 `test/parity-mcp-cli.test.mjs`：同一临时世界分别走三条路径；并发 start/done/block 与索引更新断言；文件账本与旧全局 SQLite 模式各跑一次 |
-| 插件配置与自动注册 | 用户可在插件设置页编辑服务级配置；MCP 内部负责读取/校验/应用（不暴露外部配置读取接口）；DSH 插件按配置自动注册；设置保存后服务重启/端口/状态正确；无 mcpManager 的旧 DSH 有明确降级提示；配置损坏/越权 host 拒绝 | 新 `test/plugin-mcp-config.test.mjs`/`test/plugin-settings-mcp.test.mjs`；DSH 实机设置页保存后观察实际监听与工具列表；MCP 内部配置文件读取/优先级单测；断言 MCP 工具/资源/外部页面 API 无配置读取入口 |
+| 插件配置与自动注册 | 用户可在插件设置页编辑服务级配置；MCP 内部负责读取/校验/应用（不暴露外部配置读取接口）；DSH 插件按配置自动注册；设置保存后服务重启/端口/状态正确；无 mcpManager 的旧 DSH 有明确降级提示；配置损坏/越权 host 拒绝 | 新 `test/plugin-settings-mcp.test.mjs`/`test/mcp-host-reload.test.mjs` 与 `test/client.test.mjs`；DSH 实机设置页保存后观察实际监听与工具列表；MCP 内部配置文件读取/优先级单测；断言 MCP 工具/资源/外部页面 API 无配置读取入口 |
 | DSH 真实会话集成 | task-mode 会话中 MCP 工具发现/调用；进度页自动展开与详情/进度链接（插件/页面侧行为，不由 MCP 返回）；子代理与 goal/policy 等 DSH 插件独有能力保留并正常注入；升级后新工具发现；**真实 DSH 中 MCP 写入后页面轮询能读到** | 新 `test/dsh-mcp-integration.test.mjs`（可复用的桥夹具）+ 手动 DSH 实机清单；DSH 插件独有编排接口（SuperAgent/policy/delegation/task-mode）继续跑现有/改写后的插件侧测试，**不经 MCP**；保留 `project-leader-mode` 断言改为插件侧新 persona/MCP 版本 |
 | 外部宿主 | 至少一个非 DSH MCP 客户端按通用 stdio 与 HTTP 配置成功调用 6 工具/资源；工具命名/输出/错误可读；session/actor/project 仅作参考输入 | 按 D7 清单在真实宿主（如 Codex/Claude）做配置冒烟，记录配置片段与结果；验证不传/错传参考参数不阻断流程，不涉及 DSH 插件编排能力 |
 | 旧入口/迁移 | `skill/` 不再存在于发布包与加载列表；旧 skill 链接被安全清理（不删副本）；旧 CLI 脚本无兼容别名；**除自动 Git 探测外的 Git 代码/配置/页面/数据/测试已删除**；旧项目/旧 SQLite 的保留业务数据可读，MCP/CLI 写入索引一致；回退旧版可读回新数据（Git 字段清理策略按迁移结果） | 新 `test/skills-removed.test.mjs`：扫描包内无 `skill/`、加载目录无旧技能；旧链接/副本夹具测试；升级/回退演练记录；`ptask migrate` 与 `migrate files` 回归；新增 Git 退场扫描（无 branchAudit/worktree/git hook/分支页面/相关测试引用，自动探测保留）；自定义 preset/旧会话引用旧技能与旧 CLI 的扫描断言 |
@@ -416,7 +416,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 | D1 | §3.3 删除清单逐项确认（`res/pre/cause`、`timeline`、`admin` 批量/破坏动作、`git` 等）；DSH 插件编排/代理能力的实现范围（功能保留、不经 MCP 对外暴露） | 已确认 `policy/superagent` 功能保留在 DSH 插件、不是新 CLI/MCP；当前新 CLI 按 10 命令/35 动作计数；Git 除自动探测外全部移除（不在本项待确认）；需确认剩余删除清单与插件侧实现/验收范围 |
 | D2 | 新动作名称与语义是否按本方案（如 `complete` 代替 `done`、`--takeover` 代替 `takeover`、`--blocked-by` 放入 `milestone update`、`version update` 承担状态/归档）？ | 影响自动化脚本迁移与工具描述；需在动作目录冻结前确认 |
 | D3 | MCP SDK 依赖策略：新增/内置官方 `@modelcontextprotocol/server` 还是最小协议实现？ | 建议官方 SDK 锁版本；需确认零依赖/离线安装承诺与包体积 |
-| D4 | 服务级配置键名/默认值（MCP 内部读取与应用）：MCP 运行时 HTTP 自动启用（已确认口径）；HTTP 默认端口（建议 41740）、token 默认关闭还是必填、非回环 host 的显式授权方式；页面详情端口兼容策略 | 默认必须保持本机安全；非回环 host 必须显式开启且配置非空 token，缺一拒绝启动；配置读取/解析/应用属于 MCP 内部功能，不暴露外部接口；具体端口/键名影响设置页与外部宿主文档 |
+| D4 | 服务级配置键名/默认值（MCP 内部读取与应用）：MCP 运行时 HTTP 自动启用（已确认口径）；HTTP 默认端口（建议 41740）、token 默认关闭还是必填、非回环 host 的显式授权方式；页面详情端口兼容策略 | **已按实现冻结**：默认 127.0.0.1:41740 /mcp、token 默认空（仅回环可用）；非回环 host 必须显式 `allowRemote` + 非空 token；HTTP 随 MCP 服务自动启用；配置读取/校验/应用由 MCP 内部完成；设置页只写 `mcp.json`、状态来自 `mcp-state.json`（T-0492 已实现） |
 | D5 | MCP 服务自动启用 HTTP 的所有权与进程模型：插件 Host、stdio 进程、独立 CLI 谁是单实例 owner？多 stdio 进程如何复用同一 HTTP；端口回退如何同步更新 DSH 注册 URL；多 DSH 进程/多项目如何复用或冲突？ | **阻塞项**：建议插件 Host 作为本地 HTTP 唯一 owner，独立 CLI/stdio 入口复用该 owner 并用单实例锁；需验证启动开销、锁、端口回退注册、升级重启。**beta 原型结果（v0.5.0-beta）**：同一配置下首个 stdio 服务可作为 HTTP owner，其他同配置 stdio 服务复用实际端点，端口回退记录在状态文件，SIGKILL 遗留状态可接管，owner 退出会关闭 HTTP；DSH 插件 Host 已直接启动嵌入式 HTTP 作为长期 owner，`dshTransport=http` 注册使用端口回退后的实际 URL，owner 退出后活跃 stdio 跟随进程自动接管，多项目并发写入已测；真实 DSH 宿主 owner 已在宿主重启后复核（T-0493），两个 GUI 会话同时操作未单独展开，D5 暂不再作为实现阻塞项 |
 | D7 | 首批验证的外部宿主（Codex/Claude/ZCode/WorkBuddy/Trae 哪些） | **已确认首批验证 WorkBuddy**（5.13.2 Desktop + 内置 CodeBuddy CLI 2.185.0）：stdio/HTTP 配置冒烟、6 工具/4 资源调用与错误用例完成，证据见 T-0494；**WorkBuddy Agent 由模型自动选择并调用工具未验证** |
 | D8 | 最低 DSH 版本与旧宿主处理；协议版本兼容范围（2026-07-28/旧版） | 影响升级提示/手动配置；需核对发布包实际安装版本 |
@@ -466,7 +466,7 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 
 ---
 
-## 12. 0.5.0 实施状态（2026-12-29）
+## 12. 0.5.0 实施状态（2026-12-30）
 
 已落地并提交：
 
@@ -476,12 +476,13 @@ MCP 是给 agent 执行任务用的协议面，不是页面、插件或运维的
 - **D5 主机所有权**：DSH Host 直接启动嵌入式 HTTP；同配置 stdio 复用；owner 退出后活跃 stdio 自动接管；`dshTransport=http` 注册实际 URL；多项目并发写入测试通过；旧 beta 状态文件可健康复用。
 - **S4 退场**：`skill/`、`lib/skills.js`、`ptask skill`、技能面板、`/skills`、旧技能测试与提示词引用删除；`doctor --repair` 安全清理旧链接。Git 管理模块/CLI/字段/表/配置/分支视图/相关测试删除，保留自动 Git 探测与提示词中的 Git 用法引导；任务模式提示词改用新 CLI。SuperAgent 台账去除分支/worktree/合并绑定，保留派工/报告/回退；policy/SuperAgent 不再由公开 CLI 路由。
 - **D7 外部宿主 WorkBuddy（T-0494）**：WorkBuddy 5.13.2 Desktop 的 MCP 客户端以 stdio 加载 `ptask`（`custom-mcp:ptask state=ready`，缓存 6 工具）；WorkBuddy 内置 CodeBuddy CLI 2.185.0 对 stdio 与 HTTP 的 `mcp list` 健康检查均 `✓ Connected`；独立非 DSH MCP 客户端通过两种传输调用 6 工具并读取 4 个 guide 资源成功，错误可读，缺省/任意参考参数不阻断只读调用。未验证 WorkBuddy Agent 由模型自动选择并调用工具。
+- **T-0492 设置页 MCP 配置与运行状态**：设置页新增「MCP 服务」区，表单可编辑 enabled/dshTransport/http.host/port/path/allowRemote/token（token 不回显），运行状态读取 `mcp-state.json`，无 mcpManager 时显示降级提示；新增 `GET/POST /api/dsh-project-task/settings/mcp`，POST 只写 `mcp.json`。新增 `lib/mcp/host.mjs` 监听 `mcp.json`，由 MCP 内部校验并重启 HTTP/重新注册 DSH；非法配置保留上一有效服务并把 `applyError` 写入 `mcp-state.json`。受限验证 60/60 通过（含 client、HTTP、host runtime、MCP 回归）。未验证真实 DSH 设置页保存后的宿主内重载/重新注册。
 - **验证**：非浏览器测试（保留测试）与浏览器套件结果见 `docs/versions/v0.5.0.md`。
 
 仍未完成/未验证：
 
 - 真实 DSH 宿主 owner 已在宿主重启后验证（PID 62652、HTTP tools/list 6 工具、两个独立真实 stdio MCP 会话进程复用并成功调用 status）；两个 GUI 会话同时操作未单独展开，证据见 T-0493。
 - WorkBuddy 外部宿主配置冒烟与 6 工具/4 资源双传输调用已完成（T-0494）；WorkBuddy Agent 由模型自动选择并调用 ptask 工具未验证（内置 CLI 未登录，桌面 UI 对话未驱动）。
-- 插件设置页 MCP 配置与运行状态（T-0492）。
+- T-0492 的真实 DSH 设置页保存后服务重启/重新注册与页面交互需在宿主重启后复核；当前由 client 渲染测试与 host runtime（mock mcpManager + 真实 HTTP owner）覆盖。T-0492 后尚未重跑全量串行测试。
 - DSH 插件独有编排能力的独立工具化/验收（S6，含 policy/SuperAgent/delegation 的插件侧接口）。
 - 旧 CLI handler 模块仍作测试适配器/内部兼容使用；页面旧 Git 渲染代码已于 T-0491 删除。

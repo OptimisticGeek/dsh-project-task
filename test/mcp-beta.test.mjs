@@ -30,6 +30,23 @@ function runCli(root, args, env = {}) {
   })
 }
 
+/** End a stdio child without missing an exit that already happened. */
+async function stopChild(child) {
+  const exited = new Promise((resolve) => {
+    const done = () => resolve()
+    child.once('exit', done)
+    if (child.exitCode !== null || child.signalCode !== null) {
+      child.off('exit', done)
+      resolve()
+    }
+  })
+  if (child.exitCode === null && child.signalCode === null) {
+    child.stdin.end()
+    child.kill('SIGTERM')
+  }
+  await exited
+}
+
 async function waitForHttp(url, token = '', timeoutMs = 8000) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
@@ -143,9 +160,7 @@ test('ptask mcp serve exposes project task tools over stdio and auto-enables loc
     })
     assert.equal(badOrigin.status, 403)
   } finally {
-    child.stdin.end()
-    child.kill('SIGTERM')
-    await new Promise((resolve) => child.once('exit', resolve))
+    await stopChild(child)
     await rm(root, { recursive: true, force: true })
     await rm(cfgDir, { recursive: true, force: true })
   }

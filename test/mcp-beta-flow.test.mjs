@@ -30,6 +30,23 @@ function runCli(root, args, env = {}) {
   })
 }
 
+/** End a stdio child without missing an exit that already happened. */
+async function stopChild(child) {
+  const exited = new Promise((resolve) => {
+    const done = () => resolve()
+    child.once('exit', done)
+    if (child.exitCode !== null || child.signalCode !== null) {
+      child.off('exit', done)
+      resolve()
+    }
+  })
+  if (child.exitCode === null && child.signalCode === null) {
+    child.stdin.end()
+    child.kill('SIGTERM')
+  }
+  await exited
+}
+
 async function startServer(config, env = {}) {
   const cfgDir = mkdtempSync(path.join(os.tmpdir(), 'ptask-mcp-flow-cfg-'))
   const configFile = path.join(cfgDir, 'mcp.json')
@@ -70,9 +87,7 @@ async function startServer(config, env = {}) {
     return response.result.structuredContent
   }
   const stop = async () => {
-    child.stdin.end()
-    child.kill('SIGTERM')
-    await new Promise((resolve) => child.once('exit', resolve))
+    await stopChild(child)
     await rm(cfgDir, { recursive: true, force: true })
   }
   return { call, stop, rpc, stderr: () => stderr, statePath: path.join(cfgDir, 'mcp-state.json') }

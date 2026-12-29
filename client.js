@@ -348,6 +348,55 @@ window.__ModuleLoader__.load({
         progressEntry: '项目进度',
         dockError: '打不开项目进度页',
         sessionBadgeLabel: '项目任务：进行中 {doing} · 待办 {open} · 受阻 {blocked} · 已完成 {done}',
+        /* MCP service settings */
+        settingsMcpTitle: 'MCP 服务',
+        settingsMcpHint: '保存只写入 mcp.json；MCP 服务会在后台读取、校验并应用，失败原因显示在运行状态里。',
+        settingsMcpEnabled: '启用 MCP 服务',
+        settingsMcpEnabledHint: '启用后随插件运行自动开启本地 HTTP；关闭后同时停止 HTTP，不影响任务页与新 CLI。',
+        settingsMcpEnabledCheck: '启用',
+        settingsMcpTransportLabel: 'DSH 自动注册传输',
+        settingsMcpTransportHint: 'DSH 只注册一种传输，避免工具重复；外部宿主可直连本地 HTTP 或走 stdio。',
+        settingsMcpTransportStdio: 'stdio（默认）',
+        settingsMcpTransportHttp: 'streamable-http',
+        settingsMcpHostLabel: '监听地址',
+        settingsMcpHostHint: '默认 127.0.0.1；非回环地址必须同时允许远程并提供非空 token，否则服务拒绝启动。',
+        settingsMcpPortLabel: '端口',
+        settingsMcpPortHint: '1024–65535，默认 41740；被占用时自动回退并记录实际端口。',
+        settingsMcpPathLabel: '路径',
+        settingsMcpPathHint: '默认 /mcp。',
+        settingsMcpRemoteLabel: '允许非回环监听',
+        settingsMcpRemoteHint: '显式允许远程绑定；必须同时提供非空 token。',
+        settingsMcpRemoteCheck: '允许',
+        settingsMcpTokenLabel: 'Bearer token',
+        settingsMcpTokenHint: 'token 不会回显在页面或日志中；留空表示保持现有值。',
+        settingsMcpTokenKeep: '留空保持不变',
+        settingsMcpTokenSetPlaceholder: '输入新 token',
+        settingsMcpTokenSet: '已设置 token',
+        settingsMcpTokenUnset: '未设置 token',
+        settingsMcpTokenClear: '清除现有 token',
+        settingsMcpSave: '保存 MCP 配置',
+        settingsMcpSaving: '正在保存…',
+        settingsMcpSaved: 'MCP 配置已保存，服务将在后台校验并应用；可刷新运行状态查看结果',
+        settingsMcpRefresh: '刷新运行状态',
+        settingsMcpRefreshing: '正在刷新…',
+        settingsMcpLoading: '读取 MCP 配置…',
+        settingsMcpRuntimeTitle: '运行状态',
+        settingsMcpRuntimeSource: '状态来自 mcp-state.json',
+        settingsMcpRuntimeStatusLabel: '当前状态',
+        settingsMcpRuntimeRunning: '运行中',
+        settingsMcpRuntimeStarting: '启动中',
+        settingsMcpRuntimeStopped: '未运行',
+        settingsMcpRuntimeDisabled: '已停用',
+        settingsMcpRuntimeStale: '状态残留（进程已退出）',
+        settingsMcpRuntimeError: '应用失败',
+        settingsMcpRuntimeUrl: 'HTTP 地址',
+        settingsMcpRuntimePid: 'PID',
+        settingsMcpRuntimeUpdated: '状态更新于',
+        settingsMcpConfigError: '当前 mcp.json 无法直接读取，保存将用表单内容重建',
+        settingsMcpNoManager: '当前 DSH 缺少 mcpManager 服务，MCP 工具不会自动注册；任务页与新 CLI 仍可使用，请升级 DSH 或在外部宿主手动配置。',
+        settingsMcpApplyError: '新配置未应用',
+        settingsMcpStorage: '配置位置',
+        settingsMcpStateStorage: '状态位置',
       },
       en: {
         nav: 'Tasks', title: 'Tasks', loading: 'Loading tasks …', refresh: 'Refresh',
@@ -533,6 +582,55 @@ window.__ModuleLoader__.load({
         progressEntry: 'Project Progress',
         dockError: 'Cannot open the project progress page',
         sessionBadgeLabel: 'Project tasks: {doing} in progress · {open} to do · {blocked} blocked · {done} done',
+        /* MCP service settings */
+        settingsMcpTitle: 'MCP service',
+        settingsMcpHint: 'Saving only writes mcp.json; the MCP service reads, validates and applies it in the background. Failures appear in runtime status.',
+        settingsMcpEnabled: 'Enable MCP service',
+        settingsMcpEnabledHint: 'When enabled, the local HTTP endpoint starts with the plugin and stops when disabled. The Tasks page and new CLI are unaffected.',
+        settingsMcpEnabledCheck: 'Enabled',
+        settingsMcpTransportLabel: 'DSH auto-registration transport',
+        settingsMcpTransportHint: 'DSH registers one transport to avoid duplicate tools; external hosts can use local HTTP or stdio.',
+        settingsMcpTransportStdio: 'stdio (default)',
+        settingsMcpTransportHttp: 'streamable-http',
+        settingsMcpHostLabel: 'Listen host',
+        settingsMcpHostHint: 'Defaults to 127.0.0.1. A non-loopback host requires remote access enabled and a non-empty token, or the service refuses to start.',
+        settingsMcpPortLabel: 'Port',
+        settingsMcpPortHint: '1024–65535, default 41740; falls back automatically when occupied and records the actual port.',
+        settingsMcpPathLabel: 'Path',
+        settingsMcpPathHint: 'Defaults to /mcp.',
+        settingsMcpRemoteLabel: 'Allow non-loopback listen',
+        settingsMcpRemoteHint: 'Explicitly allows remote binding; requires a non-empty token.',
+        settingsMcpRemoteCheck: 'Allow',
+        settingsMcpTokenLabel: 'Bearer token',
+        settingsMcpTokenHint: 'The token is never echoed on the page or in logs; leave blank to keep the current value.',
+        settingsMcpTokenKeep: 'Leave blank to keep',
+        settingsMcpTokenSetPlaceholder: 'Enter a new token',
+        settingsMcpTokenSet: 'Token set',
+        settingsMcpTokenUnset: 'No token',
+        settingsMcpTokenClear: 'Clear existing token',
+        settingsMcpSave: 'Save MCP config',
+        settingsMcpSaving: 'Saving…',
+        settingsMcpSaved: 'MCP config saved; the service will validate and apply it in the background. Refresh runtime status for the result.',
+        settingsMcpRefresh: 'Refresh status',
+        settingsMcpRefreshing: 'Refreshing…',
+        settingsMcpLoading: 'Loading MCP config…',
+        settingsMcpRuntimeTitle: 'Runtime status',
+        settingsMcpRuntimeSource: 'Status comes from mcp-state.json',
+        settingsMcpRuntimeStatusLabel: 'Current state',
+        settingsMcpRuntimeRunning: 'Running',
+        settingsMcpRuntimeStarting: 'Starting',
+        settingsMcpRuntimeStopped: 'Not running',
+        settingsMcpRuntimeDisabled: 'Disabled',
+        settingsMcpRuntimeStale: 'Stale state (process exited)',
+        settingsMcpRuntimeError: 'Apply failed',
+        settingsMcpRuntimeUrl: 'HTTP URL',
+        settingsMcpRuntimePid: 'PID',
+        settingsMcpRuntimeUpdated: 'Status updated',
+        settingsMcpConfigError: 'The current mcp.json cannot be read; saving rebuilds it from this form',
+        settingsMcpNoManager: 'This DSH lacks the mcpManager service, so MCP tools are not auto-registered. The Tasks page and new CLI still work; upgrade DSH or configure an external host manually.',
+        settingsMcpApplyError: 'New config was not applied',
+        settingsMcpStorage: 'Config file',
+        settingsMcpStateStorage: 'State file',
       },
     }
 
@@ -2271,6 +2369,10 @@ window.__ModuleLoader__.load({
           const [promptText, setPromptText] = useState('')
           const [hotVersionsInfo, setHotVersionsInfo] = useState(null)
           const [hotVersions, setHotVersions] = useState('')
+          const [mcpInfo, setMcpInfo] = useState(null)
+          const [mcpConfig, setMcpConfig] = useState(null)
+          const [mcpToken, setMcpToken] = useState('')
+          const [mcpClearToken, setMcpClearToken] = useState(false)
           const [busy, setBusy] = useState('')
           const [message, setMessage] = useState(null)
           const mounted = useRef(true)
@@ -2328,6 +2430,24 @@ window.__ModuleLoader__.load({
             }
           }, [])
 
+          const adoptMcp = useCallback((data, keepDraft) => {
+            if (!mounted.current) return
+            setMcpInfo(data)
+            if (keepDraft) return
+            setMcpConfig(data && data.config ? data.config : null)
+            setMcpToken('')
+            setMcpClearToken(false)
+          }, [])
+
+          const loadMcp = useCallback(async (keepDraft = false) => {
+            try {
+              const data = await call('/settings/mcp')
+              adoptMcp(data, keepDraft)
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            }
+          }, [adoptMcp])
+
           const loadSettings = useCallback(async () => {
             try {
               const data = await call('/settings?projectId=' + encodeURIComponent(activeTaskProject?.id || ''))
@@ -2336,10 +2456,11 @@ window.__ModuleLoader__.load({
               await loadMode(data.selectedProjectId)
               await loadPrompt(data.selectedProjectId)
               await loadHotVersions(data.selectedProjectId)
+              await loadMcp()
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             }
-          }, [loadMode, loadPrompt, loadHotVersions])
+          }, [loadMode, loadPrompt, loadHotVersions, loadMcp])
 
           useEffect(() => {
             const off = subscribeViewPrefs(setPrefsState)
@@ -2509,6 +2630,51 @@ window.__ModuleLoader__.load({
             }
           }
 
+          const setMcpHttp = (patch) => setMcpConfig((current) => (current ? { ...current, http: { ...current.http, ...patch } } : current))
+
+          const saveMcp = async () => {
+            if (!mcpConfig) return
+            setBusy('mcp')
+            setMessage(null)
+            try {
+              const http = mcpConfig.http || {}
+              const payload = {
+                enabled: Boolean(mcpConfig.enabled),
+                dshTransport: mcpConfig.dshTransport === 'http' ? 'http' : 'stdio',
+                http: {
+                  host: String(http.host == null ? '' : http.host),
+                  port: http.port === '' || http.port == null ? '' : http.port,
+                  path: String(http.path == null ? '' : http.path),
+                  allowRemote: Boolean(http.allowRemote),
+                  ...(mcpClearToken ? { clearToken: true } : {}),
+                  ...(!mcpClearToken && mcpToken ? { token: mcpToken } : {}),
+                },
+              }
+              const data = await call('/settings/mcp', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(payload),
+              })
+              if (!mounted.current) return
+              adoptMcp(data, false)
+              setMessage({ kind: 'ok', text: t('settingsMcpSaved') })
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            } finally {
+              if (mounted.current) setBusy('')
+            }
+          }
+
+          const refreshMcp = async () => {
+            setBusy('mcp-refresh')
+            setMessage(null)
+            try {
+              await loadMcp(true)
+            } finally {
+              if (mounted.current) setBusy('')
+            }
+          }
+
           const exportBackup = async () => {
             if (!selectedId) {
               setMessage({ kind: 'err', text: t('settingsNeedProject') })
@@ -2609,6 +2775,15 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, label), h('span', { className: 'dpt-settings-hint' }, hint)),
               h('select', { className: 'dpt-settings-select', 'data-field': field, value: value == null ? '' : String(value), onChange: (event) => onChange(event.target.value) }, options.map(([optionValue, text]) => h('option', { key: optionValue, value: optionValue }, text))),
             )
+          const mcpRuntime = (mcpInfo && mcpInfo.runtime) || {}
+          const mcpRuntimeLabel = (() => {
+            if (mcpRuntime.state === 'ready' && mcpRuntime.running) return t('settingsMcpRuntimeRunning')
+            if (mcpRuntime.state === 'starting') return t('settingsMcpRuntimeStarting')
+            if (mcpRuntime.state === 'error') return t('settingsMcpRuntimeError')
+            if (mcpRuntime.state === 'stale') return t('settingsMcpRuntimeStale')
+            if (mcpConfig && mcpConfig.enabled === false) return t('settingsMcpRuntimeDisabled')
+            return t('settingsMcpRuntimeStopped')
+          })()
           return h(
             'section',
             { className: 'dpt-settings', 'aria-label': t('settingsTitle') },
@@ -2790,6 +2965,81 @@ window.__ModuleLoader__.load({
                   ),
                 ),
               ),
+            ),
+            h(
+              'div',
+              { className: 'dpt-settings-section', 'data-section': 'mcp' },
+              h('h3', { className: 'dpt-settings-section-title' }, t('settingsMcpTitle')),
+              mcpConfig
+                ? h(
+                    'div',
+                    { className: 'dpt-settings-card' },
+                    mcpInfo && mcpInfo.configError
+                      ? h('p', { className: 'dpt-settings-message dpt-settings-message--err', 'data-field': 'mcp-config-error' }, `${t('settingsMcpConfigError')} — ${mcpInfo.configError}`)
+                      : null,
+                    h(
+                      'div',
+                      { className: 'dpt-settings-row' },
+                      h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpEnabled')), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpEnabledHint'))),
+                      h('label', { className: 'dpt-settings-check' }, h('input', { type: 'checkbox', 'data-field': 'mcp-enabled', checked: Boolean(mcpConfig.enabled), onChange: (event) => setMcpConfig((current) => (current ? { ...current, enabled: event.target.checked } : current)) }), h('span', {}, t('settingsMcpEnabledCheck'))),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dpt-settings-grid' },
+                      h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpTransportLabel')), h('select', { className: 'dpt-settings-select', 'data-field': 'mcp-transport', value: mcpConfig.dshTransport, onChange: (event) => setMcpConfig((current) => (current ? { ...current, dshTransport: event.target.value } : current)) }, [['stdio', t('settingsMcpTransportStdio')], ['http', t('settingsMcpTransportHttp')]].map(([value, text]) => h('option', { key: value, value }, text))), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpTransportHint'))),
+                      h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpHostLabel')), h('input', { className: 'dpt-settings-input', 'data-field': 'mcp-host', type: 'text', value: mcpConfig.http.host == null ? '' : mcpConfig.http.host, onChange: (event) => setMcpHttp({ host: event.target.value }) }), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpHostHint'))),
+                      h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpPortLabel')), h('input', { className: 'dpt-settings-input', 'data-field': 'mcp-port', type: 'number', min: 1024, max: 65535, step: 1, value: mcpConfig.http.port == null ? '' : mcpConfig.http.port, onChange: (event) => setMcpHttp({ port: event.target.value }) }), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpPortHint'))),
+                      h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpPathLabel')), h('input', { className: 'dpt-settings-input', 'data-field': 'mcp-path', type: 'text', value: mcpConfig.http.path == null ? '' : mcpConfig.http.path, onChange: (event) => setMcpHttp({ path: event.target.value }) }), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpPathHint'))),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dpt-settings-row' },
+                      h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpRemoteLabel')), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpRemoteHint'))),
+                      h('label', { className: 'dpt-settings-check' }, h('input', { type: 'checkbox', 'data-field': 'mcp-allow-remote', checked: Boolean(mcpConfig.http.allowRemote), onChange: (event) => setMcpHttp({ allowRemote: event.target.checked }) }), h('span', {}, t('settingsMcpRemoteCheck'))),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dpt-settings-row' },
+                      h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpTokenLabel')), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpTokenHint')), h('span', { className: 'dpt-prompt-meta', 'data-field': 'mcp-token-state' }, mcpConfig.http.tokenSet ? t('settingsMcpTokenSet') : t('settingsMcpTokenUnset'))),
+                      h(
+                        'div',
+                        { className: 'dpt-settings-form' },
+                        h('input', { className: 'dpt-settings-input', 'data-field': 'mcp-token', type: 'password', autoComplete: 'new-password', placeholder: mcpConfig.http.tokenSet ? t('settingsMcpTokenKeep') : t('settingsMcpTokenSetPlaceholder'), value: mcpToken, disabled: Boolean(busy) || mcpClearToken, onChange: (event) => { setMcpToken(event.target.value); if (event.target.value) setMcpClearToken(false) } }),
+                        mcpConfig.http.tokenSet ? h('label', { className: 'dpt-settings-check' }, h('input', { type: 'checkbox', 'data-field': 'mcp-clear-token', checked: mcpClearToken, onChange: (event) => { setMcpClearToken(event.target.checked); if (event.target.checked) setMcpToken('') } }), h('span', {}, t('settingsMcpTokenClear'))) : null,
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dpt-settings-actions' },
+                      h('button', { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'save-mcp', disabled: Boolean(busy) || !mcpConfig, onClick: saveMcp }, busy === 'mcp' ? t('settingsMcpSaving') : t('settingsMcpSave')),
+                    ),
+                  )
+                : h('p', { className: 'dpt-settings-foot' }, t('settingsMcpLoading')),
+              h(
+                'div',
+                { className: 'dpt-settings-card', 'data-mcp-runtime': mcpRuntime.state || 'not-running' },
+                h(
+                  'div',
+                  { className: 'dpt-settings-row' },
+                  h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpRuntimeTitle')), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpRuntimeSource'))),
+                  h('div', { className: 'dpt-settings-form' }, h('button', { type: 'button', className: 'dpt-settings-action', 'data-action': 'refresh-mcp', disabled: Boolean(busy), onClick: refreshMcp }, busy === 'mcp-refresh' ? t('settingsMcpRefreshing') : t('settingsMcpRefresh'))),
+                ),
+                mcpInfo && mcpInfo.mcpManagerAvailable === false ? h('p', { className: 'dpt-settings-message dpt-settings-message--err', 'data-field': 'mcp-no-manager' }, t('settingsMcpNoManager')) : null,
+                h(
+                  'div',
+                  { className: 'dpt-settings-row' },
+                  h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpRuntimeStatusLabel')), h('span', { className: 'dpt-settings-hint', 'data-field': 'mcp-runtime-state' }, mcpRuntimeLabel)),
+                  h('div', { className: 'dpt-settings-form' }, h('span', { className: 'dpt-settings-hint', 'data-field': 'mcp-runtime-url' }, `${t('settingsMcpRuntimeUrl')}: ${mcpRuntime.url || '—'}`)),
+                ),
+                h(
+                  'div',
+                  { className: 'dpt-settings-row' },
+                  h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-hint', 'data-field': 'mcp-runtime-pid' }, `${t('settingsMcpRuntimePid')}: ${mcpRuntime.pid == null ? '—' : mcpRuntime.pid}`), h('span', { className: 'dpt-settings-hint', 'data-field': 'mcp-runtime-updated' }, `${t('settingsMcpRuntimeUpdated')}: ${mcpRuntime.updatedAt ? shortTime(mcpRuntime.updatedAt) : '—'}`)),
+                ),
+                mcpRuntime.applyError ? h('p', { className: 'dpt-settings-message dpt-settings-message--err', 'data-field': 'mcp-apply-error' }, `${t('settingsMcpApplyError')} — ${mcpRuntime.applyError}`) : null,
+              ),
+              mcpInfo ? h('p', { className: 'dpt-settings-foot', 'data-field': 'mcp-storage' }, `${t('settingsMcpStorage')}: ${mcpInfo.storage} · ${t('settingsMcpStateStorage')}: ${mcpInfo.stateStorage}`) : null,
+              h('p', { className: 'dpt-settings-foot' }, t('settingsMcpHint')),
             ),
             h(
               'div',
