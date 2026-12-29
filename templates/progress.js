@@ -685,7 +685,7 @@
     })
     var doing = leaves.filter(function (x) { return x.group === 'doing' }).slice().sort(function (a, b) { return taskFocusRank(a, user) - taskFocusRank(b, user) })
     var priorityRank = { P0: 0, P1: 1, P2: 2, P3: 3, P4: 4, P5: 5 }
-    var ready = leaves.filter(function (x) { return x.group === 'open' && x.effectiveStatus === 'open' }).slice().sort(function (a, b) {
+    var readyAll = leaves.filter(function (x) { return x.group === 'open' && x.effectiveStatus === 'open' }).slice().sort(function (a, b) {
       var fa = taskFocusRank(a, user)
       var fb = taskFocusRank(b, user)
       if (fa !== fb) return fa - fb
@@ -696,6 +696,11 @@
       if (byTime !== 0) return byTime
       return String(a.id).localeCompare(String(b.id))
     })
+    // “接下来” is strictly scoped to the single active version: tasks from other
+    // versions (or the version-less pool) never appear here. With no active
+    // version there is no current-version next-up list.
+    var activeVersionCode = d.currentVersion && d.currentVersion.code ? d.currentVersion.code : null
+    var ready = activeVersionCode ? readyAll.filter(function (x) { return x.versionCode === activeVersionCode }) : []
     // "近期完成" is an observation lens over real completion time, newest
     // first. Ignore historicalDone here so a fresh task start cannot push a
     // just-finished item out of sight. Missing timestamps cannot be ordered
@@ -1354,6 +1359,12 @@
       var nextTitle = make('span', 'next-title', task.title)
       nextTitle.title = task.title
       a.append(nextTitle)
+      var nextVersionLabel = task.versionCode ? displayVersion(task.versionCode) : (c.currentVersion && c.currentVersion.code ? displayVersion(c.currentVersion.code) : '')
+      if (nextVersionLabel) {
+        var nextVersion = make('span', 'next-version', nextVersionLabel)
+        nextVersion.title = t('版本 {v}', { v: nextVersionLabel })
+        a.append(nextVersion)
+      }
       var owner = ownerBadge(task)
       if (owner) a.append(owner)
       xlist.append(a)

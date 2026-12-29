@@ -78,13 +78,21 @@ test('real browser: isolated 需求池 tab, current-version cockpit overview (no
 
     // Finished older versions (their tasks supply milestones/tasks in each
     // version body); both are marked released below with different timestamps.
-    const doneOld = (code, msCode, title, tag) => {
+    const doneOld = async (code, msCode, title, tag) => {
       const id = run(['create', '--title', title, '--priority', 'P1', '--milestone', msCode]).task.id
-      run(['start', id]); run(['done', id, '--version', tag, '--evidence', `${title}验收通过`])
+      // Historical versions are fixtures here (their statuses are set to released
+      // below); do not run CLI start on a planning version while the current
+      // version is unfinished — that would (correctly) trigger the auto-activation guard.
+      const stamp = new Date().toISOString()
+      await storeFor(root, CONFIG).mutate('fixture_old_done', 'tester', (board) => {
+        const task = board.tasks.find((candidate) => candidate.id === id)
+        Object.assign(task, { status: 'done', doneAt: stamp, statusChangedAt: stamp, updatedAt: stamp, doneVersion: tag, doneVersionSource: 'manual', doneEvidence: `${title}验收通过` })
+        return { changedTasks: [id] }
+      })
       return id
     }
-    const old1Done = doneOld('v0.1.0', ms.old1.code, '旧版一已交付任务', 'v0.1.0')
-    const old2Done = doneOld('v0.2.0', ms.old2.code, '旧版二已交付任务', 'v0.2.0')
+    const old1Done = await doneOld('v0.1.0', ms.old1.code, '旧版一已交付任务', 'v0.1.0')
+    const old2Done = await doneOld('v0.2.0', ms.old2.code, '旧版二已交付任务', 'v0.2.0')
     // Not-started versions: open tasks and explicit creation timestamps.
     const plan4 = run(['create', '--title', '未开始旧版任务', '--priority', 'P2', '--milestone', ms.plan4.code]).task.id
     const plan5 = run(['create', '--title', '未开始新版任务', '--priority', 'P2', '--milestone', ms.plan5.code]).task.id
