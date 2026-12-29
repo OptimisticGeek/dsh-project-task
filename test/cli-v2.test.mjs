@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { testEnv } from '../test-support/home.mjs'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 
 function run(root, args) {
   return spawnSync(process.execPath, [BIN, '--root', root, ...args], { encoding: 'utf8', windowsHide: true, env: testEnv() })

@@ -22,7 +22,7 @@ import { testEnv } from '../test-support/home.mjs'
 import { globalDatabasePath } from '../lib/database.js'
 import { DEFAULT_VERSION, DEFAULT_MILESTONE, nowIso } from '../lib/model.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const ENV = { ...testEnv(), PTASK_SESSION: 'version-domain-test' }
 
 function run(root, args) {

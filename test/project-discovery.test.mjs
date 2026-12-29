@@ -13,7 +13,7 @@ import { projectKey, projectRecordByKey } from '../lib/database.js'
 import { resolveProjectRoot, resolveProjectRootFromCwd } from '../lib/project.js'
 import { validateProjectEntry } from '../lib/global-config.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const SNAPSHOT_NAMES = ['tasks.json', 'archive.json', 'milestones.json', 'tags.json', 'history.jsonl']
 
 function run(cwd, args = []) {

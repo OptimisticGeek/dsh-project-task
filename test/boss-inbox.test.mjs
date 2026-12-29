@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { testEnv } from '../test-support/home.mjs'
 import { appendInboxLine, listInbox } from '../lib/boss-inbox.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 
 async function withRoot(runTest) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-inbox-'))

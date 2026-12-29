@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url'
 
 import { testEnv } from '../test-support/home.mjs'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 
 function gitIn(dir, ...args) {
   return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim()

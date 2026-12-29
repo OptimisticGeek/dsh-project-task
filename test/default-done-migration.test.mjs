@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 import { testEnv } from '../test-support/home.mjs'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const ENV = { ...testEnv(), PTASK_SESSION: 'default-done-migration-test' }
 
 function run(root, args) {

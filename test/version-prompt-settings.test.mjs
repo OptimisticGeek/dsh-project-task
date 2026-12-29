@@ -20,7 +20,7 @@ import { databaseInfo } from '../lib/database.js'
 import { API_CHANNEL, registerConnectionRoutes } from '../lib/http.js'
 import { resolveVersionNotesPrompt } from '../lib/version-notes.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const CONFIG = normalizeConfig({ version: { auto: false, require: false }, history: { enabled: true } })
 
 function mount(configOf) {

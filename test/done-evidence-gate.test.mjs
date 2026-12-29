@@ -27,7 +27,7 @@ import { act, getState } from '../lib/service.js'
 import { normalizeConfig } from '../lib/config.js'
 import { testEnv } from '../test-support/home.mjs'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const DEFAULT_CONFIG = normalizeConfig({}) // version.require=true, auto=true — production defaults
 const HAS_GIT = spawnSync('git', ['--version'], { windowsHide: true }).status === 0
 

@@ -67,7 +67,7 @@ test('derived milestone and version progress count leaf work and keep archived d
     const completed = await getState(root, CONFIG, {})
     assert.deepEqual(completed.milestones.find((milestone) => milestone.code === developCode).progress, { done: 2, total: 2 })
     assert.deepEqual(completed.versions.find((version) => version.code === 'v1.0.0').progress, { done: 3, total: 3 })
-    assert.equal(completed.currentVersion, null, 'a planning version is not the current release train')
+    assert.equal(completed.currentVersion?.code, 'v1.0.0', 'starting work in a planning version activates it as the current release train')
   })
 })
 

@@ -16,7 +16,7 @@ const CONFIG = normalizeConfig({
   version: { auto: false, require: false },
 })
 
-const CLI = new URL('../bin/ptask.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+const CLI = new URL('../test-support/legacy-cli.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 
 function gitAvailable() {
   try {

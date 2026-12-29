@@ -21,7 +21,7 @@ import { auditBranches, branchAuditCachePath, readBranchAuditCache } from '../li
 import { normalizeConfig } from '../lib/config.js'
 import { testEnv } from '../test-support/home.mjs'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const HAS_GIT = spawnSync('git', ['--version'], { windowsHide: true }).status === 0
 const TWELVE_DAYS_MS = 12 * 86_400_000
 

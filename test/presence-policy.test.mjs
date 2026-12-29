@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { testEnv } from '../test-support/home.mjs'
 import { evaluatePresence, touchHeartbeat } from '../lib/presence.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const SESSION = 'session-aaaaaaaabbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
 
 test('unified presence policy: active within window, stale after window, no signal is not active', async () => {

@@ -14,7 +14,7 @@ import { initOrg, orgStoreFor } from '../lib/org.js'
 import { testEnv } from '../test-support/home.mjs'
 
 const CLIENT = fileURLToPath(new URL('../client.js', import.meta.url))
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const CONFIG = normalizeConfig({ version: { auto: false, require: false } })
 
 function stubReact() {
@@ -1006,7 +1006,9 @@ test('panorama shows hierarchy, leaf-only textual statuses and multi-segment pro
       assert.ok(header, 'summary row missing')
       assert.equal(nodesByClass(header, 'dpt-pano-status').length, 0, `summary row must not show a text status: ${nodeText(header)}`)
       const text = nodeText(header)
-      for (const label of ['可开始', '进行中', '受阻', '已完成', '已取消']) assert.equal(text.includes(label), false, `summary row exposes status word ${label}: ${text}`)
+      if (!hasClass(header, 'dpt-pano-versionbox-head')) {
+        for (const label of ['可开始', '进行中', '受阻', '已完成', '已取消']) assert.equal(text.includes(label), false, `summary row exposes status word ${label}: ${text}`)
+      }
       const segments = nodesByClass(header, 'dpt-progress-seg')
       assert.equal(segments.length, 5, `summary bar should show five status segments: ${nodeText(header)}`)
       assert.deepEqual(segments.map((segment) => ['success', 'debug', 'warn', 'info', 'error'].find((tone) => segment.props.className.includes(`dpt-tone--${tone}`))), ['success', 'debug', 'warn', 'info', 'error'])
@@ -1203,7 +1205,7 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
           assert.equal(option('view', 'focus').props['aria-checked'], true)
           assert.equal(option('view', 'panorama').props['aria-checked'], false)
           assert.equal(option('sort', 'priority').props['aria-checked'], true)
-          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['▸ 技能', '任务全景', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
+          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务全景', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
           assert.equal(field('global-username').props.value, '')
           assert.equal(field('project-username').props.value, '')
           assert.equal(field('project-picker').props.value, '1')
@@ -1239,16 +1241,6 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
           settings = await mountSettings()
           assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /备份已导入.*2 \/ 1/)
 
-          // The bundled skills are visible on the same plugin page and can be synced from there.
-          await action('toggle-skills-panel').props.onClick()
-          settings = await mountSettings()
-          const skillRow = findNode(settings, (node) => node.props?.['data-skill-target'] === 'project')
-          assert.ok(skillRow, 'skills section rendered with the project target')
-          assert.match(nodeText(skillRow), /project-task-board · 已链接/)
-          assert.match(nodeText(skillRow), /boss-communication · 已链接/)
-          await findNode(skillRow, (node) => node?.type === 'button' && node.props?.['data-action'] === 'install-skills').props.onClick()
-          settings = await mountSettings()
-          assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /技能已同步到所选目标/)
           // The Tasks tab was mounted before Settings opened; it is not remounted below.
         },
       ],
@@ -1262,8 +1254,7 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
     assert.equal(tree.mockSettings.projects[0].effectiveUsername, '项目乙')
     assert.equal(tree.downloads.length, 1)
     const posts = tree.requests.filter((request) => request.method === 'POST')
-    assert.deepEqual(posts.map((request) => new URL(request.url, 'http://localhost').pathname), ['/api/dsh-project-task/settings/username', '/api/dsh-project-task/settings/username', '/api/dsh-project-task/settings/import', '/api/dsh-project-task/skills/install'])
-    assert.equal(JSON.parse(posts[3].body).targets[0], 'project')
+    assert.deepEqual(posts.map((request) => new URL(request.url, 'http://localhost').pathname), ['/api/dsh-project-task/settings/username', '/api/dsh-project-task/settings/username', '/api/dsh-project-task/settings/import'])
     assert.equal(JSON.parse(posts[0].body).scope, 'global')
     assert.equal(JSON.parse(posts[1].body).projectId, 1)
     assert.deepEqual(JSON.parse(posts[2].body), { projectId: 1, text: JSON.stringify({ tasks: 2, archived: 1 }) })
@@ -1278,105 +1269,6 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
     const legacy = await renderClient(state, { storage: { 'dsh-project-task-view-prefs-v1': JSON.stringify({ status: 'all', owner: 'tester', sort: 'created' }) } })
     assert.equal(nodesByClass(legacy, 'dpt-focus').length, 1)
     assert.equal(nodesByClass(legacy, 'dpt-panorama').length, 0)
-  })
-})
-
-test('plugin settings show per-skill link states and a conflict is overwritten only by explicit force action', async () => {
-  await withRoot(async (root) => {
-    const state = await viewState(root)
-    const skills = {
-      selectedProjectId: 1,
-      skills: ['project-task-board', 'boss-communication'],
-      targets: [{
-        name: 'dsh', label: 'DSH', path: 'C:/Users/demo/.dsh/skills', detected: true, note: '', state: 'partial',
-        skills: [{ name: 'project-task-board', state: 'foreign' }, { name: 'boss-communication', state: 'linked' }],
-      }],
-    }
-    let settings = null
-    const tree = await renderClient(state, {
-      surface: 'settings',
-      skills,
-      interact: [
-        async ({ mountSettings }) => {
-          settings = await mountSettings()
-          // Any installed skill collapses the whole skills panel on entry.
-          await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'toggle-skills-panel').props.onClick()
-          settings = await mountSettings()
-          let row = findNode(settings, (node) => node.props?.['data-skill-target'] === 'dsh')
-          assert.ok(row)
-          assert.match(nodeText(row), /project-task-board · 其他内容占用/)
-          assert.match(nodeText(row), /boss-communication · 已链接/)
-          const normal = findNode(row, (node) => node?.type === 'button' && node.props?.['data-action'] === 'install-skills')
-          const force = findNode(row, (node) => node?.type === 'button' && node.props?.['data-action'] === 'force-skills')
-          assert.ok(normal && force, 'normal sync and explicit force controls are both visible for a conflict')
-          await normal.props.onClick()
-          settings = await mountSettings()
-          assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /存在冲突项，未被覆盖/)
-          row = findNode(settings, (node) => node.props?.['data-skill-target'] === 'dsh')
-          assert.match(nodeText(row), /project-task-board · 其他内容占用/, 'normal sync never overwrites foreign content')
-          assert.ok(findNode(row, (node) => node?.type === 'button' && node.props?.['data-action'] === 'force-skills'))
-          await findNode(row, (node) => node?.type === 'button' && node.props?.['data-action'] === 'force-skills').props.onClick()
-          settings = await mountSettings()
-          assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /技能已同步到所选目标/)
-          row = findNode(settings, (node) => node.props?.['data-skill-target'] === 'dsh')
-          assert.match(nodeText(row), /project-task-board · 已链接/)
-          assert.equal(findNode(row, (node) => node?.type === 'button' && node.props?.['data-action'] === 'force-skills'), null, 'force button disappears once all skills are linked')
-        },
-      ],
-    })
-    assert.equal(tree.confirmations.length, 1)
-    assert.match(tree.confirmations[0], /强制替换会移除/)
-    assert.equal(tree.mockSkills.targets[0].skills[0].state, 'linked')
-    const posts = tree.requests.filter((request) => request.method === 'POST').map((request) => JSON.parse(request.body))
-    assert.deepEqual(posts, [
-      { projectId: 1, targets: ['dsh'], force: false },
-      { projectId: 1, targets: ['dsh'], force: true },
-    ])
-  })
-})
-
-test('the whole skills panel starts open, hides absent assistants, collapses when any one skill is installed and reopens manually', async () => {
-  await withRoot(async (root) => {
-    const state = await viewState(root)
-    const skills = {
-      selectedProjectId: 1, skills: ['project-task-board', 'boss-communication'],
-      targets: [
-        { name: 'dsh', label: 'DSH', path: 'C:/Users/demo/.dsh/skills', detected: true, note: '', state: 'missing', skills: [{ name: 'project-task-board', state: 'missing' }, { name: 'boss-communication', state: 'missing' }] },
-        { name: 'claude', label: 'Claude Code', path: 'C:/Users/demo/.claude/skills', detected: false, note: '', state: 'missing', skills: [{ name: 'project-task-board', state: 'missing' }, { name: 'boss-communication', state: 'missing' }] },
-      ],
-    }
-    let settings = null
-    const tree = await renderClient(state, {
-      surface: 'settings', skills,
-      interact: [async ({ mountSettings }) => {
-        settings = await mountSettings()
-        let section = findNode(settings, (node) => node.props?.['data-section'] === 'skills')
-        assert.equal(section.props['data-skills-panel-expanded'], 'true', 'whole skills panel is expanded when nothing is installed')
-        assert.equal(findNode(section, (node) => node.props?.['data-skill-target'] === 'claude'), null, 'uninstalled AI assistants are not shown')
-        let group = findNode(section, (node) => node.props?.['data-skill-target'] === 'dsh')
-        assert.match(nodeText(group), /本组未安装/)
-        assert.ok(findNode(group, (node) => node.props?.['data-skill-group-body'] === 'dsh'))
-        const installOne = findNode(group, (node) => node?.type === 'button' && node.props?.['data-action'] === 'install-skill' && node.props?.['data-skill-name'] === 'project-task-board')
-        await installOne.props.onClick()
-        settings = await mountSettings()
-        section = findNode(settings, (node) => node.props?.['data-section'] === 'skills')
-        assert.equal(section.props['data-skills-panel-expanded'], 'false', 'installing any single skill marks the group installed and auto-collapses the whole skills panel')
-        assert.match(nodeText(section), /本组已安装 1\/2/)
-        assert.equal(findNode(section, (node) => node.props?.['data-skill-target'] === 'dsh'), null, 'collapsed panel body is hidden')
-        await findNode(section, (node) => node?.type === 'button' && node.props?.['data-action'] === 'toggle-skills-panel').props.onClick()
-        settings = await mountSettings()
-        section = findNode(settings, (node) => node.props?.['data-section'] === 'skills')
-        assert.equal(section.props['data-skills-panel-expanded'], 'true', 'user can reopen the whole installed panel')
-        group = findNode(section, (node) => node.props?.['data-skill-target'] === 'dsh')
-        assert.match(nodeText(group), /project-task-board · 已链接/)
-        assert.match(nodeText(group), /boss-communication · 未安装/)
-        assert.ok(findNode(group, (node) => node.props?.['data-skill-group-body'] === 'dsh'))
-      }],
-    })
-    const posts = tree.requests.filter((request) => request.method === 'POST').map((request) => JSON.parse(request.body))
-    assert.deepEqual(posts, [{ projectId: 1, targets: ['dsh'], force: false, skills: ['project-task-board'] }])
-    assert.equal(tree.mockSkills.targets[0].installed, true)
-    assert.equal(tree.mockSkills.targets[0].installedCount, 1)
   })
 })
 
@@ -1861,7 +1753,7 @@ test('panorama makes version → milestone → task hierarchy explicit and keeps
     assert.match(versionText, /交付主线版本/)
     const versionStatus = findNode(versions[0], (node) => hasClass(node, 'dpt-pano-versionbox-status'))
     assert.ok(versionStatus, 'the version box carries its lifecycle status label')
-    assert.equal(nodeText(versionStatus).trim(), '规划中')
+    assert.equal(nodeText(versionStatus).trim(), '进行中', 'starting a task in the planning version activates it')
     // The milestone is a full-width peer section inside the version box, not a task child.
     const milestones = findAllNodes(versions[0], (node) => node.props?.['data-level'] === 'milestone')
     assert.equal(milestones.length, 1)

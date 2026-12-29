@@ -12,7 +12,7 @@ import { orgStoreFor, initOrg } from '../lib/org.js'
 import { storeFor } from '../lib/store.js'
 import { importRows } from '../lib/transfer.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 
 function run(root, args) {
   return spawnSync(process.execPath, [BIN, '--root', root, ...args], { encoding: 'utf8', windowsHide: true, env: testEnv() })

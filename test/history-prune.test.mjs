@@ -10,7 +10,7 @@ import { act } from '../lib/service.js'
 import { normalizeConfig } from '../lib/config.js'
 import { storeFor } from '../lib/store.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const CONFIG = normalizeConfig({ version: { auto: false, require: false }, reclaim: { enabled: false } })
 
 async function withRoot(run) {

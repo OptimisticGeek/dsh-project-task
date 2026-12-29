@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { testEnv } from '../test-support/home.mjs'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 
 test('--json errors keep stderr as exactly one JSON document on Node 22 (no SQLite ExperimentalWarning)', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-stderr-'))

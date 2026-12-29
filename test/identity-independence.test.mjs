@@ -9,7 +9,7 @@ import { TEST_HOME, testEnv } from '../test-support/home.mjs'
 import { getGlobalUsername, setGlobalUsername } from '../lib/database.js'
 import { samePerson } from '../lib/person.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const GLOBAL_CONFIG = path.join(TEST_HOME, '.gitconfig')
 
 function git(cwd, args) {

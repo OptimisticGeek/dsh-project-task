@@ -238,28 +238,6 @@ window.__ModuleLoader__.load({
         settingsNeedProject: '请先初始化并打开一个项目',
         settingsImporting: '正在导入…',
         settingsExporting: '正在导出…',
-        settingsSkillsTitle: '技能',
-        settingsSkillsHint: '把随插件提供的技能链接到项目或本机工具的技能目录；插件更新后链接内容随源码更新。',
-        settingsSkillsInstall: '安装 / 同步',
-        settingsSkillsForce: '强制替换',
-        settingsSkillsForceConfirm: '强制替换会移除该目标下的同名冲突目录，并改为指向本插件技能源码的链接。确定继续吗？',
-        settingsSkillsWorking: '正在处理技能…',
-        settingsSkillsDone: '技能已同步到所选目标',
-        settingsSkillsConflict: '存在冲突项，未被覆盖；确认可替换后再点强制替换。',
-        settingsSkillsNeedProject: '请先打开或初始化项目',
-        skillLinked: '已链接',
-        skillMissing: '未安装',
-        skillCopy: '旧副本',
-        skillDrift: '旧版副本',
-        skillForeign: '其他内容占用',
-        skillConflict: '冲突',
-        skillFailed: '失败',
-        skillInvalid: '无效目标',
-        settingsSkillsGroupInstalled: '本组已安装',
-        settingsSkillsGroupEmpty: '本组未安装',
-        settingsSkillsNoAssistant: '未检测到已安装的 AI 助手',
-        settingsSkillsCollapsed: '技能面板已折叠（安装任意技能后自动折叠，可点击展开）',
-        settingsSkillsInstallOne: '安装此项',
         settingsPromptTitle: '提示词',
         settingsPromptLabel: '版本说明生成提示词',
         settingsPromptHint: '用于版本文档与版本说明的写作标准。保存在本机插件配置，对所有项目生效；保存或恢复默认后立即生效（已打开的旧页面刷新后读取新内容）。',
@@ -449,28 +427,6 @@ window.__ModuleLoader__.load({
         settingsNeedProject: 'Initialize and open a project first',
         settingsImporting: 'Importing…',
         settingsExporting: 'Exporting…',
-        settingsSkillsTitle: 'Skills',
-        settingsSkillsHint: 'Link the skills bundled with this plugin into the current project or local tool skill directories. Links follow plugin updates automatically.',
-        settingsSkillsInstall: 'Install / sync',
-        settingsSkillsForce: 'Force replace',
-        settingsSkillsForceConfirm: 'Force replace removes the conflicting same-name directory at this target and links it to this plugin’s skill source instead. Continue?',
-        settingsSkillsWorking: 'Updating skills…',
-        settingsSkillsDone: 'Skills synced to the selected target',
-        settingsSkillsConflict: 'Some entries conflict and were not overwritten. Use Force replace only after confirming they are safe to replace.',
-        settingsSkillsNeedProject: 'Open or initialize a project first',
-        skillLinked: 'Linked',
-        skillMissing: 'Not installed',
-        skillCopy: 'Old copy',
-        skillDrift: 'Outdated copy',
-        skillForeign: 'Occupied by other content',
-        skillConflict: 'Conflict',
-        skillFailed: 'Failed',
-        skillInvalid: 'Invalid target',
-        settingsSkillsGroupInstalled: 'Installed in group',
-        settingsSkillsGroupEmpty: 'Not installed',
-        settingsSkillsNoAssistant: 'No installed AI assistant was detected',
-        settingsSkillsCollapsed: 'Skills panel collapsed after an installation; click to reopen',
-        settingsSkillsInstallOne: 'Install this skill',
         settingsPromptTitle: 'Prompt',
         settingsPromptLabel: 'Version-notes generation prompt',
         settingsPromptHint: 'Writing standard for milestone version documents and version notes. Stored in local plugin settings for all projects; saving or restoring the default takes effect immediately (already-open pages pick it up on refresh).',
@@ -787,20 +743,6 @@ window.__ModuleLoader__.load({
       '.dpt-alert{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent)}',
       '.dpt-notice--ok{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}',
       '.dpt-notice--err{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}',
-      '.dpt-skill-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.dpt-skill-row:last-child{border-bottom:0}',
-      '.dpt-skill-entry .dpt-skill-row{padding:6px 0 3px 12px;border-bottom:0}',
-      '.dpt-skill-entry .dpt-skill-name{font-weight:500}',
-      '.dpt-skill-group{border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.dpt-skill-group:last-child{border-bottom:0}',
-      '.dpt-skill-group>.dpt-settings-row{border-top:0;border-bottom:0}',
-      '.dpt-skill-group-toggle{border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:650;padding:2px 0;text-align:left;cursor:pointer;border-radius:4px}',
-      '.dpt-skill-group-toggle:hover{color:var(--dsw-alias-brand-primary)}',
-      '.dpt-skill-group-toggle:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
-      '.dpt-skill-group-body{padding:2px 16px 10px 34px;border-top:1px dashed var(--dsw-alias-border-l1)}',
-      '.dpt-skill-group-body .dpt-skill-row{justify-content:space-between}',
-      '.dpt-skill-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
-      '.dpt-skill-name{font-size:12.5px;font-weight:600}',
       '.dpt-empty{padding:32px 0;text-align:center;color:var(--dsw-alias-label-secondary);border:1px dashed var(--dsw-alias-border-l1);border-radius:8px}',
       '.dpt-menu{position:relative;display:inline-block}',
       '.dpt-menu-panel{position:absolute;top:30px;right:0;z-index:45;min-width:180px;padding:4px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-overlay);box-shadow:0 8px 24px var(--dsw-alias-border-l2)}',
@@ -863,12 +805,6 @@ window.__ModuleLoader__.load({
       '.dpt-settings-message--ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 45%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-success-primary)}',
       '.dpt-settings-message--err{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-error-primary)}',
       '.dpt-settings-action--danger{color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,var(--dsw-alias-border-l1))}',
-      '.dpt-settings-skill-row{align-items:flex-start}',
-      '.dpt-settings-skill-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;word-break:break-all}',
-      '.dpt-settings-skill-badges{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px}',
-      '.dpt-skill-badge{display:inline-flex;align-items:center;min-height:21px;padding:1px 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;font-size:10.5px;line-height:1.35;white-space:normal;word-break:break-word}',
-      '.dpt-skill-badge--ok{color:var(--dsw-alias-state-success-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 8%,transparent)}',
-      '.dpt-skill-badge--muted{color:var(--dsw-alias-label-secondary)}',
       '.dpt-focus-card--link{display:block;color:inherit;text-decoration:none;cursor:pointer;transition:border-color .15s ease,background .15s ease}',
       '.dpt-focus-card--link:hover{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}',
       '.dpt-focus-more{color:var(--dsw-alias-brand-primary);font-size:12px;font-weight:600}',
@@ -2334,8 +2270,6 @@ window.__ModuleLoader__.load({
           const [globalName, setGlobalName] = useState('')
           const [projectName, setProjectName] = useState('')
           const [selectedId, setSelectedId] = useState('')
-          const [skillInfo, setSkillInfo] = useState(null)
-          const [skillsPanelExpanded, setSkillsPanelExpanded] = useState(null)
           const [modeInfo, setModeInfo] = useState(null)
           const [modeProfile, setModeProfile] = useState('')
           const [modeLimits, setModeLimits] = useState({})
@@ -2360,17 +2294,6 @@ window.__ModuleLoader__.load({
             setSelectedId(selected ? String(selected.id) : '')
             setProjectName(selected ? selected.username || '' : '')
           }
-
-          const loadSkills = useCallback(async (projectId) => {
-            try {
-              const data = await call('/skills?projectId=' + encodeURIComponent(projectId == null ? activeTaskProject?.id || '' : projectId))
-              if (mounted.current) {
-                setSkillInfo(data)
-              }
-            } catch (cause) {
-              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
-            }
-          }, [])
 
           const adoptMode = (data) => {
             setModeInfo(data)
@@ -2418,14 +2341,13 @@ window.__ModuleLoader__.load({
               const data = await call('/settings?projectId=' + encodeURIComponent(activeTaskProject?.id || ''))
               if (!mounted.current) return
               adoptSettings(data)
-              await loadSkills(data.selectedProjectId)
               await loadMode(data.selectedProjectId)
               await loadPrompt(data.selectedProjectId)
               await loadHotVersions(data.selectedProjectId)
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             }
-          }, [loadSkills, loadMode, loadPrompt, loadHotVersions])
+          }, [loadMode, loadPrompt, loadHotVersions])
 
           useEffect(() => {
             const off = subscribeViewPrefs(setPrefsState)
@@ -2490,36 +2412,8 @@ window.__ModuleLoader__.load({
             const selected = ((settings && settings.projects) || []).find((project) => String(project.id) === id)
             setProjectName(selected ? selected.username || '' : '')
             setMessage(null)
-            loadSkills(id)
             loadMode(id)
             loadPrompt(id)
-          }
-
-          const installSkillTarget = async (target, force = false, onlySkill = '') => {
-            if (!selectedId) {
-              setMessage({ kind: 'err', text: t('settingsSkillsNeedProject') })
-              return
-            }
-            if (force && typeof window.confirm === 'function' && !window.confirm(t('settingsSkillsForceConfirm'))) return
-            const key = 'skills:' + target + (force ? ':force' : onlySkill ? ':' + onlySkill : '')
-            setBusy(key)
-            setMessage(null)
-            try {
-              const data = await call('/skills/install', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ projectId: Number(selectedId), targets: [target], force, ...(onlySkill ? { skills: [onlySkill] } : {}) }),
-              })
-              if (!mounted.current) return
-              if (data.status) setSkillInfo(data.status)
-              setMessage(data.complete
-                ? { kind: 'ok', text: t('settingsSkillsDone') }
-                : { kind: 'err', text: t('settingsSkillsConflict') + (data.results || []).filter((item) => item.error).map((item) => ` [${item.skill}: ${item.error}]`).join('') })
-            } catch (cause) {
-              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
-            } finally {
-              if (mounted.current) setBusy('')
-            }
           }
 
           const chooseModeProfile = (id) => {
@@ -2699,18 +2593,6 @@ window.__ModuleLoader__.load({
           }
 
           const projects = (settings && settings.projects) || []
-          const skillTargets = (skillInfo && skillInfo.targets) || []
-          const skillStateLabel = (state) => t(({ linked: 'skillLinked', missing: 'skillMissing', copy: 'skillCopy', drift: 'skillDrift', foreign: 'skillForeign', conflict: 'skillConflict', failed: 'skillFailed', invalid: 'skillInvalid' })[state] || 'skillFailed')
-          const skillBadgeTone = (state) => state === 'linked' ? 'ok' : ['copy', 'drift', 'foreign', 'conflict', 'failed'].includes(state) ? 'warn' : 'muted'
-          const skillIsInstalled = (item) => item.installed === true || ['linked', 'copy', 'drift'].includes(item.state)
-          // Only AI assistants actually present on this machine appear in the panel.
-          // The panel as a whole defaults to open and collapses once any skill in
-          // any visible assistant group is installed. Null means follow that rule;
-          // true/false is the user's manual override.
-          const visibleSkillTargets = skillTargets.filter((target) => target.detected === true)
-          const installedSkillTotal = visibleSkillTargets.reduce((sum, target) => sum + (target.skills || []).filter(skillIsInstalled).length, 0)
-          const skillsPanelInstalled = installedSkillTotal > 0
-          const skillsPanelOpen = skillsPanelExpanded === null || skillsPanelExpanded === undefined ? !skillsPanelInstalled : skillsPanelExpanded
           const modeProfiles = (modeInfo && modeInfo.profiles) || []
           const modeGroups = (modeInfo && modeInfo.groups) || []
           const permissionLabel = (value) => t(({ ask: 'settingsPermissionAsk', notify: 'settingsPermissionNotify', self: 'settingsPermissionSelf' })[value] || 'settingsPermissionAsk')
@@ -2997,74 +2879,6 @@ window.__ModuleLoader__.load({
                   ),
                 ),
               ),
-            ),
-            h(
-              'div',
-              { className: 'dpt-settings-section', 'data-section': 'skills', 'data-skills-panel-expanded': skillsPanelOpen ? 'true' : 'false' },
-              h('h3', { className: 'dpt-settings-section-title' },
-                h('button', { type: 'button', className: 'dpt-skill-group-toggle', 'data-action': 'toggle-skills-panel', 'aria-expanded': skillsPanelOpen, onClick: () => setSkillsPanelExpanded(!skillsPanelOpen) }, `${skillsPanelOpen ? '▾' : '▸'} ${t('settingsSkillsTitle')}`),
-              ),
-              skillsPanelOpen ? h(
-                'div',
-                { className: 'dpt-settings-card dpt-skills-panel', 'data-skills-panel': 'open' },
-                visibleSkillTargets.length
-                  ? visibleSkillTargets.map((target) => {
-                      const skillItems = target.skills || []
-                      const installedCount = skillItems.filter(skillIsInstalled).length
-                      return h(
-                        'div',
-                        { className: 'dpt-skill-group', key: target.name, 'data-skill-target': target.name },
-                        h(
-                          'div',
-                          { className: 'dpt-settings-row dpt-settings-skill-row' },
-                          h(
-                            'div',
-                            { className: 'dpt-settings-copy' },
-                            h('span', { className: 'dpt-settings-label' }, target.label),
-                            h('span', { className: 'dpt-settings-hint dpt-settings-skill-path', title: target.path }, target.path),
-                            target.note ? h('span', { className: 'dpt-settings-hint' }, target.note) : null,
-                            h(
-                              'div',
-                              { className: 'dpt-settings-skill-badges' },
-                              installedCount > 0 ? h('span', { className: 'dpt-skill-badge dpt-skill-badge--ok', 'data-skill-group-state': 'installed' }, `${t('settingsSkillsGroupInstalled')} · ${installedCount}/${skillItems.length}`) : h('span', { className: 'dpt-skill-badge dpt-skill-badge--muted', 'data-skill-group-state': 'empty' }, t('settingsSkillsGroupEmpty')),
-                            ),
-                          ),
-                          h(
-                            'div',
-                            { className: 'dpt-settings-actions' },
-                            h(
-                              'button',
-                              { type: 'button', className: 'dpt-settings-action', 'data-action': 'install-skills', 'data-target': target.name, disabled: Boolean(busy) || !selectedId, onClick: () => installSkillTarget(target.name, false) },
-                              busy === 'skills:' + target.name ? t('settingsSkillsWorking') : t('settingsSkillsInstall'),
-                            ),
-                            skillItems.some((item) => ['copy', 'drift', 'foreign', 'conflict', 'failed'].includes(item.state))
-                              ? h(
-                                  'button',
-                                  { type: 'button', className: 'dpt-settings-action dpt-settings-action--danger', 'data-action': 'force-skills', 'data-target': target.name, disabled: Boolean(busy) || !selectedId, onClick: () => installSkillTarget(target.name, true) },
-                                  busy === 'skills:' + target.name + ':force' ? t('settingsSkillsWorking') : t('settingsSkillsForce'),
-                                )
-                              : null,
-                          ),
-                        ),
-                        h(
-                          'div',
-                          { className: 'dpt-skill-group-body', 'data-skill-group-body': target.name },
-                          skillItems.map((item) => h(
-                            'div',
-                            { className: 'dpt-skill-row', key: item.name },
-                            h('div', { className: 'dpt-skill-main' }, h('span', { className: 'dpt-skill-name', 'data-skill': item.name, 'data-skill-state': item.state }, `${item.name} · ${skillStateLabel(item.state)}`)),
-                            h(
-                              'button',
-                              { type: 'button', className: 'dpt-settings-action', 'data-action': 'install-skill', 'data-target': target.name, 'data-skill-name': item.name, disabled: Boolean(busy) || !selectedId, onClick: () => installSkillTarget(target.name, false, item.name) },
-                              busy === 'skills:' + target.name + ':' + item.name ? t('settingsSkillsWorking') : t('settingsSkillsInstallOne'),
-                            ),
-                          )),
-                        ),
-                      )
-                    })
-                  : h('div', { className: 'dpt-settings-row' }, h('span', { className: 'dpt-settings-hint' }, t('settingsSkillsNoAssistant'))),
-              ) : h('p', { className: 'dpt-settings-foot' }, `${t('settingsSkillsCollapsed')} · ${t('settingsSkillsGroupInstalled')} ${installedSkillTotal}/${visibleSkillTargets.reduce((sum, target) => sum + (target.skills || []).length, 0)}`),
-              h('p', { className: 'dpt-settings-foot' }, t('settingsSkillsHint')),
             ),
             message ? h('p', { className: 'dpt-settings-message dpt-settings-message--' + message.kind, role: 'status' }, message.text) : null,
             h('p', { className: 'dpt-settings-foot' }, t('settingsFoot')),

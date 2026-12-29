@@ -18,7 +18,7 @@ import { normalizeConfig } from '../lib/config.js'
 import { storeFor } from '../lib/store.js'
 import { formatAge, freshTakeoverMs, listHeartbeats, readHeartbeat, sessionEvidence, touchHeartbeat } from '../lib/presence.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const CONFIG = normalizeConfig({ version: { auto: false, require: false } })
 
 // Two distinct DSH sessions of the same person — the exact shape of the

@@ -14,7 +14,7 @@ import { initializeProject, databaseInfo, configuredUsernames, getGlobalUsername
 import { initOrg } from '../lib/org.js'
 import { API_CHANNEL, registerConnectionRoutes, registerHttp } from '../lib/http.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const CONFIG = normalizeConfig({ version: { auto: false, require: false }, history: { enabled: true } })
 
 async function withRoot(run) {
@@ -154,7 +154,7 @@ test('native settings API reads/saves usernames and exports/imports project JSON
     const missing = await request('/settings/export?projectId=999999', { method: 'GET' })
     assert.equal(missing.status, 400)
     assert.equal((await missing.json()).code, 'NOT_FOUND')
-  assert.equal(routes.size, 16)
+  assert.equal(routes.size, 14)
   })
 })
 
@@ -176,6 +176,6 @@ test('legacy POST settings route requires the local plugin client header and nev
   const mutation = await call('POST', '/dsh-project-task/action', { 'x-dsh-project-task-client': '1' }, '{"action":"create","title":"绕过 CLI"}')
   assert.equal(mutation.status, 405)
   assert.equal(mutation.headers.allow, 'GET')
-  const skillWithoutHeader = await call('POST', '/dsh-project-task/skills/install', { 'content-type': 'application/json' }, '{"targets":["dsh"]}')
-  assert.equal(skillWithoutHeader.status, 403)
+  const removedSkills = await call('POST', '/dsh-project-task/skills/install', { 'x-dsh-project-task-client': '1', 'content-type': 'application/json' }, '{"targets":["dsh"]}')
+  assert.equal(removedSkills.status, 405, 'the skill install endpoint is no longer mounted')
 })

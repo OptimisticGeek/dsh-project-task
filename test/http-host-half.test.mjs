@@ -34,8 +34,8 @@ const get = (routes, path) => routes.get(API_CHANNEL + '/dsh-project-task' + pat
 
 test('the API mounts read-only task routes plus explicit username and backup settings routes', () => {
   const { routes } = mount()
-  const getRoutes = ['/health', '/sessions/alive', '/state', '/progress-watch', '/session-badges', '/task', '/export', '/settings', '/settings/export', '/skills']
-  const postRoutes = ['/settings/username', '/settings/import', '/skills/install']
+  const getRoutes = ['/health', '/sessions/alive', '/state', '/progress-watch', '/session-badges', '/task', '/export', '/settings', '/settings/export']
+  const postRoutes = ['/settings/username', '/settings/import']
   assert.deepEqual(
     [...routes.keys()].sort(),
     [...new Set([...getRoutes, ...postRoutes, '/settings/task-mode', '/settings/version-prompt', '/settings/hot-versions'])].map((suffix) => `${API_CHANNEL}/dsh-project-task${suffix}`).sort(),
@@ -45,7 +45,7 @@ test('the API mounts read-only task routes plus explicit username and backup set
   assert.deepEqual(get(routes, '/settings/task-mode').methods, ['GET', 'POST'])
 assert.deepEqual(get(routes, '/settings/version-prompt').methods, ['GET', 'POST'])
 assert.deepEqual(get(routes, '/settings/hot-versions').methods, ['GET', 'POST'])
-  for (const removed of ['/action', '/version', '/timeline', '/people', '/settings/action']) {
+  for (const removed of ['/action', '/version', '/timeline', '/people', '/settings/action', '/skills', '/skills/install']) {
     assert.equal(get(routes, removed), undefined, `${removed} must not be mounted`)
   }
 })

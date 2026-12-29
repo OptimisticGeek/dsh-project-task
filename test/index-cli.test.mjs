@@ -10,7 +10,7 @@ import { normalizeMilestoneEntry, normalizeVersionEntry } from '../lib/org.js'
 import { encodeDocument } from '../lib/docs/codec.js'
 import { milestoneLocation, taskLocation, versionLocation } from '../lib/docs/layout.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 
 function makeProject() {
   const root = mkdtempSync(path.join(os.tmpdir(), 'ptask-index-cli-'))

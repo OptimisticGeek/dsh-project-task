@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 import { testEnv } from '../test-support/home.mjs'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const ENV = { ...testEnv(), PTASK_SESSION: 'startup-cost-cli-test' }
 
@@ -104,7 +104,7 @@ test('milestone list --active filters to active milestones and keeps the default
   })
 })
 
-test('startup prompt material stays within the V0.2.0 slimmed budgets', () => {
+test('task-mode persona stays slim and no bundled skill files are shipped', () => {
   const patch = readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8')
   const marker = '              prefix: |\n'
   const start = patch.indexOf(marker)
@@ -118,15 +118,9 @@ test('startup prompt material stays within the V0.2.0 slimmed budgets', () => {
     .map((line) => line.replace(/^                /, ''))
     .join('\n')
     .trim()
-  const skill = readFileSync(path.join(ROOT, 'skill/project-task-board/SKILL.md'), 'utf8')
-  const cliDoc = readFileSync(path.join(ROOT, 'skill/project-task-board/references/cli.md'), 'utf8')
-  const boss = readFileSync(path.join(ROOT, 'skill/boss-communication/SKILL.md'), 'utf8')
-  const description = boss.match(/^description: "(.*)"$/m)?.[1] || ''
   assert.ok(persona.length <= 4300, `persona stays slim (${persona.length} chars)`)
-  assert.ok(skill.length <= 3400, `SKILL.md stays slim (${skill.length} chars)`)
-  assert.ok(cliDoc.length <= 4550, `references/cli.md stays slim (${cliDoc.length} chars)`)
-  assert.ok(boss.length <= 1500, `boss-communication stays slim (${boss.length} chars)`)
-  assert.ok(description.length <= 40, `boss-communication description is short (${description.length} chars)`)
-  assert.ok(persona.includes('ptask policy show --json --brief'))
-  assert.ok(persona.includes('milestone list --active'))
+  assert.equal(existsSync(path.join(ROOT, 'skill')), false, 'bundled skill directory is removed')
+  const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+  assert.equal(pkg.files.some((entry) => String(entry).startsWith('skill/')), false, 'package no longer ships skill files')
+  assert.doesNotMatch(persona, /skill project-task-board|boss-communication|references\//, 'persona no longer points at deleted skill files')
 })

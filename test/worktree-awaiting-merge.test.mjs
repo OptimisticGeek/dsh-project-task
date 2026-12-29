@@ -27,7 +27,7 @@ import { evaluateCloseout } from '../lib/closeout.js'
 import { recordTaskMerged, recordTaskWorktree, worktreeStatus } from '../lib/worktrees.js'
 import { testEnv } from '../test-support/home.mjs'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const HAS_GIT = spawnSync('git', ['--version'], { windowsHide: true }).status === 0
 // Isolate the version gate so these tests exercise only the merge gate.
 const CONFIG = normalizeConfig({ version: { auto: false, require: false } })

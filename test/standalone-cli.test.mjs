@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cleanupWorld, freePort, makeWorld } from '../test-support/detail-helpers.mjs'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 
 /** Deliberately minimal environment: no DSH, Electron, plugin host or task-mode variables. */
 function externalToolEnv(world, extra = {}) {

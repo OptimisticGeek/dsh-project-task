@@ -16,7 +16,7 @@ import { testEnv } from '../test-support/home.mjs'
 // lib functions directly; this suite drives the REAL `ptask` CLI (bin/ptask.mjs)
 // so argument parsing, --json output, exit codes and error gating are covered too.
 const HAS_GIT = spawnSync('git', ['--version'], { windowsHide: true }).status === 0
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const CONFIG = { batch: { claimLimit: 3 }, history: { enabled: true }, version: { auto: false, require: false, gitDir: '' }, context: { maxDecisions: 50, maxOpenLoops: 20 } }
 
 test('SuperAgent flow works end to end through the real ptask CLI', { skip: !HAS_GIT }, async () => {

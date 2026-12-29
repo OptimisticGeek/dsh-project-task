@@ -12,7 +12,7 @@ import { normalizeConfig } from '../lib/config.js'
 import { buildProgressView } from '../lib/progress-data.js'
 import { presenceDir } from '../lib/presence.js'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const CONFIG = normalizeConfig({ version: { auto: false, require: false }, reclaim: { enabled: true, afterMinutes: 360 } })
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 

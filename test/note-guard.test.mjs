@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { noteWarnings, NOTE_SOFT_LIMIT } from '../lib/cli/note-guard.mjs'
 import { testEnv } from '../test-support/home.mjs'
 
-const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 
 test('noteWarnings stays empty at/under the soft limit and warns above it (pure, never throws)', () => {
   assert.deepEqual(noteWarnings(''), [])

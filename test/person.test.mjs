@@ -229,7 +229,7 @@ test('repairPeople canonicalizes case variants, not only invalid names', async (
       task.releasedBy = 'auto'
       return { changedTasks: [task.id] }
     })
-    const argv = spawnSync(process.execPath, [new URL('../bin/ptask.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), '--root', root, 'admin', 'repair-people', '--person', 'goodPerson', '--json'], { encoding: 'utf8', windowsHide: true, env: testEnv() })
+    const argv = spawnSync(process.execPath, [new URL('../test-support/legacy-cli.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), '--root', root, 'admin', 'repair-people', '--person', 'goodPerson', '--json'], { encoding: 'utf8', windowsHide: true, env: testEnv() })
     assert.equal(argv.status, 0, argv.stderr)
     const report = JSON.parse(argv.stdout)
     assert.equal(report.person, 'goodPerson')
@@ -241,7 +241,7 @@ test('repairPeople canonicalizes case variants, not only invalid names', async (
     assert.equal(task.releasedBy, 'auto', 'system person values (auto-reclaim facts) are never rewritten')
 
     // Archived rows are read surfaces too: repair must reach them.
-    const cli = (args) => spawnSync(process.execPath, [new URL('../bin/ptask.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), '--root', root, ...args, '--json'], { encoding: 'utf8', windowsHide: true, env: testEnv() })
+    const cli = (args) => spawnSync(process.execPath, [new URL('../test-support/legacy-cli.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), '--root', root, ...args, '--json'], { encoding: 'utf8', windowsHide: true, env: testEnv() })
     const archiveRun = cli(['admin', 'archive', 'T-0001'])
     assert.equal(archiveRun.status, 0, archiveRun.stderr)
     await store.mutateArchive('test', 'tester', (doc) => {

@@ -43,32 +43,9 @@ npm link          # 或 npm i -g .
 ptask doctor
 ```
 
-### 2.3 跨工具技能（推荐）
+### 2.3 skills（已彻底移除）
 
-**安装入口：** 重启并打开 DSH「插件 → 任务」配置区后，在「技能」段查看各目标入口的逐技能状态，对想安装到的项目或工具点「安装 / 同步」。插件安装本身只带来技能源文件，不会自动修改任何技能目录。任务只读页仍不提供安装按钮，也没有首次运行弹窗。面板遇到其他同名目录时不会自动覆盖；只有确认可替换后才点「强制替换」。也可以由 Agent 或终端使用下面的命令检查、安装与移除；两条路径共用相同的 `project-task-board` 与 `boss-communication` 安装逻辑。面板不提供移除，卸载用 CLI。
-
-```bash
-# 命令行安装、检查、移除（与配置区共用逻辑）
-ptask skill install --targets all
-ptask skill install --targets all --skills boss-communication
-ptask skill status
-ptask skill remove --targets all --skills boss-communication
-```
-
-| 目标入口 | 技能链接目录（每个技能各一条） |
-|---|---|
-| project | `<项目>/.agents/skills/project-task-board`、`<项目>/.agents/skills/boss-communication` |
-| claude | `~/.claude/skills/project-task-board`、`~/.claude/skills/boss-communication` |
-| codex | `~/.codex/skills/project-task-board`、`~/.codex/skills/boss-communication` |
-| workbuddy | `~/.workbuddy/skills/project-task-board`、`~/.workbuddy/skills/boss-communication` |
-| zcode | `~/.zcode/skills/project-task-board`、`~/.zcode/skills/boss-communication` |
-| trae | `~/.trae/skills/project-task-board`、`~/.trae/skills/boss-communication`（部分版本需在 Settings → Rule & Skills 手动导入） |
-| dsh | `~/.dsh/skills/project-task-board`、`~/.dsh/skills/boss-communication` |
-| agents | `~/.agents/skills/project-task-board`、`~/.agents/skills/boss-communication` |
-
-`project-task-board` 链接指向插件 `skill/project-task-board/`，`boss-communication` 链接指向插件 `skill/boss-communication/`。安装与重新同步（配置区按钮或 CLI）只创建软链接：Windows 使用目录 junction，其他系统使用目录符号链接。**没有硬链接、复制副本或 `--copy` 回退**；无权限、冲突或单个技能创建失败时按技能明确报告，不阻断同一入口下的另一个技能。`--targets` 选择入口，`--skills`（别名 `--skill`）选择技能，默认处理全部入口与两个技能。`linked` 是正确状态；旧版本遗留的该技能 `copy`／`drift` 副本在下次同步时自动替换为软链接；`foreign` 是非本技能所管内容，在面板中普通「安装 / 同步」不会覆盖，需确认后点「强制替换」，CLI 等价于 `--force`。`skill remove` 只删除解析到本插件对应技能源码目录的 `linked` 链接，不删除 `copy`／`drift`／`foreign`、陌生目录或其他技能。
-
-> 技能版本与包代码版本分别演进：`project-task-board` 当前为 **0.1.0**，`boss-communication` 当前为 **0.1.0**，包代码现为 **0.1.0**（ptask 版本域基线 `v0.1.0`；默认版本格式 `v{x.y.z}`，旧历史基线与旧两段式版本经 `ptask migrate version-v0.1.0` 并入唯一 `v0.1.0`，版本规则见 [VERSIONING.md](VERSIONING.md)）。历史沿革：4.1 详情导航；4.2 自动打开进度/全景层级/状态化结论；4.3 自动回收过期占用、3000/10000ms 无状态刷新、结构化交付要点、目标项目身份修复与 ptask/DSH 解耦；4.4 移除强制分支绑定、任务进入进行中才自动展示右侧实时看板并尊重收起/关闭、进度按状态排序且默认折叠历史已完成；4.5 首次调用自动启动常驻 ptask 守护进程、后续复用同一 PID，`ptask daemon run` 一条连接处理批量命令；4.6 会话标识；4.7 引导式跨会话接管；4.8 在场感知回收/纯读免清扫/daemon 代码指纹自检/进度页「正在做·接下来」与 holder@会话短码/宿主权威存活查询/历史清理与文档同步；4.9 老板指令通道与页面快捷下发/一键授权解除、handoff/create-batch/done 证据封装、阻塞结构化写回与分支审计；历史迭代记录见 [4.1](ITERATIONS.md)、[4.2](ITERATIONS-4.2.md)、[4.3](ITERATIONS-4.3.md)、[4.4](ITERATIONS-4.4.md)、[4.5](ITERATIONS-4.5.md)、[4.9](ITERATIONS-4.9.md) 与 [4.10](ITERATIONS-4.10.md)（历史档案），架构与独立使用见 [常驻守护进程](DAEMON.md) 与 [ptask 独立使用](STANDALONE.md)。当前 0.1.0 同步了版本号规则（`v{x.y.z}`、`v0.1.0` 基线、项目 `versioning` 配置）、创建时预期目标规则（版本创建 `--description` 必填（目标/范围/验收口径）；里程碑创建 `--description` 预期结果与范围 + `--deliverable` 可验收预期交付物必填、`--criteria` 验收标准建议填写；交付/发版只对照预期目标写实际结果，版本说明未写时页面与 CLI 先展示预期目标）、里程碑级版本文档与版本说明同步（写作标准 9 条与专用提示词 v1.1 见 [version-notes-prompt.md](templates/version-notes-prompt.md)）、发版定稿归档（不真实发布）以及阻塞时主动请示并给推荐方案与理由的技能规则。软链接立即指向源码，但已运行的工具可能缓存旧规则，需要开启新会话或刷新技能列表才会读取新内容。`project-task-board` 是 ptask 使用范式，`boss-communication` 独立负责结果先行汇报和用选项请示，可单独加载。技能规则只是行为指导；任务详情 URL 由 `ptask detail link` 提供，独立验收状态、权限控制等尚未实现的代码能力不能靠提示词产生。
+0.5.0 起不再提供或安装任何旧 skills；旧 `ptask skill`、设置页技能面板和 `/skills` 接口均已移除。升级后运行 `ptask doctor --repair` 可安全清理仍指向本插件旧技能目录的链接（不删除用户副本、陌生目录或其他技能）。后续如需要 skills，将从零重新设计，不沿用旧技能内容或入口。
 
 ## 3. 自检
 
