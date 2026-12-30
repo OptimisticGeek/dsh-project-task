@@ -2,13 +2,13 @@
 
 > **何时读**：创建或调整版本/里程碑、写里程碑版本文档或版本说明、发版归档、核对文档覆盖、配置版本格式时读；日常任务推进不必通读。
 > **先读哪节**：版本号/预期目标/需求池 → §1、§3.4–3.5；配置 → §2；写作标准与模板 → §3.1–3.2；日常流程 → §4；发版归档与 Git 标签 → §5、§5.1；迁移 → §6；`done --version` 区别 → §7；常见问题 → §8。
-> **轻量入口**：常驻提示词不整篇加载本文；文档写作硬规则与自检见 [references/doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)，版本说明写作标准与提示词见 [版本说明生成提示词](templates/version-notes-prompt.md)（v1.3）。
+> **轻量入口**：常驻提示词不整篇加载本文；文档写作硬规则与自检见 [references/doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)。
 
 > 一句话：**版本号就是发版号（默认 `v{x.y.z}`），从 `v0.1.0` 起；创建版本/里程碑时就用现有字段写清预期目标（不新增字段，`--description` 等前置为硬标准）；每个里程碑在交付/验收时编写自己的版本文档 `docs/versions/${version}_M-xxxx.md`，任务不再写版本说明；版本说明 `docs/versions/${version}.md` 从里程碑文档汇总提炼或人工定稿，只对照预期目标写实际结果；发版时定稿并归档里程碑文档。**
 >
 > 适用范围：ptask 版本域（`ptask version ...`）与项目 `docs/versions/` 文档；不改变任务完成证据 `done --version` 的含义（见 §7）。本仓库当前插件代码版本为 **0.1.0**、版本域基线为 **v0.1.0**。
 >
-> 写作标准与可复用提示词见 [版本说明生成提示词](templates/version-notes-prompt.md)：**清晰明了、简单易懂、先讲重点**，并且**只对照创建时的预期目标写实际结果，不重新定义目标**。
+> 写作标准见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)：**清晰明了、简单易懂、先讲重点**，并且**只对照创建时的预期目标写实际结果，不重新定义目标**。
 
 ## 1. 一分钟看懂版本号与版本文档
 
@@ -23,7 +23,7 @@
 | 里程碑标签 | `<版本号>-M<版本内序号>`，如 `v0.1.0-M1`（内部编码 `M-xxxx` 始终不变） |
 | 创建时预期目标 | 不新增字段，前置现有目标字段为硬标准：版本创建 `--description` **必填**（按“目标（一句话价值）/ 范围 / 验收口径”写）；里程碑创建 `--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）**必填**，`--criteria`（验收标准）建议填写、缺失只软警告。它们是版本说明 / 里程碑版本文档的预期目标（见 §3.4） |
 | 版本文档粒度 | **里程碑级**：每个里程碑写自己的版本文档 `docs/versions/${version}_M-xxxx.md`（如 `docs/versions/v0.1.0_M-0031.md`）；任务不写版本文档 |
-| 版本说明 | `docs/versions/${version}.md`：从本版本里程碑文档汇总提炼，或按提示词人工定稿；只对照预期目标写实际结果，发版时定稿。未写时进度页版本页头部「预期目标（版本说明对照）」与 CLI `ptask version notes` 先展示版本 `--description` 的预期目标 |
+| 版本说明 | `docs/versions/${version}.md`：从本版本里程碑文档汇总提炼，或按文档写作规则人工定稿；只对照预期目标写实际结果，发版时定稿。未写时进度页版本页头部「预期目标（版本说明对照）」与 CLI `ptask version notes` 先展示版本 `--description` 的预期目标 |
 | 版本号递增 ≠ 发版动作 | `version create` 只建版本；`version release` 才记 `releasedAt`、定稿版本说明并归档里程碑文档。两者都不执行 npm publish |
 | Git 标签 | 每次 `git push` 代码都按当前 active 版本编码打 annotated tag（如 `v0.1.0`）并随分支推送；**不为里程碑打 git tag**（见 §5.1） |
 | 需求池（未归版本） | `default` 里程碑显示名「需求池」（内部编码 `default` 不变），`versionCode=null` 不归属任何版本、永远不可删除；用来收存临时想法、临时需求或创意，条目不计入版本进度/版本清空；版本迭代时从需求池选择性认领进当前版本里程碑（见 §3.5） |
@@ -40,8 +40,7 @@
     "format": "v{x.y.z}",
     "autoIncrement": "minor",
     "notesDir": "docs/versions",
-    "archiveDir": "docs/versions/archive",
-    "notesPrompt": "docs/templates/version-notes-prompt.md"
+    "archiveDir": "docs/versions/archive"
   }
 }
 ```
@@ -53,7 +52,6 @@
 | `autoIncrement` | `minor` | 候选版本号的首选递增位：`major` / `minor` / `patch`。只影响 `version suggest` 的候选顺序（内置 `v{x.y.z}` / `v{x.y}`）；默认次版本递增时修订位归零（`v0.1.3` → `v0.2.0`），`autoIncrement=patch` 时修订位递增（`v0.1.3` → `v0.1.4`）；在空项目上只作为首选候选，不会自动创建任何版本。`v{x.y}` 预设固定按次版本递增 |
 | `notesDir` | `docs/versions` | 里程碑版本文档与版本说明目录（必须是项目内相对路径） |
 | `archiveDir` | `docs/versions/archive`（只配 `notesDir` 时默认改为 `<notesDir>/archive`） | 发版后归档里程碑版本文档副本的目录（必须是项目内相对路径） |
-| `notesPrompt` | `docs/templates/version-notes-prompt.md` | 项目级默认提示词文件（必须是项目内相对文件路径）；优先于插件内置默认提示词，但低于 DSH 插件配置中保存的自定义提示词。项目文件不存在或不可读时自动回退到插件内置提示词，并在 DSH 插件配置页「任务」→「提示词」区显示回退警告 |
 | `initial`（可选扩展） | `v0.1.0`（`v{x.y}` 预设下 `v0.1`） | 项目还没有任何版本时，`version suggest` 给出的首个候选编码；一般无需修改 |
 
 - **用户格式优先**：项目配置的命名规则以用户指定为准；任何显式传入的版本编码只要符合项目格式就可以创建，但必须先经用户确认。
@@ -64,10 +62,7 @@
   { "versioning": { "format": "release-{x}", "pattern": "^release-\\d+$" } }
   ```
   之后由用户确认版本号，例如 `release-3`，再执行 `ptask version create release-3 --name "..." --description "目标/范围/验收口径"`；显式编码必须符合该格式；省略编码一律报 `INVALID`（不会推导或自动创建）；无论什么格式，`--description` 都必填。
-- **版本说明生成提示词可配置（DSH 插件配置）**：在 DSH 的插件配置页打开「任务」→「提示词」区（`TaskSettings` 的 `data-section="version-prompt"`），可直接查看、编辑当前提示词并点击「保存提示词」；「恢复默认」会清除自定义覆盖并恢复默认提示词。默认提示词保留为插件内置的 `docs/templates/version-notes-prompt.md`（项目有同名默认文件时以项目文件为默认值）。
-  - **存储位置**：自定义提示词保存在本机插件配置 `~/.config/ptask/version-notes-prompt.json`（`{ version: 1, prompt, updatedAt }`；恢复默认写入 `prompt: null`，对所有项目生效；可用环境变量 `PTASK_VERSION_PROMPT_PATH` 覆盖路径）。优先级：插件设置自定义提示词 > 项目默认提示词文件（`notesPrompt` 配置） > 插件内置提示词。
-  - **生效方式**：保存或恢复默认后立即写入本机文件并立即生效（下一次读取即新内容），无需重启；设置页与文档生成流程每次读取的都是最新内容。进度页**不再显示**提示词内容或配置区域（旧版本仅在页面展示提示词，现已移至 DSH 插件配置）。
-  - **查看/验证生效**：在 DSH 插件配置页「任务」→「提示词」区直接查看当前生效的提示词正文与来源（插件设置自定义提示词 / 项目自定义提示词 / 项目默认提示词 / 插件内置提示词）；项目默认模板与写作标准见 [版本说明生成提示词](templates/version-notes-prompt.md)（v1.3）。CLI 不再提供提示词查看子命令。提示词只影响人工/Agent 按提示词编写版本文档与版本说明时的写作标准，不会自动调用模型生成文档。
+- **不提供独立的版本说明提示词功能**：没有提示词模板文件、设置页编辑、本机提示词存储或独立的提示词配置项；写作规则统一由 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md) 承载，`version prompt` 子命令已移除。
 
 ## 3. 文件与目录约定
 
@@ -86,7 +81,7 @@
 
 三句话原则：**清晰明了、简单易懂、先讲重点**。读者是老板、同事和使用者——他们没空看任务流水，只想在一分钟内知道“这版有什么值得关注的变化、对我有什么影响、怎么确认”。
 
-专用提示词已保存为 [版本说明生成提示词](templates/version-notes-prompt.md)（v1.3；可在 DSH 插件配置页「任务」→「提示词」中查看、编辑、保存或恢复默认；项目也可用 `versioning.notesPrompt` 指定默认文件），包含角色、任务、写作标准 12 条（含“对照预期目标写结果”“只写最终态、禁止追加”“证据分层”）、输出结构、输入材料与输出前自检；需要生成/重写时把提示词整体交给生成者，并填入本次材料——**输入材料必须带上创建时的预期目标**（版本 `--description`；里程碑 `--description` / `--deliverable` / `--criteria`），输出前自检是否兑现。**文档只在验收/发版/最终结果变化时整篇重写，不逐任务追加；更新一律整篇覆盖，禁用 `--append`（仅兼容旧调用）；技术明细留任务 `doneEvidence` 或提交记录。** 12 条标准：
+写作规则与自检统一见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)，版本说明的写作标准 12 条见下文（含“对照预期目标写结果”“只写最终态、禁止追加”“证据分层”）；需要生成/重写时把该细则交给生成者，并填入本次材料——**输入材料必须带上创建时的预期目标**（版本 `--description`；里程碑 `--description` / `--deliverable` / `--criteria`），输出前自检是否兑现。**文档只在验收/发版/最终结果变化时整篇重写，不逐任务追加；更新一律整篇覆盖，禁用 `--append`（仅兼容旧调用）；技术明细留任务 `doneEvidence` 或提交记录。** 12 条标准：
 
 1. **结论先行**：第一段用一两句话说清最重要的变化和读者能获得什么。
 2. **只写最终结果**：合并同类项，删掉过程、流水账、逐任务/逐文件清单、重复解释和空话。
@@ -138,7 +133,7 @@
 ## 本版重点
 - 版本号即发版号，新项目从 `v0.1.0` 起步，旧版本可迁移。
 - 版本文档改为里程碑级：里程碑写自己的文档，任务不再写版本说明。
-- 新增版本说明提示词，统一“结论先行、先讲重点、篇幅克制”的写法。
+- 版本文档只写最终结果，统一“结论先行、先讲重点、篇幅克制”的写法。
 
 ## 主要变更
 - **版本管理**：统一默认编号 `v{x.y.z}` 与基线 `v0.1.0`，同一时刻仅一个 active 版本。
@@ -169,8 +164,8 @@
 | 版本（`ptask version create [code] --name "..." --description "..."`） | `--description` **必填**：按“目标（一句话价值）/ 范围 / 验收口径”写 | 报 `INVALID`（退出码 5，提示“新建版本必须有明确目标”），不创建版本 | 版本说明的“一句话结论 / 本版重点”的预期目标 |
 | 里程碑（`ptask milestone create --name "..." --description "..." --deliverable "..." [--criteria ...]`） | `--description`（预期达成什么结果与范围）与 `--deliverable`（可验收的预期交付物）**必填**；`--criteria`（验收标准）**建议填写**，缺失只软警告 | 缺 `--description` 或 `--deliverable` 报 `INVALID`；缺 `--criteria` 仅软警告、不拦截 | 里程碑版本文档（模式 A）的预期目标与验收对照依据 |
 
-- **版本说明未写时先展示预期目标**：进度页「版本」标签页在版本头部显示「预期目标（版本说明对照）」并把版本 `--description` 按标签分块排版（支持“背景 / 现状 / 痛点 / 目标 / 范围 / 验收口径”等标签或 `##` 标题；长段落/验收口径拆成有序或无序列表，没有标签时回退为单节“预期目标”，不凭空补写）；里程碑展开后显示其目标、交付物与验收标准（同样分块/列表呈现）。版本说明为空时显示「本版本还没有版本说明」与提示“交付后对照预期目标写实际结果。”，页面不再显示提示词。CLI `ptask version notes <版本>` 先输出“预期目标：<版本 description>”，版本说明缺失时提示交付后对照预期目标写实际结果（`--json` 输出含 `expected` 字段，值为版本预期目标）。
-- **交付/发版时对照写结果**：里程碑版本文档与版本说明只对照上述预期目标写实际结果（达成了什么、未达成或偏差、原因），**不重新定义目标**；生成版本文档的提示词输入材料必须带预期目标，并自检是否兑现（见 [版本说明生成提示词](templates/version-notes-prompt.md) v1.3）。文档只在验收/发版/最终结果变化时整篇重写，不逐任务追加；更新一律整篇覆盖，禁用 `--append`。
+- **版本说明未写时先展示预期目标**：进度页「版本」标签页在版本头部显示「预期目标（版本说明对照）」并把版本 `--description` 按标签分块排版（支持“背景 / 现状 / 痛点 / 目标 / 范围 / 验收口径”等标签或 `##` 标题；长段落/验收口径拆成有序或无序列表，没有标签时回退为单节“预期目标”，不凭空补写）；里程碑展开后显示其目标、交付物与验收标准（同样分块/列表呈现）。版本说明为空时显示「本版本还没有版本说明」与提示“交付后对照预期目标写实际结果。”。CLI `ptask version notes <版本>` 先输出“预期目标：<版本 description>”，版本说明缺失时提示交付后对照预期目标写实际结果（`--json` 输出含 `expected` 字段，值为版本预期目标）。
+- **交付/发版时对照写结果**：里程碑版本文档与版本说明只对照上述预期目标写实际结果（达成了什么、未达成或偏差、原因），**不重新定义目标**；编写版本文档时的输入材料必须带预期目标，并自检是否兑现（见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)）。文档只在验收/发版/最终结果变化时整篇重写，不逐任务追加；更新一律整篇覆盖，禁用 `--append`。
 - **目标变了怎么办**：预期目标、里程碑名称/目标/交付物/验收标准都支持后续按用户要求修改：用 `ptask version update <code> --description "..."`、`ptask milestone update <M-xxxx> --name "..." --description "..." --deliverable "..." --criteria "..."` 更新台账里的目标并说明原因；进度页轮询会刷新预期目标与里程碑目标，不要在版本文档里悄悄改题、更不要把未达成写成已达成。
 - **不再自动创建空默认里程碑**：`version create` 只创建版本本身，不再自动附带没有任务的「默认里程碑」；里程碑按需用 `ptask milestone create` 显式创建。这样不会出现“空默认里程碑待验收”阻塞版本发版。历史已经创建的空「默认里程碑」不再提供删除子命令，可保留或由迁移处理；已有任务或文档的里程碑按正常验收流程处理。
 
@@ -201,7 +196,7 @@
    ```
    - `--milestone <M-xxxx>` 必填，里程碑必须存在且归属该版本（`default` 需求池不归属任何版本，不能写版本文档）；里程碑不存在报 `NOT_FOUND`，归属不符或缺失报 `INVALID`。`version note` 只按里程碑编写，旧版按任务编写的参数会以 `INVALID` 提示改用 `--milestone`。
    - `--text` 和 `--file <path>` 二选一提供正文；`--file` 适合多节、正文较长或写在独立草稿里（正文按模式 A 的 `## 关键变更` / `## 验证` / `## 注意` 组织）。
-   - 更新时**整篇重写**：按最新全量事实重写正文后用 `--file` 传入覆盖（默认覆盖旧文）；`--append` 仅兼容旧调用，不用于正式文档。文档只在验收/发版/最终结果变化时重写，不逐任务追加；`version note` / `version compile` 的输出会提醒按 `docs/templates/version-notes-prompt.md` v1.3 整篇重写、不追加。
+   - 更新时**整篇重写**：按最新全量事实重写正文后用 `--file` 传入覆盖（默认覆盖旧文）；`--append` 仅兼容旧调用，不用于正式文档。文档只在验收/发版/最终结果变化时重写，不逐任务追加；`version note` / `version compile` 的输出会提醒按 `ptask-workflow` skill 的 `references/doc-writing.md` 整篇重写、不追加。
    - 默认会**同步刷新**版本说明 `docs/versions/v0.1.0.md`（按上述小节规则汇总）；只改里程碑文档、暂不刷新时加 `--no-sync`，之后用 `version compile` 合并。已有版本说明是人工定稿（无 `<!-- ptask:version-notes ... -->` 标记）时默认保留不覆盖。
 2. **查看当前状态**：
    ```bash
@@ -311,7 +306,7 @@ ptask version delete v0.2.0          # 仅当版本下已无里程碑；v0.1.0 �
 - **`version note` 之后版本说明没变？** 检查是否加了 `--no-sync`；随后运行 `ptask version compile <code>` 合并。若已有版本说明是人工定稿（无 `<!-- ptask:version-notes ... -->` 标记），ptask 会保留它，不自动覆盖。
 - **`version compile` 没有改动版本说明？** 说明该文件是人工定稿；需要覆盖时加 `--force`，或把定稿内容写到 `--notes-file` 再用 `compile`/`release`。合并结果固定输出 `主要变更` / `使用与验证` / `注意事项` 三节。
 - **发版后里程碑文档去哪了？** 在 `docs/versions/archive/<version>/`，附 `manifest.json`；活动目录只剩 `<version>.md`。用 `ptask version notes <version>` 可查看归档副本；恢复方式见 §5。
-- **想改版本格式/文档目录/版本说明提示词？** 文档目录仍编辑 `docs/ptask/config.json` 的 `versioning`（见 §2）；改 `notesDir` / `archiveDir` 只影响后续读写位置，已生成文件不会自动搬迁。提示词改在 DSH 插件配置页「任务」→「提示词」中编辑并保存（或点「恢复默认」），保存后立即生效；提示词模板与写作标准见 [版本说明生成提示词](templates/version-notes-prompt.md)（v1.3），进度页不再显示提示词。
+- **想改版本格式或文档目录？** 编辑 `docs/ptask/config.json` 的 `versioning`（见 §2）；改 `notesDir` / `archiveDir` 只影响后续读写位置，已生成文件不会自动搬迁。文档写作规则见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)，独立提示词功能已移除。
 - **怎么改版本预期目标或里程碑目标？** 用 `ptask version update <版本> --description "..."` 修改版本预期目标（支持按“背景/现状/痛点/目标/范围/验收口径”分块书写，页面按块与列表展示）；用 `ptask milestone update <M-xxxx> --name "..." --description "..." --deliverable "..." --criteria "..."` 修改里程碑及目标，里程碑展开后可见；修改后说明原因并让进度页轮询刷新。
 - **本轮仓库的实际版本文档在哪？** 见 `docs/versions/v0.1.0.md` 版本说明与 `docs/versions/v0.1.0_M-0031.md` 里程碑版本文档（本轮原任务级记录已合并进该里程碑文档并移除）。
 - **会发布到 npm 吗？** `version release` 只做 ptask 版本生命周期与文档归档；npm 发布、部署上线是独立动作，需要明确授权，不由本流程自动执行。

@@ -19,10 +19,10 @@
 | 改动区域 | 至少运行（测试文件，均位于 `test/`） |
 |---|---|
 | `skills/**` | skills-manifest、skills-install、doc-rules |
-| `docs/templates/**`、`docs/VERSIONING.md`、`docs/PM-OPERATIONS-HANDBOOK.md` | doc-rules、version-notes-prompt、skills-manifest |
+| `docs/templates/**`、`docs/VERSIONING.md`、`docs/PM-OPERATIONS-HANDBOOK.md` | doc-rules、version-prompt-removed、skills-manifest |
 | `docs/versions/**`、`lib/doc-lint.js` | `ptask version lint` + doc-lint、doc-rules、version-notes、version-notes-cli-draft、versioning |
 | `lib/cli/{catalog,main,new-help,args,output,removed,help}.mjs` | cli-command-contract、cli-startup-cost、cli-stderr-contract、retired-cli、standalone-cli |
-| `lib/cli/org.mjs` | versioning、version-notes、version-notes-cli-draft、version-notes-prompt、version-domain、milestone-cli、doc-rules、doc-lint、release-idempotency、org、org-v2-core |
+| `lib/cli/org.mjs` | versioning、version-notes、version-notes-cli-draft、version-prompt-removed、version-domain、milestone-cli、doc-rules、doc-lint、release-idempotency、org、org-v2-core |
 | `lib/version-notes.js`、`lib/versioning.js` | version-notes、version-notes-cli-draft、versioning、version-domain、version-flow-fixes、doc-rules、doc-lint、release-idempotency、progress-versions |
 | `lib/cli/task.mjs`、`lib/cli/next-commands.mjs` | completion-cleanup、next-commands-status、done-evidence-gate、evidence-file、handoff、cli-stderr-contract |
 | `lib/{service,model,context-ops,brief,closeout,derive,delivery-format,note-guard,...}.js` | completion-cleanup、model、versioning、index-migrate、done-evidence-gate、evidence-file、handoff、context-*、detail-server、closeout、reclaim-stale、history-prune |

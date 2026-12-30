@@ -27,7 +27,7 @@ export const AREA_RULES = Object.freeze([
   {
     id: 'doc-rules',
     match: [/^docs\/templates\//, /^docs\/VERSIONING\.md$/, /^docs\/PM-OPERATIONS-HANDBOOK\.md$/],
-    tests: ['doc-rules', 'version-notes-prompt', 'skills-manifest'],
+    tests: ['doc-rules', 'version-prompt-removed', 'skills-manifest'],
   },
   {
     id: 'version-docs',
@@ -42,7 +42,7 @@ export const AREA_RULES = Object.freeze([
   {
     id: 'cli-org-version',
     match: [/^lib\/cli\/org\.mjs$/],
-    tests: ['versioning', 'version-notes', 'version-notes-cli-draft', 'version-notes-prompt', 'version-domain', 'milestone-cli', 'doc-rules', 'doc-lint', 'release-idempotency', 'org', 'org-v2-core'],
+    tests: ['versioning', 'version-notes', 'version-notes-cli-draft', 'version-prompt-removed', 'version-domain', 'milestone-cli', 'doc-rules', 'doc-lint', 'release-idempotency', 'org', 'org-v2-core'],
   },
   {
     id: 'version-notes',

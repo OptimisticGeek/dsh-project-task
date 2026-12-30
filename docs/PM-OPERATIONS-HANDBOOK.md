@@ -4,7 +4,7 @@
 > 目标：用 ptask（任务台账）+ DSH 项目进度页与协作规则，把单人项目的全生命周期管理动作**标准化、模板化、自动化**，减少会议与打断，提升管理生产力。
 > 真相源：任务事实保存在项目 `docs/ptask/` 的 Markdown 实体文档（唯一事实源；`ptask doctor` 报告状态与路径），SQLite 只作索引/缓存（全局登记、设置与旧模式数据在 `~/.config/ptask/ptask.sqlite`）；项目内另有 `docs/ptask/config.json` 与老板指令 `BOSS-INBOX.md`。本手册是"怎么运行"的叙事层，**不复制任务状态**——状态只在台账，文档指向任务。
 > 进度页：`ptask status --links --markdown` 生成只读、本机、低频轮询的 URL，是唯一进度展示面；头部「项目进度」按钮可直接打开同一页面。
-> 层级模型（org v2，2026-12-28 起）：**版本(version) → 里程碑(milestone) → 任务(task) → 子任务(可选)**。阶段层已弃用，历史阶段数据整体丢弃（见文末「附：2026-12-28 层级迁移决策」）。版本域默认命名 `v{x.y.z}`，基线版本 `v0.1.0`；创建时写清预期目标（版本 `--description` 必填；里程碑 `--description` + `--deliverable` 必填、`--criteria` 建议填写），交付/发版只对照预期目标写实际结果。版本号规则、里程碑级版本文档与版本说明流程见 [VERSIONING.md](VERSIONING.md)，写作标准与提示词见 [版本说明生成提示词](templates/version-notes-prompt.md)（v1.3），文档写作硬规则与自检见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)。
+> 层级模型（org v2，2026-12-28 起）：**版本(version) → 里程碑(milestone) → 任务(task) → 子任务(可选)**。阶段层已弃用，历史阶段数据整体丢弃（见文末「附：2026-12-28 层级迁移决策」）。版本域默认命名 `v{x.y.z}`，基线版本 `v0.1.0`；创建时写清预期目标（版本 `--description` 必填；里程碑 `--description` + `--deliverable` 必填、`--criteria` 建议填写），交付/发版只对照预期目标写实际结果。版本号规则、里程碑级版本文档与版本说明流程见 [VERSIONING.md](VERSIONING.md)，文档写作规则与自检见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)。
 
 ## 0. 怎么用本手册
 
@@ -35,7 +35,7 @@
 - **立项就是建版本**：版本 = 一次迭代 / 发布火车。立项时把**目标（一句话价值）/ 范围 / 验收口径**写进版本 `--description`——**必填**，缺失报 `INVALID` 不创建版本；它作为版本说明的预期目标与版本验收的对照依据。交付/发版时只对照这段预期目标写实际结果，不重新定义目标；版本说明未写时，进度页版本页「预期目标（版本说明对照）」与 `ptask version notes` 先展示这段预期目标。
 - **需求池不是版本范围**：无版本归属的 `default` 里程碑显示名为「需求池」（内部编码 `default` 不变、`versionCode=null` 不归属任何版本、永远不可删除），用来收存临时想法、临时需求或创意。临时想法/需求/创意用 `ptask task create --title "..."` 放入需求池（不指定里程碑）；版本迭代时从需求池**选择性认领**——`ptask task update T-xxxx --milestone <当前版本里程碑 M-xxxx>` 把它移入当前版本里程碑并推进；需求池条目**不计入**当前版本进度/版本清空。明确属于当前版本的新工作直接挂当前版本里程碑（`ptask task create --title "..." --milestone <M-xxxx>`）。
 - **版本命名**：默认 `v{x.y.z}`；**版本号必须由用户确认，禁止自动编号/自动创建版本**——需要新版本时先 `ptask version suggest` 获取带理由的候选，用提问工具让用户选择后再用显式编码 `version create <已确认的版本号>`，省略编码报 `INVALID`。项目可在 `docs/ptask/config.json` 的 `versioning` 节点自定义格式（`format`/`pattern`/`autoIncrement`/`notesDir`/`archiveDir`，可选 `initial`），`autoIncrement` 只决定候选首选顺序；用户格式为准（详见 [VERSIONING.md](VERSIONING.md)）。
-- **版本文档与版本说明（里程碑级）**：每个里程碑在交付/验收时用 `ptask version note <版本> --milestone <M-xxxx>` 写自己的版本文档 `docs/versions/${version}_M-xxxx.md`（完整里程碑内部编码，如 `docs/versions/v0.1.0_M-0031.md`；按「关键变更 / 验证 / 注意」组织，约 150–300 字），任务不再写版本说明；默认同步刷新版本说明 `docs/versions/${version}.md`（从里程碑文档汇总提炼或人工定稿，约 300–600 字）。两类文档都只对照创建时的预期目标写实际结果（达成/未达成或偏差），不重新定义目标。**文档只在验收/发版/最终结果变化时整篇重写，不逐任务追加；更新一律用 `--file` 传整篇覆盖，禁用 `--append`（仅兼容旧调用）；证据分层：测试日志、断言、计数、文件清单、源码路径、提交哈希留任务 `doneEvidence` 或提交记录。** 发版时 `version release` 定稿版本说明并把里程碑文档归档到 `docs/versions/archive/${version}/`（保留可恢复副本与 `manifest.json`，活动目录只留最终 `${version}.md`）。写作标准（12 条，含对照预期目标写结果、只写最终态/禁止追加、证据分层）与带预期目标的输入材料见 [版本说明生成提示词](templates/version-notes-prompt.md) v1.3。
+- **版本文档与版本说明（里程碑级）**：每个里程碑在交付/验收时用 `ptask version note <版本> --milestone <M-xxxx>` 写自己的版本文档 `docs/versions/${version}_M-xxxx.md`（完整里程碑内部编码，如 `docs/versions/v0.1.0_M-0031.md`；按「关键变更 / 验证 / 注意」组织，约 150–300 字），任务不再写版本说明；默认同步刷新版本说明 `docs/versions/${version}.md`（从里程碑文档汇总提炼或人工定稿，约 300–600 字）。两类文档都只对照创建时的预期目标写实际结果（达成/未达成或偏差），不重新定义目标。**文档只在验收/发版/最终结果变化时整篇重写，不逐任务追加；更新一律用 `--file` 传整篇覆盖，禁用 `--append`（仅兼容旧调用）；证据分层：测试日志、断言、计数、文件清单、源码路径、提交哈希留任务 `doneEvidence` 或提交记录。** 发版时 `version release` 定稿版本说明并把里程碑文档归档到 `docs/versions/archive/${version}/`（保留可恢复副本与 `manifest.json`，活动目录只留最终 `${version}.md`）。写作标准（12 条，含对照预期目标写结果、只写最终态/禁止追加、证据分层）与带预期目标的输入材料见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)。
 - 版本创建不自动创建空里程碑；需要时用 `ptask milestone create` 显式创建（带目标/交付物/验收标准），避免空里程碑阻塞验收与发版。
 - 里程碑 = 版本内对外可验收检查点。**新建硬门槛**：`--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填，缺失直接 INVALID 拦截；`--criteria`（验收标准）建议填写，缺失只软警告。三者是里程碑版本文档的预期目标。建前必须能回答三问：① 对外可验收的交付物是什么；② 为何既有里程碑覆盖不了；③ 达成如何判定。
 - 不再有授权档位/负责人策略（`policy`、权限、limits 已随 0.5.0 移除）；日常推进按用户要求与风险边界自行判断，越界、不可逆、发版/对外/付费与用户验收签收仍须用户明确授权。
@@ -115,7 +115,7 @@ ptask doctor                               # 检查项目、索引与配置
 **标准化动作**
 - 验收是**事件不是计数**：对照里程碑交付物与验收标准逐项核验并附证据；需用户签收时保持 active 并明确请求确认，不批量标记完成。里程碑关闭必须 `--evidence`（acceptMode 为 user/customer 时另需 `--sign-off`）。
 - **验收节奏与文档纪律**：任务完成只更新任务台账最终态（`progress` 覆盖写最终结果、`task complete --evidence`），不写版本文档、不逐任务追加；里程碑验收时对照预期目标整篇重写其版本文档（模式 A）；版本发版前整篇重写版本说明（模式 B）；更新一律整篇覆盖，禁用 `--append`（仅兼容旧调用）；证据分层（测试日志/断言/计数/文件清单/源码路径/提交哈希留任务 `doneEvidence` 与提交记录）。
-- 版本收尾：active 版本全部里程碑叶子任务 done → 对照版本创建时的预期目标（`description` 的目标/范围/验收口径）核验 → 版本回顾（用 [版本回顾模板](templates/retro-form.md)，对照预期目标逐项写实际结果、不重新定义目标）→ 通读/定稿版本说明（按 [版本说明生成提示词](templates/version-notes-prompt.md) v1.3 模式 B **整篇重写**，用 `ptask version compile <code> --notes-file <定稿>` 定稿；只对照预期目标反映最终实际结果、按主题合并、不逐任务逐文件罗列、不追加；技术明细留台账与提交记录）→ `ptask version release <code>` 发版（版本号即发版号，盖 releasedAt，并把里程碑文档归档到 `docs/versions/archive/<code>/`，保留可恢复副本与 `manifest.json`，活动目录只留 `<code>.md`；不执行 npm publish）。
+- 版本收尾：active 版本全部里程碑叶子任务 done → 对照版本创建时的预期目标（`description` 的目标/范围/验收口径）核验 → 版本回顾（用 [版本回顾模板](templates/retro-form.md)，对照预期目标逐项写实际结果、不重新定义目标）→ 通读/定稿版本说明（按 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md) 的版本说明结构**整篇重写**，用 `ptask version compile <code> --notes-file <定稿>` 定稿；只对照预期目标反映最终实际结果、按主题合并、不逐任务逐文件罗列、不追加；技术明细留台账与提交记录）→ `ptask version release <code>` 发版（版本号即发版号，盖 releasedAt，并把里程碑文档归档到 `docs/versions/archive/<code>/`，保留可恢复副本与 `manifest.json`，活动目录只留 `<code>.md`；不执行 npm publish）。
 - **推送与 git 标签**：每次 `git push` 代码都按当前 active 版本编码打 annotated tag（如 `v0.1.0`）并随分支一起推送；**不为里程碑打 git tag**（里程碑是台账内验收检查点，已有 `M-xxxx` / `<版本号>-M<序号>` 标签）。推送前先 `git fetch` 核对本地与远端同名标签；已 `released`/`archived` 版本的标签不可移动，后续代码先创建并激活下一版本；active 未发版版本可用 `--force-with-lease` 前移标签（需先确认远端未变，不静默强推）。详见 [VERSIONING.md](VERSIONING.md) §5.1。
 - 复盘可写成 `docs/ITERATIONS-*.md` 式文档（项目已有此先例）；各里程碑的版本文档与版本说明沉淀在 `docs/versions/`，证据索引留在台账与版本说明中。
 - 归档/备份：`ptask backup export [--out <file>]`；归档先经同意（任务归档用 `ptask task update <id> --archived`）。
@@ -178,7 +178,7 @@ ptask backup export --out backup.json
 - **里程碑标签** `<版本号>-M<版本内序号>`（如 `v0.1.0-M1`），派生自 versionCode + versionSeq；**内部编码 M-xxxx 全局唯一、永不改变**；任务 T-xxxx 同样不变。
 - **Git 标签**：每次 `git push` 代码按当前 active 版本编码打 annotated tag 并随分支推送；**不为里程碑打 git tag**（里程碑标签只用于台账/页面显示）。版本已 `released`/`archived` 时标签不可移动，先建并激活下一版本；详见 [VERSIONING.md](VERSIONING.md) §5.1。
 - **创建时写清预期目标（不新增字段）**：版本创建 `--description` 必填（目标（一句话价值）/ 范围 / 验收口径），缺失报 `INVALID`；里程碑创建 `--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填，`--criteria`（验收标准）建议填写、缺失只软警告；它们分别是版本说明与里程碑版本文档的预期目标。版本说明未写时，进度页版本页头部「预期目标（版本说明对照）」与 `ptask version notes` 先展示版本 `--description`，并提示交付后对照预期目标写实际结果。
-- **版本文档与版本说明（里程碑级）**：每个里程碑对某版本的交付说明写入 `docs/versions/${version}_M-xxxx.md`（完整里程碑内部编码，如 `docs/versions/v0.1.0_M-0031.md`）；按 [版本说明生成提示词](templates/version-notes-prompt.md) v1.3 模式 A 组织（对照预期目标写实际结果：一句话结果 + 关键变更 ≤3 + 验证 ≤2 + 注意 0–2，约 150–300 字，硬上限 500 字；只在验收/最终结果变化时整篇重写，禁用 `--append`，不逐任务追加，证据分层），任务不再写版本说明。版本说明 `docs/versions/${version}.md` 从里程碑文档汇总提炼或人工定稿（模式 B：一句话结论 + 本版重点 ≤3 + 主要变更按主题合并 + 使用与验证 + 注意事项，约 300–600 字），只对照预期目标写实际结果、不重新定义目标；`version note` 默认同步刷新（人工定稿不覆盖，`--no-sync` 跳过，`version compile` 汇总或定稿）。发版 `version release` 定稿版本说明、归档里程碑文档到 `docs/versions/archive/${version}/`（保留可恢复副本与 `manifest.json`），活动目录只留最终 `${version}.md`；不执行 npm publish。
+- **版本文档与版本说明（里程碑级）**：每个里程碑对某版本的交付说明写入 `docs/versions/${version}_M-xxxx.md`（完整里程碑内部编码，如 `docs/versions/v0.1.0_M-0031.md`）；按 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md) 的里程碑版本文档模板组织（对照预期目标写实际结果：一句话结果 + 关键变更 ≤3 + 验证 ≤2 + 注意 0–2，约 150–300 字，硬上限 500 字；只在验收/最终结果变化时整篇重写，禁用 `--append`，不逐任务追加，证据分层），任务不再写版本说明。版本说明 `docs/versions/${version}.md` 从里程碑文档汇总提炼或人工定稿（模式 B：一句话结论 + 本版重点 ≤3 + 主要变更按主题合并 + 使用与验证 + 注意事项，约 300–600 字），只对照预期目标写实际结果、不重新定义目标；`version note` 默认同步刷新（人工定稿不覆盖，`--no-sync` 跳过，`version compile` 汇总或定稿）。发版 `version release` 定稿版本说明、归档里程碑文档到 `docs/versions/archive/${version}/`（保留可恢复副本与 `manifest.json`），活动目录只留最终 `${version}.md`；不执行 npm publish。
 - **与任务完成 `--version` 的区别**：`ptask task complete --version` 是任务完成证据的交付版本或真实提交哈希（如交付进 `v0.1.0` 写 `v0.1.0`），不创建/推进版本；版本域动作不改写任务 `doneVersion`。
 - **子任务** = parentId 可选层，深度 ≤5。
 - **版本状态**：planning → active → released；planning/active/released 均可 → archived；archived 为终态。**同一时刻仅一个 active**（版本 = 迭代 / 发布火车）。
@@ -193,7 +193,7 @@ ptask backup export --out backup.json
 
 - **迭代节奏**：版本时长 1–2 周；一个版本就是一节发布火车。
 - **每周五轻回顾（≤30 分钟）**：进度 vs 计划 / 阻塞盘点 / 下版本范围调整，用 [版本回顾模板](templates/retro-form.md) 的周回顾段。
-- **版本收尾回顾**：验收口径核验 + 各里程碑的版本文档按主题汇总进版本说明（`docs/versions/`，用提示词模式 B 通读定稿），复盘结论可归档进历史迭代记录，然后发版。
+- **版本收尾回顾**：验收口径核验 + 各里程碑的版本文档按主题汇总进版本说明（`docs/versions/`，按 doc-writing.md 的版本说明结构通读定稿），复盘结论可归档进历史迭代记录，然后发版。
 - **WIP 限制**：单人 doing ≤2；主代理按需要控制自己同时持有的 doing 数量，子代理各自交付；旧的 policy/`maxParallel` 已随任务模式退场移除。
 - **状态流转**：任务 `open → doing → (blocked ⇄) → done`；里程碑 `active → done`（证据门禁）；版本 `planning → active → released`。
 
@@ -266,7 +266,6 @@ ptask backup export --out backup.json
 | 任务派工契约 | [task-dispatch-contract.md](templates/task-dispatch-contract.md) | 建单 / 派工 / 子代理委派统一契约 |
 | 里程碑验收单 | [milestone-acceptance-form.md](templates/milestone-acceptance-form.md) | 立项填目标/交付物/验收标准，验收填证据与结论 |
 | 版本回顾模板 | [retro-form.md](templates/retro-form.md) | 每周轻回顾 + 版本收尾回顾，反哺模板与流程 |
-| 版本说明生成提示词 | [version-notes-prompt.md](templates/version-notes-prompt.md) | v1.3：写作标准 12 条（含对照预期目标写结果、只写最终态/禁止追加、证据分层）、台账只写最终态、模式 A（里程碑级）与模式 B（版本说明）输出结构、带预期目标与写作触发的输入材料及自检 |
 
 ## 8. 命令清单（ptask → 管理动作）
 

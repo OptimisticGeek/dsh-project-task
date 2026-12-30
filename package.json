@@ -56,7 +56,6 @@
     "skills",
     "docs/INTRO.zh.md",
     "docs/INTRO.en.md",
-    "docs/templates/version-notes-prompt.md",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg"

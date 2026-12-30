@@ -2,7 +2,7 @@
 
 > 公开 CLI 为 **10 个顶层命令 / 36 个动作**（含只读文档校验 `ptask version lint`）；`ptask <命令> --help` 或 `ptask --help --all` 查看全部动作。旧 CLI、旧 skills、任务模式预设与负责人策略、Git 管理入口已移除；新 skill 用 `ptask skills install` 安装。
 >
-> **文档纪律**：任务/里程碑/版本文档只写最终状态，更新一律整篇重写，禁用 `--append`，只在验收/发版/最终结果变化时重写、不逐任务追加；写前先读 skill 的 [文档写作细则](../skills/ptask-workflow/references/doc-writing.md)，写作标准与提示词见 [版本说明生成提示词](templates/version-notes-prompt.md)（v1.3）。
+> **文档纪律**：任务/里程碑/版本文档只写最终状态，更新一律整篇重写，禁用 `--append`，只在验收/发版/最终结果变化时重写、不逐任务追加；写前先读 skill 的 [文档写作细则](../skills/ptask-workflow/references/doc-writing.md)。
 
 ## 1. 边界
 
@@ -90,6 +90,6 @@ ptask skills install                       # 以链接安装 ptask-workflow 到�
 | `ptask skill ...` | 已移除；新 skill 用 `ptask skills install`；`ptask doctor --repair` 清理旧链接 |
 | `ptask worktree/git ...` | 已移除；直接使用 `git` |
 | `ptask policy ...` | 已移除；负责人策略随任务模式退场 |
-| `ptask version prompt` | 已移除；提示词在 DSH 插件设置页「任务」→「提示词」中查看/编辑/保存/恢复默认，模板见 `docs/templates/version-notes-prompt.md`（v1.3） |
+| `ptask version prompt` | 已移除；版本说明写作规则见 ptask-workflow skill 的 `references/doc-writing.md` |
 | `ptask daemon ...` | 已移除；常驻 worker 仍由内部自动管理 |
 | `ptask superagent ...` | 已移除；不再支持 SuperAgent 多主会话派工 |

@@ -1,11 +1,12 @@
 /**
- * T-0521 (A4): one documentation contract across prompt v1.3, the three
- * templates, VERSIONING, the PM handbook, CLI help and CLI output.
+ * T-0521/T-0538: one documentation contract across the skill doc-writing
+ * reference, the three templates, VERSIONING, the PM handbook, CLI help and
+ * CLI output. The separate version-notes generation prompt is removed.
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,65 +30,57 @@ function json(root, args) {
   return { status: result.status, data: result.stdout ? JSON.parse(result.stdout) : null, stderr: result.stderr, stdout: result.stdout }
 }
 
-test('version-notes prompt is v1.3 and covers final-state ledgers, no append, evidence layering and rewrite timing', () => {
-  const prompt = read('docs/templates/version-notes-prompt.md')
-  assert.match(prompt, /^# 版本说明生成提示词（v1\.3）/m)
-  assert.equal(prompt.includes('v1.2'), false, 'no stale v1.2 prompt heading')
-  assert.equal(prompt.includes('v1.1'), false, 'no stale v1.1 reference')
-  for (const phrase of ['台账只写最终态（任务 / 里程碑 / 版本）', '禁止 `--append`，一律整篇重写', '证据分层', '只在验收/发版/最终结果变化时重写', '不逐任务追加', 'doneEvidence']) {
-    assert.ok(prompt.includes(phrase), `prompt keeps: ${phrase}`)
+test('skill doc-writing is the single writing-rules source and the old prompt template is gone', () => {
+  assert.equal(existsSync(path.join(ROOT, 'docs', 'templates', 'version-notes-prompt.md')), false, 'the prompt template is removed')
+  const doc = read('skills/ptask-workflow/references/doc-writing.md')
+  for (const phrase of ['只写最终状态', '整篇重写，禁止追加', '证据分层', '不逐任务追加', '对照预期目标写实际结果']) {
+    assert.ok(doc.includes(phrase), `doc-writing keeps: ${phrase}`)
   }
+  assert.ok(read('skills/ptask-workflow/SKILL.md').includes('references/doc-writing.md'))
 })
 
-test('the three templates cite v1.3 and state the rewrite-only-at-acceptance/release rhythm', () => {
+test('the three templates point at the skill doc-writing reference and state the rewrite-only-at-acceptance/release rhythm', () => {
   for (const file of ['docs/templates/task-dispatch-contract.md', 'docs/templates/milestone-acceptance-form.md', 'docs/templates/retro-form.md']) {
     const text = read(file)
-    assert.equal(text.includes('v1.1'), false, `${file} drops the stale v1.1 reference`)
-    assert.equal(text.includes('v1.2'), false, `${file} has no stale v1.2 reference`)
-    assert.ok(text.includes('v1.3'), `${file} cites v1.3`)
+    assert.equal(text.includes('version-notes-prompt'), false, `${file} no longer points at the removed prompt`)
+    assert.equal(text.includes('v1.3'), false, `${file} has no stale v1.3 reference`)
+    assert.ok(text.includes('doc-writing.md'), `${file} cites doc-writing.md`)
     for (const phrase of ['整篇重写', '不逐任务追加', '--append']) {
       assert.ok(text.includes(phrase), `${file} keeps: ${phrase}`)
     }
   }
 })
 
-test('VERSIONING and the PM handbook drop append advice and the retired prompt CLI path', () => {
-  const versioning = read('docs/VERSIONING.md')
-  assert.equal(versioning.includes('skill/project-task-board'), false, 'old skill reference path is gone')
-  assert.equal(versioning.includes('ptask version prompt'), false, 'retired version prompt command is not referenced')
-  assert.equal(versioning.includes('v1.1'), false)
-  assert.equal(versioning.includes('v1.2'), false)
-  assert.ok(versioning.includes('docs/templates/version-notes-prompt.md'))
-  assert.ok(versioning.includes('DSH 插件配置页'))
-  assert.ok(versioning.includes('整篇重写'))
-  assert.ok(versioning.includes('不逐任务追加'))
-  for (const line of versioning.split(/\r?\n/).filter((entry) => entry.includes('--append'))) {
-    assert.match(line, /仅兼容|不用于正式文档|禁用 `--append`|禁用 --append/, `--append is only mentioned as compatibility or a prohibition: ${line}`)
-  }
-
-  const handbook = read('docs/PM-OPERATIONS-HANDBOOK.md')
-  assert.equal(handbook.includes('ptask version prompt'), false)
-  assert.equal(handbook.includes('v1.1'), false)
-  assert.equal(handbook.includes('v1.2'), false)
-  assert.equal(handbook.includes('skill/project-task-board'), false)
-  assert.ok(handbook.includes('v1.3'))
-  assert.ok(handbook.includes('整篇重写'))
-  assert.ok(handbook.includes('不逐任务追加'))
-  assert.ok(handbook.includes('验收节奏'))
-  for (const line of handbook.split(/\r?\n/).filter((entry) => entry.includes('--append'))) {
-    assert.match(line, /仅兼容|不用于正式文档|不加 `--append`|禁用 `--append`|禁用 --append/, `--append is only a compat / anti-advice mention: ${line}`)
+test('VERSIONING and the PM handbook drop the removed prompt feature and keep the writing rules', () => {
+  for (const file of ['docs/VERSIONING.md', 'docs/PM-OPERATIONS-HANDBOOK.md']) {
+    const text = read(file)
+    assert.equal(text.includes('version-notes-prompt'), false, `${file} drops the removed prompt path`)
+    assert.equal(text.includes('notesPrompt'), false, `${file} drops the removed notesPrompt config`)
+    assert.equal(text.includes('版本说明生成提示词'), false, `${file} drops the removed prompt feature name`)
+    assert.equal(text.includes('ptask version prompt'), false, `${file} no longer references version prompt as current`)
+    assert.equal(text.includes('skill/project-task-board'), false, `${file} drops the old skill reference path`)
+    assert.equal(text.includes('v1.1'), false)
+    assert.equal(text.includes('v1.2'), false)
+    assert.ok(text.includes('doc-writing.md'), `${file} points at the skill doc-writing reference`)
+    assert.ok(text.includes('整篇重写'))
+    assert.ok(text.includes('不逐任务追加'))
+    for (const line of text.split(/\r?\n/).filter((entry) => entry.includes('--append'))) {
+      assert.match(line, /仅兼容|不用于正式文档|禁用 `--append`|禁用 --append|不加 `--append`/, `--append is only mentioned as compatibility or a prohibition: ${line}`)
+    }
   }
 })
 
-test('schema help marks --append as compatibility-only and no longer advertises version prompt', () => {
+test('schema help marks --append as compatibility-only and points at the skill doc-writing reference', () => {
   const schema = read('lib/cli/schema.mjs')
   assert.equal(schema.includes("action('prompt'"), false, 'removed version prompt action is not advertised')
   assert.equal(schema.includes('ptask version prompt'), false)
+  assert.equal(schema.includes('version-notes-prompt'), false)
+  assert.equal(schema.includes('notesPrompt'), false)
   const appendDoc = schema.split(/\r?\n/).find((line) => line.trim().startsWith('append:'))
   assert.ok(appendDoc, 'the shared append flag doc exists')
   assert.match(appendDoc, /仅兼容/)
   assert.match(appendDoc, /不用于正式文档/)
-  assert.ok(schema.includes('version-notes-prompt.md v1.3'), 'version note/compile help points at prompt v1.3')
+  assert.ok(schema.includes('references/doc-writing.md'), 'version note/compile help points at the skill doc-writing reference')
   const noteLine = schema.split(/\r?\n/).find((line) => line.includes("action('note', '由里程碑编写"))
   assert.match(noteLine, /整篇重写/)
   assert.match(noteLine, /仅兼容旧调用，不用于正式文档/)
@@ -99,14 +92,14 @@ test('version note and compile outputs remind the writer to rewrite the whole do
     assert.equal(run(root, ['init']).status, 0)
     const version = json(root, ['version', 'create', 'v0.1.0', '--name', '文档规范', '--description', '目标/范围/验收口径', '--activate'])
     assert.equal(version.status, 0, version.stderr)
-    const milestone = json(root, ['milestone', 'create', '--name', '文档链路', '--description', '统一文档规范', '--deliverable', '提示词与模板'])
+    const milestone = json(root, ['milestone', 'create', '--name', '文档链路', '--description', '统一文档规范', '--deliverable', '文档写作规则与模板'])
     assert.equal(milestone.status, 0, milestone.stderr)
     const ms = milestone.data.milestone
     writeFileSync(path.join(root, 'draft.md'), '## 关键变更\n\n- 最终结果\n\n## 验证\n\n- 命令通过\n\n## 注意\n\n- 无\n', 'utf8')
 
     const note = json(root, ['version', 'note', 'v0.1.0', '--milestone', ms.code, '--title', '文档链路', '--file', 'draft.md'])
     assert.equal(note.status, 0, note.stderr)
-    assert.match(note.data.message, /version-notes-prompt\.md v1\.3 整篇重写，不追加/)
+    assert.match(note.data.message, /references\/doc-writing\.md 整篇重写，不追加/)
     const noteText = run(root, ['version', 'note', 'v0.1.0', '--milestone', ms.code, '--title', '文档链路', '--file', 'draft.md'])
     assert.equal(noteText.status, 0, noteText.stderr)
     assert.match(noteText.stdout, /整篇重写/)
@@ -120,17 +113,17 @@ test('version note and compile outputs remind the writer to rewrite the whole do
     writeFileSync(path.join(root, 'final.md'), '# v0.1.0 版本说明\n\n最终结果。\n', 'utf8')
     const compiled = json(root, ['version', 'compile', 'v0.1.0', '--notes-file', 'final.md'])
     assert.equal(compiled.status, 0, compiled.stderr)
-    assert.match(compiled.data.message, /version-notes-prompt\.md v1\.3 整篇重写，不追加/)
+    assert.match(compiled.data.message, /references\/doc-writing\.md 整篇重写，不追加/)
     const compiledText = run(root, ['version', 'compile', 'v0.1.0'])
     assert.equal(compiledText.status, 0, compiledText.stderr)
     assert.match(compiledText.stdout, /整篇重写/)
     assert.match(compiledText.stdout, /不追加/)
 
-    // version prompt is a removed command in the 0.5.0 CLI.
+    // version prompt is a removed command; it points at the skill, not a settings page.
     const removed = run(root, ['version', 'prompt'])
     assert.equal(removed.status, 5)
     assert.match(removed.stderr, /已移除/)
-    assert.match(removed.stderr, /DSH/)
+    assert.match(removed.stderr, /ptask-workflow/)
     const help = run(root, ['version', '--help'])
     assert.equal(help.status, 0, help.stderr)
     assert.equal(/^\s*prompt\b/m.test(help.stdout), false, 'version help does not advertise the removed prompt action')

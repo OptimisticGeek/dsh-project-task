@@ -1,7 +1,7 @@
 # 项目进度页与协作规则
 
 > 定位：ptask 把项目任务台账延伸到项目推进、验收与协作。本文只写现行规则；**任务模式预设、授权档位/负责人策略（policy、limits、权限）与 SuperAgent 多主会话派工已随 0.5.0 移除**，历史实施记录保留在 [ITERATIONS 历史档案](ITERATIONS.md) 与各版本迭代说明中。
-> 相关文档：[使用帮助](HELP.md)、[版本规则与版本说明](VERSIONING.md)、[版本说明生成提示词](templates/version-notes-prompt.md)（v1.3）、[文档写作细则](../skills/ptask-workflow/references/doc-writing.md)。
+> 相关文档：[使用帮助](HELP.md)、[版本规则与版本说明](VERSIONING.md)、[文档写作细则](../skills/ptask-workflow/references/doc-writing.md)。
 
 ## 1. 项目进度页
 
@@ -69,7 +69,7 @@
 - **同一事实只写一次**：预期目标在台账 `description`/`deliverable`/`criteria`；里程碑结果在里程碑版本文档；版本结论在版本说明；验证明细在任务 `doneEvidence` 或提交记录。上层只写一句话结论级摘要，不复制下层段落、清单或例子。
 - **只在验收 / 发版 / 最终结果变化时重写，不逐任务追加**：任务完成只更新任务台账最终态，不写版本文档；里程碑验收时整篇重写该里程碑的版本文档（模式 A）；版本发版前整篇重写版本说明（模式 B）。
 - **证据分层**：版本文档与版本说明只写用户可复核的入口、命令与结论（1–2 条）；测试日志、断言、计数、文件清单、源码路径/函数/表名、提交哈希、临时目录、PID/端口只留 `doneEvidence` 或提交记录。
-- **验收与发版前校验**：`ptask version lint [code] [--all] [--json]` 只读校验版本文档篇幅（模式 A 硬上限 500 字、模式 B 硬上限 800 字）、固定二级标题与过程词；默认校验 active 版本，有 error 时退出码 1。发版前先处理告警；`version compile` 不带 `--notes-file` 只是机械草稿，禁止直接发布。写作标准与模板见 [版本说明生成提示词](templates/version-notes-prompt.md)（v1.3）。
+- **验收与发版前校验**：`ptask version lint [code] [--all] [--json]` 只读校验版本文档篇幅（模式 A 硬上限 500 字、模式 B 硬上限 800 字）、固定二级标题与过程词；默认校验 active 版本，有 error 时退出码 1。发版前先处理告警；`version compile` 不带 `--notes-file` 只是机械草稿，禁止直接发布。写作标准与模板见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)。
 
 ### 2.5 版本、里程碑与需求池要点
 
@@ -92,8 +92,8 @@ ptask 的主库按项目根共享，**分支不是任务的准入门槛或写入
 
 ## 4. 设置页与项目数据
 
-- 「插件 → 任务」配置页只保留三个分组：**技能**（默认）、**内容与索引**（版本说明提示词、活跃索引版本数）、**显示与数据**（全局/项目用户名、JSON 备份导出/导入）。任务模式/权限/limits 设置分区已移除；任务视图偏好随任务标签页移除。
-- 版本说明生成提示词在「内容与索引」中查看、编辑、保存或恢复默认（立即生效）；提示词模板与写作标准见 [版本说明生成提示词](templates/version-notes-prompt.md)（v1.3），CLI 不再提供 `version prompt` 子命令。
+- 「插件 → 任务」配置页只保留三个分组：**技能**（默认）、**内容与索引**（活跃索引版本数）、**显示与数据**（全局/项目用户名、JSON 备份导出/导入）。任务模式/权限/limits 设置分区已移除；任务视图偏好随任务标签页移除。
+- 独立版本说明提示词功能已移除（设置页编辑、模板文件、本机存储与 `version prompt` 子命令均不再提供）；写作规则见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)。
 - 任务事实与版本/里程碑/实体文档以项目 `docs/ptask/` 下的 Markdown 文件为唯一事实源，SQLite 只作索引/缓存；备份只在显式导出时产生，归档与发布不会被自动触发。
 
 ## 5. 历史沿革（已移除能力）

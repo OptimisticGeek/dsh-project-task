@@ -80,17 +80,6 @@ async function renderClient(state, options = {}) {
     projects: [{ id: 1, name: state.board?.project || 'demo', username: '', effectiveUsername: '', activeCount: state.board?.tasks?.length || 0, archiveCount: 0 }],
     selectedProjectId: 1,
   })
-  const defaultPrompt = '# 默认版本说明提示词\n\n只写结论和三点重点。'
-  const mockPrompt = structuredClone(options.prompt || {
-    ok: true,
-    prompt: defaultPrompt,
-    defaultPrompt,
-    custom: false,
-    source: 'default',
-    sourceLabel: '项目默认提示词',
-    storage: '~/.config/ptask/version-notes-prompt.json',
-    warning: null,
-  })
   const mockHotVersions = {
     ok: true,
     projectId: 1,
@@ -197,25 +186,6 @@ async function renderClient(state, options = {}) {
           const input = JSON.parse(body)
           const parsed = JSON.parse(input.text)
           return jsonResponse({ ok: true, tasks: parsed.tasks || 0, archived: parsed.archived || 0, settings: mockSettings })
-        }
-        if (text.includes('/settings/version-prompt')) {
-          if (method === 'POST') {
-            const input = JSON.parse(body)
-            if (input.reset === true) {
-              mockPrompt.prompt = mockPrompt.defaultPrompt
-              mockPrompt.custom = false
-              mockPrompt.source = 'default'
-              mockPrompt.sourceLabel = '项目默认提示词'
-            } else {
-              if (!String(input.prompt || '').trim()) return jsonResponse({ ok: false, code: 'INVALID', message: '提示词不能为空' }, { ok: false, status: 400 })
-              mockPrompt.prompt = String(input.prompt).trim()
-              mockPrompt.custom = true
-              mockPrompt.source = 'settings'
-              mockPrompt.sourceLabel = '插件设置自定义提示词'
-            }
-            return jsonResponse({ ok: true, ...mockPrompt, saved: true, reset: input.reset === true })
-          }
-          return jsonResponse(mockPrompt)
         }
         if (text.includes('/settings/hot-versions')) {
           if (method === 'POST') {
@@ -441,7 +411,6 @@ async function renderClient(state, options = {}) {
   Object.defineProperty(tree, 'openedLinks', { value: openedLinks, enumerable: false })
   Object.defineProperty(tree, 'openedSessions', { value: openedSessions, enumerable: false })
   Object.defineProperty(tree, 'externalLinks', { value: externalLinks, enumerable: false })
-        Object.defineProperty(tree, 'mockPrompt', { value: mockPrompt, enumerable: false })
         Object.defineProperty(tree, 'mockHotVersions', { value: mockHotVersions, enumerable: false })
   Object.defineProperty(tree, 'copied', { value: copied, enumerable: false })
   Object.defineProperty(tree, 'confirmations', { value: confirmations, enumerable: false })
@@ -605,7 +574,7 @@ test('settings page exposes only skills, content and data tabs with no task-mode
         assert.equal(findNode(settings, (node) => node.props?.['data-action'] === 'save-task-mode'), null, 'the save-task-mode action is removed')
         const visible = {
           skills: ['skills'],
-          content: ['version-prompt', 'hot-versions'],
+          content: ['hot-versions'],
           data: ['identity', 'backup'],
         }
         const assertGroup = (group) => {
@@ -774,58 +743,28 @@ test('settings page opens Installed by default when everything is linked and cop
   })
 })
 
-test('plugin settings view, edit, save and restore the version-notes prompt', async () => {
+test('plugin settings no longer show the version-notes prompt editor and never call its removed API', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
     const tree = await renderClient(state, {
       surface: 'settings',
       interact: [async ({ mountSettings }) => {
-        let settings = await mountSettings()
-        let section = findNode(settings, (node) => node.props?.['data-section'] === 'version-prompt')
-        assert.ok(section, 'the 提示词 section exists on the DSH plugin config page')
-        assert.match(nodeText(section), /提示词/)
-        assert.match(nodeText(section), /版本说明生成提示词/)
-        assert.match(nodeText(section), /~\/\.config\/ptask\/version-notes-prompt\.json/)
-        let textarea = findNode(section, (node) => node.props?.['data-field'] === 'version-prompt')
-        assert.equal(textarea.type, 'textarea', 'prompt is an editable textarea')
-        assert.equal(textarea.props.value, '# 默认版本说明提示词\n\n只写结论和三点重点。')
-        assert.match(nodeText(findNode(section, (node) => node.props?.['data-field'] === 'version-prompt-source')), /当前使用默认提示词/)
-        assert.match(nodeText(findNode(section, (node) => node.props?.['data-action'] === 'save-version-prompt')), /保存提示词/)
-        assert.match(nodeText(findNode(section, (node) => node.props?.['data-action'] === 'reset-version-prompt')), /恢复默认/)
-
-        textarea.props.onChange({ target: { value: '# 我的提示词\n\n先写结论，再列要点。' } })
-        settings = await mountSettings()
-        section = findNode(settings, (node) => node.props?.['data-section'] === 'version-prompt')
-        assert.equal(findNode(section, (node) => node.props?.['data-field'] === 'version-prompt').props.value, '# 我的提示词\n\n先写结论，再列要点。')
-        await findNode(section, (node) => node.props?.['data-action'] === 'save-version-prompt').props.onClick()
-        settings = await mountSettings()
-        section = findNode(settings, (node) => node.props?.['data-section'] === 'version-prompt')
-        assert.equal(findNode(section, (node) => node.props?.['data-field'] === 'version-prompt').props.value, '# 我的提示词\n\n先写结论，再列要点。', 'saved custom prompt stays in the editor')
-        assert.match(nodeText(findNode(section, (node) => node.props?.['data-field'] === 'version-prompt-source')), /当前使用自定义提示词/)
-        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /提示词已保存，新内容立即生效/)
-
-        await findNode(section, (node) => node.props?.['data-action'] === 'reset-version-prompt').props.onClick()
-        settings = await mountSettings()
-        section = findNode(settings, (node) => node.props?.['data-section'] === 'version-prompt')
-        assert.equal(findNode(section, (node) => node.props?.['data-field'] === 'version-prompt').props.value, '# 默认版本说明提示词\n\n只写结论和三点重点。', 'restore default puts the default prompt back in the editor')
-        assert.match(nodeText(findNode(section, (node) => node.props?.['data-field'] === 'version-prompt-source')), /当前使用默认提示词/)
-        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已恢复默认提示词并保存生效/)
+        const settings = await mountSettings()
+        assert.equal(findNode(settings, (node) => node.props?.['data-section'] === 'version-prompt'), null, 'the prompt section is removed')
+        assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'version-prompt'), null, 'the prompt editor is removed')
+        assert.equal(findNode(settings, (node) => node.props?.['data-action'] === 'save-version-prompt'), null, 'the save prompt action is removed')
+        assert.equal(findNode(settings, (node) => node.props?.['data-action'] === 'reset-version-prompt'), null, 'the reset prompt action is removed')
+        const settingsText = nodeText(settings)
+        assert.equal(settingsText.includes('版本说明生成提示词'), false, 'no prompt copy remains in settings')
+        assert.equal(settingsText.includes('保存提示词'), false)
+        assert.equal(settingsText.includes('version-notes-prompt'), false)
+        assert.ok(findNode(settings, (node) => node.props?.['data-section'] === 'hot-versions'), 'the content group keeps the active index version count')
       }],
     })
-    const posts = tree.requests
-      .filter((request) => request.method === 'POST' && request.url.includes('/settings/version-prompt'))
-      .map((request) => JSON.parse(request.body))
-    assert.deepEqual(posts, [
-      { projectId: 1, prompt: '# 我的提示词\n\n先写结论，再列要点。' },
-      { projectId: 1, reset: true },
-    ], 'save sends the edited prompt; restore sends reset: true')
-    const gets = tree.requests.filter((request) => request.method === 'GET' && request.url.includes('/settings/version-prompt'))
-    assert.ok(gets.length >= 1)
-    assert.match(gets[0].url, /projectId=1/)
-    assert.equal(tree.mockPrompt.custom, false)
-    assert.equal(tree.mockPrompt.prompt, '# 默认版本说明提示词\n\n只写结论和三点重点。')
+    assert.equal(tree.requests.some((request) => request.url.includes('/settings/version-prompt')), false, 'settings never call the removed prompt API')
   })
 })
+
 
 test('plugin settings view and save the active index version count N', async () => {
   await withRoot(async (root) => {
@@ -1124,7 +1063,7 @@ test('plugin-page settings own usernames and backups with task-mode and task-vie
         assert.equal(findNode(settings, (node) => node.props?.['data-section'] === 'task-mode'), null, 'the task-mode settings section is removed')
         assert.equal(findNode(settings, (node) => node.props?.['data-section'] === 'permissions'), null, 'the permissions section is removed')
         assert.equal(findNode(settings, (node) => node.props?.['data-action'] === 'save-task-mode'), null, 'the save-task-mode action is removed')
-        assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['技能', '内容与索引', '显示与数据', '一键安装 / 更新', '复制 Skill 命令', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '已安装 1', '未安装 1', '恢复默认', '导入备份', '导出备份'].sort())
+        assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['技能', '内容与索引', '显示与数据', '一键安装 / 更新', '复制 Skill 命令', '保存全局用户名', '保存活跃范围', '保存项目用户名', '已安装 1', '未安装 1', '导入备份', '导出备份'].sort())
         assert.equal(field('global-username').props.value, '')
         assert.equal(field('project-username').props.value, '')
         assert.equal(field('project-picker').props.value, '1')

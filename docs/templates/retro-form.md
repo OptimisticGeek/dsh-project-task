@@ -17,7 +17,7 @@
 ## 验收口径核验
 
 - 对照各里程碑创建时的预期目标（`--description` 预期达成什么结果与范围 / `--deliverable` 可验收的预期交付物 / `--criteria` 验收标准）逐项核验实际结果：<通过 / 保留 / 不通过；未达成或偏差写明>
-- 版本说明与归档：<各里程碑版本文档 `docs/versions/<版本号>_M-xxxx.md` 是否已对照预期目标写清实际结果；版本说明 `docs/versions/<版本号>.md` 是否已按 [version-notes-prompt.md](version-notes-prompt.md) v1.3 模式 B 通读并**整篇重写**定稿（输入带预期目标、自检是否兑现；`ptask version compile <版本号> --notes-file <草稿>`）；发版后里程碑文档归档在 `docs/versions/archive/<版本号>/`（保留可恢复副本与 `manifest.json`）；复盘归档进 docs/ITERATIONS-*.md 的条目>
+- 版本说明与归档：<各里程碑版本文档 `docs/versions/<版本号>_M-xxxx.md` 是否已对照预期目标写清实际结果；版本说明 `docs/versions/<版本号>.md` 是否已按 [doc-writing.md](../../skills/ptask-workflow/references/doc-writing.md) 的版本说明结构通读并**整篇重写**定稿（输入带预期目标、自检是否兑现；`ptask version compile <版本号> --notes-file <草稿>`）；发版后里程碑文档归档在 `docs/versions/archive/<版本号>/`（保留可恢复副本与 `manifest.json`）；复盘归档进 docs/ITERATIONS-*.md 的条目>
 - **验收节奏与文档纪律**：文档只在验收/发版/最终结果变化时整篇重写，不逐任务追加；禁用 `--append`（仅兼容旧调用），不设「修订记录 / 变更历史 / 验收对照（逐轮）」；证据分层——测试日志 / 断言 / 计数 / 文件清单 / 源码路径 / 提交哈希留任务 `doneEvidence` 与提交记录，版本说明只留可复核入口、命令与结论；任务完成只更新任务台账最终态，不写版本说明。
 - 签收：<acceptMode 非 self 的里程碑是否已 `--sign-off`>
 
