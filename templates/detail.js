@@ -68,7 +68,7 @@
     '里程碑 · ': 'Milestone · ',
     '任务': 'Task', '正在读取 — ptask': 'Reading — ptask', '详情服务返回了无法识别的响应（HTTP {status}）。': 'The detail service returned an unrecognized response (HTTP {status}).',
     '无法连接详情服务': 'Cannot connect to the detail service', '没有收到本机详情服务的响应。服务可能已经停止，或端口已改变。': 'No response from the local detail service; it may have stopped or the port changed.',
-    '请确认 ptask detail status，然后重新打开完整链接。': 'Check ptask detail status, then reopen the full link.',
+  '请重启 DSH 后再试；任务数据不受影响。': 'Restart DSH and try again. Your task data is safe.',
     '任务简报': 'Task brief', '项目详情': 'Project details', '仅本机 · 只读': 'Local only · read-only', '正在读取项目数据…': 'Reading project data…',
     '从已登记的本机任务库实时读取。': 'Read live from the registered local task library.', '无法打开这个页面': 'Cannot open this page', '链接无效': 'Invalid link',
     '任务关键状态': 'Task key status', '交付与验证结果': 'Delivery and verification results', '完成版本': 'Delivered version', '完成时间': 'Completed at',
@@ -2588,7 +2588,7 @@
       startPolling();
     } catch (_) {
       if (request !== sequence) return;
-      showError(t('无法连接详情服务'), t('没有收到本机详情服务的响应。服务可能已经停止，或端口已改变。'), t('请确认 ptask detail status，然后重新打开完整链接。'));
+    showError(t('无法连接详情服务'), t('没有收到本机详情服务的响应。服务可能已经停止，或端口已改变。'), t('请重启 DSH 后再试；任务数据不受影响。'));
       startPolling();
     }
   }

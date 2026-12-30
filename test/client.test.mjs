@@ -1216,7 +1216,7 @@ test('the header progress button is icon-only and opens the project progress pag
   assert.equal(tree.sidebarState.activeTabId, 'tab-1')
   assert.equal(tree.requests.filter((request) => request.url.includes('/progress-link?sessionId=session-test')).length, 1, 'the progress link was prefetched once on mount and the click reused it')
   assert.equal(tree.requests.some((request) => request.url.includes('/state?sessionId=session-test')), false, 'the click no longer loads full task state')
-  assert.equal(nodeText(tree).includes('打不开项目进度页'), false)
+  assert.equal(nodeText(tree).includes('项目进度暂时打不开'), false)
 })
 
 test('the header progress button reuses an open progress tab and expands a collapsed sidebar', async () => {
@@ -1251,7 +1251,8 @@ test('the header progress button surfaces an error and opens nothing when the pr
   })
   const alert = findNode(tree, (node) => node.props?.role === 'alert')
   assert.ok(alert, 'an error card is rendered instead of opening a broken tab')
-  assert.match(nodeText(alert), /打不开项目进度页/)
+  assert.match(nodeText(alert), /项目进度暂时打不开/)
+  assert.match(nodeText(alert), /任务数据不受影响/)
   assert.equal(tree.openedLinks.some((link) => link.kind === 'browser'), false)
 })
 
@@ -1271,8 +1272,9 @@ test('the header progress error is user-friendly and offers retry without exposi
   const alert = findNode(tree, (node) => node.props?.role === 'alert')
   assert.ok(alert)
   const text = nodeText(alert)
-  assert.match(text, /打不开项目进度页/)
-  assert.match(text, /请重试/)
+  assert.match(text, /项目进度暂时打不开/)
+  assert.match(text, /任务数据不受影响/)
+  assert.match(text, /重试/)
   assert.equal(text.includes('42086'), false, 'raw port is not shown to the user')
   assert.equal(text.includes('ptask detail'), false, 'internal CLI hint is not shown to the user')
   assert.ok(findNode(alert, (node) => node?.type === 'button' && node.props?.['data-action'] === 'retry-progress'), 'a retry action is offered')

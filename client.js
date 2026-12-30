@@ -239,8 +239,8 @@ window.__ModuleLoader__.load({
         progressEntry: '项目进度',
         progressOpening: '正在打开…',
         progressRetry: '重试',
-        progressOpenHint: '进度服务暂时不可用，请重试；若持续失败，重启 DSH 后再试。',
-        dockError: '打不开项目进度页',
+        progressOpenHint: '任务数据不受影响。请点「重试」；若多次重试仍失败，重启 DSH 后再试。',
+        dockError: '项目进度暂时打不开',
       },
       en: {
         status: 'Status',
@@ -331,8 +331,8 @@ window.__ModuleLoader__.load({
         progressEntry: 'Project Progress',
         progressOpening: 'Opening…',
         progressRetry: 'Retry',
-        progressOpenHint: 'The progress service is temporarily unavailable. Retry, or restart DSH if it keeps failing.',
-        dockError: 'Cannot open the project progress page',
+        progressOpenHint: 'Your task data is safe. Select Retry; if it keeps failing, restart DSH and try again.',
+        dockError: 'Project progress is temporarily unavailable',
       },
     }
 

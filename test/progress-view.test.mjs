@@ -67,6 +67,8 @@ test('progress page assets are self-contained, read-mostly (two restricted write
   assert.doesNotMatch(html, /syncText|syncDot|updatedText|正在连接|上次同步/, 'no sync status wording or status indicators in the progress page')
   assert.doesNotMatch(js, /已同步|定时刷新|实时 ·|连接中断|正在连接|上次同步/, 'script never renders sync status copy')
   assert.match(js, /visibilitychange/); assert.match(js, /暂时读不到最新进度/); assert.match(js, /不会把旧数据当作最新进度/)
+  assert.match(js, /本机进度服务暂时不可用，请点「重试」/, 'progress read errors use a friendly message')
+  assert.doesNotMatch(js, /showError\(t\('暂时读不到最新进度'\), \(error && error\.message/, 'raw fetch error text is not shown to the user')
   assert.match(js, /textContent/); assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
   assert.doesNotMatch(js, /d\.branch|branchGraph|ctx-branch|renderBranchPanel|错分支写入会被 ptask 拒绝|未绑定分支/, 'Git branch rendering is removed from the progress page')
   assert.doesNotMatch(html + js + css, /branch-warn/)
