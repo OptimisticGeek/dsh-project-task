@@ -34,7 +34,7 @@ const get = (routes, path) => routes.get(API_CHANNEL + '/dsh-project-task' + pat
 
 test('the API mounts read-only task routes plus explicit username and backup settings routes', () => {
   const { routes } = mount()
-  const getRoutes = ['/health', '/sessions/alive', '/state', '/progress-watch', '/session-badges', '/task', '/export', '/settings', '/settings/export', '/settings/skills']
+  const getRoutes = ['/health', '/sessions/alive', '/state', '/progress-watch', '/task', '/export', '/settings', '/settings/export', '/settings/skills']
   const postRoutes = ['/settings/username', '/settings/import', '/settings/skills/install']
   assert.deepEqual(
     [...routes.keys()].sort(),
@@ -47,7 +47,7 @@ assert.deepEqual(get(routes, '/settings/version-prompt').methods, ['GET', 'POST'
   assert.deepEqual(get(routes, '/settings/hot-versions').methods, ['GET', 'POST'])
   assert.deepEqual(get(routes, '/settings/skills').methods, ['GET'])
   assert.deepEqual(get(routes, '/settings/skills/install').methods, ['POST'])
-  for (const removed of ['/action', '/version', '/timeline', '/people', '/settings/action', '/settings/mcp', '/settings/mcp-sync', '/skills', '/skills/install']) {
+  for (const removed of ['/action', '/version', '/timeline', '/people', '/settings/action', '/settings/mcp', '/settings/mcp-sync', '/skills', '/skills/install', '/session-badges']) {
     assert.equal(get(routes, removed), undefined, `${removed} must not be mounted`)
   }
 })

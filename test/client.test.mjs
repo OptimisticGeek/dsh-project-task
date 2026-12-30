@@ -140,7 +140,6 @@ async function renderClient(state, options = {}) {
   let activeTabId = null
   let sidebarExpands = 0
   const watchRequests = []
-  const badgeRequests = []
   const realTimers = options.realTimers === true
   const windowSetInterval = (fn, ms) => {
     const real = realTimers ? globalThis.setInterval(fn, ms) : null
@@ -189,22 +188,6 @@ async function renderClient(state, options = {}) {
           if (next instanceof Error) throw next
           const payload = next === undefined ? { ok: true, sessionId: 'session-test', taskMode: { active: false, preset: null }, activity: null, progress: null } : next
           return jsonResponse(payload, { ok: payload.ok !== false, status: payload.ok === false ? 500 : 200 })
-        }
-        if (text.includes('/session-badges')) {
-          const ids = String(new URL(text, 'http://localhost').searchParams.get('ids') || '')
-            .split(',')
-            .map((value) => value.trim())
-            .filter(Boolean)
-          badgeRequests.push({ url: text, ids })
-          if (options.badgeFailure) {
-            return jsonResponse({ ok: false, code: 'IO_ERROR', message: 'badge unavailable' }, { ok: false, status: 500 })
-          }
-          const source = typeof options.sessionBadges === 'function' ? options.sessionBadges(ids) : options.sessionBadges || {}
-          const sessions = {}
-          for (const id of ids) {
-            if (Object.prototype.hasOwnProperty.call(source, id)) sessions[id] = source[id]
-          }
-          return jsonResponse({ ok: true, sessions })
         }
         if (text.includes('/settings/export')) {
           if (options.exportFailure) return jsonResponse({ ok: false, code: 'IO_ERROR', message: options.exportFailure }, { ok: false, status: 500 })
@@ -437,9 +420,7 @@ async function renderClient(state, options = {}) {
   assert.equal(registered['plugins.bundle.config'].options.key, 'dsh-project-task')
   assert.equal(registered['plugins.row.config'], undefined, 'settings must not be hidden behind a nested row Configure page')
   assert.equal(registered['settings.section'], undefined, 'settings live directly on the bundle page rather than a separate Settings section')
-  assert.equal(registered['sidebar.session.row.trailing']?.options.name, 'sidebar.session.row.trailing')
-  assert.equal(registered['sidebar.session.row.trailing']?.options.id, 'task-badge')
-  assert.equal(typeof registered['sidebar.session.row.trailing']?.fn, 'function')
+  assert.equal(registered['sidebar.session.row.trailing'], undefined, 'session rows do not add a task badge')
 
   /** Mount one registered surface with its own React hook slots. */
   function mount(name, props) {
@@ -460,7 +441,7 @@ async function renderClient(state, options = {}) {
   }
 
   const settings = mount('plugins.bundle.config', { view: 'page' })
-  const main = options.surface === 'settings' ? settings : options.surface === 'panel' ? mount('main', {}) : options.surface === 'dock' ? mount('sidebar.right.pane.tab', { sessionId: options.dockSession || 'session-test' }) : options.surface === 'badges' ? null : mount('conversation.view', { sessionId: 'session-test' })
+  const main = options.surface === 'settings' ? settings : options.surface === 'panel' ? mount('main', {}) : options.surface === 'dock' ? mount('sidebar.right.pane.tab', { sessionId: options.dockSession || 'session-test' }) : mount('conversation.view', { sessionId: 'session-test' })
   if (main) await main.passes()
   const getSettings = async () => {
     await settings.passes()
@@ -472,7 +453,6 @@ async function renderClient(state, options = {}) {
     await main.passes()
   }
   const tree = main ? main.getTree() || {} : {}
-  const badgeSurfaces = []
   Object.defineProperty(tree, 'requests', { value: requests, enumerable: false })
   Object.defineProperty(tree, 'downloads', { value: downloads, enumerable: false })
   Object.defineProperty(tree, 'mockSettings', { value: mockSettings, enumerable: false })
@@ -484,35 +464,6 @@ async function renderClient(state, options = {}) {
   Object.defineProperty(tree, 'copied', { value: copied, enumerable: false })
   Object.defineProperty(tree, 'confirmations', { value: confirmations, enumerable: false })
   Object.defineProperty(tree, 'watchRequests', { value: watchRequests, enumerable: false })
-  Object.defineProperty(tree, 'badgeRequests', { value: badgeRequests, enumerable: false })
-  Object.defineProperty(tree, 'mountBadge', {
-    value: async (sessionId) => {
-      const surface = mount('sidebar.session.row.trailing', { sessionId })
-      badgeSurfaces.push(surface)
-      await surface.passes()
-      return surface.getTree()
-    },
-    enumerable: false,
-  })
-  Object.defineProperty(tree, 'mountBadges', {
-    value: async (sessionIds) => {
-      const surfaces = sessionIds.map((sessionId) => {
-        const surface = mount('sidebar.session.row.trailing', { sessionId })
-        badgeSurfaces.push(surface)
-        return surface
-      })
-      await Promise.all(surfaces.map((surface) => surface.passes()))
-      return surfaces.map((surface) => surface.getTree())
-    },
-    enumerable: false,
-  })
-  Object.defineProperty(tree, 'passBadges', {
-    value: async () => {
-      for (const surface of badgeSurfaces) await surface.passes()
-      return badgeSurfaces.map((surface) => surface.getTree())
-    },
-    enumerable: false,
-  })
   Object.defineProperty(tree, 'registered', { value: registered, enumerable: false })
   Object.defineProperty(tree, 'registeredTabs', { value: registeredTabs, enumerable: false })
   Object.defineProperty(tree, 'provideSidebarServices', {
@@ -859,77 +810,6 @@ test('focus card opens the linked task session through uiWorkspace when availabl
     task.createdSession = 'session-created'
     const noService = await renderClient(state, { noUiWorkspace: true })
     assert.equal(findAllNodes(noService, (node) => node.type === 'button' && nodeText(node).trim() === '在会话中打开').length, 0)
-  })
-})
-
-test('sidebar session rows show a batched read-only task badge only for sessions with project tasks', async () => {
-  await withRoot(async (root) => {
-    await act(root, CONFIG, { action: 'create', title: '徽标测试任务', priority: 'P1', by: 'tester' }, 'tester')
-    const state = await viewState(root)
-    const busy = { counts: { open: 2, doing: 1, blocked: 1, active: 4, done: 3, cancelled: 0, total: 8 } }
-    const doneOnly = { counts: { open: 0, doing: 0, blocked: 0, active: 0, done: 2, cancelled: 0, total: 2 } }
-    const zero = { counts: { open: 0, doing: 0, blocked: 0, active: 0, done: 0, cancelled: 0, total: 0 } }
-    const tree = await renderClient(state, {
-      surface: 'badges',
-      sessionBadges: { 'session-a': busy, 'session-b': busy, 'session-done': doneOnly, 'session-zero': zero },
-    })
-    assert.equal(tree.registered['sidebar.session.row.trailing'].options.order, 20)
-    assert.equal(tree.registered['sidebar.session.row.trailing'].options.label, undefined, 'non-interactive trailing icon needs no projected label')
-
-    await tree.mountBadges(['session-a', 'session-b', 'session-none', 'session-done', 'session-zero'])
-    for (let attempt = 0; attempt < 50 && tree.badgeRequests.length === 0; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
-    assert.equal(tree.badgeRequests.length, 1, 'all mounted session rows share one batch request')
-    assert.deepEqual(tree.badgeRequests[0].ids, ['session-a', 'session-b', 'session-none', 'session-done', 'session-zero'])
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    const [badgeA, badgeB, badgeNone, badgeDone, badgeZero] = await tree.passBadges()
-
-    const badgeNode = (row) => {
-      const found = nodesByClass(row, 'dpt-session-badge')
-      assert.equal(found.length, 1)
-      return found[0]
-    }
-    const nodeA = badgeNode(badgeA)
-    assert.ok(hasClass(nodeA, 'dpt-session-badge--warn'), 'blocked tasks take the warning tone')
-    assert.equal(nodeA.type, 'span')
-    assert.equal(nodeA.props['data-session-badge'], 'session-a')
-    assert.equal(nodeText(nodeA).trim(), '4', 'visible badge count is unfinished tasks')
-    assert.match(nodeA.props.title, /进行中 1/)
-    assert.match(nodeA.props.title, /待办 2/)
-    assert.match(nodeA.props.title, /受阻 1/)
-    assert.match(nodeA.props.title, /已完成 3/)
-    assert.equal(nodeA.props['aria-label'], nodeA.props.title)
-    assert.equal(nodeA.props.role, 'img')
-    assert.equal(findAllNodes(nodeA, (node) => node.type === 'button' || node.type === 'a').length, 0, 'badge is non-interactive')
-    assert.equal(nodeText(badgeNode(badgeB)).trim(), '4', 'second row uses the same cached batch reply')
-    assert.equal(badgeNone, null, 'sessions without project tasks render nothing')
-    assert.equal(badgeZero, null, 'empty projects render nothing')
-    const nodeDone = badgeNode(badgeDone)
-    assert.ok(hasClass(nodeDone, 'dpt-session-badge--done'))
-    assert.equal(nodeText(nodeDone).trim(), '✓')
-    assert.match(nodeDone.props.title, /进行中 0/)
-
-    // A later row for an already cached session renders immediately and fires
-    // no further request while the cache is still fresh.
-    const cachedA = await tree.mountBadge('session-a')
-    assert.equal(nodesByClass(cachedA, 'dpt-session-badge').length, 1)
-    await tree.mountBadge('session-b')
-    await new Promise((resolve) => setTimeout(resolve, 40))
-    assert.equal(tree.badgeRequests.length, 1, 'cached rows do not re-request per row')
-
-    assert.ok(tree.requests.every((request) => request.method === 'GET'), 'badges only use read-only GET')
-    assert.equal(tree.requests.some((request) => request.url.includes('/session-badges?ids=')), true)
-
-    const failing = await renderClient(state, { surface: 'badges', badgeFailure: true })
-    await failing.mountBadge('session-fail')
-    for (let attempt = 0; attempt < 50 && failing.badgeRequests.length === 0; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    const [errorRow] = await failing.passBadges()
-    assert.equal(errorRow, null, 'failed summary lookup hides the badge without breaking rows')
-    assert.equal(failing.badgeRequests.length, 1, 'a failure is cached briefly instead of retried per render')
   })
 })
 

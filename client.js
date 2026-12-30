@@ -409,7 +409,6 @@ window.__ModuleLoader__.load({
         /* left-sidebar progress panel */
         progressEntry: '项目进度',
         dockError: '打不开项目进度页',
-        sessionBadgeLabel: '项目任务：进行中 {doing} · 待办 {open} · 受阻 {blocked} · 已完成 {done}',
       },
       en: {
         nav: 'Tasks', title: 'Tasks', loading: 'Loading tasks …', refresh: 'Refresh',
@@ -614,7 +613,6 @@ window.__ModuleLoader__.load({
         /* left-sidebar progress panel */
         progressEntry: 'Project Progress',
         dockError: 'Cannot open the project progress page',
-        sessionBadgeLabel: 'Project tasks: {doing} in progress · {open} to do · {blocked} blocked · {done} done',
       },
     }
 
@@ -1140,188 +1138,6 @@ window.__ModuleLoader__.load({
           } catch {
             return false
           }
-        }
-        /**
-         * Sidebar Session-row task badge: read-only, batched by session id and
-         * cached briefly so mounting many rows never fires one request per row.
-         * The store only holds opaque task counters; it never writes the board.
-         */
-        const SESSION_BADGE_TTL_MS = 30000
-        const SESSION_BADGE_BATCH_MS = 20
-        const SESSION_BADGE_LIMIT = 100
-        const createSessionBadgeStore = () => {
-          const cache = new Map()
-          const listeners = new Map()
-          const pending = new Set()
-          let timer = null
-          let inFlight = false
-          const now = () => Date.now()
-          const notify = (ids) => {
-            for (const id of ids) {
-              for (const listener of [...(listeners.get(id) || [])]) {
-                try {
-                  listener()
-                } catch {
-                  /* one row failing to refresh must not block the others */
-                }
-              }
-            }
-          }
-          const schedule = () => {
-            if (timer !== null || inFlight) return
-            timer = setTimeout(() => {
-              timer = null
-              void flush()
-            }, SESSION_BADGE_BATCH_MS)
-          }
-          const flush = async () => {
-            if (inFlight) return
-            const ids = [...pending].slice(0, SESSION_BADGE_LIMIT)
-            for (const id of ids) pending.delete(id)
-            if (!ids.length) return
-            if (typeof window === 'undefined' || typeof window.fetch !== 'function') {
-              for (const id of ids) if (!cache.has(id)) cache.set(id, { summary: null, at: now() })
-              notify(ids)
-              return
-            }
-            inFlight = true
-            try {
-              const response = await window.fetch(
-                `${BASE}/session-badges?ids=${encodeURIComponent(ids.join(','))}`,
-                { cache: 'no-store', headers: { 'x-dsh-project-task-client': '1', Accept: 'application/json' } },
-              )
-              let payload = null
-              try {
-                payload = await response.json()
-              } catch {
-                payload = null
-              }
-              if (!response.ok || !payload || payload.ok === false) throw new Error('session badge request failed')
-              const sessions = payload.sessions && typeof payload.sessions === 'object' ? payload.sessions : {}
-              for (const id of ids) {
-                const item = sessions[id]
-                const counts = item && item.counts && typeof item.counts === 'object' ? item.counts : null
-                cache.set(id, { summary: counts ? { counts } : null, at: now() })
-              }
-            } catch {
-              for (const id of ids) {
-                if (cache.has(id)) cache.get(id).at = now()
-                else cache.set(id, { summary: null, at: now() })
-              }
-            } finally {
-              inFlight = false
-              notify(ids)
-              if (pending.size) schedule()
-            }
-          }
-          const ensure = (id) => {
-            if (!id) return
-            const entry = cache.get(id)
-            if (entry && now() - entry.at < SESSION_BADGE_TTL_MS) return
-            if (pending.has(id)) return
-            pending.add(id)
-            schedule()
-          }
-          return {
-            peek(id) {
-              const entry = id ? cache.get(id) : null
-              return entry ? entry.summary : null
-            },
-            subscribe(id, listener) {
-              if (!id) return () => {}
-              let group = listeners.get(id)
-              if (!group) {
-                group = new Set()
-                listeners.set(id, group)
-              }
-              group.add(listener)
-              ensure(id)
-              return () => {
-                group.delete(listener)
-                if (!group.size) listeners.delete(id)
-              }
-            },
-          }
-        }
-        const sessionBadgeStore = createSessionBadgeStore()
-        function SessionTaskBadge(props) {
-          const sessionId = props && typeof props.sessionId === 'string' ? props.sessionId.trim() : ''
-          const [, setTick] = useState(0)
-          useEffect(() => {
-            if (!sessionId) return undefined
-            return sessionBadgeStore.subscribe(sessionId, () => setTick((value) => value + 1))
-          }, [sessionId])
-          const summary = sessionId ? sessionBadgeStore.peek(sessionId) : null
-          const counts = summary && summary.counts ? summary.counts : null
-          if (!counts) return null
-          const open = Number(counts.open) || 0
-          const doing = Number(counts.doing) || 0
-          const blocked = Number(counts.blocked) || 0
-          const done = Number(counts.done) || 0
-          const total = Number(counts.total) || 0
-          if (total <= 0) return null
-          const active = Number.isFinite(Number(counts.active)) ? Number(counts.active) : open + doing + blocked
-          const tone = blocked > 0 ? 'warn' : doing > 0 ? 'doing' : open > 0 ? 'open' : 'done'
-          const toneColor =
-            tone === 'warn'
-              ? 'var(--dsw-alias-state-warn-primary,#d29922)'
-              : tone === 'doing'
-                ? 'var(--dsw-alias-brand-primary,#58a6ff)'
-                : tone === 'open'
-                  ? 'var(--dsw-alias-label-secondary,#8b949e)'
-                  : 'var(--dsw-alias-state-success-primary,#3fb950)'
-          const label = t('sessionBadgeLabel')
-            .replace('{doing}', String(doing))
-            .replace('{open}', String(open))
-            .replace('{blocked}', String(blocked))
-            .replace('{done}', String(done))
-          return h(
-            'span',
-            {
-              className: 'dpt-session-badge dpt-session-badge--' + tone,
-              role: 'img',
-              title: label,
-              'aria-label': label,
-              'data-session-badge': sessionId,
-              style: {
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '2px',
-                flex: 'none',
-                height: '16px',
-                padding: '0 4px 0 3px',
-                borderRadius: '999px',
-                color: toneColor,
-                backgroundColor: 'color-mix(in srgb, currentColor 12%, transparent)',
-                fontSize: '10px',
-                fontWeight: 650,
-                lineHeight: '1',
-                fontVariantNumeric: 'tabular-nums',
-                letterSpacing: '0',
-                whiteSpace: 'nowrap',
-                userSelect: 'none',
-              },
-            },
-            h(
-              'svg',
-              {
-                viewBox: '0 0 16 16',
-                width: 11,
-                height: 11,
-                'aria-hidden': true,
-                focusable: false,
-                style: { display: 'block', flex: 'none' },
-              },
-              h('path', {
-                d: 'M2.5 4.5h11M2.5 8h11M2.5 11.5h7',
-                fill: 'none',
-                stroke: 'currentColor',
-                strokeWidth: 1.5,
-                strokeLinecap: 'round',
-              }),
-            ),
-            h('span', { 'aria-hidden': 'true', style: { display: 'block' } }, active > 0 ? String(active) : '✓'),
-          )
         }
         /**
          * Task-mode progress auto-reveal. This is a best-effort side effect
@@ -3352,14 +3168,6 @@ window.__ModuleLoader__.load({
         // switch the panel into its narrow-column presentation.
         ctx.slots.inject('sidebar.right.pane.tab', () =>
         ctx.slots.register({ name: 'sidebar.right.pane.tab', key: PROGRESS_PANEL_ID }, ProgressDockHandoff),
-        )
-        // Sidebar Session rows: a read-only task badge, shown only when the
-        // session's project has tasks; batched and cached in the client store.
-        ctx.slots.inject('sidebar.session.row.trailing', () =>
-          ctx.slots.register(
-            { name: 'sidebar.session.row.trailing', id: 'task-badge', order: 20 },
-            SessionTaskBadge,
-          ),
         )
       },
     }
