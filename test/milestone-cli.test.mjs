@@ -166,6 +166,9 @@ test('task done surfaces the awaiting-acceptance hint instead of just an archive
     assert.match(done.stdout, /进入待验收/)
     assert.match(done.stdout, /对照其 1 条验收标准/)
     assert.match(done.stdout, new RegExp(`milestone update ${milestoneCode} --status done --evidence`))
-    assert.match(done.stdout, /admin archive-batch --milestone/)
+    // T-0539 retired the admin archive surface: the hint must point at the live
+    // per-task archival form and must not name the removed admin command again.
+    assert.match(done.stdout, /ptask task update <id> --archived/)
+    assert.doesNotMatch(done.stdout, /admin archive-batch/)
   })
 })

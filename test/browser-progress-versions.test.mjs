@@ -1053,7 +1053,7 @@ test('real browser: loading skeleton, fatal error card, and polling failure keep
           if (current === 'slow') await new Promise((resolve) => setTimeout(resolve, mode.delayMs))
           if (current === 'fail') {
             res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' })
-            res.end(JSON.stringify({ ok: false, message: '模拟：本机只读服务暂时不可用' }))
+            res.end(JSON.stringify({ ok: false, message: '模拟：本机进度服务暂时不可用' }))
             return
           }
           const upstream = await fetch(`${origin}/api/progress?id=${encodeURIComponent(url.searchParams.get('id') || '')}`)
@@ -1112,7 +1112,8 @@ test('real browser: loading skeleton, fatal error card, and polling failure keep
       ctxVersion: document.getElementById('ctxVersion')?.textContent || '',
     }))()`)
     assert.equal(afterPollFail.title, '暂时读不到最新进度')
-    assert.match(afterPollFail.text, /模拟：本机只读服务暂时不可用/)
+    // the page's current error-card wording (progress.js showError)
+    assert.match(afterPollFail.text, /本机进度服务暂时不可用/)
     assert.match(afterPollFail.text, /不会把旧数据当作最新进度/)
     assert.equal(afterPollFail.fatal, false, 'poll failure keeps the old data and uses the compact top error card')
     assert.equal(afterPollFail.role, 'alert')
@@ -1150,7 +1151,9 @@ test('real browser: loading skeleton, fatal error card, and polling failure keep
       overflow: document.documentElement.scrollWidth - window.innerWidth,
     }))()`)
     assert.equal(fatalState.title, '暂时读不到最新进度')
-    assert.match(fatalState.text, /模拟：本机只读服务暂时不可用.*不会把旧数据当作最新进度/)
+    // the fatal card renders the page's own i18n text (progress.js showError),
+    // not the service's message field
+    assert.match(fatalState.text, /本机进度服务暂时不可用.*不会把旧数据当作最新进度/)
     assert.equal(fatalState.fatal, true, 'a first-load failure renders the full-width error card')
     assert.equal(fatalState.retry, '重试')
     assert.equal(fatalState.counts, false, 'no fake numbers while the first load is failing')

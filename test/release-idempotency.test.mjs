@@ -89,7 +89,8 @@ test('create says the task is open + yours and names ptask start', async () => {
     assert.equal(created.status, 0, created.stderr)
     assert.equal(created.data.task.status, 'open')
     assert.match(created.data.message, /已归属你/)
-    assert.match(created.data.message, /ptask start/)
+    // T-0539: the create hint names the live `task start` form.
+    assert.match(created.data.message, /ptask task start/)
 
     const claim = json(root, ['create', '--title', '认领任务', '--claim'])
     assert.match(claim.data.message, /已归属你/, '--claim is the default behaviour and says so')

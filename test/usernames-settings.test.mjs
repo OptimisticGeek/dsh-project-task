@@ -154,8 +154,10 @@ test('native settings API reads/saves usernames and exports/imports project JSON
     const missing = await request('/settings/export?projectId=999999', { method: 'GET' })
     assert.equal(missing.status, 400)
     assert.equal((await missing.json()).code, 'NOT_FOUND')
-  assert.equal(routes.size, 14)
+  // 13 routes: task-mode (M-0054) and version-prompt (T-0538) were removed.
+  assert.equal(routes.size, 13)
   assert.equal(routes.has(`${API_CHANNEL}/dsh-project-task/settings/task-mode`), false, 'the removed task-mode settings route is not mounted')
+  assert.equal(routes.has(`${API_CHANNEL}/dsh-project-task/settings/version-prompt`), false, 'the removed version-prompt settings route is not mounted')
   })
 })
 
