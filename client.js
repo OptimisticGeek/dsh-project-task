@@ -70,7 +70,10 @@ window.__ModuleLoader__.load({
      * watcher refreshes it), so a click opens the right sidebar immediately
      * instead of waiting for a round trip.
      */
-    const PROGRESS_LINK_TTL_MS = 15000
+    // The URL is stable while the detail-service port is stable; a longer TTL
+    // makes the header click instant without re-querying on every visit. A
+    // failed request still clears/retries the cache immediately.
+    const PROGRESS_LINK_TTL_MS = 5 * 60 * 1000
     const progressLinkCache = new Map()
 
     function peekProgressUrl(sessionId) {
@@ -234,6 +237,9 @@ window.__ModuleLoader__.load({
         /* people + archive */
         /* left-sidebar progress panel */
         progressEntry: '项目进度',
+        progressOpening: '正在打开…',
+        progressRetry: '重试',
+        progressOpenHint: '进度服务暂时不可用，请重试；若持续失败，重启 DSH 后再试。',
         dockError: '打不开项目进度页',
       },
       en: {
@@ -323,6 +329,9 @@ window.__ModuleLoader__.load({
         /* people + archive */
         /* left-sidebar progress panel */
         progressEntry: 'Project Progress',
+        progressOpening: 'Opening…',
+        progressRetry: 'Retry',
+        progressOpenHint: 'The progress service is temporarily unavailable. Retry, or restart DSH if it keeps failing.',
         dockError: 'Cannot open the project progress page',
       },
     }
@@ -1289,7 +1298,12 @@ window.__ModuleLoader__.load({
           '.dpt-progress-entry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
           '.dpt-progress-entry:disabled{opacity:.45;cursor:default}',
           '.dpt-progress-entry svg{display:block}',
-          '.dpt-progress-error{position:absolute;top:34px;right:0;z-index:60;display:block;max-width:260px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-2));box-shadow:0 8px 24px var(--dsw-alias-border-l2);color:var(--dsw-alias-state-error-primary);font-size:11.5px;line-height:1.5;white-space:normal}',
+          '.dpt-progress-error{position:absolute;top:34px;right:0;z-index:60;display:block;box-sizing:border-box;width:240px;max-width:min(240px,70vw);padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-2));box-shadow:0 8px 24px var(--dsw-alias-border-l2);color:var(--dsw-alias-state-error-primary);font-size:11.5px;line-height:1.5;white-space:normal;text-align:left}',
+          '.dpt-progress-error-text{display:block;font-weight:600}',
+          '.dpt-progress-error-hint{display:block;margin-top:2px;color:var(--dsw-alias-label-secondary)}',
+          '.dpt-progress-retry{margin-top:6px;padding:2px 8px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;font-size:11px;line-height:1.5;cursor:pointer}',
+          '@keyframes dpt-progress-pulse{0%,100%{opacity:1}50%{opacity:.35}}',
+          '.dpt-progress-entry[aria-busy="true"] svg{animation:dpt-progress-pulse .8s ease-in-out infinite}',
         ].join('\n')
 
         /**
@@ -1302,6 +1316,7 @@ window.__ModuleLoader__.load({
           const sessionId = props && props.sessionId ? String(props.sessionId) : ''
           const [busy, setBusy] = useState(false)
           const [error, setError] = useState('')
+          const [errorDetail, setErrorDetail] = useState('')
           const mounted = useRef(true)
           useEffect(() => {
             mounted.current = true
@@ -1312,10 +1327,16 @@ window.__ModuleLoader__.load({
             if (busy) return
             setBusy(true)
             setError('')
+            setErrorDetail('')
             try {
               await openProgressPage(sessionId)
             } catch (cause) {
-              if (mounted.current) setError(cause && cause.message ? String(cause.message) : String(cause))
+              if (mounted.current) {
+                // User-facing text stays short and actionable; the raw Host port /
+                // CLI hint is kept only as the alert's hover title for debugging.
+                setError(t('progressOpenHint'))
+                setErrorDetail(cause && cause.message ? String(cause.message) : String(cause))
+              }
             } finally {
               if (mounted.current) setBusy(false)
             }
@@ -1329,12 +1350,25 @@ window.__ModuleLoader__.load({
               className: 'dpt-progress-entry',
               'data-action': 'open-progress',
               'aria-label': t('progressEntry'),
-              title: t('progressEntry'),
+              title: busy ? t('progressOpening') : t('progressEntry'),
+              'aria-busy': busy ? 'true' : 'false',
               disabled: busy,
               onClick: () => { void open() },
             }, h(ProgressEntryIcon, { size: 16 })),
             error
-              ? h('span', { className: 'dpt-progress-error', role: 'alert' }, `${t('dockError')}: ${error}`)
+              ? h('span', { className: 'dpt-progress-error', role: 'alert', title: errorDetail || undefined },
+                  h('span', { className: 'dpt-progress-error-text' }, t('dockError')),
+                  h('span', { className: 'dpt-progress-error-hint' }, error),
+                  h('button', {
+                    type: 'button',
+                    className: 'dpt-progress-retry',
+                    'data-action': 'retry-progress',
+                    onClick: (event) => {
+                      if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+                      void open()
+                    },
+                  }, t('progressRetry')),
+                )
               : null,
           )
         }

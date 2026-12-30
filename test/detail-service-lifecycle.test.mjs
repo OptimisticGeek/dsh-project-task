@@ -325,3 +325,40 @@ test('a slow or stalled own detail service on the persisted port is evicted and 
     await cleanupWorld(world)
   }
 })
+
+test('progress-link fast path reuses a healthy detail service even when its code stamp differs from the Host module', async () => {
+  const { prepareDetailLinks } = await import('../lib/cli/detail.mjs')
+  const { configFor } = await import('../lib/config.js')
+  const world = await makeWorld()
+  const savedEnv = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE }
+  const pids = new Set()
+  try {
+    process.env.HOME = world.home
+    process.env.USERPROFILE = world.home
+    const root = await initProject(world, 'detail-fastpath')
+    const port = await freePort()
+    await persistDetailPort(port, { home: world.home })
+    spawnOldStampServer(port, world.home)
+    const old = await waitHealth(port)
+    assert.ok(old && old.codeStamp === 'old-stamp-for-test', 'an old-stamp detail service is listening')
+    pids.add(old.pid)
+    const startedAt = Date.now()
+    const detail = await prepareDetailLinks(root, configFor(root, {}), 'detail-fastpath')
+    const elapsed = Date.now() - startedAt
+    assert.equal(detail.available, true)
+    assert.equal(detail.port, port)
+    assert.equal(detail.reused, true, 'the running service is returned via the fast path')
+    assert.match(detail.origin, new RegExp(`:${port}$`))
+    const after = await waitHealth(port)
+    assert.ok(after)
+    assert.equal(after.pid, old.pid, 'a healthy service is reused, not killed/restarted for a stale Host code stamp')
+    assert.equal(after.codeStamp, 'old-stamp-for-test')
+    assert.ok(elapsed < 2000, `fast path must not wait on a restart loop (${elapsed}ms)`)
+  } finally {
+    for (const pid of pids) killPid(pid)
+    await sleep(160)
+    process.env.HOME = savedEnv.HOME
+    process.env.USERPROFILE = savedEnv.USERPROFILE
+    await cleanupWorld(world)
+  }
+})

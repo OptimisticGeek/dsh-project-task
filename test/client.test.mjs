@@ -1255,6 +1255,29 @@ test('the header progress button surfaces an error and opens nothing when the pr
   assert.equal(tree.openedLinks.some((link) => link.kind === 'browser'), false)
 })
 
+test('the header progress error is user-friendly and offers retry without exposing internal ports or CLI hints', async () => {
+  const raw = '详情服务未能在本机启动（最后尝试端口 42086）。可手动运行 ptask detail serve --port 42086 查看错误。'
+  const tree = await renderClient(panelState(), {
+    autoOpen: true,
+    surface: 'header',
+    detail: { available: false, error: raw },
+    interact: [async ({ getTree }) => {
+      const button = findNode(getTree(), (node) => node?.type === 'button' && node.props?.['data-action'] === 'open-progress')
+      assert.ok(button, 'progress header button exists')
+      await button.props.onClick()
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    }],
+  })
+  const alert = findNode(tree, (node) => node.props?.role === 'alert')
+  assert.ok(alert)
+  const text = nodeText(alert)
+  assert.match(text, /打不开项目进度页/)
+  assert.match(text, /请重试/)
+  assert.equal(text.includes('42086'), false, 'raw port is not shown to the user')
+  assert.equal(text.includes('ptask detail'), false, 'internal CLI hint is not shown to the user')
+  assert.ok(findNode(alert, (node) => node?.type === 'button' && node.props?.['data-action'] === 'retry-progress'), 'a retry action is offered')
+})
+
 test('the progress watcher waits for sidebar services that arrive after the plugin applies, without a restart', async () => {
   const tree = await renderClient(panelState(), {
     autoOpen: true,
