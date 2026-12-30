@@ -39,9 +39,9 @@ async function withRoot(runTest) {
   }
 }
 
-test('the CLI catalog is exactly 10 commands and 36 actions', () => {
+test('the CLI catalog is exactly 10 commands and 37 actions', () => {
   assert.equal(COMMAND_COUNT, 10)
-  assert.equal(ACTION_COUNT, 36)
+  assert.equal(ACTION_COUNT, 37)
   assert.deepEqual(COMMANDS.map((command) => command.name), ['status', 'task', 'version', 'milestone', 'inbox', 'init', 'doctor', 'migrate', 'backup', 'skills'])
   assert.deepEqual(
     ACTIONS.filter((entry) => entry.command === 'task').map((entry) => entry.action),

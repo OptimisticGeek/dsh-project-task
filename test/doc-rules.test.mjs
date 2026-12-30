@@ -71,7 +71,7 @@ test('VERSIONING and the PM handbook drop the removed prompt feature and keep th
 })
 
 test('schema help marks --append as compatibility-only and points at the skill doc-writing reference', () => {
-  const schema = read('lib/cli/schema.mjs')
+  const schema = read('test-support/legacy-cli/schema.mjs')
   assert.equal(schema.includes("action('prompt'"), false, 'removed version prompt action is not advertised')
   assert.equal(schema.includes('ptask version prompt'), false)
   assert.equal(schema.includes('version-notes-prompt'), false)

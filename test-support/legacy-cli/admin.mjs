@@ -2,49 +2,15 @@
  * Page/script-only actions for archive, bulk maintenance, exports and imports.
  * Daily task transitions live in taskCommand; timeline lives in its own command.
  */
-import { act, exportProject, getPeople, importProjectFile, repairPeople } from '../service.js'
-import { TodoError } from '../model.js'
-import { one, bool, list } from './args.mjs'
-import { EXIT, write, writeJson, resultPayload } from './output.mjs'
-import { listTemplates } from '../html-report.js'
-import { rejectRemovedFlags } from './removed.mjs'
-import { exportSnapshot, importSnapshotFile } from '../snapshot.js'
-import { storeFor } from '../store.js'
-
-/** Text report for `import-file`; JSON imports carry a per-row result list. */
-function formatImportReport(result) {
-  const lines = []
-  const prefix = result.dryRun ? '预览导入' : '导入完成'
-  if (result.created === undefined) {
-    lines.push(`${prefix}：导入 ${result.imported} 条，跳过 ${result.skipped} 条`)
-  } else {
-    lines.push(
-      `${prefix}：新建 ${result.created} · 更新 ${result.updated} · 未变 ${result.unchanged} · 失败 ${result.failed}（共 ${result.total} 条）`,
-    )
-    const idsOf = (kind) => result.rows.filter((row) => row.result === kind).map((row) => row.id || row.title)
-    for (const [label, kind] of [
-      ['新建', 'created'],
-      ['更新', 'updated'],
-    ]) {
-      const ids = idsOf(kind)
-      if (!ids.length) continue
-      lines.push(`  ${label}：${ids.slice(0, 8).join('、')}${ids.length > 8 ? ` 等 ${ids.length} 条` : ''}`)
-    }
-    const failed = result.rows.filter((row) => row.result === 'failed')
-    if (failed.length) {
-      lines.push('  失败明细：')
-      for (const row of failed.slice(0, 10)) lines.push(`    ${row.id || row.title || '(无标识)'} — ${row.reason}`)
-    }
-    const missing = result.rows.filter((row) => row.missingDeps && row.missingDeps.length)
-    if (missing.length) {
-      lines.push('  依赖未找到（这些依赖已跳过，任务本身照常导入）：')
-      for (const row of missing.slice(0, 10)) lines.push(`    ${row.id || row.title} → ${row.missingDeps.join('、')}`)
-    }
-  }
-  if (result.warning) lines.push(`⚠ ${result.warning}`)
-  if (result.dryRun) lines.push('未写盘；去掉 --dry-run 执行。')
-  return lines.join('\n')
-}
+import { act, exportProject, getPeople, importProjectFile, repairPeople } from '../../lib/service.js'
+import { TodoError } from '../../lib/model.js'
+import { one, bool, list } from '../../lib/cli/args.mjs'
+import { EXIT, write, writeJson, resultPayload } from '../../lib/cli/output.mjs'
+import { listTemplates } from '../../lib/html-report.js'
+import { rejectRemovedFlags } from '../../lib/cli/removed.mjs'
+import { exportSnapshot, importSnapshotFile } from '../../lib/snapshot.js'
+import { formatImportReport } from '../../lib/cli/import-report.mjs'
+import { storeFor } from '../../lib/store.js'
 
 function idOf(ctx, flags, action) {
   const id = one(flags.id) || (ctx.positional && ctx.positional[1])
