@@ -179,29 +179,27 @@ window.__ModuleLoader__.load({
     }
     /** Prefer the Host-provided prompt; keep a client fallback for older Host halves. */
     function skillCommandFor(info) {
+      if (!info) return ''
       if (info && typeof info.command === 'string' && info.command.trim()) return info.command
-      const name = (info && info.skill) || 'ptask-workflow'
-      const targets = Array.isArray(info && info.targets) ? info.targets : []
-      if (!targets.length) return ''
-      const lines = targets.map((target) => {
-        const base = String(target.path || '').replace(/[\\/]+$/, '')
-        const skillPath = target.skillPath || `${base}/${name}`
-        const label = target.id === 'project' ? '当前项目' : (target.label || target.id)
-        return `- ${label}：${skillPath}`
-      })
+      const name = info.skill || 'ptask-workflow'
+      const source = String(info.source || `skills/${name}`).replace(/[\\/]+$/, '')
+      const sep = source.includes('\\') ? '\\' : '/'
+      const parts = source.split(/[\\/]/)
+      const skillsDir = parts[parts.length - 1] === name ? parts.slice(0, -1).join(sep) : source
+      const pluginParts = skillsDir.split(/[\\/]/).slice(0, -1)
+      const pluginDir = pluginParts.length ? pluginParts.join(sep) : '.'
       return [
-        `请帮我把内置 skill「${name}」以软链接方式安装到下列 agent 技能目录，不要复制文件（改源码要立即生效）。`,
+        '请将以下插件目录中 skills 下的每个 skill 子目录，逐个以目录软链接方式安装到当前 agent 的用户级 skills 目录：',
         '',
-        `源目录：${(info && info.source) || `skills/${name}`}`,
-        '目标目录：',
-        ...lines,
+        `插件目录：${pluginDir}`,
+        `skills 目录：${skillsDir}`,
         '',
-        '执行要求：',
-        '1. 目标路径是“目标目录/技能名”；缺少父目录时先创建。',
-        '2. 优先创建目录符号链接；Windows 没有符号链接权限时改用 NTFS 目录联接（junction），不要复制文件或创建硬链接。',
-        '3. 已存在且正确指向源目录的链接保持不变；已有旧版本、副本或指向其他位置的链接，替换为指向源目录的链接。',
-        '4. 不要修改或删除源目录；不要删除同目录下的其他 skill；遇到同名非目录文件跳过并说明。',
-        '5. 完成后逐一核对每个目标链接都解析到源目录，并报告每个目标的处理结果。',
+        '要求：',
+        '1. 逐个处理 skills 目录下的每个 skill 子目录；为每个 skill 创建指向对应源目录的目录软链接（Windows 无法创建符号链接时改用 NTFS junction），不要复制文件。',
+        '2. 已有同名旧链接则替换为指向当前源目录的链接。',
+        '3. 遇到同名非目录文件跳过并告知。',
+        '4. 不要修改源目录，也不要删除其他 skill。',
+        '完成后确认每个 skill 的 SKILL.md 可读，并告诉我安装路径。',
       ].join('\n')
     }
 
@@ -2802,7 +2800,7 @@ window.__ModuleLoader__.load({
                   ),
                   h(
                     'button',
-                    { type: 'button', className: 'dpt-settings-action', 'data-action': 'copy-skill-command', disabled: Boolean(busy) || !skillTargets.length || !skillCommand, onClick: copySkillCommand },
+                    { type: 'button', className: 'dpt-settings-action', 'data-action': 'copy-skill-command', disabled: Boolean(busy) || !skillCommand, onClick: copySkillCommand },
                     t('settingsSkillsCopy'),
                   ),
                 ),

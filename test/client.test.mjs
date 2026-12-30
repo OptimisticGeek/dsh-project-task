@@ -1325,12 +1325,15 @@ test('settings page groups skills into collapsible uninstalled/installed section
     assert.equal(writes[0].projectId, 1)
     assert.equal(tree.copied.length, 1)
     const copied = tree.copied[0]
-    assert.match(copied, /软链接/)
-    assert.match(copied, /junction/)
-    assert.match(copied, /demo\/skills\/ptask-workflow/)
-    for (const target of ['demo/.agents/skills/ptask-workflow', 'C:/Users/tester/.claude/skills/ptask-workflow', 'C:/Users/tester/.qoder/skills/ptask-workflow', 'C:/Users/tester/.kiro/skills/ptask-workflow', 'C:/Users/tester/.codex/skills/ptask-workflow', 'C:/Users/tester/.junie/skills/ptask-workflow']) {
-      assert.ok(copied.includes(target), `copied prompt names ${target}`)
-    }
+    assert.match(copied, /每个 skill 子目录/)
+    assert.match(copied, /当前 agent 的用户级 skills 目录/)
+    assert.match(copied, /插件目录：demo\b/)
+    assert.match(copied, /skills 目录：demo\/skills\b/)
+    assert.match(copied, /NTFS junction/)
+    assert.match(copied, /已有同名旧链接则替换/)
+    assert.match(copied, /遇到同名非目录文件跳过并告知/)
+    assert.match(copied, /不要修改源目录，也不要删除其他 skill/)
+    assert.equal(copied.includes('C:/Users/tester'), false, 'the prompt does not enumerate this machine agent target paths')
     assert.equal(copied.includes('.trae'), false, 'tools that are not installed never appear in the copied prompt')
   })
 })
@@ -1338,7 +1341,7 @@ test('settings page groups skills into collapsible uninstalled/installed section
 test('settings page opens Installed by default when everything is linked and copies the host-provided command', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
-    const hostCommand = '请把 demo/skills/ptask-workflow 软链接到已显示的两个目标（Host 生成的命令）。'
+    const hostCommand = '请将插件 skills 目录下的每个 skill 子目录安装到当前 agent 的用户级 skills 目录（Host 生成的命令）。'
     const tree = await renderClient(state, {
       surface: 'settings',
       skills: {
