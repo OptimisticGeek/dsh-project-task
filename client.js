@@ -60,8 +60,8 @@ window.__ModuleLoader__.load({
     function hostHalfHint() {
       const zh = typeof navigator !== 'undefined' && /^zh/i.test(navigator.language || '')
       return zh
-        ? 'Host 半边未加载：/api/dsh-project-task 路由未注册（HTTP 404）。请重启 DSH，并确认插件行在 profile 的 dsh.profile.bundles 中、ui.enabled 未被关闭。'
-        : 'Host half not loaded: the /api/dsh-project-task route is not registered (HTTP 404). Restart DSH, then check the plugin row in the profile bundles and that ui.enabled is not disabled.'
+        ? 'Host 半边未加载或版本不一致（HTTP 404）：页面可能已加载新 Client，但 Host 插件尚未重载。请在「插件」页重新启用 dsh-project-task 触发重载（无需完整重启）；仍失败再重启 DSH，并确认插件行在 profile 的 dsh.profile.bundles 中、ui.enabled 未被关闭。'
+        : 'Host half is not loaded or is out of date (HTTP 404): the page may be running a newer Client while the Host plugin was not reloaded. Re-enable dsh-project-task on the Plugins page to trigger recomposition (no full restart needed); restart DSH only if that still fails, and check the plugin row in the profile bundles and that ui.enabled is not disabled.'
     }
     const PRIORITIES = ['P0', 'P1', 'P2', 'P3', 'P4', 'P5']
     const STATUS_ZH = { open: '未开始', doing: '进行中', blocked: '受阻', done: '已完成', cancelled: '已取消' }
@@ -557,7 +557,7 @@ window.__ModuleLoader__.load({
       if (!response.ok) {
         const message = payload && payload.message
         if (response.status === 404 && !message) throw new Error(hostHalfHint())
-        if (response.status === 404) throw new Error(`${message}；插件 Host/Client 版本可能不一致，重启 DSH 或统一版本`)
+        if (response.status === 404) throw new Error(`${message}；插件 Host/Client 版本可能不一致，请在「插件」页重新启用插件触发重载（无需完整重启），仍失败再重启 DSH`)
         throw new Error(message || 'HTTP ' + response.status)
       }
       if (payload && payload.ok === false) throw new Error(payload.message || '操作失败')
