@@ -49,8 +49,8 @@ description: "用 ptask 管理版本、里程碑、任务时加载：先查状�
 ## 3. 一键安装（保留老板已选方式）
 
 - 新命令：`ptask skills install`（仅一个动作；不复用旧 `ptask skill`，旧命令仍报已移除）。
-- 默认把本插件 `skills/ptask-workflow` 以软连接（Windows junction）装到当前项目 `.agents/skills/ptask-workflow`（DSH 已确认扫描）。`--target` 只列已核实宿主根（WorkBuddy 等历史根先核实再支持）。
-- 幂等；已有真实目录（用户副本）跳过并报告，不覆盖；只创建指向本插件 `skills/` 的链接；不后台自动同步、不写其他规则文件。
+- 默认把本插件 `skills/ptask-workflow` 以指向插件源码的目录链接装到当前项目 `.agents/skills/ptask-workflow`（DSH 已确认扫描）：优先目录符号链接，Windows 无管理员/未开启开发者模式时先说明并回退 NTFS 目录联接 junction；不复制、不硬链接，改源码立即生效。`--target` 只列已核实宿主根（WorkBuddy 等历史根先核实再支持）。
+- 幂等；已有同名副本、版本不一致或指向其他位置的链接会显示状态并覆盖更新为指向本插件 `skills/` 的链接（供更新/覆盖安装）；同名非目录文件跳过不删除；不后台自动同步、不写其他规则文件。（2026-12-30 T-0506 按老板新要求更新：原“用户副本跳过不覆盖”已废止。）
 - 命令数不变：删 `ptask mcp serve`（-1）、加 `ptask skills install`（+1），仍是 **10 命令 / 35 动作**；同步契约测试即可。
 - 仓库自用：实现时运行一次安装命令，把 `.agents/skills` 的旧悬空链接重指向新 `skills/`。
 
@@ -74,7 +74,7 @@ description: "用 ptask 管理版本、里程碑、任务时加载：先查状�
 ## 6. 验证（最小但能判定）
 
 1. **静态/契约**：skill 存在、frontmatter 合法、description ≤60 字、正文 ≤1,200 字；无 MCP 引用、无旧 `ptask skill`；CLI 仍 10 命令/35 动作（只换 `mcp`→`skills install`）；MCP 退场扫描通过；skill 不改变其余提示词载体（MCP 删除后没有 instructions/guides/schema 开销）。
-2. **安装/硬门槛**：安装测试（默认项目链接、幂等、用户副本不覆盖、旧 `ptask skill` 仍拒绝）；现有 CLI 硬门槛测试照跑（版本/里程碑/证据/签收等），不重写。
+2. **安装/硬门槛**：安装测试（默认项目链接、幂等、旧副本/版本不一致/他处链接更新为链接、改源码立即生效、旧 `ptask skill` 仍拒绝）；现有 CLI 硬门槛测试照跑（版本/里程碑/证据/签收等），不重写。
 3. **真实宿主**：DSH + 1 个有 shell 的外部宿主，跑 3 个场景并留对话/台账记录：建版本先问用户；缺证据不伪造；收口不留 open/doing。均通过才算生效；无 shell 宿主不纳入。
 4. **不做**：MCP 验证矩阵、逐家宿主完整实测、12 场景矩阵。
 

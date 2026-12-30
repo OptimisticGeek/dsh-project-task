@@ -266,14 +266,19 @@ window.__ModuleLoader__.load({
         settingsHotSaved: '活跃范围已保存，热库已按新 N 重算',
         settingsHotInvalid: '活跃索引版本数 N 必须是 0–20 之间的整数',
         settingsSkillsTitle: '技能一键安装',
-        settingsSkillsHint: '把内置 ptask-workflow 以软链接安装到当前项目和本机已存在的 agent 工具技能目录；只显示检测到目录的目标。',
-        settingsSkillsInstall: '一键安装 / 同步',
+        settingsSkillsHint: '把内置 ptask-workflow 以指向插件源码的链接安装到当前项目和本机已安装的 agent 工具技能目录；只显示检测到的目标。优先符号链接，Windows 无权限时回退 NTFS 目录联接（junction）；不复制文件，改源码立即生效。',
+        settingsSkillsInstall: '一键安装 / 更新',
         settingsSkillsWorking: '正在安装…',
-        settingsSkillsDone: '已安装/同步 {linked} 个目标；跳过 {skipped} 个冲突',
+        settingsSkillsDone: '已安装/更新 {changed} 个目标；{linked} 个已是最新；跳过 {skipped} 个冲突',
+        settingsSkillsFailed: '；失败 {failed} 个',
+        settingsSkillsJunctionNote: '（其中 {junction} 个使用 NTFS 目录联接 junction：当前 Windows 无法创建符号链接，已按链接回退，未复制文件）',
         settingsSkillsEmpty: '暂无检测到的可安装目标',
         settingsSkillsProject: '当前项目',
-        settingsSkillsStateLinked: '已安装',
+        settingsSkillsStateLinked: '已安装（链接）',
         settingsSkillsStateMissing: '未安装',
+        settingsSkillsStateOutdated: '版本不一致（需更新/覆盖）',
+        settingsSkillsStateCopy: '副本（非链接，需转换）',
+        settingsSkillsStateRelink: '链接指向别处（需重链）',
         settingsSkillsStateConflict: '已占用（跳过）',
         settingsModeNeedProject: '请先初始化并打开一个项目',
         settingsModeNeedProfile: '请选择默认档位',
@@ -455,14 +460,19 @@ window.__ModuleLoader__.load({
         settingsHotSaved: 'Hot scope saved; the hot index was rebuilt for the new N',
         settingsHotInvalid: 'Active index version count N must be an integer between 0 and 20',
         settingsSkillsTitle: 'One-click skill install',
-        settingsSkillsHint: 'Link the bundled ptask-workflow into the current project and existing local agent skill directories. Only targets with an existing directory are shown.',
-        settingsSkillsInstall: 'Install / sync',
+        settingsSkillsHint: 'Link the bundled ptask-workflow into the current project and the skill directories of installed local agent tools; only detected targets are shown. True symlinks are preferred; on Windows without that permission it falls back to an NTFS directory junction. Files are never copied, so source edits apply immediately.',
+        settingsSkillsInstall: 'Install / update',
         settingsSkillsWorking: 'Installing…',
-        settingsSkillsDone: 'Installed/synced {linked} target(s); skipped {skipped} conflict(s)',
+        settingsSkillsDone: 'Installed/updated {changed} target(s); {linked} already up to date; skipped {skipped} conflict(s)',
+        settingsSkillsFailed: '; {failed} failed',
+        settingsSkillsJunctionNote: ' ({junction} used an NTFS directory junction because Windows could not create a symbolic link; still a link, not a copy)',
         settingsSkillsEmpty: 'No installable target detected',
         settingsSkillsProject: 'Current project',
-        settingsSkillsStateLinked: 'Installed',
+        settingsSkillsStateLinked: 'Installed (link)',
         settingsSkillsStateMissing: 'Not installed',
+        settingsSkillsStateOutdated: 'Version mismatch (update/overwrite)',
+        settingsSkillsStateCopy: 'Copy, not a link (convert)',
+        settingsSkillsStateRelink: 'Link points elsewhere (relink)',
         settingsSkillsStateConflict: 'Occupied (skipped)',
         settingsModeTitle: 'Task mode settings',
         settingsModeNeedProject: 'Open or initialize a project first',
@@ -2548,9 +2558,14 @@ window.__ModuleLoader__.load({
               if (view) setSkillsInfo(view)
               const results = Array.isArray(data?.results) ? data.results : []
               const skipped = results.filter((item) => item && item.status === 'skipped').length
-              const targets = view && Array.isArray(view.targets) ? view.targets : skillsInfo.targets
-              const linked = targets.filter((target) => target && target.state === 'linked').length
-              setMessage({ kind: skipped ? 'err' : 'ok', text: t('settingsSkillsDone').replace('{linked}', String(linked)).replace('{skipped}', String(skipped)) })
+              const failed = results.filter((item) => item && item.status === 'failed').length
+              const changed = results.filter((item) => item && (item.status === 'installed' || item.status === 'updated')).length
+              const unchanged = results.filter((item) => item && item.status === 'linked').length
+              const junction = results.filter((item) => item && item.linkType === 'junction').length
+              let text = t('settingsSkillsDone').replace('{changed}', String(changed)).replace('{linked}', String(unchanged)).replace('{skipped}', String(skipped))
+              if (failed) text += t('settingsSkillsFailed').replace('{failed}', String(failed))
+              if (junction) text += t('settingsSkillsJunctionNote').replace('{junction}', String(junction))
+              setMessage({ kind: failed || skipped ? 'err' : 'ok', text })
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             } finally {
@@ -2772,7 +2787,14 @@ window.__ModuleLoader__.load({
                 ),
                 skillsInfo && Array.isArray(skillsInfo.targets) && skillsInfo.targets.length
                   ? skillsInfo.targets.map((target) => {
-                    const stateKey = target.state === 'linked' ? 'settingsSkillsStateLinked' : target.state === 'missing' ? 'settingsSkillsStateMissing' : 'settingsSkillsStateConflict'
+                    const stateKey = {
+                      linked: 'settingsSkillsStateLinked',
+                      missing: 'settingsSkillsStateMissing',
+                      outdated: 'settingsSkillsStateOutdated',
+                      copy: 'settingsSkillsStateCopy',
+                      relink: 'settingsSkillsStateRelink',
+                      conflict: 'settingsSkillsStateConflict',
+                    }[target.state] || 'settingsSkillsStateConflict'
                     return h(
                       'div',
                       { key: target.id, className: 'dpt-settings-row', 'data-skill-target': target.id, 'data-skill-state': target.state },

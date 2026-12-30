@@ -261,10 +261,14 @@ async function renderClient(state, options = {}) {
           const input = JSON.parse(body)
           const wanted = Array.isArray(input.targets) ? input.targets.map(String) : mockSkills.targets.map((target) => target.id)
           const results = mockSkills.targets.filter((target) => wanted.includes(target.id)).map((target) => {
-            if (target.state === 'conflict') return { targetId: target.id, status: 'skipped', reason: 'existing-path-is-not-a-link' }
+            if (target.state === 'conflict') return { targetId: target.id, status: 'skipped', previousState: 'conflict', reason: 'existing-path-is-not-a-directory' }
+            if (target.state === 'linked') return { targetId: target.id, status: 'linked', previousState: 'linked' }
+            const status = target.state === 'missing' ? 'installed' : 'updated'
+            const previousState = target.state
             target.state = 'linked'
             target.installed = true
-            return { targetId: target.id, status: 'installed' }
+            target.versionMatch = true
+            return { targetId: target.id, status, previousState, linkType: 'junction', fallbackReason: 'EPERM' }
           })
           return jsonResponse({ ok: true, action: 'skills_install', results, complete: mockSkills.targets.every((target) => target.state === 'linked'), view: structuredClone(mockSkills) })
         }
@@ -1204,7 +1208,7 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
           assert.equal(option('view', 'focus').props['aria-checked'], true)
           assert.equal(option('view', 'panorama').props['aria-checked'], false)
           assert.equal(option('sort', 'priority').props['aria-checked'], true)
-          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '一键安装 / 同步', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '内容与索引', '显示与数据', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
+          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '一键安装 / 更新', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '内容与索引', '显示与数据', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
           assert.equal(field('global-username').props.value, '')
           assert.equal(field('project-username').props.value, '')
           assert.equal(field('project-picker').props.value, '1')
@@ -1353,7 +1357,7 @@ test('settings page groups features into tabs and hides inactive groups', async 
   })
 })
 
-test('settings page installs the skill to every detected target in one click', async () => {
+test('settings page shows installed tools and updates version-mismatched skills in one click', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
     const tree = await renderClient(state, {
@@ -1366,24 +1370,42 @@ test('settings page installs the skill to every detected target in one click', a
         source: 'demo/skills/ptask-workflow',
         targets: [
           { id: 'project', label: '当前项目', path: 'demo/.agents/skills', note: '', detected: true, state: 'missing', installed: false },
-          { id: 'claude', label: 'Claude Code', path: 'C:/Users/tester/.claude/skills', note: '', detected: true, state: 'missing', installed: false },
+          { id: 'claude', label: 'Claude Code', path: 'C:/Users/tester/.claude/skills', note: '', detected: true, state: 'outdated', installed: false, versionMatch: false, reason: 'version-mismatch' },
+          { id: 'qoder', label: 'Qoder', path: 'C:/Users/tester/.qoder/skills', note: '', detected: true, state: 'copy', installed: false, versionMatch: true, reason: 'copy-not-link' },
+          { id: 'kiro', label: 'Kiro', path: 'C:/Users/tester/.kiro/skills', note: '', detected: true, state: 'relink', installed: false, versionMatch: true, reason: 'points-elsewhere' },
+          { id: 'codex', label: 'Codex', path: 'C:/Users/tester/.codex/skills', note: '', detected: true, state: 'linked', installed: true, versionMatch: true },
+          { id: 'junie', label: 'Junie', path: 'C:/Users/tester/.junie/skills', note: '', detected: true, state: 'conflict', installed: false, versionMatch: null, reason: 'existing-path-is-not-a-directory' },
         ],
       },
       interact: [async ({ mountSettings }) => {
         let settings = await mountSettings()
         const section = () => findNode(settings, (node) => node.props?.['data-section'] === 'skills')
+        const rows = () => findAllNodes(section(), (node) => node.props?.['data-skill-target'])
+        const rowText = (id) => nodeText(findNode(section(), (node) => node.props?.['data-skill-target'] === id))
         assert.ok(section(), 'skills card is rendered in the task group')
-        assert.deepEqual(findAllNodes(section(), (node) => node.props?.['data-skill-target']).map((node) => node.props['data-skill-target']), ['project', 'claude'])
-        assert.equal(findAllNodes(section(), (node) => node.props?.['data-skill-target'] === 'codex').length, 0, 'undetected agents are not rendered')
+        assert.deepEqual(rows().map((node) => node.props['data-skill-target']), ['project', 'claude', 'qoder', 'kiro', 'codex', 'junie'])
+        assert.deepEqual(rows().map((node) => node.props['data-skill-state']), ['missing', 'outdated', 'copy', 'relink', 'linked', 'conflict'])
+        assert.match(rowText('project'), /未安装/)
+        assert.match(rowText('claude'), /版本不一致（需更新\/覆盖）/)
+        assert.match(rowText('qoder'), /副本（非链接，需转换）/)
+        assert.match(rowText('kiro'), /链接指向别处（需重链）/)
+        assert.match(rowText('codex'), /已安装（链接）/)
+        assert.match(rowText('junie'), /已占用（跳过）/)
+        assert.equal(findAllNodes(section(), (node) => node.props?.['data-skill-target'] === 'trae').length, 0, 'undetected agents are not rendered')
+        assert.equal(findAllNodes(section(), (node) => node.props?.['data-skill-target'] === 'gemini').length, 0, 'tools without a supported skills directory are not rendered')
         await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'install-skills').props.onClick()
         settings = await mountSettings()
-        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已安装\/同步 2 个目标/)
-        assert.deepEqual(findAllNodes(section(), (node) => node.props?.['data-skill-target']).map((node) => node.props['data-skill-state']), ['linked', 'linked'])
+        assert.deepEqual(rows().map((node) => node.props['data-skill-state']), ['linked', 'linked', 'linked', 'linked', 'linked', 'conflict'])
+        const message = nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message')))
+        assert.match(message, /已安装\/更新 4 个目标/)
+        assert.match(message, /1 个已是最新/)
+        assert.match(message, /跳过 1 个冲突/)
+        assert.match(message, /NTFS 目录联接 junction/)
       }],
     })
     const writes = tree.requests.filter((request) => request.method === 'POST' && request.url.includes('/settings/skills/install')).map((request) => JSON.parse(request.body))
     assert.equal(writes.length, 1)
-    assert.deepEqual(writes[0].targets, ['project', 'claude'])
+    assert.deepEqual(writes[0].targets, ['project', 'claude', 'qoder', 'kiro', 'codex', 'junie'])
     assert.equal(writes[0].projectId, 1)
   })
 })

@@ -59,11 +59,11 @@ ptask doctor [--repair]                    # 体检；--repair 安全清理旧 s
 ptask migrate [--dry-run]                  # 自动迁移旧数据到当前文件账本
 ptask backup export [--out backup.json]    # stdout 默认输出可直接导入的备份 JSON
 ptask backup import backup.json
-ptask skills install                       # 软连接安装 ptask-workflow 到当前项目 .agents/skills
+ptask skills install                       # 以链接安装 ptask-workflow 到当前项目 .agents/skills（优先符号链接，Windows 无权限时 junction）
 ```
 
-- 唯一 skill：`skills/ptask-workflow/SKILL.md`（CLI-only，正文约 1,190 字）。`ptask skills install` 默认链接到当前项目 `.agents/skills/ptask-workflow`（Windows 为 junction），幂等；已有用户副本或指向其他位置的链接会跳过并报告。
-- 插件设置页「任务」分组的「技能一键安装 / 同步」：`GET /settings/skills` 只返回当前项目和本机存在目录的 agent 目标（Claude Code、Codex、Cursor、WorkBuddy、ZCode、Kimi Code、Trae、DSH、通用 agents 目录，不存在的 agent 不显示）；`POST /settings/skills/install` 一键安装/同步到全部显示目标；冲突跳过、不覆盖用户副本。
+- 唯一 skill：`skills/ptask-workflow/SKILL.md`（CLI-only，正文约 1,190 字）。`ptask skills install` 默认以链接安装到当前项目 `.agents/skills/ptask-workflow`：优先目录符号链接，Windows 无管理员/开发者模式时无法创建符号链接，会回退为 NTFS 目录联接（junction）并明确报告；不复制、不硬链接，源码改动通过链接立即生效；幂等；已有同名副本、旧版本或指向别处的链接会覆盖更新为指向插件源码的链接。
+- 插件设置页「任务」分组的「技能一键安装 / 更新」：`GET /settings/skills` 只返回当前项目和本机已安装的 agent 工具目标（Claude Code、Codex、Cursor、Windsurf、Kiro、Junie、Qoder、Qoder CN、CodeBuddy、Kilo Code、OpenClaw、Pi、Factory、WorkBuddy、ZCode、Kimi Code、Trae、DSH、通用 agents 目录；未安装的不显示）；每个目标区分未安装、已安装（链接）、版本不一致（需更新/覆盖）、副本（非链接，需转换）、链接指向别处（需重链）；`POST /settings/skills/install` 一键安装/更新到全部显示目标，已有副本/旧版本/他处链接覆盖为链接；同名非目录文件跳过不删除。
 - 旧顶层短命令（`start`、`done`、`show`、`closeout`、`policy`、`worktree`、`admin`、`skill` 等）会返回“已移除”与迁移提示；新 skill 用 `ptask skills install`。
 - MCP 已整体移除：不再有 `ptask mcp serve`、MCP 设置页/同步/工具与 guide 资源；外部 agent 通过 `ptask` CLI + skill 接入（需能执行 shell/CLI）。
 ## 5. 迁移速查
