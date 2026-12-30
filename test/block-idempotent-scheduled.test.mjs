@@ -36,7 +36,9 @@ function run(root, args, extraEnv = {}) {
     cwd: root,
     encoding: 'utf8',
     windowsHide: true,
-    env: { ...testEnv(), PTASK_SESSION: 'reblock-test-session', PTASK_RECLAIM: '0', ...extraEnv },
+    // DSH_SESSION_ID pinned so the actor (session id) diverges from the person
+    // (OS-user fallback): re-block must guard on person, not on the actor id.
+    env: { ...testEnv(), PTASK_SESSION: 'reblock-test-session', DSH_SESSION_ID: 'session-dsh-reblock-test', PTASK_RECLAIM: '0', ...extraEnv },
   })
 }
 
