@@ -85,7 +85,7 @@ test('claimTask refuses a different session of the same person with a guided SES
     assert.equal(error.code, 'SESSION_HELD')
     assert.match(error.message, /另一会话/)
     assert.match(error.message, /aaaaaaaa/)
-    assert.match(error.message, /ptask takeover/)
+    assert.match(error.message, /ptask task start .* --takeover 接管/)
     assert.equal(error.data.heldBySession, SESSION_A)
     return true
   })
@@ -200,8 +200,8 @@ test('service: create/start stamp sessions; cross-session start/done/release giv
       (error) => {
         assert.equal(error.code, 'SESSION_HELD')
         assert.match(error.message, /aaaaaaaa/)
-        assert.match(error.message, /ptask session/)
-        assert.match(error.message, /ptask takeover/)
+        assert.match(error.message, /ptask status --sessions/)
+        assert.match(error.message, /ptask task start .* --takeover 接管/)
         assert.equal(error.data.heldBySession, SESSION_A)
         assert.ok(error.data.evidence, 'evidence travels with the error')
         return true
@@ -395,7 +395,7 @@ test('CLI: whoami/session/sessions and the guided takeover flow end to end', asy
     assert.equal(clashJson.code, 'SESSION_HELD')
     assert.equal(clashJson.data.heldBySession, SESSION_A)
     assert.match(clash.stderr, /aaaaaaaa/)
-    assert.match(clash.stderr, /ptask session/)
+    assert.match(clash.stderr, /ptask status --sessions/)
 
     // Session B can inspect the occupant before deciding.
     const sessionInfo = JSON.parse(run(['session', 'aaaaaaaa', '--json'], SESSION_B).stdout)
