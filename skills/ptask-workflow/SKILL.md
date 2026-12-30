@@ -1,5 +1,6 @@
 ---
 name: ptask-workflow
+version: 0.5.0
 description: "用 ptask 管理版本、里程碑、任务时加载：先查状态，先问再建，真实写回与收口。"
 ---
 

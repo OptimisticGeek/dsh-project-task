@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { testEnv } from '../test-support/home.mjs'
-import { detectedSkillTargets, installSkills, skillStatus } from '../lib/skills-install.js'
+import { SKILL_VERSION, detectedSkillTargets, installSkills, skillInstallCommand, skillStatus } from '../lib/skills-install.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BIN = path.join(ROOT, 'bin', 'ptask.mjs')
@@ -331,5 +331,55 @@ test('editing the plugin source is immediately visible through every linked targ
     rmSync(root, { recursive: true, force: true })
     rmSync(home, { recursive: true, force: true })
     rmSync(source, { recursive: true, force: true })
+  }
+})
+
+test('skill groups use SKILL.md version comparison and only linked up-to-date targets count as installed', () => {
+  const root = tempRoot()
+  const home = tempRoot()
+  try {
+    mkdirSync(path.join(home, '.claude'), { recursive: true })
+    mkdirSync(path.join(home, '.codex'), { recursive: true })
+    mkdirSync(path.join(home, '.cursor'), { recursive: true })
+    mkdirSync(path.join(home, '.qoder'), { recursive: true })
+    linkTo(path.join(home, '.claude', 'skills', 'ptask-workflow'), SOURCE)
+    writeSkillCopy(path.join(home, '.codex', 'skills', 'ptask-workflow'), SOURCE_TEXT.replace(/^version: .*$/m, 'version: 0.4.0'))
+    // Same declared version but a different body still counts as version-consistent;
+    // as a non-link copy it stays in the 未安装 group until converted to a link.
+    writeSkillCopy(path.join(home, '.cursor', 'skills', 'ptask-workflow'), SOURCE_TEXT.replace(/# ptask 周期约束[\s\S]*$/, '# different body\n'))
+    const other = tempRoot()
+    try {
+      writeSkillCopy(other, SOURCE_TEXT)
+      linkTo(path.join(home, '.qoder', 'skills', 'ptask-workflow'), other)
+
+      const status = skillStatus({ root, home })
+      assert.equal(status.currentVersion, SKILL_VERSION)
+      assert.ok(status.currentVersion)
+      assert.deepEqual(status.groups.installed, ['claude'])
+      assert.deepEqual(status.groups.uninstalled, ['project', 'codex', 'cursor', 'qoder'])
+      assert.equal(status.targets.some((target) => target.id === 'trae'), false, 'uninstalled tools stay hidden')
+
+      const byId = (id) => status.targets.find((target) => target.id === id)
+      assert.deepEqual([byId('claude').state, byId('claude').installed, byId('claude').versionMatch, byId('claude').group, byId('claude').installedVersion], ['linked', true, true, 'installed', SKILL_VERSION])
+      assert.deepEqual([byId('project').state, byId('project').installed, byId('project').versionMatch, byId('project').group, byId('project').installedVersion], ['missing', false, null, 'uninstalled', null])
+      assert.deepEqual([byId('codex').state, byId('codex').installed, byId('codex').versionMatch, byId('codex').group, byId('codex').installedVersion], ['outdated', false, false, 'uninstalled', '0.4.0'])
+      assert.equal(byId('codex').reason, 'version-mismatch')
+      assert.deepEqual([byId('cursor').state, byId('cursor').installed, byId('cursor').versionMatch, byId('cursor').group, byId('cursor').installedVersion], ['copy', false, true, 'uninstalled', SKILL_VERSION])
+      assert.equal(byId('cursor').reason, 'copy-not-link')
+      assert.deepEqual([byId('qoder').state, byId('qoder').versionMatch, byId('qoder').group, byId('qoder').existingKind], ['relink', true, 'uninstalled', 'link-elsewhere'])
+
+      const command = skillInstallCommand({ source: SOURCE, targets: status.targets })
+      assert.equal(status.command, command)
+      assert.match(command, /软链接/)
+      assert.match(command, /NTFS 目录联接（junction）/)
+      assert.ok(command.includes(path.resolve(SOURCE)))
+      for (const target of status.targets) assert.ok(command.includes(target.skillPath), `command names ${target.skillPath}`)
+      assert.equal(command.includes('.trae'), false, 'undetected agent tools do not leak into the command')
+    } finally {
+      rmSync(other, { recursive: true, force: true })
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
   }
 })

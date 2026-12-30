@@ -163,6 +163,48 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Group skill targets into the two collapsible sections shown in settings. */
+    function skillTargetGroup(target) {
+      if (!target) return 'uninstalled'
+      if (target.group === 'installed' || target.group === 'uninstalled') return target.group
+      return target.state === 'linked' && target.versionMatch !== false ? 'installed' : 'uninstalled'
+    }
+    function splitSkillTargets(targets) {
+      const uninstalled = []
+      const installed = []
+      for (const target of Array.isArray(targets) ? targets : []) {
+        (skillTargetGroup(target) === 'installed' ? installed : uninstalled).push(target)
+      }
+      return { uninstalled, installed }
+    }
+    /** Prefer the Host-provided prompt; keep a client fallback for older Host halves. */
+    function skillCommandFor(info) {
+      if (info && typeof info.command === 'string' && info.command.trim()) return info.command
+      const name = (info && info.skill) || 'ptask-workflow'
+      const targets = Array.isArray(info && info.targets) ? info.targets : []
+      if (!targets.length) return ''
+      const lines = targets.map((target) => {
+        const base = String(target.path || '').replace(/[\\/]+$/, '')
+        const skillPath = target.skillPath || `${base}/${name}`
+        const label = target.id === 'project' ? '当前项目' : (target.label || target.id)
+        return `- ${label}：${skillPath}`
+      })
+      return [
+        `请帮我把内置 skill「${name}」以软链接方式安装到下列 agent 技能目录，不要复制文件（改源码要立即生效）。`,
+        '',
+        `源目录：${(info && info.source) || `skills/${name}`}`,
+        '目标目录：',
+        ...lines,
+        '',
+        '执行要求：',
+        '1. 目标路径是“目标目录/技能名”；缺少父目录时先创建。',
+        '2. 优先创建目录符号链接；Windows 没有符号链接权限时改用 NTFS 目录联接（junction），不要复制文件或创建硬链接。',
+        '3. 已存在且正确指向源目录的链接保持不变；已有旧版本、副本或指向其他位置的链接，替换为指向源目录的链接。',
+        '4. 不要修改或删除源目录；不要删除同目录下的其他 skill；遇到同名非目录文件跳过并说明。',
+        '5. 完成后逐一核对每个目标链接都解析到源目录，并报告每个目标的处理结果。',
+      ].join('\n')
+    }
+
     const DICT = {
       zh: {
         nav: '任务', title: '任务', loading: '读取任务 …', refresh: '刷新',
@@ -266,7 +308,7 @@ window.__ModuleLoader__.load({
         settingsHotSaved: '活跃范围已保存，热库已按新 N 重算',
         settingsHotInvalid: '活跃索引版本数 N 必须是 0–20 之间的整数',
         settingsSkillsTitle: '技能一键安装',
-        settingsSkillsHint: '把内置 ptask-workflow 以指向插件源码的链接安装到当前项目和本机已安装的 agent 工具技能目录；只显示检测到的目标。优先符号链接，Windows 无权限时回退 NTFS 目录联接（junction）；不复制文件，改源码立即生效。',
+        settingsSkillsHint: '把内置 ptask-workflow 以指向插件源码的链接安装到当前项目和本机已安装的 agent 工具技能目录；只显示检测到的目标。按「未安装 / 已安装」折叠分组，版本号一致且已链接的项归入已安装。优先符号链接，Windows 无权限时回退 NTFS 目录联接（junction）；不复制文件，改源码立即生效。',
         settingsSkillsInstall: '一键安装 / 更新',
         settingsSkillsWorking: '正在安装…',
         settingsSkillsDone: '已安装/更新 {changed} 个目标；{linked} 个已是最新；跳过 {skipped} 个冲突',
@@ -280,6 +322,18 @@ window.__ModuleLoader__.load({
         settingsSkillsStateCopy: '副本（非链接，需转换）',
         settingsSkillsStateRelink: '链接指向别处（需重链）',
         settingsSkillsStateConflict: '已占用（跳过）',
+        settingsSkillsGroupUninstalled: '未安装',
+        settingsSkillsGroupInstalled: '已安装',
+        settingsSkillsGroupUninstalledHint: '需要安装、更新或重新链接',
+        settingsSkillsGroupInstalledHint: '已链接且版本一致',
+        settingsSkillsGroupToggle: '展开或折叠{group}',
+        settingsSkillsEmptyUninstalled: '没有待安装或待更新的目标',
+        settingsSkillsEmptyInstalled: '还没有已安装且版本一致的目标',
+        settingsSkillsCopy: '复制 Skill 命令',
+        settingsSkillsCopied: '已复制 Skill 安装命令，可直接粘贴给 agent 工具执行',
+        settingsSkillsCopyFailed: '复制失败，请检查浏览器剪贴板权限后重试',
+        settingsSkillsCurrentVersion: '当前 skill 版本：{version}',
+        settingsSkillsVersionMismatch: '已安装 {installed}，当前 {current}',
         settingsModeNeedProject: '请先初始化并打开一个项目',
         settingsModeNeedProfile: '请选择默认档位',
         settingsModeSaving: '正在保存…',
@@ -460,7 +514,7 @@ window.__ModuleLoader__.load({
         settingsHotSaved: 'Hot scope saved; the hot index was rebuilt for the new N',
         settingsHotInvalid: 'Active index version count N must be an integer between 0 and 20',
         settingsSkillsTitle: 'One-click skill install',
-        settingsSkillsHint: 'Link the bundled ptask-workflow into the current project and the skill directories of installed local agent tools; only detected targets are shown. True symlinks are preferred; on Windows without that permission it falls back to an NTFS directory junction. Files are never copied, so source edits apply immediately.',
+        settingsSkillsHint: 'Link the bundled ptask-workflow into the current project and the skill directories of installed local agent tools; only detected targets are shown. Targets are grouped into collapsible Not installed / Installed sections; a linked target with a matching version counts as installed. True symlinks are preferred; on Windows without that permission it falls back to an NTFS directory junction. Files are never copied, so source edits apply immediately.',
         settingsSkillsInstall: 'Install / update',
         settingsSkillsWorking: 'Installing…',
         settingsSkillsDone: 'Installed/updated {changed} target(s); {linked} already up to date; skipped {skipped} conflict(s)',
@@ -474,6 +528,18 @@ window.__ModuleLoader__.load({
         settingsSkillsStateCopy: 'Copy, not a link (convert)',
         settingsSkillsStateRelink: 'Link points elsewhere (relink)',
         settingsSkillsStateConflict: 'Occupied (skipped)',
+        settingsSkillsGroupUninstalled: 'Not installed',
+        settingsSkillsGroupInstalled: 'Installed',
+        settingsSkillsGroupUninstalledHint: 'Needs install, update or relink',
+        settingsSkillsGroupInstalledHint: 'Linked with matching version',
+        settingsSkillsGroupToggle: 'Expand or collapse {group}',
+        settingsSkillsEmptyUninstalled: 'Nothing to install or update',
+        settingsSkillsEmptyInstalled: 'No linked target with a matching version yet',
+        settingsSkillsCopy: 'Copy Skill command',
+        settingsSkillsCopied: 'Skill install command copied; paste it to your agent tool',
+        settingsSkillsCopyFailed: 'Copy failed; check the browser clipboard permission and try again',
+        settingsSkillsCurrentVersion: 'Current skill version: {version}',
+        settingsSkillsVersionMismatch: 'installed {installed}, current {current}',
         settingsModeTitle: 'Task mode settings',
         settingsModeNeedProject: 'Open or initialize a project first',
         settingsModeNeedProfile: 'Choose a default gear',
@@ -811,6 +877,21 @@ window.__ModuleLoader__.load({
       '.dpt-settings-action:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
       '.dpt-settings-action:disabled{opacity:.5;cursor:default}',
       '.dpt-settings-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.dpt-skill-group{border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.dpt-skill-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;width:100%;padding:10px 16px;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:650;text-align:left;cursor:pointer}',
+      '.dpt-skill-group-head:hover{background:var(--dsw-alias-bg-layer-2)}',
+      '.dpt-skill-group-head:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}',
+      '.dpt-skill-group-title{display:inline-flex;align-items:center;gap:7px;min-width:0}',
+      '.dpt-skill-group-caret{display:inline-block;flex:none;width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);opacity:.7;transition:transform .15s ease}',
+      '.dpt-skill-group-caret--open{transform:rotate(45deg)}',
+      '.dpt-skill-group-count{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:18px;padding:0 5px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:10.5px;font-weight:650;font-variant-numeric:tabular-nums}',
+      '.dpt-skill-group--uninstalled .dpt-skill-group-count{color:var(--dsw-alias-state-warn-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 38%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 9%,var(--dsw-alias-bg-layer-1))}',
+      '.dpt-skill-group-body .dpt-settings-row{padding:11px 16px}',
+      '.dpt-skill-group-body .dpt-settings-row:first-child{border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.dpt-skill-group-empty{padding:9px 16px 12px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11.5px}',
+      '.dpt-skill-state{text-align:right;overflow-wrap:anywhere}',
+      '.dpt-skill-group--uninstalled .dpt-skill-state{color:var(--dsw-alias-state-warn-primary)}',
+      '.dpt-skill-actions{padding:12px 16px;border-top:1px solid var(--dsw-alias-border-l1)}',
       '.dpt-prompt-card{padding:12px 14px;display:flex;flex-direction:column;gap:9px}',
       '.dpt-prompt-copy{padding:0;gap:4px;align-items:flex-start}',
       '.dpt-settings-textarea{width:100%;min-height:280px;max-height:70vh;padding:10px 11px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.55;resize:vertical;outline:none;tab-size:2}',
@@ -2295,11 +2376,13 @@ window.__ModuleLoader__.load({
           const [hotVersionsInfo, setHotVersionsInfo] = useState(null)
           const [hotVersions, setHotVersions] = useState('')
           const [skillsInfo, setSkillsInfo] = useState(null)
+          const [openSkillGroups, setOpenSkillGroups] = useState({ uninstalled: true, installed: false })
           const [settingsGroup, setSettingsGroup] = useState('task')
           const [busy, setBusy] = useState('')
           const [message, setMessage] = useState(null)
           const mounted = useRef(true)
           const fileInput = useRef(null)
+          const skillGroupTouched = useRef(false)
           useEffect(() => () => { mounted.current = false }, [])
 
           const adoptSettings = (data, preferredId) => {
@@ -2352,14 +2435,24 @@ window.__ModuleLoader__.load({
             }
           }, [])
 
+          const adoptSkillsInfo = useCallback((data) => {
+            setSkillsInfo(data)
+            if (skillGroupTouched.current) return
+            const grouped = splitSkillTargets(data && data.targets)
+            setOpenSkillGroups({
+              uninstalled: grouped.uninstalled.length > 0 || grouped.installed.length === 0,
+              installed: grouped.installed.length > 0 && grouped.uninstalled.length === 0,
+            })
+          }, [])
+
           const loadSkills = useCallback(async (projectId) => {
             try {
               const data = await call('/settings/skills?projectId=' + encodeURIComponent(projectId == null ? activeTaskProject?.id || '' : projectId))
-              if (mounted.current) setSkillsInfo(data)
+              if (mounted.current) adoptSkillsInfo(data)
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             }
-          }, [])
+          }, [adoptSkillsInfo])
 
           const loadSettings = useCallback(async () => {
             try {
@@ -2555,7 +2648,7 @@ window.__ModuleLoader__.load({
               })
               if (!mounted.current) return
               const view = data && data.view ? data.view : null
-              if (view) setSkillsInfo(view)
+              if (view) adoptSkillsInfo(view)
               const results = Array.isArray(data?.results) ? data.results : []
               const skipped = results.filter((item) => item && item.status === 'skipped').length
               const failed = results.filter((item) => item && item.status === 'failed').length
@@ -2570,6 +2663,33 @@ window.__ModuleLoader__.load({
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             } finally {
               if (mounted.current) setBusy('')
+            }
+          }
+
+          const toggleSkillGroup = (key) => {
+            skillGroupTouched.current = true
+            setOpenSkillGroups((current) => ({ ...current, [key]: !current[key] }))
+          }
+
+          const copySkillCommand = async () => {
+            const text = skillCommandFor(skillsInfo)
+            if (!text) return
+            setMessage(null)
+            try {
+              const clipboard =
+                (typeof window !== 'undefined' && window.navigator && window.navigator.clipboard) ||
+                (typeof navigator !== 'undefined' && navigator ? navigator.clipboard : null)
+              if (!clipboard || typeof clipboard.writeText !== 'function') {
+                if (mounted.current) setMessage({ kind: 'err', text: t('settingsSkillsCopyFailed') })
+                return
+              }
+              await clipboard.writeText(text)
+              if (mounted.current) setMessage({ kind: 'ok', text: t('settingsSkillsCopied') })
+            } catch (cause) {
+              if (mounted.current) {
+                const detail = cause && cause.message ? `：${cause.message}` : ''
+                setMessage({ kind: 'err', text: `${t('settingsSkillsCopyFailed')}${detail}` })
+              }
             }
           }
 
@@ -2682,6 +2802,69 @@ window.__ModuleLoader__.load({
             setSettingsGroup(group)
             setMessage(null)
           }
+          const skillTargets = skillsInfo && Array.isArray(skillsInfo.targets) ? skillsInfo.targets : []
+          const skillGroups = splitSkillTargets(skillTargets)
+          const skillCommand = skillCommandFor(skillsInfo)
+          const skillStateLabel = (target) => t({
+            linked: 'settingsSkillsStateLinked',
+            missing: 'settingsSkillsStateMissing',
+            outdated: 'settingsSkillsStateOutdated',
+            copy: 'settingsSkillsStateCopy',
+            relink: 'settingsSkillsStateRelink',
+            conflict: 'settingsSkillsStateConflict',
+          }[target.state] || 'settingsSkillsStateConflict')
+          const renderSkillRow = (target, groupKey) => {
+            const mismatch = target.versionMatch === false && target.state !== 'missing'
+              ? ` · ${t('settingsSkillsVersionMismatch').replace('{installed}', target.installedVersion || '—').replace('{current}', target.currentVersion || (skillsInfo && skillsInfo.currentVersion) || '—')}`
+              : ''
+            return h(
+              'div',
+              { key: target.id, className: 'dpt-settings-row', 'data-skill-target': target.id, 'data-skill-state': target.state, 'data-skill-group-item': groupKey },
+              h(
+                'div',
+                { className: 'dpt-settings-copy' },
+                h('span', { className: 'dpt-settings-label' }, target.id === 'project' ? t('settingsSkillsProject') : target.label),
+                h('span', { className: 'dpt-settings-hint' }, target.path + (target.note ? ` — ${target.note}` : '')),
+              ),
+              h('span', { className: 'dpt-settings-hint dpt-skill-state', 'data-field': `skill-state-${target.id}` }, skillStateLabel(target) + mismatch),
+            )
+          }
+          const renderSkillGroup = (key, labelKey, hintKey, emptyKey, items) => {
+            const open = Boolean(openSkillGroups[key])
+            const panelId = `dpt-skill-group-${key}`
+            return h(
+              'section',
+              { key, className: `dpt-skill-group dpt-skill-group--${key}`, 'data-skill-group': key },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dpt-skill-group-head',
+                  'data-action': `toggle-skill-group-${key}`,
+                  'data-skill-group-toggle': key,
+                  'aria-expanded': open,
+                  'aria-controls': panelId,
+                  'aria-label': t('settingsSkillsGroupToggle').replace('{group}', t(labelKey)),
+                  onClick: () => toggleSkillGroup(key),
+                },
+                h(
+                  'span',
+                  { className: 'dpt-skill-group-title' },
+                  h('span', { className: 'dpt-skill-group-caret' + (open ? ' dpt-skill-group-caret--open' : ''), 'aria-hidden': true }),
+                  h('span', {}, t(labelKey)),
+                  h('span', { className: 'dpt-skill-group-count', 'data-field': `skill-group-count-${key}` }, String(items.length)),
+                ),
+                h('span', { className: 'dpt-settings-hint' }, t(hintKey)),
+              ),
+              h(
+                'div',
+                { id: panelId, className: 'dpt-skill-group-body', 'data-skill-group-panel': key, hidden: !open },
+                items.length
+                  ? items.map((target) => renderSkillRow(target, key))
+                  : h('div', { className: 'dpt-skill-group-empty', 'data-skill-group-empty': key }, t(emptyKey)),
+              ),
+            )
+          }
           return h(
             'section',
             { className: 'dpt-settings', 'aria-label': t('settingsTitle') },
@@ -2774,7 +2957,7 @@ window.__ModuleLoader__.load({
               h('h3', { className: 'dpt-settings-section-title' }, t('settingsSkillsTitle')),
               h(
                 'div',
-                { className: 'dpt-settings-card' },
+                { className: 'dpt-settings-card dpt-skills-card' },
                 h(
                   'div',
                   { className: 'dpt-settings-row' },
@@ -2783,38 +2966,29 @@ window.__ModuleLoader__.load({
                     { className: 'dpt-settings-copy' },
                     h('span', { className: 'dpt-settings-label' }, t('settingsSkillsTitle')),
                     h('span', { className: 'dpt-settings-hint' }, t('settingsSkillsHint')),
+                    skillsInfo && skillsInfo.currentVersion
+                      ? h('span', { className: 'dpt-settings-hint', 'data-field': 'skill-current-version' }, t('settingsSkillsCurrentVersion').replace('{version}', String(skillsInfo.currentVersion)))
+                      : null,
                   ),
                 ),
-                skillsInfo && Array.isArray(skillsInfo.targets) && skillsInfo.targets.length
-                  ? skillsInfo.targets.map((target) => {
-                    const stateKey = {
-                      linked: 'settingsSkillsStateLinked',
-                      missing: 'settingsSkillsStateMissing',
-                      outdated: 'settingsSkillsStateOutdated',
-                      copy: 'settingsSkillsStateCopy',
-                      relink: 'settingsSkillsStateRelink',
-                      conflict: 'settingsSkillsStateConflict',
-                    }[target.state] || 'settingsSkillsStateConflict'
-                    return h(
-                      'div',
-                      { key: target.id, className: 'dpt-settings-row', 'data-skill-target': target.id, 'data-skill-state': target.state },
-                      h(
-                        'div',
-                        { className: 'dpt-settings-copy' },
-                        h('span', { className: 'dpt-settings-label' }, target.id === 'project' ? t('settingsSkillsProject') : target.label),
-                        h('span', { className: 'dpt-settings-hint' }, target.path + (target.note ? ` — ${target.note}` : '')),
-                      ),
-                      h('span', { className: 'dpt-settings-hint', 'data-field': `skill-state-${target.id}` }, t(stateKey)),
-                    )
-                  })
+                skillTargets.length
+                  ? [
+                      renderSkillGroup('uninstalled', 'settingsSkillsGroupUninstalled', 'settingsSkillsGroupUninstalledHint', 'settingsSkillsEmptyUninstalled', skillGroups.uninstalled),
+                      renderSkillGroup('installed', 'settingsSkillsGroupInstalled', 'settingsSkillsGroupInstalledHint', 'settingsSkillsEmptyInstalled', skillGroups.installed),
+                    ]
                   : h('div', { className: 'dpt-settings-row' }, h('span', { className: 'dpt-settings-hint' }, t('settingsSkillsEmpty'))),
                 h(
                   'div',
-                  { className: 'dpt-settings-actions' },
+                  { className: 'dpt-settings-actions dpt-skill-actions' },
                   h(
                     'button',
-                    { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'install-skills', disabled: Boolean(busy) || !skillsInfo || !Array.isArray(skillsInfo.targets) || !skillsInfo.targets.length, onClick: installSkillsAll },
+                    { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'install-skills', disabled: Boolean(busy) || !skillTargets.length, onClick: installSkillsAll },
                     busy === 'skills' ? t('settingsSkillsWorking') : t('settingsSkillsInstall'),
+                  ),
+                  h(
+                    'button',
+                    { type: 'button', className: 'dpt-settings-action', 'data-action': 'copy-skill-command', disabled: Boolean(busy) || !skillTargets.length || !skillCommand, onClick: copySkillCommand },
+                    t('settingsSkillsCopy'),
                   ),
                 ),
               ),

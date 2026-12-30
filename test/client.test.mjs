@@ -1208,7 +1208,7 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
           assert.equal(option('view', 'focus').props['aria-checked'], true)
           assert.equal(option('view', 'panorama').props['aria-checked'], false)
           assert.equal(option('sort', 'priority').props['aria-checked'], true)
-          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '一键安装 / 更新', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '内容与索引', '显示与数据', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
+          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '一键安装 / 更新', '复制 Skill 命令', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '已安装 1 已链接且版本一致', '内容与索引', '未安装 1 需要安装、更新或重新链接', '显示与数据', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
           assert.equal(field('global-username').props.value, '')
           assert.equal(field('project-username').props.value, '')
           assert.equal(field('project-picker').props.value, '1')
@@ -1357,7 +1357,7 @@ test('settings page groups features into tabs and hides inactive groups', async 
   })
 })
 
-test('settings page shows installed tools and updates version-mismatched skills in one click', async () => {
+test('settings page groups skills into collapsible uninstalled/installed sections, copies the install prompt and updates in one click', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
     const tree = await renderClient(state, {
@@ -1368,9 +1368,10 @@ test('settings page shows installed tools and updates version-mismatched skills 
         projectName: 'demo',
         skill: 'ptask-workflow',
         source: 'demo/skills/ptask-workflow',
+        currentVersion: '0.5.0',
         targets: [
           { id: 'project', label: '当前项目', path: 'demo/.agents/skills', note: '', detected: true, state: 'missing', installed: false },
-          { id: 'claude', label: 'Claude Code', path: 'C:/Users/tester/.claude/skills', note: '', detected: true, state: 'outdated', installed: false, versionMatch: false, reason: 'version-mismatch' },
+          { id: 'claude', label: 'Claude Code', path: 'C:/Users/tester/.claude/skills', note: '', detected: true, state: 'outdated', installed: false, versionMatch: false, installedVersion: '0.4.0', currentVersion: '0.5.0', reason: 'version-mismatch' },
           { id: 'qoder', label: 'Qoder', path: 'C:/Users/tester/.qoder/skills', note: '', detected: true, state: 'copy', installed: false, versionMatch: true, reason: 'copy-not-link' },
           { id: 'kiro', label: 'Kiro', path: 'C:/Users/tester/.kiro/skills', note: '', detected: true, state: 'relink', installed: false, versionMatch: true, reason: 'points-elsewhere' },
           { id: 'codex', label: 'Codex', path: 'C:/Users/tester/.codex/skills', note: '', detected: true, state: 'linked', installed: true, versionMatch: true },
@@ -1380,22 +1381,46 @@ test('settings page shows installed tools and updates version-mismatched skills 
       interact: [async ({ mountSettings }) => {
         let settings = await mountSettings()
         const section = () => findNode(settings, (node) => node.props?.['data-section'] === 'skills')
+        const group = (key) => findNode(section(), (node) => node.props?.['data-skill-group'] === key)
+        const panel = (key) => findNode(section(), (node) => node.props?.['data-skill-group-panel'] === key)
         const rows = () => findAllNodes(section(), (node) => node.props?.['data-skill-target'])
+        const rowsIn = (key) => findAllNodes(group(key), (node) => node.props?.['data-skill-target'])
         const rowText = (id) => nodeText(findNode(section(), (node) => node.props?.['data-skill-target'] === id))
         assert.ok(section(), 'skills card is rendered in the task group')
-        assert.deepEqual(rows().map((node) => node.props['data-skill-target']), ['project', 'claude', 'qoder', 'kiro', 'codex', 'junie'])
-        assert.deepEqual(rows().map((node) => node.props['data-skill-state']), ['missing', 'outdated', 'copy', 'relink', 'linked', 'conflict'])
+        assert.deepEqual(rowsIn('uninstalled').map((node) => node.props['data-skill-target']), ['project', 'claude', 'qoder', 'kiro', 'junie'])
+        assert.deepEqual(rowsIn('installed').map((node) => node.props['data-skill-target']), ['codex'])
+        assert.deepEqual(rows().map((node) => node.props['data-skill-group-item']), ['uninstalled', 'uninstalled', 'uninstalled', 'uninstalled', 'uninstalled', 'installed'])
+        assert.match(nodeText(group('uninstalled')), /未安装 5 需要安装、更新或重新链接/)
+        assert.match(nodeText(group('installed')), /已安装 1 已链接且版本一致/)
+        assert.equal(panel('uninstalled').props.hidden, false, 'the group needing action starts expanded')
+        assert.equal(panel('installed').props.hidden, true, 'the already-installed group starts collapsed')
         assert.match(rowText('project'), /未安装/)
         assert.match(rowText('claude'), /版本不一致（需更新\/覆盖）/)
+        assert.match(rowText('claude'), /已安装 0\.4\.0，当前 0\.5\.0/)
         assert.match(rowText('qoder'), /副本（非链接，需转换）/)
         assert.match(rowText('kiro'), /链接指向别处（需重链）/)
         assert.match(rowText('codex'), /已安装（链接）/)
         assert.match(rowText('junie'), /已占用（跳过）/)
         assert.equal(findAllNodes(section(), (node) => node.props?.['data-skill-target'] === 'trae').length, 0, 'undetected agents are not rendered')
         assert.equal(findAllNodes(section(), (node) => node.props?.['data-skill-target'] === 'gemini').length, 0, 'tools without a supported skills directory are not rendered')
+
+        await findNode(section(), (node) => node?.type === 'button' && node.props?.['data-skill-group-toggle'] === 'installed').props.onClick()
+        settings = await mountSettings()
+        assert.equal(panel('installed').props.hidden, false, 'expanding 已安装 shows its rows')
+        assert.equal(panel('uninstalled').props.hidden, false)
+        await findNode(section(), (node) => node?.type === 'button' && node.props?.['data-skill-group-toggle'] === 'uninstalled').props.onClick()
+        settings = await mountSettings()
+        assert.equal(panel('uninstalled').props.hidden, true, 'collapsing 未安装 hides its rows')
+
+        await findNode(section(), (node) => node?.type === 'button' && node.props?.['data-action'] === 'copy-skill-command').props.onClick()
+        settings = await mountSettings()
+        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已复制 Skill 安装命令/)
+
         await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'install-skills').props.onClick()
         settings = await mountSettings()
-        assert.deepEqual(rows().map((node) => node.props['data-skill-state']), ['linked', 'linked', 'linked', 'linked', 'linked', 'conflict'])
+        assert.deepEqual(rowsIn('uninstalled').map((node) => node.props['data-skill-target']), ['junie'])
+        assert.deepEqual(rowsIn('installed').map((node) => node.props['data-skill-target']), ['project', 'claude', 'qoder', 'kiro', 'codex'])
+        assert.deepEqual(rowsIn('installed').map((node) => node.props['data-skill-state']), ['linked', 'linked', 'linked', 'linked', 'linked'])
         const message = nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message')))
         assert.match(message, /已安装\/更新 4 个目标/)
         assert.match(message, /1 个已是最新/)
@@ -1407,6 +1432,59 @@ test('settings page shows installed tools and updates version-mismatched skills 
     assert.equal(writes.length, 1)
     assert.deepEqual(writes[0].targets, ['project', 'claude', 'qoder', 'kiro', 'codex', 'junie'])
     assert.equal(writes[0].projectId, 1)
+    assert.equal(tree.copied.length, 1)
+    const copied = tree.copied[0]
+    assert.match(copied, /软链接/)
+    assert.match(copied, /junction/)
+    assert.match(copied, /demo\/skills\/ptask-workflow/)
+    for (const target of ['demo/.agents/skills/ptask-workflow', 'C:/Users/tester/.claude/skills/ptask-workflow', 'C:/Users/tester/.qoder/skills/ptask-workflow', 'C:/Users/tester/.kiro/skills/ptask-workflow', 'C:/Users/tester/.codex/skills/ptask-workflow', 'C:/Users/tester/.junie/skills/ptask-workflow']) {
+      assert.ok(copied.includes(target), `copied prompt names ${target}`)
+    }
+    assert.equal(copied.includes('.trae'), false, 'tools that are not installed never appear in the copied prompt')
+  })
+})
+
+test('settings page opens Installed by default when everything is linked and copies the host-provided command', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    const hostCommand = '请把 demo/skills/ptask-workflow 软链接到已显示的两个目标（Host 生成的命令）。'
+    const tree = await renderClient(state, {
+      surface: 'settings',
+      skills: {
+        ok: true,
+        projectId: 1,
+        projectName: 'demo',
+        skill: 'ptask-workflow',
+        source: 'demo/skills/ptask-workflow',
+        currentVersion: '0.5.0',
+        command: hostCommand,
+        targets: [
+          { id: 'project', label: '当前项目', path: 'demo/.agents/skills', skillPath: 'demo/.agents/skills/ptask-workflow', note: '', detected: true, state: 'linked', installed: true, versionMatch: true, installedVersion: '0.5.0', currentVersion: '0.5.0' },
+          { id: 'claude', label: 'Claude Code', path: 'C:/Users/tester/.claude/skills', skillPath: 'C:/Users/tester/.claude/skills/ptask-workflow', note: '', detected: true, state: 'linked', installed: true, versionMatch: true, installedVersion: '0.5.0', currentVersion: '0.5.0' },
+        ],
+      },
+      interact: [async ({ mountSettings }) => {
+        let settings = await mountSettings()
+        const section = () => findNode(settings, (node) => node.props?.['data-section'] === 'skills')
+        const panel = (key) => findNode(section(), (node) => node.props?.['data-skill-group-panel'] === key)
+        const rowsIn = (key) => findAllNodes(findNode(section(), (node) => node.props?.['data-skill-group'] === key), (node) => node.props?.['data-skill-target'])
+        assert.equal(rowsIn('uninstalled').length, 0)
+        assert.deepEqual(rowsIn('installed').map((node) => node.props['data-skill-target']), ['project', 'claude'])
+        assert.equal(panel('uninstalled').props.hidden, true, 'nothing to install keeps 未安装 collapsed')
+        assert.equal(panel('installed').props.hidden, false, 'a fully installed card opens 已安装')
+        assert.match(nodeText(section()), /当前 skill 版本：0\.5\.0/)
+
+        await findNode(section(), (node) => node?.type === 'button' && node.props?.['data-skill-group-toggle'] === 'uninstalled').props.onClick()
+        settings = await mountSettings()
+        assert.equal(panel('uninstalled').props.hidden, false)
+        assert.match(nodeText(panel('uninstalled')), /没有待安装或待更新的目标/)
+
+        await findNode(section(), (node) => node?.type === 'button' && node.props?.['data-action'] === 'copy-skill-command').props.onClick()
+        settings = await mountSettings()
+        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已复制 Skill 安装命令/)
+      }],
+    })
+    assert.deepEqual(tree.copied, [hostCommand], 'the Host-provided command is copied verbatim')
   })
 })
 
