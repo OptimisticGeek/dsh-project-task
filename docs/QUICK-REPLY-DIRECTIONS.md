@@ -1,5 +1,7 @@
 # 快捷回复（快捷指令）方案发散设计
 
+> **历史设计草案（0.5.0 前）**：文中 task-mode preset、`boss-communication` 旧技能、preset 路径与旧命令已随 0.5.0 移除，保留作设计记录；现行协作/写回规则见 [项目进度页与协作规则](PROJECT-LEADER.md)。
+
 > 状态：**方案发散稿，待老板拍板方向** · 2026-12-26 · 基线 v0.1.0（R16/R17 ⚡ composer；撰写时所基于的代码为当时 4.9.0）
 >
 > 核心诉求（老板已定）：**每个阻塞任务要有自己专属的回复项**——任务被阻塞、需要老板决策时，直接给出几个可选回复，老板用快捷指令一键选择就能回答，而不是面对一套通用模板。
@@ -58,11 +60,11 @@
 }
 ```
 
-生成纪律（写进 task-mode preset / skill，约束阻塞的 agent）：
+生成纪律（当时写进 task-mode preset / skill，约束阻塞的 agent；现由 `ptask-workflow` skill 与协作规则承载）：
 
 1. 阻塞时若卡在「需要老板拍板」，**必须**随 `ptask block` 生成 2–4 个选项；纯外部等待（如「等客户端发版」）可只写原因不硬造选项。
 2. 每个 `sendText` 必须是**可直接下发执行的完整指令**（含任务编号），不是半截话。
-3. 推荐项放首位、标 `recommended`、附 `why`（与 boss-communication 技能的请示格式一致）。
+3. 推荐项放首位、标 `recommended`、附 `why`（与当时 boss-communication 技能的请示格式一致；该技能已退场）。
 4. 选项过期要可失效：任务状态变化后旧 decisionRequest 标记过期或清除，避免老板对着旧问题回答。
 
 兼容：无此字段的任务回退到现有通用预设，零迁移成本。闭环路径：阻塞写入 → progress-data 暴露 → 页面渲染 → 老板点选填入 textarea（可编辑、不自动提交，保留 R17 原则）→ 发送写 BOSS-INBOX → agent `ptask inbox` 读取 → `note decision` 记录 → 执行/解除阻塞。
@@ -77,7 +79,7 @@
 - **回复项如何生成**：**阻塞者即生成者**。agent 执行 `ptask block` 时最了解上下文（任务目标、已试过的路、卡点本质），由它生成第 2 节的 decisionRequest。这是所有方向里生成质量最高且零延迟的——选项不是事后补的，是阻塞行为的一部分。可叠加方向 C 的历史语料做交叉校验（「这类问题老板过去都怎么答」）。
 - **触发与交互形式**：进度页阻塞行展开为**决策卡**：问题 + 选项按钮（推荐项高亮 + 理由摘要）；composer 选中阻塞对象后，选项区**替换**静态预设。点击选项 → sendText 填入可编辑 textarea（默认行为，老板可改）；可配「回复并解除」二次确认按钮（见红线 2）。
 - **与现有流程的衔接**：`ptask block` 增可选参数（`--decision '<json>'` 或独立子命令 `note decision-request`）；`lib/model.js` 归一化新字段；`lib/progress-data.js` 暴露；`templates/progress.js` 渲染；回复仍走 `POST /api/boss-instruction`（**不新增写端点**）；agent 侧 `note decision` + `unblock` 照旧。旧数据零迁移。
-- **取舍**：✅ 生成质量最高、持久化、离线可看、不新增写面；⚠ 依赖 agent 阻塞时的生成纪律（需 preset/skill 约束 + 落库校验：选项数 2–4、sendText 非空、推荐项唯一）；⚠ schema 变更需过 transfer 兼容（导出/导入）；⚠ 选项可能过期（任务在生成后又变了）——需要失效标记。
+- **取舍**：✅ 生成质量最高、持久化、离线可看、不新增写面；⚠ 依赖 agent 阻塞时的生成纪律（当时需 preset/skill 约束，已退场；现存规则见协作规则 + 落库校验：选项数 2–4、sendText 非空、推荐项唯一）；⚠ schema 变更需过 transfer 兼容（导出/导入）；⚠ 选项可能过期（任务在生成后又变了）——需要失效标记。
 - **实现成本**：**M**（3–5 人天：schema + CLI 参数 + 校验 + 页面决策卡 + 测试 + transfer 兼容）。
 
 ### 方向 B · 查看时现生成（老板打开 composer 时生成）
@@ -118,14 +120,14 @@
 ### 方向 E · 对话侧闭环（ask_user_question 强化 + 决策沉淀）
 
 - **适用场景**：老板的决策常常**就发生在 DSH 对话里**（agent 主动请示，老板点选）。这是离老板最近的回复面——不需要打开进度页、不需要找任务编号。适合「agent 主动发起」而非「老板主动查看」的决策流。
-- **回复项如何生成**：对话内实时生成（agent 本身）。DSH 的 `ask_user_question` 已原生支持选项 + 推荐项 + 自定义输入——**能力现成，缺的是纪律与沉淀**。插件侧不生成，只约束：task-mode preset / boss-communication skill 增加硬规则——阻塞或需决策时，必须用 ask_user_question 给 2–4 个**任务专属**选项（绑定任务编号、当前状态、推荐项与理由），与第 2 节生成纪律同文。
+- **回复项如何生成**：对话内实时生成（agent 本身）。DSH 的 `ask_user_question` 已原生支持选项 + 推荐项 + 自定义输入——**能力现成，缺的是纪律与沉淀**。插件侧不生成，只约束：当时 task-mode preset / boss-communication skill 增加硬规则（现由 `ptask-workflow` skill 与协作规则承载）——阻塞或需决策时，必须用 ask_user_question 给 2–4 个**任务专属**选项（绑定任务编号、当前状态、推荐项与理由），与第 2 节生成纪律同文。
 - **触发与交互形式**：agent 阻塞/请示时自动弹出对话选项（DSH 原生交互）；老板点选即回答，也可自定义输入。**插件侧零 UI**。
 - **与现有流程的衔接**：关键在**双向打通**——
   1. agent 发起 ask 后，向任务写一条 openLoop（`note loop`：「待老板拍板：…」），这样**进度页也能看到「在等老板什么」**（对话与页面不再是两个世界，喂给方向 G 的聚合）；
   2. 老板答复后，agent `note decision` 记录 + 按决定执行/解除阻塞（现有动作，不变）；
   3. ask→answer 对可选沉淀为语料（喂方向 C）。
 - **取舍**：✅ 成本最低（纯 prompt/skill 文本，零或极少代码）、离老板最近、复用 DSH 原生选项 UI；⚠ 选项活在对话流里——消息一长就被刷走，老板不在对话旁时**不可发现、不可追溯**（页面侧看不到）；⚠ 依赖 agent 自律（prompt 约束是软的，无落库校验）；⚠ 与进度页是两套交互，需要 openLoop 桥接才不割裂。
-- **实现成本**：**S**（0.5–1 人天：preset/skill 规则文本 + openLoop 约定；无代码或极少）。
+- **实现成本**：**S**（0.5–1 人天：当时 preset/skill 规则文本 + openLoop 约定；无代码或极少；旧 preset/skill 已退场）。
 
 ### 方向 F · 反向解析：自然语言 → 结构化操作
 
@@ -226,8 +228,8 @@
 
 | 项 | 内容 | 改动点 |
 |---|---|---|
-| D | block reason 半结构化约定 + 任务级参数化渲染 | skill/preset 文本；`templates/progress.js` 解析渲染；测试 |
-| E | 对话侧 ask 纪律 + openLoop 桥接 | `presets/task-mode/index.js`、boss-communication skill 文本 |
+| D | block reason 半结构化约定 + 任务级参数化渲染 | 当时 skill/preset 文本（已退场）；`templates/progress.js` 解析渲染；测试 |
+| E | 对话侧 ask 纪律 + openLoop 桥接 | 当时旧 preset / 技能文本（已退场）；现行由协作规则承载 |
 | H1+H3 | 进度/催办快捷选项 | `templates/progress.js` 渲染；测试 |
 
 → 效果：composer 选项区全部变成任务级，agent 阻塞必带专属选项且对话侧同步遵守。**不动 schema、不动端点、不新增写面。**

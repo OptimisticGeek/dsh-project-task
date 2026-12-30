@@ -8,11 +8,16 @@
  *
  * The summary is deliberately cheap: it reads only the active board (no
  * archive, org or tags), skips sub-agents, and is bounded to 160 characters.
+ * A bounded rule pointer (≤600 characters including the summary) is appended
+ * when the project has a ledger: load the skill, write final-state docs, check
+ * closeout, and do not create goals or run unattended without an explicit ask.
  */
 import { API_CHANNEL, registerConnectionRoutes, registerHttp } from './lib/http.js'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { projectExists } from './lib/database.js'
+import { isFileLedger } from './lib/ledger/file-ledger.js'
 import { resolveProjectRoot } from './lib/project.js'
 import { storeFor } from './lib/store.js'
 import { counts } from './lib/model.js'
@@ -66,15 +71,29 @@ function isSubagent(agent) {
   return header.origin === 'subagent' || Boolean(header.parentSession) || Number(header.delegationDepth || 0) > 0
 }
 
-/** Short summary for one root agent's prompt context. */
+/** Constant rule pointer appended to the ledger summary for root agents. */
+const DOC_POINTER =
+  '项目有 ptask 台账：先加载 ptask-workflow，按其文档规则只写最终态、整篇重写；收口前用 `ptask status --closeout` 核对；非用户明确要求不要 create_goal 或无人值守。'
+const CONTEXT_MAX_CHARS = 600
+
+/** True only for an initialized project ledger; a plain directory stays silent and untouched. */
+function ledgerExists(root) {
+  if (projectExists(root) || isFileLedger(root)) return true
+  return existsSync(path.join(root, 'docs', 'ptask', 'tasks.json'))
+}
+
+/** Short summary + rule pointer for one root agent's prompt context. */
 function agentTodoText(ctx, configOf, agent) {
   if (isSubagent(agent)) return ''
   try {
     const root = resolveProjectRoot(ctx, agent.session)
     const config = configOf(root)
+    if (!ledgerExists(root)) return ''
     const board = storeFor(root, config).readSync()
-    if (!board || !board.tasks.length) return ''
-    return renderSummary({ board, counts: counts(board) }, { limit: 1, maxChars: 160 })
+    if (!board) return ''
+    const summary = renderSummary({ board, counts: counts(board) }, { limit: 1, maxChars: 160 })
+    const text = `${summary}\n${DOC_POINTER}`
+    return text.length <= CONTEXT_MAX_CHARS ? text : `${text.slice(0, CONTEXT_MAX_CHARS - 1)}…`
   } catch {
     return ''
   }

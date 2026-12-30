@@ -1,4 +1,6 @@
-# 评估报告：任务模式工具 schema 占比与后续启动优化
+# 评估报告：任务模式工具 schema 占比与后续启动优化（历史）
+
+> **历史评估（0.5.0 前）**：本文只记录 2026-12-30 对当时任务模式会话的启动成本评估，作为历史依据保留；任务模式预设、授权档位、负责人策略（policy/limits）与任务模式设置已随 0.5.0 移除，当前协作方式见 [项目进度页与协作规则](PROJECT-LEADER.md)。文中“任务模式”“10 命令/35 动作”等均为当时口径。
 
 > 对应台账：T-0454（预设工具 schema 占比与裁剪评估）、T-0455（`ptask resume` / inbox 限流 / AGENTS 防护评估）。
 > 性质：**仅评估，不裁剪任何工具、不修改能力、不实施优化**。日期：2026-12-30。
@@ -49,10 +51,10 @@
 
 | 对象 | 现状实测 | 评估 | 建议 |
 |---|---|---|---|
-| `ptask resume --json` | 当前 10 命令/35 动作中没有 `resume`（0.5.0 重构后不存在） | 原评估对象已失效；无实现/优化对象 | 不实施；从待办中关闭该子项 |
+| `ptask resume --json` | 当时 10 命令/35 动作中没有 `resume`（0.5.0 重构后不存在；现行为 10 命令/36 动作，含只读 `version lint`，仍无 `resume`） | 原评估对象已失效；无实现/优化对象 | 不实施；从待办中关闭该子项 |
 | inbox 历史增长 | `docs/ptask/BOSS-INBOX.md` 23 B、1 条（已完成）；`ptask inbox list` 输出 212 B / 159 字符；当前无 `--unread`/`--limit` 参数 | 当前成本可忽略；条目随老板指令线性增长，才会逐渐变大 | 暂不实现；若历史超过约 20–50 条再考虑 opt-in `--unread`/`--limit`，需另立任务 |
 | AGENTS/CLAUDE 指令上限 | 仓库根无 `AGENTS.md`/`CLAUDE.md`；DSH `agent-instructions` 的 `maxBytes: 65536` 是截断预算（按指令链截断/省略并显示截断提示；用户全局+项目两条链最坏可达约 2× 预算），不是失败门槛 | 当前消耗 0，风险仅为将来新增指令文件时被截断；新 skill 不进入 AGENTS 链（空闲仅 41 字 description，命中才加载正文） | 暂无动作；未来若加 AGENTS 文件，保持精炼并控制在预算内 |
-| 启动清单/状态输出 | `ptask status` 当前输出 571 B / 368 字符；`ptask inbox list` 212 B | 已足够精简；v0.5.0 移除 MCP 后任务模式会话不再承担 ptask MCP 的 schema/instructions | 不再做额外启动优化；现有收益（MCP 退场）已足够 |
+| 启动清单/状态输出 | `ptask status` 当前输出 571 B / 368 字符；`ptask inbox list` 212 B | 已足够精简；v0.5.0 移除 MCP 后（任务模式随后也退场）会话不再承担 ptask MCP 的 schema/instructions | 不再做额外启动优化；现有收益（MCP 退场）已足够 |
 
 **结论**：T-0455 三项中 `ptask resume` 已不存在；inbox 限流与 AGENTS 防护目前是低收益/潜在风险项，均不值得现在改代码。MCP 移除已经提供主要启动收益（工具 schema −6,456 B、instructions −549 B）；本次评估不实施任何 CLI/DSH 改动。
 

@@ -4,6 +4,8 @@
 >
 > **版本编号规则更新（2026-12-28 后续确认）**：现行默认格式为 `v{x.y.z}`（新项目自动 `v0.1.0`，默认次版本递增 `v0.2.0`，修订版显式写 `v0.1.1`；项目 `versioning` 可配），基线版本为 `v0.1.0`，旧历史基线与旧两段式版本合并进唯一 `v0.1.0`；**创建时写清预期目标（不新增字段）**：版本创建 `--description` 必填（目标（一句话价值）/ 范围 / 验收口径），里程碑创建 `--description`（预期达成什么结果与范围）+ `--deliverable`（可验收的预期交付物）必填、`--criteria`（验收标准）建议填写，交付/发版时只对照预期目标写实际结果、不重新定义目标；里程碑级版本文档、版本说明与发版归档见 [VERSIONING.md](VERSIONING.md)（写作标准与提示词 v1.1 见 [version-notes-prompt.md](templates/version-notes-prompt.md)）。本文原设计中的两段式编号示例已按现行规则替换为 `v0.1.0`/`v0.2.0`/`v0.3.0`，设计叙述保留当时原貌。
 >
+> **0.5.0 补充（历史说明）**：本文为当时重构方案；其中旧技能路径、`policy` 等旧能力与旧命令口径已随 0.5.0 退场，现行版本规则见 [VERSIONING.md](VERSIONING.md)。
+>
 > 目标层级：`版本 → 里程碑 → 任务 → 子任务(可选)`，去掉阶段层。
 > 本文是设计与迁移方案；确认后据此拆分任务并实施。
 
@@ -84,8 +86,8 @@ Version(V) ──< Milestone(M) ──< Task(T) ──< Subtask(parentId，可�
 |---|---|---|
 | 迭代节奏 | **版本即迭代/发布火车**：每版本规划范围，任务以"当前版本清空"为目标；不再要求清所有里程碑才算完成 | 新增"当前版本"概念；`ready`/`closeout` 以当前版本为默认作用域 |
 | 状态流转 | 版本 `planned→active→released`；里程碑 `planned→active→done`；任务沿用现有状态机 | org 状态机 + 派生 `effectiveStatus` |
-| 定期回顾 | **每周轻回顾** + **每版本发布回顾**；用复盘模板，结论反哺模板/流程/档位 | `docs/templates/retro-form.md`（已有）；手册 §4.2 |
-| WIP 限制 | 沿用 `maxParallel`；就绪队列驱动每日工作 | 现有 policy/ready |
+| 定期回顾 | **每周轻回顾** + **每版本发布回顾**；用复盘模板，结论反哺模板/流程/协作方式 | `docs/templates/retro-form.md`（已有）；手册 §4.2 |
+| WIP 限制 | 沿用 `maxParallel`；就绪队列驱动每日工作 | 当时 policy/ready（现已移除/改命令） |
 | 时间盒（可选） | 单人异步下版本单元已足够；若需固定节奏，可加轻量"迭代"标签，不强制 | 按需 |
 
 ## 6. 数据模型与命令变更（高层，确认后细化）
@@ -101,7 +103,7 @@ Version(V) ──< Milestone(M) ──< Task(T) ──< Subtask(parentId，可�
 - **UI**：进度页、详情页、看板、xlsx 导出去掉阶段视图，增版本视图/列。
 - **模板**：HTML 导出模板、`boss-templates` 同步。
 - **测试**：`org-tags`/`v3-schema`/`migrate-v3` 等涉 stage 用例重写；新增 version 用例。
-- **文档**：`SPEC.md` §4.2/§5/§13/§16/§17、`docs/PM-OPERATIONS-HANDBOOK.md` §2/§3/§7/§8、`skill/` 同步。
+- **文档**：`SPEC.md` §4.2/§5/§13/§16/§17、`docs/PM-OPERATIONS-HANDBOOK.md` §2/§3/§7/§8、旧技能目录（已退场）同步。
 
 ## 7. 迁移方案（分阶段， safest first；每阶段可验证、可回退）
 
@@ -143,7 +145,7 @@ Version(V) ──< Milestone(M) ──< Task(T) ──< Subtask(parentId，可�
 
 - **代码**：`lib/model.js`、`lib/database.js`、`lib/org.js`、`lib/derive.js`、`lib/service.js`、`lib/cli/org.mjs`、`lib/cli/task.mjs`、`lib/cli/schema.mjs`、`lib/cli/help.mjs`、`lib/progress-data.js`、`lib/detail-*.js`、`lib/xlsx-*.js`、`templates/`、`presets/task-mode/`。
 - **命令**：新增 `version` 域；移除 `stage` 域；`milestone`/`task` 调整；`schema`/`help` 同步。
-- **文档**：`SPEC.md`、`docs/PM-OPERATIONS-HANDBOOK.md`、`skill/project-task-board/`、`docs/templates/`。
+- **文档**：`SPEC.md`、`docs/PM-OPERATIONS-HANDBOOK.md`、旧技能目录（已退场）、`docs/templates/`。
 - **测试**：`test/` 涉 stage 用例重写 + 新增 version 用例。
 
 ## 9. 验证方式

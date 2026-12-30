@@ -9,16 +9,20 @@ import {
   DEFAULT_NOTES_DIR,
   MAX_DOC_BYTES,
   MILESTONE_DOC_SECTIONS,
+  VERSION_NOTES_DRAFT_BANNER,
+  VERSION_NOTES_DRAFT_LABEL,
   VERSION_NOTES_MARKER_PREFIX,
   archiveMilestoneDocs,
   compileVersionNotes,
   firstH1,
+  isDraftVersionNotes,
   milestoneDocFileName,
   milestoneDocFreshness,
   notesDirs,
   readTextCapped,
   readVersionDocs,
   versionDocCoverage,
+  versionNotesDraftWarning,
   writeVersionNote,
 } from '../lib/version-notes.js'
 
@@ -32,6 +36,8 @@ async function withRoot(run) {
 }
 
 const markerOf = (code) => `<!-- ptask:version-notes ${code} -->`
+/** Auto-draft header: visible draft banner first, then the machine marker. */
+const draftHeadOf = (code) => `${VERSION_NOTES_DRAFT_BANNER}\n\n${markerOf(code)}`
 const countOf = (text, needle) => text.split(needle).length - 1
 const isoString = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value
 
@@ -66,6 +72,9 @@ test('导出契约：里程碑级常量与函数存在，旧任务级导出已�
   assert.equal(DEFAULT_ARCHIVE_DIR, 'docs/versions/archive')
   assert.equal(MAX_DOC_BYTES, 200 * 1024)
   assert.equal(VERSION_NOTES_MARKER_PREFIX, '<!-- ptask:version-notes ')
+  assert.equal(VERSION_NOTES_DRAFT_LABEL, '机械草稿，禁止直接发布')
+  assert.ok(VERSION_NOTES_DRAFT_BANNER.startsWith('> ⚠ 机械草稿，禁止直接发布'), '草稿标识位于自动产物首行')
+  assert.match(VERSION_NOTES_DRAFT_BANNER, /--notes-file/)
 
   for (const name of [
     'DEFAULT_NOTES_DIR',
@@ -73,6 +82,10 @@ test('导出契约：里程碑级常量与函数存在，旧任务级导出已�
     'MAX_DOC_BYTES',
     'MILESTONE_DOC_SECTIONS',
     'VERSION_NOTES_MARKER_PREFIX',
+    'VERSION_NOTES_DRAFT_LABEL',
+    'VERSION_NOTES_DRAFT_BANNER',
+    'isDraftVersionNotes',
+    'versionNotesDraftWarning',
     'notesDirs',
     'milestoneDocFileName',
     'readTextCapped',
@@ -571,11 +584,24 @@ test('compileVersionNotes：汇总里程碑文档为精简三节，按小节聚�
     const compiled = compileVersionNotes(root, undefined, 'v0.1.0', { fallbackText: '有可合并里程碑文档时不应使用 fallback' })
     assert.equal(compiled.written, true)
     assert.equal(compiled.source, 'compiled')
+    assert.equal(compiled.draft, true, '自动汇总产物标记为草稿')
+    assert.equal(isDraftVersionNotes(compiled), true)
     assert.equal(compiled.fileName, 'v0.1.0.md')
     assert.ok(isoString(compiled.updatedAt))
     const content = compiled.content
-    assert.equal(content.split('\n')[0], markerOf('v0.1.0'), '首行为自动生成标记')
-    assert.match(content, /^<!-- ptask:version-notes v0\.1\.0 -->\n# v0\.1\.0 版本说明\n\n## 主要变更\n/, '标记后为版本说明一级标题与主要变更')
+    const head = content.split('\n')
+    assert.equal(head[0], VERSION_NOTES_DRAFT_BANNER, '首行为“机械草稿，禁止直接发布”标识')
+    assert.ok(head[0].includes(VERSION_NOTES_DRAFT_LABEL))
+    assert.equal(head[1], '')
+    assert.equal(head[2], markerOf('v0.1.0'), '草稿标识仍保留自动生成标记（重编译可识别）')
+    assert.equal(head[3], '# v0.1.0 版本说明', '自动标记后为版本说明一级标题')
+    assert.equal(head[4], '')
+    assert.equal(head[5], '## 主要变更')
+    assert.equal(compiled.warnings.length, 1, '仅未知二级标题产生告警')
+    assert.match(compiled.warnings[0], /未识别标题「自定义小节名」/)
+    assert.match(compiled.warnings[0], /已归入其他\/注意事项/)
+    assert.match(compiled.warnings[0], /--notes-file/)
+    assert.match(compiled.warnings[0], /v0\.1\.0_M-0031\.md/)
     assert.equal(content.includes('fallback'), false, '已有里程碑文档时不使用 fallbackText')
     assert.equal(content.includes('不应被汇总的旧任务内容'), false, '旧 _T- 文件不参与汇总')
 
@@ -644,6 +670,8 @@ test('compileVersionNotes：自动汇总可重编译，人工定稿默认保留�
     const auto = compileVersionNotes(root, undefined, 'v0.1.0')
     assert.equal(auto.written, true)
     assert.equal(auto.source, 'compiled')
+    assert.equal(auto.draft, true)
+    assert.equal(isDraftVersionNotes(auto), true)
 
     // 追加里程碑文档后再编译：自动生成的文档（含标记）会被重新汇总。
     writeVersionNote(root, undefined, {
@@ -656,9 +684,11 @@ test('compileVersionNotes：自动汇总可重编译，人工定稿默认保留�
     const recompiled = compileVersionNotes(root, undefined, 'v0.1.0')
     assert.equal(recompiled.written, true)
     assert.equal(recompiled.source, 'compiled')
+    assert.equal(recompiled.draft, true)
     assert.ok(recompiled.content.includes('- 第一条'))
     assert.ok(recompiled.content.includes('- 第二条'))
-    assert.ok(recompiled.content.startsWith(`${markerOf('v0.1.0')}\n# v0.1.0 版本说明\n\n## 主要变更`))
+    assert.ok(recompiled.content.startsWith(`${draftHeadOf('v0.1.0')}\n# v0.1.0 版本说明\n\n## 主要变更`), '自动标记仍被识别并重编译，首行保留草稿标识')
+    assert.deepEqual(recompiled.warnings, [])
 
     // 人工定稿（无标记）：非 force 时保留，即使存在可合并的里程碑文档。
     const human = '# v0.1.0 正式版\n\n人工定稿正文：对外发布说明\n'
@@ -666,17 +696,24 @@ test('compileVersionNotes：自动汇总可重编译，人工定稿默认保留�
     const kept = compileVersionNotes(root, undefined, 'v0.1.0', { fallbackText: '不应覆盖人工定稿' })
     assert.equal(kept.written, false, '人工定稿默认不改写')
     assert.equal(kept.source, 'existing')
+    assert.equal(kept.draft, false, '人工定稿不是草稿')
+    assert.equal(isDraftVersionNotes(kept), false)
+    assert.equal(versionNotesDraftWarning(kept), '', '人工定稿不产生发版草稿告警')
     assert.equal(kept.fileName, 'v0.1.0.md')
     assert.equal(kept.content, human, '返回现有定稿全文')
     assert.ok(isoString(kept.updatedAt))
+    assert.deepEqual(kept.warnings, [])
     assert.equal(await readFile(notesFile, 'utf8'), human, '人工定稿文件保持原样')
 
     // force=true 时允许用汇总结果覆盖人工定稿。
     const forced = compileVersionNotes(root, undefined, 'v0.1.0', { force: true })
     assert.equal(forced.written, true)
     assert.equal(forced.source, 'compiled')
+    assert.equal(forced.draft, true)
+    assert.ok(forced.content.startsWith(`${draftHeadOf('v0.1.0')}\n# v0.1.0 版本说明`))
     assert.ok(forced.content.includes(markerOf('v0.1.0')))
     assert.ok(forced.content.includes('- 第一条'))
+    assert.match(versionNotesDraftWarning(forced), /机械草稿/)
     assert.ok(forced.content.includes('- 第二条'))
     assert.equal(forced.content.includes('人工定稿正文'), false)
     assert.equal(await readFile(notesFile, 'utf8'), forced.content)
@@ -686,14 +723,20 @@ test('compileVersionNotes：自动汇总可重编译，人工定稿默认保留�
     const manual = compileVersionNotes(root, undefined, 'v0.1.0', { notesContent: manualContent })
     assert.equal(manual.written, true)
     assert.equal(manual.source, 'manual')
+    assert.equal(manual.draft, false)
+    assert.equal(isDraftVersionNotes(manual), false)
+    assert.equal(versionNotesDraftWarning(manual), '', '人工定稿不产生发版草稿告警')
     assert.equal(manual.content, manualContent, '人工定稿内容原样写入')
     assert.equal(manual.content.includes('ptask:version-notes'), false, '人工定稿不自动加生成标记')
+    assert.equal(manual.content.includes(VERSION_NOTES_DRAFT_LABEL), false, '人工定稿不带“机械草稿，禁止直接发布”标识')
+    assert.deepEqual(manual.warnings, [])
     assert.equal(await readFile(notesFile, 'utf8'), manualContent)
 
     // 定稿后再自动 compile：无标记视为人工定稿，保留不改。
     const keptAgain = compileVersionNotes(root, undefined, 'v0.1.0')
     assert.equal(keptAgain.written, false)
     assert.equal(keptAgain.source, 'existing')
+    assert.equal(keptAgain.draft, false)
     assert.equal(keptAgain.content, manualContent)
     assert.equal(await readFile(notesFile, 'utf8'), manualContent)
   })
@@ -702,44 +745,154 @@ test('compileVersionNotes：自动汇总可重编译，人工定稿默认保留�
 test('compileVersionNotes：无里程碑文档无文档时用 fallbackText 生成最小文档，旧 _T- 文件不参与，否则返回空结果', async () => {
   await withRoot(async (root) => {
     const empty = compileVersionNotes(root, undefined, 'v0.4.0')
-    assert.deepEqual(empty, { content: '', fileName: 'v0.4.0.md', updatedAt: null, written: false, source: 'empty' }, '无里程碑文档、无文档、无 fallbackText 时返回空结果')
+    assert.deepEqual(empty, { content: '', fileName: 'v0.4.0.md', updatedAt: null, written: false, source: 'empty', draft: false, warnings: [] }, '无里程碑文档、无文档、无 fallbackText 时返回空结果')
+    assert.equal(isDraftVersionNotes(empty), false)
+    assert.equal(versionNotesDraftWarning(empty), '')
     await assert.rejects(stat(path.join(root, 'docs', 'versions', 'v0.4.0.md')), '空结果不创建文件')
 
     // 只有旧任务级文件时仍视为没有任何版本文档。
     await mkdir(path.join(root, 'docs', 'versions'), { recursive: true })
     await writeFile(path.join(root, 'docs', 'versions', 'v0.4.0_T-0001.md'), '# T-0001 旧任务级文档\n\n## 改了什么\n- 旧内容\n', 'utf8')
     const legacyOnly = compileVersionNotes(root, undefined, 'v0.4.0')
-    assert.deepEqual(legacyOnly, { content: '', fileName: 'v0.4.0.md', updatedAt: null, written: false, source: 'empty' }, '旧 _T- 文件不触发自动汇总')
+    assert.deepEqual(legacyOnly, { content: '', fileName: 'v0.4.0.md', updatedAt: null, written: false, source: 'empty', draft: false, warnings: [] }, '旧 _T- 文件不触发自动汇总')
 
     const fallback = compileVersionNotes(root, undefined, 'v0.4.0', { fallbackText: '目标：交付版本说明\n\n验收：可读且可恢复' })
     assert.equal(fallback.written, true)
     assert.equal(fallback.source, 'fallback')
+    assert.equal(fallback.draft, true, 'fallback 自动产物也是草稿')
     assert.equal(fallback.fileName, 'v0.4.0.md')
+    assert.deepEqual(fallback.warnings, [])
     assert.equal(
       fallback.content,
-      `${markerOf('v0.4.0')}\n# v0.4.0 版本说明\n\n目标：交付版本说明\n\n验收：可读且可恢复\n`,
-      'fallbackText 生成带标记的最小文档',
+      `${draftHeadOf('v0.4.0')}\n# v0.4.0 版本说明\n\n目标：交付版本说明\n\n验收：可读且可恢复\n`,
+      'fallbackText 生成带草稿标识与自动标记的最小文档',
     )
+    assert.equal(fallback.content.split('\n')[0], VERSION_NOTES_DRAFT_BANNER)
+    assert.match(versionNotesDraftWarning(fallback), /机械草稿/)
+    assert.match(versionNotesDraftWarning(fallback), /--notes-file/)
     assert.equal(await readFile(path.join(root, 'docs', 'versions', 'v0.4.0.md'), 'utf8'), fallback.content)
 
     // 再次 compile（无里程碑文档、已自动生成）：保留现有文档，不被 fallback 冲掉。
     const preserved = compileVersionNotes(root, undefined, 'v0.4.0', { fallbackText: '不同的 fallback' })
     assert.equal(preserved.written, false, '已生成的版本说明不被 fallback 覆盖')
     assert.equal(preserved.source, 'existing')
+    assert.equal(preserved.draft, true, '被保留的旧自动文档仍识别为草稿，不能冒充人工定稿')
+    assert.equal(isDraftVersionNotes(preserved), true)
+    assert.match(versionNotesDraftWarning(preserved), /机械草稿/)
+    assert.deepEqual(preserved.warnings, [])
     assert.equal(preserved.content, fallback.content)
     assert.equal(await readFile(path.join(root, 'docs', 'versions', 'v0.4.0.md'), 'utf8'), fallback.content)
 
     const forcedFallback = compileVersionNotes(root, undefined, 'v0.4.0', { force: true, fallbackText: '重写后的最小说明' })
     assert.equal(forcedFallback.written, true)
     assert.equal(forcedFallback.source, 'fallback')
+    assert.equal(forcedFallback.draft, true)
     assert.ok(forcedFallback.content.includes('重写后的最小说明'))
-    assert.ok(forcedFallback.content.startsWith(markerOf('v0.4.0')))
+    assert.ok(forcedFallback.content.startsWith(`${draftHeadOf('v0.4.0')}\n# v0.4.0 版本说明`))
 
     const h1Fallback = compileVersionNotes(root, undefined, 'v0.5.0', { fallbackText: '# 自定义标题\n\n正文' })
     assert.equal(h1Fallback.source, 'fallback')
-    assert.equal(h1Fallback.content, `${markerOf('v0.5.0')}\n# 自定义标题\n\n正文\n`, 'fallbackText 自带一级标题时不重复加标题')
+    assert.equal(h1Fallback.draft, true)
+    assert.equal(h1Fallback.content, `${draftHeadOf('v0.5.0')}\n# 自定义标题\n\n正文\n`, 'fallbackText 自带一级标题时不重复加标题，且保留草稿标识/标记')
     assert.equal(countOf(h1Fallback.content, '# '), 1)
+    assert.equal(h1Fallback.content.split('\n')[0], VERSION_NOTES_DRAFT_BANNER)
   })
+})
+
++test('compileVersionNotes：固定/别名标题不告警，未识别二级标题进入 warnings 并提示 --notes-file 定稿', async () => {
+  await withRoot(async (root) => {
+    writeVersionNote(root, undefined, {
+      versionCode: 'v0.1.0',
+      milestoneCode: 'M-0001',
+      milestoneLabel: 'v0.1.0-M1',
+      title: '固定标题与别名',
+      content: [
+        '## 关键变更',
+        '- 变更一',
+        '## 改了什么',
+        '- 变更二',
+        '## 验证',
+        '- 验证一',
+        '## 结果与验证',
+        '- 验证二',
+        '## 注意',
+        '- 注意一',
+        '## 影响与迁移',
+        '- 注意二',
+        '## 其他',
+        '- 其他一',
+        '## 备注',
+        '- 其他二',
+      ].join('\n'),
+    })
+    const clean = compileVersionNotes(root, undefined, 'v0.1.0')
+    assert.equal(clean.written, true)
+    assert.equal(clean.draft, true)
+    assert.deepEqual(clean.warnings, [], '固定标题与已知别名不产生未识别告警')
+    assert.equal(clean.content.includes('未识别'), false, '汇总正文不混入告警文本')
+
+    // 第二个里程碑文档带两个非固定二级标题：内容仍兼容归入注意事项，但必须告警。
+    writeVersionNote(root, undefined, {
+      versionCode: 'v0.1.0',
+      milestoneCode: 'M-0002',
+      milestoneLabel: 'v0.1.0-M2',
+      title: '未知标题文档',
+      content: '## 背景\n- 背景说明\n\n## 后续计划\n- 后续安排',
+    })
+    const warned = compileVersionNotes(root, undefined, 'v0.1.0')
+    assert.equal(warned.written, true)
+    assert.equal(warned.source, 'compiled')
+    assert.equal(warned.draft, true)
+    assert.equal(warned.warnings.length, 2, '两个未识别二级标题各产生一条告警')
+    assert.match(warned.warnings[0], /未识别标题「背景」/)
+    assert.match(warned.warnings[0], /v0\.1\.0_M-0002\.md/)
+    assert.match(warned.warnings[0], /已归入其他\/注意事项/)
+    assert.match(warned.warnings[0], /--notes-file/)
+    assert.match(warned.warnings[0], /version-notes-prompt\.md v1\.3/)
+    assert.match(warned.warnings[1], /未识别标题「后续计划」/)
+    assert.equal(warned.warnings.some((w) => /「(关键变更|改了什么|验证|结果与验证|注意|影响与迁移|其他|备注)」/.test(w)), false, '已知标题/别名不会被告警')
+    assert.match(warned.content, /## 注意事项/, '未识别标题内容兼容归入注意事项，不被静默丢弃')
+    assert.ok(warned.content.includes('- 背景说明'))
+    assert.ok(warned.content.includes('- 后续安排'))
+    assert.equal(warned.content.split('\n')[0], VERSION_NOTES_DRAFT_BANNER, '含未识别标题的自动产物仍是草稿标识首行')
+    assert.ok(warned.content.includes(markerOf('v0.1.0')))
+
+    // 人工 --notes-file 定稿：不继承草稿标识，也不带未识别标题告警。
+    const finalContent = '# v0.1.0 版本说明\n\n人工定稿：已按 v1.3 整篇重写。\n'
+    const final = compileVersionNotes(root, undefined, 'v0.1.0', { notesContent: finalContent })
+    assert.equal(final.source, 'manual')
+    assert.equal(final.draft, false)
+    assert.deepEqual(final.warnings, [])
+    assert.equal(final.content, finalContent)
+    assert.equal(final.content.includes(VERSION_NOTES_DRAFT_LABEL), false)
+    assert.equal(final.content.includes('未识别标题'), false)
+    // 人工定稿之后再 compile（无 --force）：视为人工定稿保留，不退回草稿。
+    const keptFinal = compileVersionNotes(root, undefined, 'v0.1.0')
+    assert.equal(keptFinal.source, 'existing')
+    assert.equal(keptFinal.draft, false)
+    assert.equal(keptFinal.content, finalContent)
+    assert.deepEqual(keptFinal.warnings, [])
+  })
+})
+
+test('isDraftVersionNotes / versionNotesDraftWarning：自动草稿可识别并告警，人工定稿不告警', async () => {
+  assert.equal(isDraftVersionNotes({ source: 'compiled', draft: true }), true)
+  assert.equal(isDraftVersionNotes({ source: 'fallback' }), true, '旧结果仅凭 source 也能识别草稿')
+  assert.equal(isDraftVersionNotes({ source: 'existing', draft: true }), true, '保留的旧自动文档仍是草稿')
+  assert.equal(isDraftVersionNotes({ source: 'existing', draft: false }), false)
+  assert.equal(isDraftVersionNotes({ source: 'manual', draft: false }), false)
+  assert.equal(isDraftVersionNotes({ source: 'empty', draft: false }), false)
+  assert.equal(isDraftVersionNotes(null), false)
+
+  const warning = versionNotesDraftWarning({ fileName: 'v0.1.0.md', source: 'compiled', draft: true })
+  assert.match(warning, /v0\.1\.0\.md/)
+  assert.match(warning, /机械草稿/)
+  assert.match(warning, /禁止直接发布/)
+  assert.match(warning, /--notes-file/)
+  assert.match(warning, /version-notes-prompt\.md v1\.3/)
+  assert.equal(versionNotesDraftWarning({ fileName: 'v0.1.0.md', source: 'manual', draft: false }), '', '人工定稿不发草稿告警')
+  assert.equal(versionNotesDraftWarning({ fileName: 'v0.1.0.md', source: 'existing', draft: false }), '', '保留的人工定稿不发草稿告警')
+  assert.equal(versionNotesDraftWarning({ fileName: 'v0.1.0.md', source: 'empty', draft: false }), '')
 })
 
 test('versionDocCoverage / milestoneDocFreshness：只读核对文档覆盖与任务变更滞后', async () => {
@@ -1000,7 +1153,9 @@ test('自定义 notesDir/archiveDir：读写、编译、归档与读取全程遵
     const compiled = compileVersionNotes(root, config, 'v0.1.0')
     assert.equal(compiled.written, true)
     assert.equal(compiled.source, 'compiled')
-    assert.match(compiled.content, /^<!-- ptask:version-notes v0\.1\.0 -->\n# v0\.1\.0 版本说明\n\n## 主要变更\n\n- 写入自定义 notesDir\n$/)
+    assert.equal(compiled.content, `${draftHeadOf('v0.1.0')}\n# v0.1.0 版本说明\n\n## 主要变更\n\n- 写入自定义 notesDir\n`)
+    assert.equal(compiled.draft, true)
+    assert.deepEqual(compiled.warnings, [])
 
     const archived = archiveMilestoneDocs(root, config, 'v0.1.0', { now: '2026-12-28T13:00:00.000Z' })
     assert.equal(archived.archiveDir, 'docs/releases/archive/v0.1.0')

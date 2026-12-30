@@ -26,6 +26,9 @@ test('ptask migrate files: dry-run plans and roundtrip-checks, apply writes docs
     const id2 = t2.task?.id || t2.result?.task?.id
     okJson(runCli(world, root, ['start', id1, '--json']), 'start')
     okJson(runCli(world, root, ['done', id1, '--evidence', '交付说明：已完成并验证\n明细：测试 1/1 通过', '--version', 'v0.1.0', '--json']), 'done')
+    // T-0524: completion rewrites the body to the final state; a caller that
+    // wants a specific final Markdown body sets it with `update --notes`.
+    okJson(runCli(world, root, ['update', id1, '--notes', '旧任务一的正文\n\n## 小节\n保留内容', '--json']), 'set final body')
     const pool = okJson(runCli(world, root, ['create', '--title', '需求池旧想法', '--priority', 'P3', '--json']), 'create pool')
     const idPool = pool.task?.id || pool.result?.task?.id
     assert.ok(id1 && id2 && idPool)

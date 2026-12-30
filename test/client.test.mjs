@@ -5,7 +5,6 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BUILTIN_PROFILES, PERMISSION_GROUPS, PERMISSION_ITEMS, PERMISSION_LABELS, LIMIT_LABELS } from '../lib/leader-policy.js'
 import vm from 'node:vm'
 import { getState } from '../lib/service.js'
 import { normalizeConfig } from '../lib/config.js'
@@ -81,12 +80,6 @@ async function renderClient(state, options = {}) {
     projects: [{ id: 1, name: state.board?.project || 'demo', username: '', effectiveUsername: '', activeCount: state.board?.tasks?.length || 0, archiveCount: 0 }],
     selectedProjectId: 1,
   })
-  const mockMode = structuredClone(options.taskMode || {
-    configured: false, defaultProfile: null, permissions: null, limits: null,
-    profiles: Object.entries(BUILTIN_PROFILES).map(([id, gear]) => ({ id, name: gear.name, description: gear.description, builtin: true, permissions: gear.permissions, limits: gear.limits })),
-    groups: PERMISSION_GROUPS.map((group) => ({ ...group, items: group.items.map((key) => ({ key, label: PERMISSION_ITEMS[key], level: 'ask' })) })),
-    permissionLabels: PERMISSION_LABELS, limitLabels: LIMIT_LABELS, notice: '该项目尚未选择默认档位',
-  })
   const defaultPrompt = '# 默认版本说明提示词\n\n只写结论和三点重点。'
   const mockPrompt = structuredClone(options.prompt || {
     ok: true,
@@ -121,7 +114,7 @@ async function renderClient(state, options = {}) {
   })
   const copied = []
   const confirmations = []
-  // Optional mock of DSH's right sidebar for the task-mode progress watcher.
+  // Optional mock of DSH's right sidebar for the progress watcher.
   const intervals = new Map()
   const openedTabs = []
   const closedTabs = []
@@ -182,7 +175,7 @@ async function renderClient(state, options = {}) {
           watchRequests.push(text)
           const next = typeof watchReply === 'function' ? await watchReply(text) : watchReply
           if (next instanceof Error) throw next
-          const payload = next === undefined ? { ok: true, sessionId: 'session-test', taskMode: { active: false, preset: null }, activity: null, progress: null } : next
+          const payload = next === undefined ? { ok: true, sessionId: 'session-test', active: false, doing: [], activity: null, progress: null } : next
           return jsonResponse(payload, { ok: payload.ok !== false, status: payload.ok === false ? 500 : 200 })
         }
         if (text.includes('/settings/export')) {
@@ -252,23 +245,6 @@ async function renderClient(state, options = {}) {
           return jsonResponse({ ok: true, action: 'skills_install', results, complete: mockSkills.targets.every((target) => target.state === 'linked'), view: structuredClone(mockSkills) })
         }
         if (text.includes('/settings/skills')) return jsonResponse(structuredClone(mockSkills))
-        if (text.includes('/settings/task-mode')) {
-          if (method === 'POST') {
-            const input = JSON.parse(body)
-            if (input.defaultProfile) {
-              let selected = mockMode.profiles.find((profile) => profile.id === input.defaultProfile)
-              if (input.permissions) {
-                selected = { id: 'project-1', name: '项目自定义档位', description: 'custom', builtin: false, permissions: { ...selected.permissions, ...input.permissions }, limits: { ...selected.limits, ...(input.limits || {}) } }
-                const existing = mockMode.profiles.findIndex((profile) => profile.id === 'project-1')
-                if (existing >= 0) mockMode.profiles[existing] = selected; else mockMode.profiles.push(selected)
-              }
-              mockMode.configured = true; mockMode.defaultProfile = selected.id; mockMode.permissions = selected.permissions; mockMode.limits = input.limits || selected.limits
-            }
-            mockMode.notice = '已加载项目默认档位；保存档位或限制不等于自动开工。'
-            return jsonResponse({ ...mockMode, saved: true })
-          }
-          return jsonResponse(mockMode)
-        }
         if (text.includes('/settings')) return jsonResponse({ ok: true, ...refreshSettings() })
         if (text.includes('/progress-link')) return jsonResponse({ ok: true, detail })
         if (text.includes('/state')) return jsonResponse({ ...state, database: { id: mockSettings.projects[0].id }, detail })
@@ -603,46 +579,7 @@ async function viewState(root) {
   return state
 }
 
-test('plugin settings edit mode limits and fine permissions and persist them', async () => {
-  await withRoot(async (root) => {
-    const state = await viewState(root)
-    let settings = null
-    const tree = await renderClient(state, {
-      surface: 'settings',
-      interact: [async ({ mountSettings }) => {
-        settings = await mountSettings()
-        const field = (name) => findNode(settings, (node) => node.props?.['data-field'] === name)
-        assert.equal(field('mode-profile').props.value, '')
-        field('mode-profile').props.onChange({ target: { value: 'milestone-chooser' } })
-        settings = await mountSettings()
-        assert.equal(findNode(settings, (node) => node.props?.['data-permission'] === 'milestones.select').props.value, 'self')
-        findNode(settings, (node) => node.props?.['data-permission'] === 'milestones.structure').props.onChange({ target: { value: 'self' } })
-        settings = await mountSettings()
-        findNode(settings, (node) => node.props?.['data-field'] === 'limit-stop-after').props.onChange({ target: { value: 'goal' } })
-        settings = await mountSettings()
-        findNode(settings, (node) => node.props?.['data-field'] === 'limit-max-parallel').props.onChange({ target: { value: '4' } })
-        settings = await mountSettings()
-        await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'save-task-mode').props.onClick()
-        settings = await mountSettings()
-        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /任务模式设置已保存/)
-        assert.match(findNode(settings, (node) => node.props?.['data-field'] === 'mode-profile').props.value, /project-1/)
-        assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'limit-stop-after').props.value, 'goal')
-        assert.equal(findNode(settings, (node) => node.props?.['data-permission'] === 'milestones.structure').props.value, 'self')
-        assert.equal(findNode(settings, (node) => node.props?.['data-field'] === 'limit-max-parallel').props.value, 4)
-      }],
-    })
-    const saved = tree.requests.filter((request) => request.method === 'POST').map((request) => JSON.parse(request.body))
-    assert.equal(saved.length, 1)
-    assert.equal(saved[0].defaultProfile, 'milestone-chooser')
-    assert.equal(saved[0].limits.stopAfter, 'goal')
-    assert.equal(saved[0].permissions['milestones.structure'], 'self')
-    assert.equal(saved[0].permissions['scope.adjust'], 'ask')
-    assert.equal(saved[0].limits.maxParallel, 4)
-    assert.equal('superAgent' in saved[0], false)
-  })
-})
-
-test('settings page groups features into tabs and hides inactive groups', async () => {
+test('settings page exposes only skills, content and data tabs with no task-mode or permission controls', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
     const tree = await renderClient(state, {
@@ -654,10 +591,19 @@ test('settings page groups features into tabs and hides inactive groups', async 
         const tabbar = findNode(settings, (node) => hasClass(node, 'dpt-settings-tabs'))
         assert.equal(tabbar.props.role, 'group')
         assert.equal(tabbar.props['aria-label'], '设置分组')
-        assert.equal(tab('task').props['aria-pressed'], true)
+        assert.deepEqual(['skills', 'content', 'data'].map((id) => nodeText(tab(id)).trim()), ['技能', '内容与索引', '显示与数据'])
+        assert.equal(tab('task'), null, 'the task-mode tab is gone')
+        assert.equal(tab('skills').props['aria-pressed'], true, 'the first remaining tab opens by default')
         for (const id of ['content', 'data']) assert.equal(tab(id).props['aria-pressed'], false)
+        // The removed task-mode / permissions / limits controls leave no trace.
+        for (const removed of ['task-mode', 'permissions', 'task-actions']) assert.equal(section(removed), null, `section ${removed} is removed`)
+        for (const field of ['mode-profile', 'limit-stop-after', 'limit-auto-continue', 'limit-max-parallel', 'limit-max-attempts']) {
+          assert.equal(findNode(settings, (node) => node.props?.['data-field'] === field), null, `field ${field} is removed`)
+        }
+        assert.equal(findNode(settings, (node) => node.props?.['data-permission']), null, 'permission selects are removed')
+        assert.equal(findNode(settings, (node) => node.props?.['data-permission-group']), null, 'permission groups are removed')
+        assert.equal(findNode(settings, (node) => node.props?.['data-action'] === 'save-task-mode'), null, 'the save-task-mode action is removed')
         const visible = {
-          task: ['task-mode', 'permissions', 'task-actions'],
           skills: ['skills'],
           content: ['version-prompt', 'hot-versions'],
           data: ['identity', 'backup'],
@@ -669,23 +615,21 @@ test('settings page groups features into tabs and hides inactive groups', async 
             }
           }
         }
-        assertGroup('task')
-        await tab('skills').props.onClick()
-        settings = await mountSettings()
         assertGroup('skills')
-        assert.equal(tab('skills').props['aria-pressed'], true)
         await tab('content').props.onClick()
         settings = await mountSettings()
         assertGroup('content')
+        assert.equal(tab('content').props['aria-pressed'], true)
         await tab('data').props.onClick()
         settings = await mountSettings()
         assertGroup('data')
-        await tab('task').props.onClick()
+        await tab('skills').props.onClick()
         settings = await mountSettings()
-        assertGroup('task')
+        assertGroup('skills')
       }],
     })
     assert.equal(tree.requests.some((request) => request.method === 'POST'), false, 'switching groups must not write settings')
+    assert.equal(tree.requests.some((request) => request.url.includes('/settings/task-mode')), false, 'the removed task-mode settings endpoint is never requested')
   })
 })
 
@@ -720,7 +664,8 @@ test('settings page groups skills into collapsible uninstalled/installed section
         const rowsIn = (key) => findAllNodes(group(key), (node) => node.props?.['data-skill-target'])
         const rowText = (id) => nodeText(findNode(section(), (node) => node.props?.['data-skill-target'] === id))
         assert.ok(section(), 'skills card exists on the settings page')
-        assert.equal(section().props.hidden, true, 'skills are not mixed into the Task tab')
+        assert.equal(tab('skills').props['aria-pressed'], true, 'Skills opens by default now that the task-mode tab is gone')
+        assert.equal(section().props.hidden, false, 'the default Skills tab reveals the skills card')
         await tab('skills').props.onClick()
         settings = await mountSettings()
         assert.equal(tab('skills').props['aria-pressed'], true)
@@ -924,7 +869,10 @@ function watchPayload(signature, extra = {}) {
   return {
     ok: true,
     sessionId: extra.sessionId || 'session-test',
-    taskMode: { active, preset: active ? 'task-mode' : (extra.preset || null) },
+    // The Host projection carries no preset at all: any preset (Agent Mode /
+    // ptc included) watches its own doing tasks.
+    active,
+    doing: active ? doing : [],
     activity: active ? {
       signature,
       hasTasks: extra.hasTasks !== undefined ? extra.hasTasks : doing.length > 0,
@@ -935,17 +883,18 @@ function watchPayload(signature, extra = {}) {
   }
 }
 
-test('task-mode progress watcher opens once per session id on a real start and never re-triggers', async () => {
+test('progress watcher opens once per session id on a real start in any preset and never re-triggers', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
-    // The session is detected while the shared board already has work running:
-    // first detection baselines silently. Creating or entering a session must
-    // never pop the board open just because work runs elsewhere.
-    const tree = await renderClient(state, { autoOpen: true, watch: watchPayload('running-at-first-look', { doing: ['T-0001'] }) })
+    // The session is detected while it already holds doing work (Agent Mode /
+    // ptc: the watcher has no preset gate): first detection baselines silently.
+    // Creating or entering a session must never pop the board open just because
+    // work is running.
+    const tree = await renderClient(state, { autoOpen: true, watch: watchPayload('running-at-first-look', { doing: ['T-0001'], preset: 'ptc' }) })
     await tree.tickWatch()
     assert.equal(tree.watchRequests[0], '/api/dsh-project-task/progress-watch?sessionId=session-test')
     assert.equal(tree.watchIntervals.length, 1)
-    assert.equal(tree.watchIntervals[0].ms, 4000, 'the start trigger is a low-frequency check; the opened page refreshes itself')
+    assert.equal(tree.watchIntervals[0].ms, 4000, 'a session holding doing work checks at the fast cadence until it opens')
     assert.equal(tree.openedLinks.length, 0, 'first detection of a session id baselines running work without opening')
 
     // Creating or editing a planned task is not a start either.
@@ -965,10 +914,11 @@ test('task-mode progress watcher opens once per session id on a real start and n
     assert.equal(tree.sidebarState.activeTabId, 'tab-1', 'a newly opened board is focused and the dock expanded')
     assert.equal(tree.sidebarState.expanded, true)
     assert.equal(tree.closedTabs.length, 0)
+    assert.equal(tree.watchIntervals[0].ms, 8000, 'once the one auto-open is spent only a slow local tick remains')
 
     // The session id has spent its one auto-open: the watcher stops polling
-    // it, and ordinary writes or later starts never reopen, refocus or
-    // duplicate the board.
+    // the host for it, and ordinary writes or later starts never reopen,
+    // refocus or duplicate the board.
     const requestsAfterOpen = tree.watchRequests.length
     for (const signature of ['progress-1', 'decision-1', 'started-2', 'started-3']) {
       tree.setWatchReply(watchPayload(signature, { doing: ['T-0001', 'T-0002', 'T-0003'] }))
@@ -1004,19 +954,20 @@ test('task-mode progress watcher opens once per session id on a real start and n
   })
 })
 
-test('task-mode progress watcher waits for an actual start and available URL, and observes each mounted session', async () => {
+test('progress watcher waits for an actual start and available URL, and observes each mounted session', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
     const tree = await renderClient(state, { autoOpen: true, watch: watchPayload('standard', { active: false, preset: 'standard' }) })
     await tree.tickWatch()
     assert.equal(tree.openedLinks.length, 0, 'other presets never auto-open the progress board')
+    assert.ok(tree.watchIntervals[0].ms > 4000, 'a session with no doing task backs off instead of polling every 4 seconds')
 
-    tree.setWatchReply(watchPayload('empty-task-mode', { hasTasks: false }))
+    tree.setWatchReply(watchPayload('empty', { active: false, hasTasks: false }))
     await tree.tickWatch()
     assert.equal(tree.openedLinks.length, 0, 'an empty project has no board to reveal yet')
 
     // Creating a task (open, not doing) does not trigger.
-    tree.setWatchReply(watchPayload('created-not-started', { hasTasks: true }))
+    tree.setWatchReply(watchPayload('created-not-started', { active: false, hasTasks: true }))
     await tree.tickWatch()
     assert.equal(tree.openedLinks.length, 0)
 
@@ -1063,11 +1014,51 @@ test('task-mode progress watcher waits for an actual start and available URL, an
   })
 })
 
+test('a session with no doing task backs off from the 4s cadence and still opens on its first Agent Mode start', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    // No preset exists anywhere in the watch payload: the Host gate is the
+    // session's own doing task, so Agent Mode / ptc watches the same way.
+    const tree = await renderClient(state, { autoOpen: true, watch: watchPayload('idle', { active: false, preset: 'ptc' }) })
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 0, 'an idle session never opens the progress board')
+    const idleMs = [tree.watchIntervals[0].ms]
+    assert.ok(idleMs[0] > 4000, 'an idle session does not poll every 4 seconds')
+    for (let i = 0; i < 6; i += 1) {
+      await tree.tickWatch()
+      idleMs.push(tree.watchIntervals[0].ms)
+    }
+    assert.equal(idleMs.includes(4000), false, 'inactive watching never uses the 4s cadence')
+    assert.equal(idleMs.at(-1), 60000, 'idle probing is capped at a low frequency instead of stopping forever')
+    assert.equal(tree.openedLinks.length, 0)
+    assert.ok(tree.watchRequests.length >= 7, 'the idle state is checked on each slow probe')
+
+    // The first start of this session (Agent Mode / ptc) is a new doing task
+    // over the empty baseline, so the next probe opens the progress page.
+    tree.setWatchReply(watchPayload('agent-mode-start', { doing: ['T-0001'], preset: 'ptc' }))
+    await tree.tickWatch()
+    assert.equal(tree.openedLinks.length, 1, 'an Agent Mode first start auto-opens the progress page')
+    assert.equal(tree.openedLinks[0].kind, 'browser')
+    assert.equal(tree.openedLinks[0].params.url, 'http://127.0.0.1:41739/progress?id=prj_test')
+    assert.equal(tree.openedTabs.length, 1)
+    assert.equal(tree.sidebarState.activeTabId, 'tab-1')
+    assert.equal(tree.watchIntervals[0].ms, 8000, 'the spent session only keeps a slow local tick')
+
+    // Later rewrites or more starts never reopen or refocus it.
+    const requestsAfterOpen = tree.watchRequests.length
+    tree.setWatchReply(watchPayload('agent-mode-more', { doing: ['T-0001', 'T-0002'], preset: 'ptc' }))
+    await tree.tickWatch()
+    assert.equal(tree.watchRequests.length, requestsAfterOpen, 'no further host polls after the one auto-open')
+    assert.equal(tree.openedLinks.length, 1)
+    assert.equal(tree.sidebarState.activeTabId, 'tab-1')
+  })
+})
+
 test('the once-per-session auto-open memory survives a GUI reload', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
     const storage = {}
-    const first = await renderClient(state, { autoOpen: true, storage, watch: watchPayload('idle', { hasTasks: true }) })
+    const first = await renderClient(state, { autoOpen: true, storage, watch: watchPayload('idle', { active: false, hasTasks: true }) })
     await first.tickWatch()
     assert.equal(first.openedLinks.length, 0, 'first detection baselines without opening')
     first.setWatchReply(watchPayload('start-1', { doing: ['T-0001'] }))
@@ -1099,11 +1090,11 @@ function panelState(overrides = {}) {
 }
 
 test('the watcher reuses an existing progress tab instead of stacking duplicates', async () => {
-  const tree = await renderClient(panelState(), {
-    autoOpen: true,
-    watch: watchPayload('reuse-baseline', { hasTasks: true }),
-    seedTabs: [{ id: 'tab-prog', kind: 'browser', params: { url: 'http://127.0.0.1:41739/progress?id=prj_test' } }],
-  })
+    const tree = await renderClient(panelState(), {
+      autoOpen: true,
+      watch: watchPayload('reuse-baseline', { active: false, hasTasks: true }),
+      seedTabs: [{ id: 'tab-prog', kind: 'browser', params: { url: 'http://127.0.0.1:41739/progress?id=prj_test' } }],
+    })
   const tabsBefore = tree.openedTabs.length
   await tree.tickWatch()
   assert.equal(tree.openedTabs.length, tabsBefore, 'first detection baselines without opening')
@@ -1116,7 +1107,7 @@ test('the watcher reuses an existing progress tab instead of stacking duplicates
   assert.equal(tree.focusedTabs.includes('tab-prog'), true, 'the existing tab is focused instead')
 })
 
-test('plugin-page settings own usernames and backups and no longer keep task-view preferences', async () => {
+test('plugin-page settings own usernames and backups with task-mode and task-view settings removed', async () => {
   await withRoot(async (root) => {
     const state = await viewState(root)
     const storage = {}
@@ -1130,12 +1121,15 @@ test('plugin-page settings own usernames and backups and no longer keep task-vie
         const action = (name) => findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === name)
         assert.equal(findNode(settings, (node) => node?.type === 'button' && node.props?.['data-setting']), null, 'task-view preference controls are removed')
         assert.equal(findNode(settings, (node) => node.props?.['data-section'] === 'view'), null, 'the task-view preferences section is removed')
-        assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '技能', '一键安装 / 更新', '复制 Skill 命令', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '已安装 1', '内容与索引', '未安装 1', '显示与数据', '恢复默认', '导入备份', '导出备份'].sort())
+        assert.equal(findNode(settings, (node) => node.props?.['data-section'] === 'task-mode'), null, 'the task-mode settings section is removed')
+        assert.equal(findNode(settings, (node) => node.props?.['data-section'] === 'permissions'), null, 'the permissions section is removed')
+        assert.equal(findNode(settings, (node) => node.props?.['data-action'] === 'save-task-mode'), null, 'the save-task-mode action is removed')
+        assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['技能', '内容与索引', '显示与数据', '一键安装 / 更新', '复制 Skill 命令', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '已安装 1', '未安装 1', '恢复默认', '导入备份', '导出备份'].sort())
         assert.equal(field('global-username').props.value, '')
         assert.equal(field('project-username').props.value, '')
         assert.equal(field('project-picker').props.value, '1')
-        assert.equal(nodesByClass(settings, 'dpt-settings-select').length, 15, 'project picker, gear, stop point and 12 permission selects')
-        assert.equal(nodesByClass(settings, 'dpt-settings-input').length, 5, 'two usernames, two numeric task mode limits and the hot-version count N')
+        assert.equal(nodesByClass(settings, 'dpt-settings-select').length, 1, 'only the project picker remains')
+        assert.equal(nodesByClass(settings, 'dpt-settings-input').length, 3, 'two usernames and the hot-version count N')
 
         // Configured usernames: global is the fallback and project overrides it.
         field('global-username').props.onChange({ target: { value: '全局甲' } })
@@ -1173,6 +1167,7 @@ test('plugin-page settings own usernames and backups and no longer keep task-vie
     assert.equal(tree.requests.filter((request) => request.url.includes('/settings/export?projectId=1')).length, 1)
     assert.equal(storage['dsh-project-task-view-prefs-v1'], undefined, 'no task-view preference state is written')
     assert.equal(tree.requests.some((request) => request.url.includes('/state')), false, 'settings no longer rely on the removed task tab state')
+    assert.equal(tree.requests.some((request) => request.url.includes('/settings/task-mode')), false, 'the removed task-mode endpoint is never requested')
   })
 })
 
@@ -1264,7 +1259,7 @@ test('the progress watcher waits for sidebar services that arrive after the plug
   const tree = await renderClient(panelState(), {
     autoOpen: true,
     withholdSidebarServices: true,
-    watch: watchPayload('late-service-baseline', { hasTasks: true }),
+    watch: watchPayload('late-service-baseline', { active: false, hasTasks: true }),
   })
   assert.equal(tree.registeredTabs.length, 0, 'nothing registers a sidebar tab type')
   assert.ok(tree.registered['conversation.session.header.utilities'], 'the header entry is ready before sidebar services')

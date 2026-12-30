@@ -1,5 +1,7 @@
 # 进度页重设计说明 · v0.1.0（版本优先的六标签页）
 
+> **历史设计文档（0.4.x 口径）**：本文记录进度页重设计记录；文中旧命令（`ptask create` 等）与任务模式口径已随 0.5.0 变化。现行进度页/命令见 README、HELP 与 PROJECT-LEADER。
+
 > 适用版本：插件 0.1.0（基线版本 v0.1.0）。本文用日常语言说明进度页这次改了什么、为什么这样排、哪里还能一键回到旧习惯。
 > 范围：只改 `templates/progress.html`、`templates/progress.css`、`templates/progress.js` 和进度页的浏览器测试；`lib/**` 与真实台账没有改动。
 

@@ -1,145 +1,50 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import '../test-support/home.mjs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import {
-  BUILTIN_PROFILES, FIXED_BOUNDARIES, PERMISSION_ITEMS, allProfiles, defineGear,
-  emptyPolicy, normalizeLimits, normalizePermissions, projectPolicy, readPolicy, removeGear,
-  saveProjectDefault, saveTaskModeSettings, mayDo,
-} from '../lib/leader-policy.js'
+import { fileURLToPath } from 'node:url'
+import { act } from '../lib/service.js'
+import { normalizeConfig } from '../lib/config.js'
+import { initOrg } from '../lib/org.js'
 
-async function withFile(run) {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'ptask-leader-policy-'))
-  try { await run(path.join(dir, 'policy.json')) } finally { await rm(dir, { recursive: true, force: true }) }
-}
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const read = (relative) => readFileSync(path.join(ROOT, relative), 'utf8')
+const CONFIG = normalizeConfig({ version: { auto: false, require: false } })
 
-test('built-in gears have concrete names and cover every permission atom', () => {
-  assert.deepEqual(Object.values(BUILTIN_PROFILES).map((gear) => gear.name), [
-    '照计划执行', '自选里程碑推进', '自主规划里程碑', '按结果自主推进',
-  ])
-  for (const gear of Object.values(BUILTIN_PROFILES)) {
-    assert.deepEqual(Object.keys(gear.permissions).sort(), Object.keys(PERMISSION_ITEMS).sort())
-    assert.ok(gear.limits.stopAfter)
+test('the task-mode policy module and its CLI adapter are removed', () => {
+  assert.equal(existsSync(path.join(ROOT, 'lib', 'leader-policy.js')), false, 'lib/leader-policy.js is deleted')
+  assert.equal(existsSync(path.join(ROOT, 'lib', 'cli', 'policy.mjs')), false, 'lib/cli/policy.mjs is deleted')
+  for (const file of ['lib/http.js', 'client.js', 'index.js', 'lib/cli/catalog.mjs', 'lib/cli/main.mjs', 'lib/cli/new-help.mjs']) {
+    const source = read(file)
+    assert.equal(source.includes('leader-policy'), false, `${file} must not reference leader-policy`)
+    assert.equal(source.includes('/settings/task-mode'), false, `${file} must not reference /settings/task-mode`)
   }
-  assert.ok(FIXED_BOUNDARIES.some((text) => text.includes('最终目标')))
+  assert.match(read('lib/cli/catalog.mjs'), /policy:\s*'已移除/, 'the retired policy command only carries a removal hint')
 })
 
-test('plugin settings atomically save gear, limits and fine permissions', async () => {
-  await withFile(async (file) => {
-    const initial = await saveTaskModeSettings('/projects/a', {
-      defaultProfile: 'milestone-chooser', limits: { maxParallel: 3, maxAttempts: 5 },
-      permissions: { 'milestones.structure': 'self', 'approach.shared': 'notify' },
-    }, file, { customId: 'project-1', customName: '项目自定义档位' })
-    assert.equal(initial.defaultProfile, 'project-1')
-    assert.equal(initial.profile.name, '项目自定义档位')
-    assert.equal(initial.permissions['milestones.select'], 'self', 'inherited from chosen built-in gear')
-    assert.equal(initial.permissions['milestones.structure'], 'self')
-    assert.equal(initial.permissions['approach.shared'], 'notify')
-    assert.equal(initial.permissions['scope.adjust'], 'ask', 'unspecified atoms remain ask')
-    assert.equal(initial.limits.maxParallel, 3)
-    assert.equal(initial.limits.maxAttempts, 5)
-    assert.equal(initial.limits.stopAfter, 'milestone')
-    assert.equal(initial.limits.autoContinue, false)
-    assert.equal('superAgent' in initial, false, 'SuperAgent is no longer part of the policy')
-    await assert.rejects(saveTaskModeSettings('/projects/a', {}, file), (error) => error.code === 'INVALID')
-    await assert.rejects(saveTaskModeSettings('/projects/a', { defaultProfile: 'missing', limits: { maxAttempts: 2 } }, file), (error) => error.code === 'NOT_FOUND')
-    assert.equal(normalizeLimits({ stopAfter: 'goal', autoContinue: true }).autoContinue, false, 'goal boundary always stops')
-    assert.deepEqual(normalizeLimits({ stopAfter: 'task', autoContinue: true, maxParallelTasks: 2, waitAtCheckpoint: false, maxRounds: 99 }), { stopAfter: 'task', autoContinue: true, maxParallel: 2 })
-  })
+test('the settings page no longer renders task-mode, permission or limits controls', () => {
+  const client = read('client.js')
+  for (const removed of ['settingsModeTitle', 'settingsModeSave', 'settingsPermissionsTitle', 'settingsPermissionsHint', 'settingsPermissionAsk', 'settingsLimitStopLabel', 'save-task-mode', 'data-permission', 'mode-profile', '任务模式', '权限配置']) {
+    assert.equal(client.includes(removed), false, `client.js still contains ${removed}`)
+  }
 })
 
-test('project default is isolated, validated and does not start a run', async () => {
-  await withFile(async (file) => {
-    const first = await saveProjectDefault('/projects/a', 'milestone-chooser', {}, file)
-    assert.equal(first.defaultProfile, 'milestone-chooser')
-    assert.match(first.notice, /不会自动开工/)
-    await saveProjectDefault('/projects/b', 'plan-follower', { limits: { maxParallel: 1, stopAfter: 'task' } }, file)
-    assert.equal(projectPolicy('/projects/a', { file }).profile.name, '自选里程碑推进')
-    assert.equal(projectPolicy('/projects/b', { file }).profile.name, '照计划执行')
-    assert.equal(projectPolicy('/projects/c', { file }).configured, false)
-    await assert.rejects(saveProjectDefault('/projects/a', 'no-such-gear', {}, file), (error) => error.code === 'NOT_FOUND')
-    assert.throws(() => normalizeLimits({ stopAfter: 'forever' }), (error) => error.code === 'INVALID')
-    assert.throws(() => normalizePermissions({ 'root.everything': 'self' }), (error) => error.code === 'INVALID')
-    assert.throws(() => normalizeLimits({ maxAttempts: 0 }), (error) => error.code === 'INVALID')
-  })
-})
-
-test('custom gear combines fine permissions and limits with a built-in as template', async () => {
-  await withFile(async (file) => {
-    const base = readPolicy(file)
-    const made = await defineGear(base, 'fast-prototype', {
-      from: 'milestone-chooser', name: '快速原型',
-      permissions: { 'milestones.structure': 'self', 'approach.shared': 'ask' },
-      limits: { maxParallel: 2, maxAttempts: 4 },
-    }, file)
-    assert.equal(made.result.profile.name, '快速原型')
-    assert.equal(made.result.profile.permissions['milestones.select'], 'self')
-    assert.equal(made.result.profile.permissions['milestones.structure'], 'self')
-    assert.equal(made.result.profile.permissions['approach.shared'], 'ask')
-    assert.equal(made.result.profile.limits.stopAfter, 'milestone')
-    assert.equal(made.result.profile.limits.maxParallel, 2)
-    assert.equal(made.result.profile.limits.maxAttempts, 4)
-    await saveProjectDefault('/projects/a', 'fast-prototype', {}, file)
-    await assert.rejects(removeGear(readPolicy(file), 'fast-prototype', file), (error) => error.code === 'CONFLICT')
-    const policy = readPolicy(file)
-    assert.equal(allProfiles(policy)['fast-prototype'].builtin, false)
-    await saveProjectDefault('/projects/a', 'milestone-chooser', {}, file)
-    await removeGear(readPolicy(file), 'fast-prototype', file)
-    assert.equal(allProfiles(readPolicy(file))['fast-prototype'], undefined)
-    await assert.rejects(defineGear(emptyPolicy(), 'fast-prototype', { from: 'milestone-chooser', name: '快速原型', permissions: { 'milestones.select': 'always' } }, file), (error) => error.code === 'INVALID')
-    assert.equal(mayDo(BUILTIN_PROFILES['plan-follower'].permissions, 'milestones.structure'), 'ask')
-  })
-})
-
-test('switching to a stricter gear resets limits and partial custom updates stay complete', async () => {
-  await withFile(async (file) => {
-    await saveProjectDefault('/projects/a', 'milestone-planner', {}, file)
-    const original = projectPolicy('/projects/a', { file })
-    assert.equal(original.limits.autoContinue, true)
-    assert.equal(original.limits.stopAfter, 'milestone')
-    const switched = await saveProjectDefault('/projects/a', 'plan-follower', { limits: { maxAttempts: 4 } }, file)
-    assert.equal(switched.limits.stopAfter, 'task')
-    assert.equal(switched.limits.autoContinue, false, 'stricter gear does not inherit broader continuation')
-    assert.equal(switched.limits.maxAttempts, 4)
-    const policy = readPolicy(file)
-    await defineGear(policy, 'minimal-custom', { name: '只读规划', permissions: { 'milestones.select': 'self' } }, file)
-    let project = projectPolicy('/projects/a', { file })
-    const custom = (await import('../lib/leader-policy.js')).allProfiles(readPolicy(file))['minimal-custom']
-    assert.equal(custom.permissions['milestones.select'], 'self')
-    assert.equal(custom.permissions['tasks.start'], 'ask')
-    assert.equal(custom.permissions['scope.adjust'], 'ask')
-    assert.equal(Object.keys(custom.permissions).length, Object.keys(PERMISSION_ITEMS).length)
-    const next = readPolicy(file)
-    next.projects['/projects/a'].defaultProfile = 'milestone-chooser'
-    await import('node:fs/promises').then(({ writeFile }) => writeFile(file, JSON.stringify(next)))
-    await defineGear(next, 'minimal-custom', { permissions: { 'tasks.start': 'self' }, limits: { maxAttempts: 5 } }, file)
-    const updated = (await import('../lib/leader-policy.js')).allProfiles(readPolicy(file))['minimal-custom']
-    assert.equal(updated.name, '只读规划')
-    assert.equal(updated.permissions['milestones.select'], 'self')
-    assert.equal(updated.permissions['tasks.start'], 'self')
-    assert.equal(updated.permissions['scope.adjust'], 'ask')
-    assert.equal(updated.limits.maxAttempts, 5)
-  })
-})
-
-test('legacy conflicting limits migrate into canonical keys and legacy SuperAgent state is dropped', async () => {
-  await withFile(async (file) => {
-    const { writeFile } = await import('node:fs/promises')
-    await writeFile(file, JSON.stringify({ version: 1, gears: {}, projects: { '/legacy': {
-      defaultProfile: 'milestone-planner',
-      limits: { stopAfter: 'milestone', autoContinue: false, waitAtCheckpoint: false, maxParallelTasks: 1, maxAttempts: 3, maxRounds: 4 },
-      superAgent: { enabled: true, maxParallelMainSessions: 3, autoMerge: false, cleanupWorktrees: true, onFailure: 'pause' },
-
-    } } }))
-    const migrated = projectPolicy('/legacy', { file })
-    assert.deepEqual(migrated.limits, { stopAfter: 'milestone', autoContinue: false, maxParallel: 1, maxAttempts: 3 })
-    assert.equal('waitAtCheckpoint' in migrated.limits, false); assert.equal('maxRounds' in migrated.limits, false)
-    assert.equal('superAgent' in migrated, false)
-    await saveProjectDefault('/legacy', 'milestone-planner', {}, file)
-    const raw = JSON.parse(await import('node:fs').then(({ readFileSync }) => readFileSync(file, 'utf8')))
-    assert.deepEqual(Object.keys(raw.projects['/legacy'].limits).sort(), ['autoContinue', 'maxAttempts', 'maxParallel', 'stopAfter'])
-    assert.equal('superAgent' in raw.projects['/legacy'], false)
-  })
+test('removing leader-policy leaves the user legacy policy file untouched', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-policy-legacy-'))
+  const userFile = path.join(os.homedir(), '.config', 'ptask', 'leader-policy.json')
+  mkdirSync(path.dirname(userFile), { recursive: true })
+  const original = '{"schema":"ptask/leader-policy/v1","projects":{"demo":{"defaultProfile":"milestone-chooser"}}}\n'
+  try {
+    writeFileSync(userFile, original, 'utf8')
+    await initOrg(root, CONFIG)
+    await act(root, CONFIG, { action: 'create', title: '策略退场后的任务', by: 'tester' }, 'tester')
+    assert.equal(existsSync(userFile), true, 'the legacy user policy file is not deleted')
+    assert.equal(readFileSync(userFile, 'utf8'), original, 'the legacy user policy file is not rewritten')
+  } finally {
+    try { rmSync(userFile, { force: true }) } catch { /* isolated test home */ }
+    await rm(root, { recursive: true, force: true })
+  }
 })

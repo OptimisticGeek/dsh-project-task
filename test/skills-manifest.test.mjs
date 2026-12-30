@@ -11,6 +11,7 @@ import { cleanupLegacySkillLinks } from '../lib/skill-links.js'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BIN = path.join(ROOT, 'bin', 'ptask.mjs')
 const SKILL = path.join(ROOT, 'skills', 'ptask-workflow', 'SKILL.md')
+const DOC_WRITING = path.join(ROOT, 'skills', 'ptask-workflow', 'references', 'doc-writing.md')
 
 test('the new skill manifest is valid and thin; old skills and MCP stay retired', () => {
   assert.equal(existsSync(path.join(ROOT, 'skill')), false, 'old skill/ directory stays removed')
@@ -26,6 +27,7 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
   const body = match[2].trim()
   assert.match(front, /^name: ptask-workflow$/m)
   assert.match(front, /^version: \d+\.\d+\.\d+$/m)
+  assert.match(front, /^version: 0\.5\.1$/m, 'skill version is bumped for the doc-writing rules')
   const description = front.match(/^description:\s*"?(.*?)"?$/m)
   assert.ok(description, 'description is present')
   assert.ok(description[1].length <= 60, `description stays short (${description[1].length} chars)`)
@@ -34,6 +36,19 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
   for (const phrase of ['version suggest', 'milestone list', '--accept-mode', '--evidence', '--sign-off', 'task complete', '--closeout']) {
     assert.ok(body.includes(phrase), `skill keeps core rule: ${phrase}`)
   }
+  assert.ok(body.includes('7. **文档**'), 'skill adds the doc-writing rule as rule 7')
+  for (const phrase of ['references/doc-writing.md', '只写最终态', '整篇重写', '--append', '同一事实只写一次', '按模板与篇幅']) {
+    assert.ok(body.includes(phrase), `rule 7 keeps doc-writing constraint: ${phrase}`)
+  }
+  assert.ok(existsSync(DOC_WRITING), 'skills/ptask-workflow/references/doc-writing.md ships with the skill')
+  const docWriting = readFileSync(DOC_WRITING, 'utf8')
+  assert.doesNotMatch(docWriting, /MCP|mcp|project-task-board|boss-communication|SuperAgent/, 'references stay CLI-only too')
+  for (const heading of ['五类文档', '硬规则', '模板', '错误 → 正确', '自检']) {
+    assert.ok(docWriting.includes(heading), `doc-writing reference keeps section: ${heading}`)
+  }
+  for (const rule of ['只写最终状态', '整篇重写', '同一事实只写一次', '对照预期目标', '证据分层', '按模板与篇幅', '--append', '只在验收/发版/最终结果变化时重写']) {
+    assert.ok(docWriting.includes(rule), `doc-writing reference keeps rule: ${rule}`)
+  }
 
   const result = spawnSync(process.execPath, [BIN, 'skill', 'status', '--json'], {
     cwd: ROOT, env: testEnv({ PTASK_ACTOR: 'tester', PTASK_SESSION: 'skills-manifest' }), encoding: 'utf8', windowsHide: true,
@@ -41,6 +56,22 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
   assert.equal(result.status, 5)
   assert.match(result.stderr, /已移除/)
   assert.match(result.stderr, /ptask skills install/)
+})
+
+test('the doc-writing reference is readable through the installed skill directory link', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'ptask-skill-refs-'))
+  try {
+    const result = spawnSync(process.execPath, [BIN, 'skills', 'install', '--project', root, '--json'], {
+      cwd: ROOT, env: testEnv({ PTASK_SESSION: 'skills-manifest' }), encoding: 'utf8', windowsHide: true,
+    })
+    assert.equal(result.status, 0, result.stderr || result.stdout)
+    const installed = path.join(root, '.agents', 'skills', 'ptask-workflow')
+    assert.equal(existsSync(path.join(installed, 'SKILL.md')), true, 'SKILL.md is reachable through the link')
+    assert.equal(existsSync(path.join(installed, 'references', 'doc-writing.md')), true, 'references/ is reachable through the link')
+    assert.equal(readFileSync(path.join(installed, 'references', 'doc-writing.md'), 'utf8'), readFileSync(DOC_WRITING, 'utf8'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('legacy skill link cleanup removes only links into this plugin and keeps copies', () => {

@@ -1,4 +1,6 @@
-# 多阶段任务执行的上下文压缩机制（设计草案）
+# 多阶段任务执行的上下文压缩机制（设计草案，历史）
+
+> **0.5.0 更新（历史说明）**：本文是 2026-12 的设计调研草案；文中 task-mode 预设、persona 与旧技能路径已随 0.5.0 移除，保留下方内容仅作设计记录。压缩仍由 DSH 自身配置承载；ptask 侧写回习惯现见 `ptask-workflow` skill 与 [`references/doc-writing.md`](../skills/ptask-workflow/references/doc-writing.md)，现行协作规则见 [项目进度页与协作规则](PROJECT-LEADER.md)。
 
 > 状态：**设计草案**。第一轮决定——「现有能力兜底、暂不建专用触发」——已由老板确认（2026-12-24，见下「决策记录」）；第二轮正在分析「主动收尾压缩 + 辅助模型」（§6，**待拍板**）。两轮均只做设计分析，未改动任何代码。
 > 调查基准：DSH 安装于 `app.asar`（desktop profile，`@deepseek-ai/dsh` 0.2.0-rc.2 链）；`dsh-project-task` 工作区分支 `feat/project-leader-progress`。
@@ -14,9 +16,9 @@
 - 配合 ptask **既有的检查点写回习惯**（`note decision/progress`、里程碑验收写结论、`closeout`），使「事实存台账、会话可压缩」自然成立；
 - **先观察**真实压缩频率与压缩后缓存重建耗时，再决定是否值得做专用触发（即 §5.2 方案 b）。
 
-**含义**：本路径**零代码、立即可用**——压缩后端与裁剪已在 task-mode 挂载（`cordis.patch.yml` L87–103），台账写回习惯已在 persona 提示词中。无需新增组件。
+**含义**：本路径**零代码、立即可用**——压缩后端与裁剪当时在 task-mode 预设挂载（该预设已随 0.5.0 移除；现行压缩由 DSH 自身配置承载），台账写回习惯现写在 `ptask-workflow` skill 与文档规范中。无需新增组件。
 
-**仍开放**：是否把「阶段收尾→写台账」与压缩的关联在 persona/技能里显式化（可选增强）；摘要是否路由到更便宜模型；压力阈值是否调整。
+**仍开放**：是否把「阶段收尾→写台账」与压缩的关联在当时 persona/技能里显式化（现由 skill 与文档规则承载）；摘要是否路由到更便宜模型；压力阈值是否调整。
 
 ### 2026-12-24 · 第二轮：主动收尾压缩 + 辅助模型（老板已拍板）
 
@@ -32,7 +34,7 @@
 
 ### 0.1 压缩后端已经挂载，不必从零造
 
-`task-mode` 预设的 `cordis.patch.yml`（第 87–103 行，提交 `7afa18a`，2026-12-23「merge 任务模式 into task plugin」）已经挂载：
+当时 `task-mode` 预设的 `cordis.patch.yml`（第 87–103 行，提交 `7afa18a`，2026-12-23「merge 任务模式 into task plugin」；该预设已随 0.5.0 移除）已经挂载：
 
 | 插件 | 作用 |
 |---|---|
@@ -74,7 +76,7 @@ DSH 压缩靠模型把旧历史总结成一条摘要，固有风险是丢关键�
 - **执行细节会撑爆协调者**的任务：大量工具调用、长文件内容、试错日志——不该进入负责人上下文。
 - **可并行**的任务。
 
-执行方选型（当前任务模式支持）：
+执行方选型（当时任务模式支持；现任务模式已移除，仅保留单负责人 + 子代理）：
 
 | 执行方 | 适用 | 上下文特征 |
 |---|---|---|
@@ -153,7 +155,7 @@ DSH 压缩靠模型把旧历史总结成一条摘要，固有风险是丢关键�
 
 **把「权威状态」放进台账，让摘要只是会话侧的缓存。**
 
-- **压缩前（阶段收尾仪式）**：把阶段结论、关键决策、下一步用 `ptask note decision/progress` 写回台账。摘要模型由此拿到权威素材，台账也留下独立于会话的记录。
+- **压缩前（阶段收尾仪式）**：把阶段结论、关键决策、下一步用 `ptask task note <id> --kind decision|progress` 写回台账。摘要模型由此拿到权威素材，台账也留下独立于会话的记录。
 - **压缩后**：负责人重读 `ptask status` / 任务简报（brief）即可恢复「我在哪、接下来做什么」——简报本就是为「接手」设计的（含进展、决策、未闭环、下一步）。
 - **标记与合并**：DSH 压缩检查点带 `compact-checkpoint` 标记（`compactCheckpointSource`），摘要用 `<compacted-summary>` 包裹并在后续压缩时合并——识别和累积是内建的。
 - **ptask 自身的上下文折叠**：任务 `context.decisions`/`openLoops` 超限会折叠为一条系统摘要（默认 50/20 条），原文留在 SQLite `history`，可 `timeline --scope task` 追溯——台账侧也有同样的「有界 + 可追溯」策略。
@@ -261,7 +263,7 @@ DSH 压缩靠模型把旧历史总结成一条摘要，固有风险是丢关键�
 **节点识别**（需新建「ptask → 触发」桥接，今天没有）：
 
 - 数据源：ptask 任务/里程碑状态（SQLite 台账或其 HTTP/daemon 接口）；触发时机取「叶子任务 done」或「里程碑/阶段验收通过」。
-- 时序：边界发生在回合中（agent 调 `ptask done` 时），此刻不能压缩（agent 活跃）。需**延迟到下一个空闲点**：订阅 `agent/status`，转 idle 且存在「待压缩」标记 → 调 `compactNow`（经 `runMaintenance` 串行，期间 wake 输入排队 FIFO）。
+- 时序：边界发生在回合中（agent 调 `ptask task complete` 时），此刻不能压缩（agent 活跃）。需**延迟到下一个空闲点**：订阅 `agent/status`，转 idle 且存在「待压缩」标记 → 调 `compactNow`（经 `runMaintenance` 串行，期间 wake 输入排队 FIFO）。
 
 **触发条件与频率控制**（阈值可按实际调整）：
 
@@ -281,7 +283,7 @@ DSH 压缩靠模型把旧历史总结成一条摘要，固有风险是丢关键�
 
 **如何与「事实存台账、会话可压缩」配合**：
 
-- DSH 内置摘要指令已要求保留进展/决策/约束/下一步/关键数据并合并旧摘要；摘要器也看得到会话里的 ptask 上下文（task-mode 系统提示 + 看板摘要）。
+- DSH 内置摘要指令已要求保留进展/决策/约束/下一步/关键数据并合并旧摘要；摘要器也看得到会话里的 ptask 上下文（当时 task-mode 系统提示 + 看板摘要；现为插件指针与看板摘要）。
 - **收尾仪式**：触发压缩前先把阶段结论/决策/下一步写回 ptask（`note decision/progress`）→ 摘要拿到权威素材，台账留下独立记录。
 - **压缩后恢复**：agent 重读台账（`status`/简报）恢复「我在哪、接下来做什么」；摘要里的台账指针告诉它去哪看。
 - **若想按节点类型定制保留项**（如「必须含当前里程碑 ID」）：内置指令固定，需自定义 summarizer 后端（实现 `CompactionEngine` 抽象类）——属代码改动，可选。
@@ -344,7 +346,7 @@ DSH 压缩靠模型把旧历史总结成一条摘要，固有风险是丢关键�
 
 | 事实 | 出处 |
 |---|---|
-| 压缩后端挂载于 task-mode | `cordis.patch.yml` L87–103（提交 `7afa18a`） |
+| 压缩后端当时挂载于 task-mode（历史） | `cordis.patch.yml` L87–103（提交 `7afa18a`；该预设已随 0.5.0 移除） |
 | 自动压缩在 `agent/pre-step`/`agent/request` 触发 | `dsh/docs/subsystems/compaction.md` L101 |
 | 默认压力阈值 0.8、headroom 65536 | `dsh-compaction-basic/src/config.ts` L21、L102 |
 | 先裁剪后摘要、可不摘要就推进 | `subsystems/compaction.md` L101 |
@@ -353,4 +355,4 @@ DSH 压缩靠模型把旧历史总结成一条摘要，固有风险是丢关键�
 | 落地后会话缓存从被遮蔽 token 起失效 | `dsh-compaction/README.md` L148–150 |
 | 无模型侧压缩工具（已知限制） | `dsh-compaction/README.md` L159–160、Dev Note L171 |
 | `compactNow` 需 agent 空闲 | `dsh-compaction/src/index.ts` L70–79；`subsystems/compaction.md` L84 |
-| ptask 上下文折叠阈值 50/20 | `skill/project-task-board/references/protocol.md` L140–144 |
+| ptask 上下文折叠阈值 50/20 | 当时旧技能参考（已随 0.5.0 技能退场移除；现行规则见 `skills/ptask-workflow/`） |

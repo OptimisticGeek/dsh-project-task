@@ -17,7 +17,7 @@ import {
   projectVersionDocs,
   releaseCheckOf,
 } from '../lib/progress-versions.js'
-import { archiveMilestoneDocs, compileVersionNotes, writeVersionNote } from '../lib/version-notes.js'
+import { archiveMilestoneDocs, compileVersionNotes, VERSION_NOTES_DRAFT_BANNER, writeVersionNote } from '../lib/version-notes.js'
 
 const CONFIG = {
   batch: { claimLimit: 3 },
@@ -503,7 +503,7 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
     assert.equal(notes.fileName, 'v0.1.0.md')
     assert.equal(notes.title, 'v0.1.0 版本说明')
     assert.equal(notes.truncated, false)
-    assert.ok(notes.content.startsWith('<!-- ptask:version-notes v0.1.0 -->\n# v0.1.0 版本说明'))
+    assert.ok(notes.content.startsWith(`${VERSION_NOTES_DRAFT_BANNER}\n\n<!-- ptask:version-notes v0.1.0 -->\n# v0.1.0 版本说明`))
     assert.ok(notes.content.includes('## 主要变更'))
     assert.ok(notes.content.includes('## 使用与验证'))
     assert.ok(notes.content.includes('- 新增版本数据投影'))

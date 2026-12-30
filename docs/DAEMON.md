@@ -2,7 +2,9 @@
 
 > **何时读**：排查常驻 worker、使用 `ptask daemon run` 批量调用、理解生命周期/退出/环境变量时读；日常单条 ptask 命令不必通读。
 > **先读哪节**：普通用法与 N+1 约束 → §4；批量 `daemon run` → §5；管理与环境变量 → §6；首次启动/状态/升级 → §3；性能与限制 → §7–§8。
-> **轻量入口**：日常写回与批量速查见 [cli.md](../skill/project-task-board/references/cli.md)。
+> **轻量入口**：日常写回与批量速查见 [使用帮助](HELP.md) 与 [ptask 独立使用](STANDALONE.md)。
+>
+> **0.5.0 现状**：`ptask daemon ...` 公开子命令已移除（调用会提示“已移除；常驻 worker 仍由内部自动管理”）；常驻 worker 仍透明复用、按 version/protocol 自动替换，`PTASK_DAEMON=0` 仍可绕过。§5 `daemon run` 与 §6 `daemon status/start/restart/stop` 命令为 0.4.x 历史用法，仅用于解释内部协议与性能实测；现行接入方式见 [使用帮助](HELP.md)。
 
 > 适用版本 **0.1.0**（常驻守护由 4.5.0 引入；4.8.0 起 worker 固化 `lib/` 代码指纹，`daemon status`/`doctor` 与 launcher 会在代码已更新但 worker 仍是旧代码时提示 restart）。目标：第一次触发后常驻一个本机 worker，后续调用复用同一个进程，不再为每条命令重复启动整套 Node/CLI；需要真正消除逐条 launcher 时，用一条常驻连接执行批量命令。
 
@@ -15,7 +17,7 @@
 1. **成本定位**：4.5.0 前每次 `ptask whoami --json` 都重新启动 Node、加载 ESM 模块图、打开 SQLite 并退出。实测直跑约 360～440ms/条，而裸 Node 启动仅约二十余毫秒，主要开销是重复加载应用而不是任务本身。
 2. **同进程复用可行**：`lib/cli/main.mjs` 的 `main(argv)` 是异步函数，可在同一 Node 进程反复调用；唯一显式 `process.exit()` 在长驻 `detail serve`，由 launcher 排除。worker 捕获 `EarlyExit`/异常而不退出自身。
 3. **结果可隔离**：worker 串行执行请求，每请求在 `try/finally` 中切换 `process.cwd()` 与完整环境快照，并捕获 `process.stdout/stderr.write` 及 `process.exitCode`。串行化避免并发请求互相覆盖全局 cwd/env；写命令也不会交叉。
-4. **独立后台可行**：Node 支持 `spawn(...,{detached:true,stdio:'ignore',windowsHide:true}).unref()`；项目已有 detached 只读服务的先例。worker 不依赖父 shell、DSH、Electron 或任务模式，父进程退出后仍监听。
+4. **独立后台可行**：Node 支持 `spawn(...,{detached:true,stdio:'ignore',windowsHide:true}).unref()`；项目已有 detached 只读服务的先例。worker 不依赖父 shell、DSH 或 Electron，父进程退出后仍监听。
 5. **本机认证可行**：只绑定 `127.0.0.1` 随机端口，每实例生成 256 位随机令牌；状态文件在当前用户目录并尽量限制为 0600。Windows/POSIX 都不需要管理员、防火墙规则或外部依赖。
 6. **比 MCP 更普适**：MCP 本地进程只帮助支持 MCP 的宿主，且要额外配置工具发现/协议映射；ptask daemon 对任何能执行 CLI 的 shell、AI 工具、脚本都透明生效，也可被直接程序化连接。当前 0.5.0 已移除 MCP，CLI + shell 是唯一接入路径。
 
@@ -86,7 +88,7 @@ worker 使用调用方同一个 `process.execPath`（Node ≥24）和同一份�
 4. `PTASK_DAEMON_DIR` 隔离整个运行目录，便于测试、CI、多份同版本源码并行开发；不同版本正常升级无需手工清目录。
 5. 启动守护失败（权限、超时等）时普通命令**自动回退在当前 launcher 进程直跑**，控制台保持原行为；`PTASK_DAEMON_DEBUG=1` 可把守护诊断写到 stderr。请求已发出后若连接中断，不自动重试，避免重复写入；报告 `DAEMON_CLOSED/DAEMON_TIMEOUT` 等，下一次调用会恢复。
 
-## 5. 常驻批量：`ptask daemon run`
+## 5. 常驻批量：`ptask daemon run`（0.4.x 历史用法，0.5.0 已移除该子命令）
 
 这是严格消除逐条进程启动的推荐方式。一个 client 进程从 stdin 读取 JSONL，每条复用同一条到常驻 worker 的连接；每完成一条立即向 stdout 写一行 NDJSON。
 
@@ -122,7 +124,7 @@ $cmds -join "`n" | ptask daemon run | ForEach-Object { $_ | ConvertFrom-Json }
 
 Python/Node 等其他工具可通过子进程 stdin 写 JSONL、逐行读 NDJSON，或在自己的持久进程内直接使用同样的本地协议；不存在 MCP/DSH 依赖。
 
-## 6. 管理与环境变量
+## 6. 管理与环境变量（0.4.x 历史用法，0.5.0 已移除 `daemon` 子命令）
 
 ```powershell
 ptask daemon status --json    # running/pid/version/protocol/startedAt/uptimeMs/port/requests/completed/failed/active/queued/avgMs/lastMs/idleMs/runtimeDir/compatible

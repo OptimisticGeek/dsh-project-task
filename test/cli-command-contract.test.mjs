@@ -1,5 +1,5 @@
 /**
- * 0.5.0 public CLI contract: exactly 10 commands / 35 actions, old commands
+ * 0.5.0 public CLI contract: exactly 10 commands / 36 actions, old commands
  * and actions are loud removals with migration hints, and the new daily flow
  * drives the shared task core end to end.
  */
@@ -39,14 +39,15 @@ async function withRoot(runTest) {
   }
 }
 
-test('the CLI catalog is exactly 10 commands and 35 actions', () => {
+test('the CLI catalog is exactly 10 commands and 36 actions', () => {
   assert.equal(COMMAND_COUNT, 10)
-  assert.equal(ACTION_COUNT, 35)
+  assert.equal(ACTION_COUNT, 36)
   assert.deepEqual(COMMANDS.map((command) => command.name), ['status', 'task', 'version', 'milestone', 'inbox', 'init', 'doctor', 'migrate', 'backup', 'skills'])
   assert.deepEqual(
     ACTIONS.filter((entry) => entry.command === 'task').map((entry) => entry.action),
     ['list', 'show', 'create', 'update', 'start', 'complete', 'block', 'unblock', 'release', 'handoff', 'reopen', 'note', 'dependency', 'heartbeat'],
   )
+  assert.ok(ACTIONS.some((entry) => entry.command === 'version' && entry.action === 'lint'), 'version lint is part of the public catalog')
   const result = run(null, ['--help'])
   assert.equal(result.status, 0)
   for (const command of COMMANDS) assert.match(result.stdout, new RegExp(`\\b${command.name}\\b`))
@@ -68,7 +69,7 @@ test('every new command help exits cleanly and old top-level commands are loudly
     [['admin', 'backup-export'], /backup export/],
     [['skill', 'status'], /ptask skills install/],
     [['worktree', 'status'], /直接使用 git/],
-    [['policy', 'show'], /DSH 插件/],
+    [['policy', 'show'], /负责人策略/],
   ]) {
     const result = run(null, oldArgs)
     assert.equal(result.status, 5, `${oldArgs.join(' ')}: ${result.stdout}${result.stderr}`)

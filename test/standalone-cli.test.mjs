@@ -66,10 +66,11 @@ test('ptask core works end-to-end outside DSH and without task mode, and progres
     const second = JSON.parse(ok(run(world, root, ['create', '--title', '进度页仍可查看的项目', '--json']), 'second'))
     assert.equal(second.ok, true)
 
-    // Optional DSH adapters stay available when explicitly invoked, but they are
-    // not needed above and are never loaded by core commands.
-    const policy = JSON.parse(ok(run(world, root, ['policy', 'show', '--json']), 'optional policy adapter'))
-    assert.equal(policy.ok, true)
+    // Task-mode leader policy is removed: the old policy adapter is a loud
+    // removal and is never loaded by core commands.
+    const policy = run(world, root, ['policy', 'show', '--json'])
+    assert.equal(policy.status, 5, 'the retired policy adapter is removed')
+    assert.match(policy.stderr, /已移除/)
 
     // Plain loopback HTTP progress URL that any browser can open, with no DSH host.
     const port = await freePort()

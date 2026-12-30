@@ -1,5 +1,7 @@
 # 项目进度页个人视图：任务限量、里程碑排序与限量、会话与「仅看我的」
 
+> **历史设计文档（0.4.x 口径）**：本文记录协作/会话视角的方案与验证；文中旧命令、任务模式等口径已随 0.5.0 变化。现行进度页/命令见 README、HELP 与 PROJECT-LEADER。
+
 > **部分已被取代**：当前实现已收敛为「总览 / 协作」两个视角，里程碑不再展开任务列表；负责人/会话匿名、任务队列限量与筛选规则仍适用于仍在的总览/协作区域。当前有效信息架构见 [PROGRESS-INFO-ARCHITECTURE.md](PROGRESS-INFO-ARCHITECTURE.md)，本文涉及五视角与里程碑任务列表的描述仅作历史记录。
 >
 > 适用：只读实时页 `GET /progress?id=<项目标识>`。本轮所有能力均为**前端展示/筛选**；不修改任务归属、不写入台账。真实页面截图与最终验证见文末。
@@ -49,8 +51,8 @@
 - 完整 DSH 会话 id 形如 `session-84cbd305-6589-44af-933a-ac33b87c57b0`；显示短码 `84cbd305` 也可作为参数。
 - 「仅当前会话」匹配规则：任务有当前 `holderSession` 时以它为准（被其他会话接手的任务属于新会话）；没有持有会话时回退 `createdSession`，因此当前会话创建、尚未被认领的任务也算本会话内容。
 - 生成入口：
-  - `ptask progress link [--markdown] [--session <会话id或短码>]`：在 DSH 任务模式会话里默认附加环境变量 `DSH_SESSION_ID`；显式 `--session ""` 可关闭；独立工具无会话环境时输出纯项目链接。
-  - DSH 任务模式自动打开进度页时，Host `progress-watch` 返回的进度地址与客户端引导胶囊打开的地址都携带 `&session=<当前 DSH sessionId>`。
+  - `ptask status --links [--markdown] [--session <会话id或短码>]`：在 DSH 会话里默认读取环境变量 `DSH_SESSION_ID`；显式 `--session ""` 可关闭；独立工具无会话环境时输出纯项目链接。
+  - DSH 会话自动打开进度页时（按当前会话 doing 判定，不依赖任何预设），Host `progress-watch` 返回的进度地址与头部「项目进度」按钮打开的地址都携带 `&session=<当前 DSH sessionId>`。
 
 ### 3.2 当前用户从哪里来
 
@@ -96,11 +98,11 @@
 ## 5. 运行态说明
 
 - 前端模板按请求读取，模板/样式改动无需重启只读服务；本次新增投影字段 `createdBy` / `doneBy` / `claimedBy` / `createdSession` 位于 `lib/progress-data.js`，需要重启一次正在运行的只读服务以加载新投影。
-- Host/Client 的会话链接生成已更新源码；正在运行的 DSH 进程需重载插件或重启后，自动打开的进度页才会附带 `&session=`。在此之前可从终端运行新的 `ptask progress link --markdown` 获取带会话参数的地址。
+- Host/Client 的会话链接生成已更新源码；正在运行的 DSH 进程需重载插件或重启后，自动打开的进度页才会附带 `&session=`。在此之前可从终端运行 `ptask status --links --markdown` 获取带会话参数的地址。
 
 ### 活体验证（当前项目）
 
-已重启只读服务加载新投影；`ptask progress link --json` 当前输出带 `session=session-84cbd305-6589-44af-933a-ac33b87c57b0` 的 URL。真实 Chromium 打开该 URL：
+已重启只读服务加载新投影；`ptask status --links --json` 当前输出带 `session=session-84cbd305-6589-44af-933a-ac33b87c57b0` 的 URL。真实 Chromium 打开该 URL：
 
 - 右上角相邻显示 `仅当前会话`（已勾选、高亮、可用）与 `仅看我的`（已勾选、高亮、可用）。
 - 默认只显示当前会话中当前执行人的任务与本会话创建的可认领任务；页面 `body.innerText` 不包含自己的名字，进行中卡片仅保留更新时间和最新进展。

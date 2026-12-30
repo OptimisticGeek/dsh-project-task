@@ -1,5 +1,7 @@
 # 项目进度页（单项目视图）· 极简设计方案
 
+> **历史设计文档（0.4.x 口径）**：本文记录项目进度页重设计的方案与验证；文中旧命令（如 `ptask progress link`、`ptask detail serve`）、任务模式 auto-open 等口径已随 0.5.0 变化。现行进度页/命令/协作规则见 README、HELP 与 PROJECT-LEADER。
+
 > 交付物：新页面的设计方案（本文档）+ 可交互状态原型 + 各关键状态真实渲染截图。
 > 边界：**不改动任何现有页面**——`/progress`（项目进度页）、`/detail`（任务详情页）、任务页（聚焦看板/任务全景）与导出报表全部保持原样可用。
 > 方向（已确认）：**单项目视图**——用户先选择项目，页面只展示所选项目的进度；不做多项目总览。
@@ -546,7 +548,7 @@ v6 的左右交错与阶段层按反馈撤销；v7 改为单列顺序展示并�
 
 **替换范围与入口调整**
 
-- 路由保持 `GET /progress?id=…`、`GET /assets/progress.css|js`、`GET /api/progress?id=…`（**入口零改动**）：DSH 右侧栏「项目进度」、任务模式 auto-open、`ptask progress link`、详情页回链都指向这些路由，因此所有入口**自动呈现新页**，无需改 client.js / CLI。
+- 路由保持 `GET /progress?id=…`、`GET /assets/progress.css|js`、`GET /api/progress?id=…`（**入口零改动**）：DSH 右侧栏「项目进度」、会话自动打开（按会话 doing，不依赖任何预设）、`ptask status --links`、详情页回链都指向这些路由，因此所有入口**自动呈现新页**，无需改 client.js / CLI。
 - 新增只读路由 `GET /api/projects`：项目选择器数据源，仅返回 `id/name/valid`，不含根路径与任务正文。
 - 数据与只读边界不变：仍读同一 SQLite 投影、仍无写操作。
 

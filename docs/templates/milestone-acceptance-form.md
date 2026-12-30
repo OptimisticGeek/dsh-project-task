@@ -28,9 +28,16 @@
 
 ## 里程碑版本文档（验收/交付时写）
 
-- 文件：`docs/versions/<版本号>_M-xxxx.md`（如 `docs/versions/v0.1.0_M-0031.md`；编写命令 `ptask version note <版本号> --milestone <M-xxxx> --title "..." --text "..."`）
-- 结构（约 150–300 字，先讲重点）：一句话结果 + `关键变更` ≤3 条 + `验证` ≤2 条 + `注意` 0–2 条；只对照上面创建时的预期目标写实际结果，不重新定义目标；完整写作标准与自检见 [version-notes-prompt.md](version-notes-prompt.md) v1.1 模式 A（输入材料必须带预期目标）。
+- 文件：`docs/versions/<版本号>_M-xxxx.md`（如 `docs/versions/v0.1.0_M-0031.md`；编写命令 `ptask version note <版本号> --milestone <M-xxxx> --title "..." --file <重写后的整篇草稿>`）
+- 结构（约 150–300 字，硬上限 500 字，先讲重点）：一句话结果 + `关键变更` ≤3 条 + `验证` ≤2 条 + `注意` 0–2 条；只对照上面创建时的预期目标写实际结果，不重新定义目标；完整写作标准与自检见 [version-notes-prompt.md](version-notes-prompt.md) v1.3 模式 A（输入材料必须带预期目标）。
+- **验收节奏**：文档只在验收/发版/最终结果变化时重写，不逐任务追加。验收时用 `--file` 传入按最新全量事实整篇重写后的正文覆盖里程碑文档（禁用 `--append`，它仅兼容旧调用）；**证据分层**：测试日志 / 断言 / 计数 / 文件清单 / 源码路径 / 提交哈希只留任务 `doneEvidence` 与本验收单，版本说明只留可复核入口、命令与结论。
 - 验收通过后关闭里程碑并附证据；版本说明 `docs/versions/<版本号>.md` 由版本统一汇总提炼（`ptask version compile` / 人工定稿），任务不写版本说明。
+
+## 验收节奏
+
+1. 任务完成：只更新任务台账最终态（`progress` 覆盖写最终结果、`task complete --evidence`），不写版本文档、不逐任务追加。
+2. 里程碑验收：对照创建时的预期目标逐项核验 → 整篇重写该里程碑的版本文档（模式 A）→ `milestone update <M-xxxx> --status done --evidence "..."`（user/customer 另需 `--sign-off`）。
+3. 版本发版前：通读并整篇重写版本说明（模式 B）→ `ptask version compile <版本号> --notes-file <定稿>` 定稿 → `ptask version release <版本号>` 归档里程碑文档。
 
 ## 验收结论
 

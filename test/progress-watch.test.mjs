@@ -62,22 +62,35 @@ test('progressActivity fingerprints committed task and organization changes with
   assert.notEqual(history.signature, start.signature)
 })
 
-test('progress-watch only projects task-mode sessions and never leaks task text or project paths', async () => {
+test('progress-watch follows the doing task held by each session in any preset and never leaks task text or project paths', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-watch-'))
   let server = null
   const previousPort = process.env.PTASK_PORT
+  const previousSession = process.env.PTASK_SESSION
+  const previousDshSession = process.env.DSH_SESSION_ID
+  // Deterministic attribution: tests speak for `payload.session` or for an
+  // external terminal with no session identity at all.
+  delete process.env.PTASK_SESSION
+  delete process.env.DSH_SESSION_ID
   try {
     await initOrg(root, CONFIG)
     const port = await freePort()
     process.env.PTASK_PORT = String(port)
     server = await startDetailServer({ home: os.homedir(), port })
     const routes = new Map()
-    let preset = 'task-mode'
-    let presetThrows = false
+    // The preset registry is deliberately absent from the decision and would
+    // even throw if consulted: the watch gate is session-doing based, not
+    // preset based (Agent Mode / ptc and standard sessions behave the same).
+    let presetCalls = 0
     const session = { header: { cwd: root, origin: 'user' } }
     const services = {
-      agents: { get: (id) => (id === 'session-task' ? { session } : undefined) },
-      agentPresets: { presetForSession: () => { if (presetThrows) throw new Error('registry unavailable'); return preset } },
+      agents: { get: (id) => (['session-agent', 'session-other', 'session-legacy'].includes(id) ? { session } : undefined) },
+      agentPresets: {
+        presetForSession: () => {
+          presetCalls += 1
+          throw new Error('registry unavailable')
+        },
+      },
       workingDirectory: { get: () => root },
     }
     const ctx = {
@@ -85,76 +98,113 @@ test('progress-watch only projects task-mode sessions and never leaks task text 
       connection: { fetch: { register: (route) => { routes.set(route.path, route); return async () => {} } } },
     }
     registerConnectionRoutes(ctx, () => CONFIG, '/dsh-project-task')
-    const watch = async (query = 'sessionId=session-task') => {
+    const watch = async (sessionId = 'session-agent') => {
       const route = routes.get(`${API_CHANNEL}/dsh-project-task/progress-watch`)
       assert.ok(route, 'progress-watch route is mounted')
+      const query = sessionId === '' ? '' : `sessionId=${encodeURIComponent(sessionId)}`
       const response = await route.fetch(new Request(`http://localhost${API_CHANNEL}/dsh-project-task/progress-watch?${query}`))
       return { status: response.status, body: await response.json() }
     }
 
-    preset = 'standard'
+    // No task at all: a tiny inactive stub, no preset consulted.
     let result = await watch()
     assert.equal(result.status, 200)
-    assert.deepEqual(result.body, { ok: true, sessionId: 'session-task', taskMode: { active: false, preset: 'standard' }, activity: null, progress: null })
+    assert.deepEqual(result.body, { ok: true, sessionId: 'session-agent', active: false, doing: [], activity: null, progress: null })
+    assert.equal(presetCalls, 0, 'progress-watch never consults agent presets')
 
-    presetThrows = true
+    // Creating an open task attributed to this session is not doing yet.
+    const created = await act(root, CONFIG, { action: 'create', title: '私有任务标题不得外泄', priority: 'P1', by: 'tester', session: 'session-agent' }, 'tester')
     result = await watch()
-    assert.equal(result.status, 200)
-    assert.equal(result.body.taskMode.active, false, 'preset lookup problems never auto-open or fail chat polling')
-    presetThrows = false
+    assert.equal(result.body.active, false, 'an open task alone does not activate the watcher')
+    assert.deepEqual(result.body.doing, [])
+    assert.equal(result.body.activity, null)
+    assert.equal(result.body.progress, null)
 
-    preset = 'task-mode'
+    // Starting in a non-task-mode session (Agent Mode / ptc, no preset gate)
+    // activates the watcher and projects only this session's doing task ids.
+    await act(root, CONFIG, { action: 'start', id: created.task.id, by: 'tester', session: 'session-agent' }, 'tester')
     result = await watch()
     assert.equal(result.status, 200, JSON.stringify(result.body))
     assert.equal(result.body.ok, true)
-    assert.deepEqual(result.body.taskMode, { active: true, preset: 'task-mode' })
+    assert.equal(result.body.active, true)
+    assert.deepEqual(result.body.doing, [created.task.id])
     assert.equal(result.body.project.name, path.basename(root))
-    assert.equal(result.body.activity.hasTasks, false)
-    assert.equal(result.body.activity.counts.total, 0)
-    assert.equal(result.body.progress.available, true)
-    assert.match(result.body.progress.url, new RegExp(`^http://127\\.0\\.0\\.1:${port}/progress\\?id=prj_[a-f0-9]+&session=session-task$`), 'auto-open link carries the task-mode session id for personal filtering')
-    const emptySignature = result.body.activity.signature
-
-    const created = await act(root, CONFIG, { action: 'create', title: '私有任务标题不得外泄', priority: 'P1', by: 'tester' }, 'tester')
-    await act(root, CONFIG, { action: 'start', id: created.task.id, by: 'tester' }, 'tester')
-    await act(root, CONFIG, { action: 'context_progress', id: created.task.id, text: '私有进展正文不得外泄', by: 'tester' }, 'tester')
-    result = await watch()
-    assert.equal(result.status, 200)
     assert.equal(result.body.activity.hasTasks, true)
-    assert.deepEqual(result.body.activity.doing, [created.task.id])
-    assert.deepEqual(result.body.activity.counts, { active: 1, archived: 0, open: 0, doing: 1, blocked: 0, done: 0, cancelled: 0, total: 1 })
+    assert.equal(result.body.activity.counts.doing, 1)
+    assert.equal(result.body.progress.available, true)
+    assert.match(result.body.progress.url, new RegExp(`^http://127\\.0\\.0\\.1:${port}/progress\\?id=prj_[a-f0-9]+&session=session-agent$`), 'auto-open link carries the session id for personal filtering')
     const activeSignature = result.body.activity.signature
-    assert.notEqual(activeSignature, emptySignature)
-    const text = JSON.stringify(result.body)
-    for (const secret of ['私有任务标题不得外泄', '私有进展正文不得外泄', root, os.homedir()]) assert.equal(text.includes(secret), false, `watch projection leaked ${secret}`)
-    const revision = result.body.activity.revision
+    const leakCheck = (body) => {
+      const text = JSON.stringify(body)
+      for (const secret of ['私有任务标题不得外泄', '私有进展正文不得外泄', '第二条真实写回', root, os.homedir()]) {
+        assert.equal(text.includes(secret), false, `watch projection leaked ${secret}`)
+      }
+    }
+    leakCheck(result.body)
 
-    // Polling itself is read-only: repeated reads return the same fingerprint and revision.
+    // Another session is never activated by someone else's doing task, even
+    // though the shared project board is running work.
+    result = await watch('session-other')
+    assert.equal(result.status, 200)
+    assert.equal(result.body.active, false, 'a session holding no doing task stays inactive')
+    assert.deepEqual(result.body.doing, [])
+    assert.equal(result.body.activity, null)
+    assert.equal(result.body.progress, null)
+
+    // Progress writeback changes the content-free fingerprint, and repeated
+    // polls stay read-only.
+    await act(root, CONFIG, { action: 'context_progress', id: created.task.id, text: '私有进展正文不得外泄', by: 'tester', session: 'session-agent' }, 'tester')
     result = await watch()
-    assert.equal(result.body.activity.signature, activeSignature)
-    assert.equal(result.body.activity.revision, revision)
-    await act(root, CONFIG, { action: 'context_progress', id: created.task.id, text: '第二条真实写回', by: 'tester' }, 'tester')
-    result = await watch()
+    assert.equal(result.body.active, true)
+    assert.deepEqual(result.body.doing, [created.task.id])
     assert.notEqual(result.body.activity.signature, activeSignature)
+    const editedSignature = result.body.activity.signature
+    const revision = result.body.activity.revision
+    result = await watch()
+    assert.equal(result.body.activity.signature, editedSignature)
+    assert.equal(result.body.activity.revision, revision)
+    await act(root, CONFIG, { action: 'context_progress', id: created.task.id, text: '第二条真实写回', by: 'tester', session: 'session-agent' }, 'tester')
+    result = await watch()
+    assert.notEqual(result.body.activity.signature, editedSignature)
+    leakCheck(result.body)
 
+    // Legacy/untracked start: a task created by a session and started from an
+    // external terminal (no PTASK_SESSION / DSH_SESSION_ID) records no
+    // holderSession. It stays attributed to its creating session through the
+    // createdSession fallback, while a session that neither created nor holds
+    // it stays inactive.
+    const legacy = await act(root, CONFIG, { action: 'create', title: '历史任务标题', priority: 'P2', by: 'tester', session: 'session-legacy' }, 'tester')
+    await act(root, CONFIG, { action: 'start', id: legacy.task.id, by: 'tester' }, 'tester')
     const state = await getState(root, CONFIG, { cwd: root })
-    assert.equal(progressActivity(state).doing[0], created.task.id)
+    assert.equal(state.board.tasks.find((task) => task.id === legacy.task.id).holderSession, null, 'external terminal start records no holder session')
+    assert.equal(state.board.tasks.find((task) => task.id === legacy.task.id).createdSession, 'session-legacy')
+    result = await watch('session-legacy')
+    assert.equal(result.body.active, true, 'the creating session still owns its untracked start')
+    assert.deepEqual(result.body.doing, [legacy.task.id])
+    result = await watch('session-other')
+    assert.equal(result.body.active, false, 'an unrelated session never picks up someone else\'s untracked start')
+    leakCheck(result.body)
+    assert.equal(progressActivity(state).doing.includes(created.task.id), true)
+
     const linkRoute = routes.get(`${API_CHANNEL}/dsh-project-task/progress-link`)
     assert.ok(linkRoute, 'progress-link route is mounted')
-    const linkResponse = await linkRoute.fetch(new Request(`http://localhost${API_CHANNEL}/dsh-project-task/progress-link?sessionId=session-task`))
+    const linkResponse = await linkRoute.fetch(new Request(`http://localhost${API_CHANNEL}/dsh-project-task/progress-link?sessionId=session-agent`))
     assert.equal(linkResponse.status, 200)
     const linkBody = await linkResponse.json()
     assert.equal(linkBody.ok, true)
     assert.equal(linkBody.detail.available, true)
     assert.match(linkBody.detail.origin, new RegExp(`^http://127\\.0\\.0\\.1:${port}$`))
-    const linkText = JSON.stringify(linkBody)
-    for (const secret of ['私有任务标题不得外泄', '私有进展正文不得外泄', root, os.homedir()]) assert.equal(linkText.includes(secret), false, `progress-link projection leaked ${secret}`)
-    assert.equal((await watch('sessionId=unknown-session')).status, 400)
+    leakCheck(linkBody)
+    assert.equal((await watch('unknown-session')).status, 400)
     assert.equal((await watch('')).body.code, 'NO_PROJECT')
   } finally {
     if (server) await server.close()
     if (previousPort === undefined) delete process.env.PTASK_PORT
     else process.env.PTASK_PORT = previousPort
+    if (previousSession === undefined) delete process.env.PTASK_SESSION
+    else process.env.PTASK_SESSION = previousSession
+    if (previousDshSession === undefined) delete process.env.DSH_SESSION_ID
+    else process.env.DSH_SESSION_ID = previousDshSession
     await rm(root, { recursive: true, force: true })
   }
 })

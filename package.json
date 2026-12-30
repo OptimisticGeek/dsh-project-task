@@ -28,7 +28,9 @@
   },
   "scripts": {
     "test": "node --test test/cli-command-contract.test.mjs test/cli-startup-cost.test.mjs test/skills-manifest.test.mjs test/skills-install.test.mjs",
-    "test:full": "node --test --test-concurrency=1"
+    "test:full": "node --test --test-concurrency=1",
+    "test:scope": "node tools/test-scope.mjs",
+    "test:scope:run": "node tools/test-scope.mjs --run"
   },
   "bin": {
     "ptask": "./bin/ptask.mjs"
@@ -37,8 +39,6 @@
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./presets/task-mode": "./presets/task-mode/index.js",
-    "./presets/task-mode/locale/*.json": "./presets/task-mode/locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
@@ -53,7 +53,6 @@
     "templates/detail.css",
     "templates/progress.js",
     "templates/progress.css",
-    "presets/task-mode",
     "skills",
     "docs/INTRO.zh.md",
     "docs/INTRO.en.md",

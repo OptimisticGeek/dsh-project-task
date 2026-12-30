@@ -37,34 +37,16 @@ async function withRoot(runTest) {
   }
 }
 
-test('policy show --json --brief projects only the startup fields while preserving the full default output', async () => {
+test('the task-mode leader-policy CLI is removed with its policy module', async () => {
   await withRoot(async (root) => {
-    assert.equal(run(root, ['policy', 'set', 'milestone-chooser']).status, 0)
-    const full = json(root, ['policy', 'show'])
-    assert.equal(full.status, 0, full.stderr)
-    assert.ok(Array.isArray(full.data.profiles) && full.data.profiles.length >= 4)
-    assert.ok(Array.isArray(full.data.groups) && full.data.groups.length > 0)
-    assert.equal(typeof full.data.notice, 'string')
-    assert.ok(full.data.projectRoot)
-    assert.ok(full.data.path)
-
-    const brief = json(root, ['policy', 'show', '--brief'])
-    assert.equal(brief.status, 0, brief.stderr)
-    assert.deepEqual(
-      Object.keys(brief.data).sort(),
-      ['configured', 'defaultProfile', 'fixedBoundaries', 'limits', 'ok', 'permissions', 'profile'],
-    )
-    assert.equal(brief.data.ok, true)
-    assert.equal(brief.data.configured, true)
-    assert.equal(brief.data.defaultProfile, 'milestone-chooser')
-    assert.deepEqual(brief.data.profile, { id: 'milestone-chooser', name: '自选里程碑推进' })
-    assert.deepEqual(brief.data.permissions, full.data.permissions)
-    assert.deepEqual(brief.data.limits, full.data.limits)
-    assert.deepEqual(brief.data.fixedBoundaries, full.data.fixedBoundaries)
-    for (const omitted of ['profiles', 'groups', 'permissionLabels', 'limitLabels', 'notice', 'projectRoot', 'path']) {
-      assert.equal(omitted in brief.data, false, `brief omits ${omitted}`)
+    assert.equal(existsSync(path.join(ROOT, 'lib', 'leader-policy.js')), false, 'lib/leader-policy.js is deleted')
+    assert.equal(existsSync(path.join(ROOT, 'lib', 'cli', 'policy.mjs')), false, 'lib/cli/policy.mjs is deleted')
+    for (const argv of [['policy', 'show'], ['policy', 'show', '--brief'], ['policy', 'set', 'milestone-chooser'], ['policy', 'profiles']]) {
+      const result = run(root, argv)
+      assert.equal(result.status, 5, `${argv.join(' ')}: ${result.stdout}${result.stderr}`)
+      assert.match(result.stderr, /已移除/)
+      assert.match(result.stderr, /负责人策略/)
     }
-    assert.ok(brief.stdout.trim().length < full.stdout.trim().length * 0.3, 'brief output is substantially smaller')
   })
 })
 
@@ -104,27 +86,12 @@ test('milestone list --active filters to active milestones and keeps the default
   })
 })
 
-test('task-mode persona stays slim, legacy skills are gone, and the new skill ships', () => {
-  const patch = readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8')
-  const marker = '              prefix: |\n'
-  const start = patch.indexOf(marker)
-  assert.ok(start >= 0, 'persona prefix present')
-  const rest = patch.slice(start + marker.length)
-  const end = rest.search(/^          - id:/m)
-  assert.ok(end >= 0, 'persona prefix end present')
-  const persona = rest
-    .slice(0, end)
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^                /, ''))
-    .join('\n')
-    .trim()
-  assert.ok(persona.length <= 4300, `persona stays slim (${persona.length} chars)`)
+test('legacy skills are gone and the new skill ships', () => {
   assert.equal(existsSync(path.join(ROOT, 'skill')), false, 'bundled skill directory is removed')
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
   assert.equal(pkg.files.some((entry) => String(entry).startsWith('skill/')), false, 'package no longer ships old skill files')
   assert.ok(pkg.files.includes('skills'), 'package ships the new skills/ directory')
   assert.equal(Object.prototype.hasOwnProperty.call(pkg.dependencies || {}, 'smol-toml'), false, 'MCP-only dependency is removed')
-  assert.doesNotMatch(persona, /skill project-task-board|boss-communication|references\//, 'persona no longer points at deleted skill files')
 })
 
 test('MCP is removed from the shipped CLI and package, so no MCP prompt/schema startup cost remains', () => {

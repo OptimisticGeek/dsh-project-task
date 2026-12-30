@@ -68,7 +68,6 @@ function isReadOnlyInvocation(command, args) {
   if (['milestone', 'version', 'res', 'pre', 'cause'].includes(command)) return ['list', 'get', 'chain'].includes(args[0])
   if (command === 'admin') return ['check', 'people', 'export', 'templates', 'backup-export'].includes(args[0])
   if (command === 'index') return ['status'].includes(args[0])
-  if (command === 'policy') return ['show', 'profiles'].includes(args[0])
   return false
 }
 
@@ -154,6 +153,11 @@ export async function main(argv) {
   // Retired command families (stage layer, org v2) get a guided refusal here,
   // before any project resolution — the error must not depend on cwd.
   rejectRemovedCommand(parsed.command)
+  // Task-mode leader policy (policy/权限/limits) left with task mode: the CLI
+  // adapter is gone, so the legacy verb is a loud removal, never a silent no-op.
+  if (parsed.command === 'policy') {
+    throw new TodoError('INVALID', '已移除：policy；负责人策略随任务模式退场，不再提供')
+  }
 
   // Global detail commands do not require a project and never register one.
   if (parsed.command === 'detail') {
@@ -233,15 +237,6 @@ export async function main(argv) {
   if (parsed.command === 'session' || parsed.command === 'sessions') {
     ctx.positional = parsed.args
     await runProject(() => sessionCommand(ctx, flags, parsed.command === 'session' ? 'one' : 'list'))
-    return
-  }
-
-  // Optional DSH integrations are loaded only when explicitly invoked. Core
-  // ptask commands never import the DSH task-mode policy or worktree registry,
-  // so ptask runs unchanged from any other AI tool.
-  if (parsed.command === 'policy') {
-    ctx.positional = parsed.args
-    await runProject(async () => (await import('../lib/cli/policy.mjs')).policyCommand(ctx, flags))
     return
   }
 

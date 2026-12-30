@@ -272,7 +272,11 @@ test('version release finalises notes, archives milestone docs with recoverable 
     assert.deepEqual(released.data.coverage.required, [], 'no tasks means no required milestone document for coverage')
     assert.deepEqual(released.data.coverage.documented, [ms.code])
     assert.deepEqual(released.data.coverage.missing, [])
-    assert.deepEqual(released.data.warnings, [])
+    assert.equal(released.data.warnings.length, 1, 'auto-compiled notes release carries the draft warning')
+    assert.match(released.data.warnings[0], /机械草稿/)
+    assert.match(released.data.warnings[0], /禁止直接发布/)
+    assert.match(released.data.message, /已生成（机械草稿，禁止直接发布）/)
+    assert.equal(released.data.message.includes('已定稿'), false, 'auto draft is never called 已定稿')
     assert.match(released.data.message, /来源：compiled/)
 
     const remaining = readFileSync(path.join(activeDir, 'v0.1.0.md'), 'utf8')
@@ -338,7 +342,7 @@ test('version release reports missing milestone docs instead of silently skippin
   })
 })
 
-test('task done and milestone acceptance surface milestone doc hints without writing docs', async () => {
+test('docHint only fires on milestone acceptance (with rewrite wording), never on task done', async () => {
   await withRoot(async (root) => {
     json(root, ['version', 'create', 'v0.1.0', '--name', '文档提示', '--description', '目标/范围/验收口径', '--activate'])
     const ms = json(root, ['milestone', 'create', '--name', '提示里程碑', '--description', '目标', '--deliverable', '成果']).data.milestone
@@ -346,8 +350,8 @@ test('task done and milestone acceptance surface milestone doc hints without wri
     json(root, ['start', task.id])
     const done = json(root, ['done', task.id, '--evidence', '已完成', '--version', 'v0.1.0'])
     assert.equal(done.status, 0, done.stderr)
-    assert.match(done.data.docHint || '', /还没有里程碑版本文档/)
-    assert.match(done.data.docHint || '', new RegExp(`ptask version note v0\\.1\\.0 --milestone ${ms.code}`))
+    assert.equal(done.data.docHint, undefined, 'task complete no longer nudges milestone documents')
+    assert.equal(done.data.message.includes('里程碑版本文档'), false, 'done text carries no milestone-doc nudge')
     assert.equal(existsSync(path.join(root, 'docs', 'versions', `v0.1.0_${ms.code}.md`)), false, 'hint never writes the milestone doc')
 
     // A stale doc (written before the last task change) gets a review hint at acceptance.
@@ -357,13 +361,26 @@ test('task done and milestone acceptance surface milestone doc hints without wri
     json(root, ['version', 'note', 'v0.1.0', '--milestone', staleMs.code, '--title', '滞后里程碑', '--text', '## 关键变更\n- 先写文档', '--no-sync'])
     const staleDone = json(root, ['done', staleTask.id, '--evidence', '已完成', '--version', 'v0.1.0'])
     assert.equal(staleDone.status, 0, staleDone.stderr)
-    assert.match(staleDone.data.docHint || '', /之后任务/)
-    assert.match(staleDone.data.docHint || '', /不会自动覆盖现有文档/)
+    assert.equal(staleDone.data.docHint, undefined, 'stale docs are not chased on task complete')
     const staleAccepted = json(root, ['milestone', 'update', staleMs.code, '--status', 'done', '--evidence', '验证通过'])
     assert.equal(staleAccepted.status, 0, staleAccepted.stderr)
+    assert.match(staleAccepted.data.docHint || '', /之后任务/)
+    assert.match(staleAccepted.data.docHint || '', /整篇重写/)
+    assert.match(staleAccepted.data.docHint || '', /不要追加/)
+    assert.match(staleAccepted.data.docHint || '', /--file/)
+    assert.match(staleAccepted.data.docHint || '', /整篇覆盖/)
     assert.match(staleAccepted.data.docHint || '', /不会自动覆盖现有文档/)
     assert.match(staleAccepted.data.message, /里程碑版本文档更新于/)
     assert.match(readFileSync(path.join(root, 'docs', 'versions', `v0.1.0_${staleMs.code}.md`), 'utf8'), /先写文档/, 'hint does not rewrite the existing doc')
+    // Repeating the same acceptance (no new acceptance result) is deduped.
+    const repeatedAccepted = json(root, ['milestone', 'update', staleMs.code, '--status', 'done', '--evidence', '验证通过'])
+    assert.equal(repeatedAccepted.status, 0, repeatedAccepted.stderr)
+    assert.equal(repeatedAccepted.data.docHint, undefined, 'same acceptance result does not re-prompt')
+    assert.equal(repeatedAccepted.data.message.includes('里程碑版本文档'), false)
+    // A genuinely new acceptance result (changed evidence) re-arms the hint.
+    const renewedAccepted = json(root, ['milestone', 'update', staleMs.code, '--status', 'done', '--evidence', '复核后的新验收结论'])
+    assert.equal(renewedAccepted.status, 0, renewedAccepted.stderr)
+    assert.match(renewedAccepted.data.docHint || '', /整篇重写/)
 
     // Missing docs are also surfaced when accepting a milestone.
     const ms2 = json(root, ['milestone', 'create', '--name', '验收缺文档', '--description', '目标', '--deliverable', '成果']).data.milestone
@@ -373,6 +390,8 @@ test('task done and milestone acceptance surface milestone doc hints without wri
     const accepted2 = json(root, ['milestone', 'update', ms2.code, '--status', 'done', '--evidence', '验证通过'])
     assert.equal(accepted2.status, 0, accepted2.stderr)
     assert.match(accepted2.data.docHint || '', /还没有里程碑版本文档/)
+    assert.match(accepted2.data.docHint || '', /整篇重写/)
+    assert.match(accepted2.data.docHint || '', /不要追加/)
     assert.match(accepted2.data.message, /还没有里程碑版本文档/)
   })
 })

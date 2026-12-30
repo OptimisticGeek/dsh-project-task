@@ -4,11 +4,11 @@
 
 ## 1. 环境矩阵
 
-| 载体 | 只读任务视图 | 数据操作（CLI） | 说明 |
+| 载体 | 只读进度/详情视图 | 数据操作（CLI） | 说明 |
 |---|---|---|---|
 | 桌面应用（`dsh-app://` 壳窗口） | ✅ | ✅ | 走共享 `/api` Fetch 通道 |
 | `dsh web`（命令行启动 + 浏览器） | ✅ | ✅ | 走共享 `/api`；也兼容旧的 `webServer` 前缀路由 |
-| 纯终端 profile（`tui` / `headless` / `acp`） | ❌ | ✅ | 没有 Web 载体，只读任务视图不出现；用 `ptask` CLI 与技能 |
+| 纯终端 profile（`tui` / `headless` / `acp`） | ❌ | ✅ | 没有 Web 载体，只读进度/详情视图不出现；用 `ptask` CLI 与技能 |
 
 依赖的 DSH 能力（Host）：
 
@@ -68,7 +68,7 @@ fetch('/api/dsh-project-task/health').then(r => r.json()).then(console.log)
 | 字段 | 含义 |
 |---|---|
 | `version` | 插件版本，用来确认装到的就是最新代码 |
-| `services.agents` | `false` = 该宿主没有 agents 服务，只读任务视图无法解析会话（阻断） |
+| `services.agents` | `false` = 该宿主没有 agents 服务，只读进度/详情视图无法解析会话（阻断） |
 | `services.workingDirectory` | `false` = 已回退到会话头记录的目录（可用，提示级） |
 | `services.webServer` | 仅浏览器 Web 载体为 true |
 | `hint` | 非空时就是当前环境的可读原因 |
@@ -103,7 +103,7 @@ dsh plugin --profile <profile> remove dsh-project-task
 | `NO_PROJECT: workingDirectory 服务不可用` | 3.0.0 及以前对 `workingDirectory` 硬依赖 | 升级到 ≥3.0.1（已回退会话头 `cwd`） |
 | 401 | 浏览器 `/api` 通道未带会话 cookie（命令行 curl 的常见情况） | 在页面控制台自检，不要用 curl 判断 |
 | `not found` / `未知接口` | Host 与 Client 版本不一致（旧 Host 新 Client） | 统一升级后完全重启 |
-| 空表格但无报错 | 新项目还没有任务 | 正常；`ptask create` 或 `task ready` |
+| 空表格但无报错 | 新项目还没有任务 | 正常；`ptask task create --title "..."` 建单后用 `ptask task list --ready` 查看 |
 | 中文乱码 | PowerShell/终端编码 | Windows：`chcp 65001`；macOS/Linux 终端默认 UTF-8 |
 | macOS 上 `env: node\r: No such file or directory` | 检出文件是 CRLF，shebang 带了 `\r` | 仓库已用 `.gitattributes` 统一 LF：重新 clone 或 `git add --renormalize . && git checkout` |
 

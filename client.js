@@ -2,12 +2,12 @@
  * Browser half of `dsh-project-task`.
  *
  * Surfaces:
- *   - Plugin settings page (`plugins.bundle.config`): task-mode policy, skills,
- *     version content, usernames and JSON backup/restore.
+ *   - Plugin settings page (`plugins.bundle.config`): skills, version content,
+ *     usernames and JSON backup/restore.
  *   - Conversation header: one icon button that opens the project progress page
  *     in the right sidebar's Browser tab and reuses an existing tab.
- *   - Task-mode auto-open watcher: reveals the progress page once when a task
- *     genuinely starts in a task-mode session.
+ *   - Progress auto-open watcher: reveals the progress page once when a task
+ *     held by the current session genuinely starts, in any preset.
  *
  * The legacy "任务" conversation view has been removed; task writes belong to
  * the Agent through `ptask`, not here.
@@ -22,8 +22,16 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useCallback, useRef } = React
 
     const BASE = '/api/dsh-project-task'
-    /** Low-frequency task-mode watch: progress auto-open does not need real-time polling. */
-    const PROGRESS_WATCH_POLL_MS = 4000
+    /**
+     * Watch cadence. Only a session that actually holds a doing task watches
+     * at 4s; an idle session backs off (8s → 16s → 32s → 60s) so it never
+     * spins on a 4s poll while still discovering a first start on a later
+     * probe. Once the one auto-open for a session id is spent the watcher
+     * makes no more network requests for it.
+     */
+    const PROGRESS_WATCH_ACTIVE_MS = 4000
+    const PROGRESS_WATCH_IDLE_MS = 8000
+    const PROGRESS_WATCH_IDLE_MAX_MS = 60000
     /**
      * Browser-local memory of session ids that already spent their one
      * progress auto-open. The reveal is deliberately once-per-session-id and
@@ -147,7 +155,6 @@ window.__ModuleLoader__.load({
         settingsTitle: '插件设置',
         settingsSubtitle: '按功能分组配置任务、技能与数据。',
         settingsGroupsLabel: '设置分组',
-        settingsGroupTask: '任务',
         settingsGroupSkills: '技能',
         settingsGroupContent: '内容与索引',
         settingsGroupData: '显示与数据',
@@ -220,29 +227,6 @@ window.__ModuleLoader__.load({
         settingsSkillsCopyFailed: '复制失败，请检查浏览器剪贴板权限后重试',
         settingsSkillsCurrentVersion: '当前 skill 版本：{version}',
         settingsSkillsVersionMismatch: '已安装 {installed}，当前 {current}',
-        settingsModeNeedProject: '请先初始化并打开一个项目',
-        settingsModeNeedProfile: '请选择默认档位',
-        settingsModeSaving: '正在保存…',
-        settingsModeSave: '保存任务模式设置',
-        settingsModeSaved: '任务模式设置已保存，下一次读取策略的负责人将立即采用',
-        settingsModeTitle: '任务模式设置',
-        settingsModeProfileLabel: '项目默认档位',
-        settingsModeProfileHint: '负责人可自主决定的范围与一次推进的停止点',
-        settingsModeProfileNone: '请选择档位（由你决定）',
-        settingsModeCustomSuffix: '（自定义）',
-        settingsLimitStopLabel: '推进到哪里停',
-        settingsLimitStopTask: '做完一个任务',
-        settingsLimitStopMilestone: '做完一个里程碑',
-        settingsLimitStopGoal: '到最终目标交付',
-        settingsLimitAutoLabel: '边界后自动续跑',
-        settingsLimitAutoHint: '到达任务/里程碑边界后汇报并继续；仅对已启动的持续目标有效，最终目标总会停止。',
-        settingsLimitParallelLabel: '并行上限（单负责人）',
-        settingsLimitAttemptsLabel: '同一问题最多尝试次数',
-        settingsPermissionsTitle: '权限配置（任务模式）',
-        settingsPermissionsHint: '先请示＝停下等批准；先做后报＝可决定并写回说明；自主处理＝档位内自行判断。修改会保存为项目自定义档位。',
-        settingsPermissionAsk: '先请示',
-        settingsPermissionNotify: '先做后报',
-        settingsPermissionSelf: '自主处理',
         /* v3 */
         group: '分组', milestone: '里程碑',
         /* table / filters */
@@ -260,7 +244,6 @@ window.__ModuleLoader__.load({
         settingsTitle: 'Plugin settings',
         settingsSubtitle: 'Configure tasks, skills, and data by group.',
         settingsGroupsLabel: 'Settings groups',
-        settingsGroupTask: 'Task',
         settingsGroupSkills: 'Skills',
         settingsGroupContent: 'Content & index',
         settingsGroupData: 'Display & data',
@@ -333,29 +316,6 @@ window.__ModuleLoader__.load({
         settingsSkillsCopyFailed: 'Copy failed; check the browser clipboard permission and try again',
         settingsSkillsCurrentVersion: 'Current skill version: {version}',
         settingsSkillsVersionMismatch: 'installed {installed}, current {current}',
-        settingsModeTitle: 'Task mode settings',
-        settingsModeNeedProject: 'Open or initialize a project first',
-        settingsModeNeedProfile: 'Choose a default gear',
-        settingsModeSaving: 'Saving…',
-        settingsModeSave: 'Save task mode settings',
-        settingsModeSaved: 'Task mode settings saved; leaders read the new policy immediately',
-        settingsModeProfileLabel: 'Project default gear',
-        settingsModeProfileHint: 'What the leader may decide and where a run stops',
-        settingsModeProfileNone: 'Choose a gear (your decision)',
-        settingsModeCustomSuffix: ' (custom)',
-        settingsLimitStopLabel: 'Stop after',
-        settingsLimitStopTask: 'One task',
-        settingsLimitStopMilestone: 'One milestone',
-        settingsLimitStopGoal: 'Goal delivery',
-        settingsLimitAutoLabel: 'Continue after a boundary',
-        settingsLimitAutoHint: 'Report and continue at a task/milestone boundary; only for an already-started sustained goal. The final goal always stops.',
-        settingsLimitParallelLabel: 'Parallel limit (single leader)',
-        settingsLimitAttemptsLabel: 'Attempts per problem',
-        settingsPermissionsTitle: 'Permissions (task mode)',
-        settingsPermissionsHint: 'Ask first = stop for approval; Decide and report = act and write back; Act autonomously = decide within the gear. Changes save a project custom gear.',
-        settingsPermissionAsk: 'Ask first',
-        settingsPermissionNotify: 'Decide and report',
-        settingsPermissionSelf: 'Act autonomously',
         /* v3 */
         group: 'Group', milestone: 'Milestone',
         /* table / filters */
@@ -409,21 +369,6 @@ window.__ModuleLoader__.load({
       '.dpt-settings-foot{margin:0;padding:0 2px;color:var(--dsw-alias-label-secondary);font-size:11.5px}',
       '.dpt-settings-section{display:flex;flex-direction:column;gap:7px}',
       '.dpt-settings-section-title{margin:0;padding:0 2px;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:650;letter-spacing:.02em}',
-      '.dpt-mode-card{padding:4px 12px}',
-      '.dpt-mode-primary{padding:10px 4px}',
-      '.dpt-settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px;align-items:end;padding:10px 4px 12px;border-top:1px solid var(--dsw-alias-border-l1)}',
-      '.dpt-settings-field{display:flex;flex-direction:column;gap:5px;min-width:0}',
-      '.dpt-settings-field .dpt-settings-select,.dpt-settings-field .dpt-settings-input{width:100%;min-width:0}',
-      '.dpt-settings-check{flex-direction:row;align-items:center;gap:7px;align-self:end;min-height:30px;font-size:12.5px;color:var(--dsw-alias-label-primary);cursor:pointer}',
-      '.dpt-settings-checks .dpt-settings-check{min-height:24px;align-self:center}',
-      '.dpt-mode-notice{padding:0 4px 8px}',
-      '.dpt-permission-card{padding:6px 12px 10px}',
-      '.dpt-permission-group{padding:8px 0}',
-      '.dpt-permission-group+.dpt-permission-group{border-top:1px solid var(--dsw-alias-border-l1)}',
-      '.dpt-permission-group-title{font-size:12px;font-weight:650;color:var(--dsw-alias-label-secondary);padding:0 4px 6px}',
-      '.dpt-permission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 14px;padding:0 4px}',
-      '.dpt-field-label{font-size:11.5px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.dpt-permission-grid .dpt-settings-select{height:28px;font-size:11.5px}',
       '.dpt-settings-input,.dpt-settings-select{height:30px;min-width:220px;max-width:100%;padding:0 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}',
       '.dpt-settings-input::placeholder{color:var(--dsw-alias-label-secondary);opacity:.78}',
       '.dpt-settings-input:focus,.dpt-settings-select:focus{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 15%,transparent)}',
@@ -481,18 +426,19 @@ window.__ModuleLoader__.load({
           return from && typeof from.get === 'function' ? from.get(name) : undefined
         }
         /**
-         * Task-mode progress auto-reveal. This is a best-effort side effect
-         * owned by the on-screen root conversation: it only wakes for the
-         * built-in task-mode preset and never writes task data. The board is
-         * revealed at most once per session id, and only after that session id
-         * has actually been detected and a task genuinely enters `doing`: a
-         * newly created or reloaded session never pops the board open just
-         * because the shared project board already has work running, and an
-         * absent session id never opens anything. Ordinary
-         * progress/notes/completion writes never re-trigger it either. Once
-         * the one auto-open for a session id is spent — even if the user
-         * closes the page, starts more tasks, or reloads the GUI — only a
-         * manual click on the header entry may open it again.
+         * Progress auto-reveal for any preset (Agent Mode / ptc included; the
+         * watcher has no preset gate). This is a best-effort side effect owned
+         * by the on-screen root conversation and never writes task data. The
+         * board is revealed at most once per session id, and only after that
+         * session id has actually been detected and a task held by it
+         * genuinely enters `doing`: a newly created or reloaded session never
+         * pops the board open just because the shared project board already
+         * has work running, and an absent session id never opens anything.
+         * Ordinary progress/notes/completion writes never re-trigger it
+         * either. Once the one auto-open for a session id is spent — even if
+         * the user closes the page, starts more tasks, or reloads the GUI —
+         * only a manual click on the header entry may open it again, and the
+         * watcher stops polling the host for that session id.
          * The page refreshes itself; this watcher only handles presentation.
          */
         const startProgressWatch = (sidebarArg, tabsArg) => {
@@ -568,6 +514,29 @@ window.__ModuleLoader__.load({
               return false
             }
           }
+          let timer = null
+          let timerMs = 0
+          let idleDelay = PROGRESS_WATCH_IDLE_MS
+          const clearTimer = () => {
+            if (timer !== null) {
+              window.clearInterval(timer)
+              timer = null
+              timerMs = 0
+            }
+          }
+          /** (Re)arm the watch timer; an unchanged cadence is left alone. */
+          const arm = (ms) => {
+            if (disposed) return
+            if (timer !== null && timerMs === ms) return
+            if (timer !== null) window.clearInterval(timer)
+            timer = window.setInterval(() => { void poll() }, ms)
+            timerMs = ms
+          }
+          /** Back off while this session holds no doing task; capped so a first start is still discovered. */
+          const armIdle = () => {
+            arm(idleDelay)
+            idleDelay = Math.min(idleDelay * 2, PROGRESS_WATCH_IDLE_MAX_MS)
+          }
           const poll = async () => {
             if (disposed || inFlight) return
             const sessionId = mountedSession()
@@ -577,9 +546,14 @@ window.__ModuleLoader__.load({
             // Once per session id: a session that already auto-opened its
             // board is never auto-opened again — not by later task starts, not
             // after the user closed the page, not after a preset switch or a
-            // GUI reload. Reopening is a manual header-button click away, so skip
-            // polling it entirely.
-            if (autoOpened.has(sessionId)) return
+            // GUI reload. Reopening is a manual header-button click away, so
+            // only a slow local tick remains (no network request) to notice a
+            // switch to another session id.
+            if (autoOpened.has(sessionId)) {
+              idleDelay = PROGRESS_WATCH_IDLE_MS
+              arm(PROGRESS_WATCH_IDLE_MS)
+              return
+            }
             inFlight = true
             try {
               const response = await window.fetch(`${BASE}/progress-watch?sessionId=${encodeURIComponent(sessionId)}`, {
@@ -588,27 +562,22 @@ window.__ModuleLoader__.load({
               })
               let data = null
               try { data = await response.json() } catch { data = null }
-              if (disposed || !response.ok || !data || data.ok !== true) return
-              if (mountedSession() !== sessionId) return
-              if (!data.taskMode || data.taskMode.active !== true) {
-                // Keep ownership of our own tab so returning to task mode can
-                // reveal it again without opening a duplicate.
-                const parked = records.get(sessionId)
-                if (parked) {
-                  parked.doing = new Set()
-                  parked.pendingOpen = false
-                }
+              if (disposed || !response.ok || !data || data.ok !== true) {
+                armIdle()
                 return
               }
-              if (!data.activity) return
-              const doing = Array.isArray(data.activity.doing) ? data.activity.doing.filter((id) => typeof id === 'string') : []
+              if (mountedSession() !== sessionId) return
+              // The Host projects only this session's doing task ids (opaque
+              // ids, no task text); any preset is accepted.
+              const doing = Array.isArray(data.doing) ? data.doing.filter((id) => typeof id === 'string') : []
               let record = records.get(sessionId)
               if (!record) {
                 // First detection of this session id: baseline whatever is
                 // already running. Entering a session — brand new or reloaded
                 // — is not a start event, so the board stays put until a task
                 // genuinely begins; merely having old/open/completed tasks is
-                // not a reason to open either.
+                // not a reason to open either. An inactive baseline is empty,
+                // so this session's first doing task still counts as a start.
                 record = { doing: new Set(doing), tabId: null, pendingOpen: false }
                 records.set(sessionId, record)
               } else {
@@ -618,34 +587,43 @@ window.__ModuleLoader__.load({
                 record.doing = new Set(doing)
                 if (started) record.pendingOpen = true
               }
+              if (data.active !== true) {
+                // No doing task held by this session: keep our parked tab
+                // ownership, drop any stale pending reveal, and slow down
+                // instead of polling every few seconds while idle.
+                record.pendingOpen = false
+                armIdle()
+                return
+              }
+              idleDelay = PROGRESS_WATCH_IDLE_MS
+              arm(PROGRESS_WATCH_ACTIVE_MS)
               const url = data.progress && data.progress.available === true ? String(data.progress.url || '') : ''
               if (url) rememberProgressUrl(sessionId, url)
               if (record.pendingOpen && url && revealProgress(sessionId, url, record)) {
                 record.pendingOpen = false
                 // The one auto-open for this session id is now spent: remember
                 // it so no later start, page close or GUI reload re-triggers
-                // the reveal. Reopening is manual-click only.
+                // the reveal. Reopening is manual-click only, and the host is
+                // no longer polled for this session id.
                 rememberAutoOpenedSession(autoOpened, sessionId)
+                arm(PROGRESS_WATCH_IDLE_MS)
               }
             } catch {
               /* Auto-open is optional: a closed detail service or offline host never breaks chat. */
+              armIdle()
             } finally {
               inFlight = false
             }
           }
-          const timer = window.setInterval(() => { void poll() }, PROGRESS_WATCH_POLL_MS)
+          arm(PROGRESS_WATCH_ACTIVE_MS)
           void poll()
           return () => {
             disposed = true
-            window.clearInterval(timer)
+            clearTimer()
           }
         }
         /**
-         * Native Settings → Task view: task-mode policy, skills, version content,
-         * usernames and JSON backup/restore. Task content itself is never edited here.
-         */
-        /**
-         * Native Settings → Task view: display preferences, usernames and
+         * Native Settings → Task view: skills, version content, usernames and
          * JSON backup/restore. Task content itself is never edited here.
          */
         function TaskSettings() {
@@ -653,17 +631,13 @@ window.__ModuleLoader__.load({
           const [globalName, setGlobalName] = useState('')
           const [projectName, setProjectName] = useState('')
           const [selectedId, setSelectedId] = useState('')
-          const [modeInfo, setModeInfo] = useState(null)
-          const [modeProfile, setModeProfile] = useState('')
-          const [modeLimits, setModeLimits] = useState({})
-          const [modePermissions, setModePermissions] = useState({})
           const [promptInfo, setPromptInfo] = useState(null)
           const [promptText, setPromptText] = useState('')
           const [hotVersionsInfo, setHotVersionsInfo] = useState(null)
           const [hotVersions, setHotVersions] = useState('')
           const [skillsInfo, setSkillsInfo] = useState(null)
           const [openSkillGroups, setOpenSkillGroups] = useState({ uninstalled: true, installed: false })
-          const [settingsGroup, setSettingsGroup] = useState('task')
+          const [settingsGroup, setSettingsGroup] = useState('skills')
           const [busy, setBusy] = useState('')
           const [message, setMessage] = useState(null)
           const mounted = useRef(true)
@@ -680,22 +654,6 @@ window.__ModuleLoader__.load({
             setSelectedId(selected ? String(selected.id) : '')
             setProjectName(selected ? selected.username || '' : '')
           }
-
-          const adoptMode = (data) => {
-            setModeInfo(data)
-            setModeProfile(data.defaultProfile || '')
-            setModeLimits({ ...(data.limits || {}) })
-            setModePermissions({ ...(data.permissions || {}) })
-          }
-
-          const loadMode = useCallback(async (projectId) => {
-            try {
-              const data = await call('/settings/task-mode?projectId=' + encodeURIComponent(projectId == null ? '' : projectId))
-              if (mounted.current) adoptMode(data)
-            } catch (cause) {
-              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
-            }
-          }, [])
 
           const loadPrompt = useCallback(async (projectId) => {
             try {
@@ -745,14 +703,13 @@ window.__ModuleLoader__.load({
               const data = await call('/settings?projectId=')
               if (!mounted.current) return
               adoptSettings(data)
-              await loadMode(data.selectedProjectId)
               await loadPrompt(data.selectedProjectId)
               await loadHotVersions(data.selectedProjectId)
               await loadSkills(data.selectedProjectId)
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             }
-          }, [loadMode, loadPrompt, loadHotVersions, loadSkills])
+          }, [loadPrompt, loadHotVersions, loadSkills])
 
           useEffect(() => {
             loadSettings()
@@ -786,56 +743,10 @@ window.__ModuleLoader__.load({
             const selected = ((settings && settings.projects) || []).find((project) => String(project.id) === id)
             setProjectName(selected ? selected.username || '' : '')
             setMessage(null)
-            loadMode(id)
             loadPrompt(id)
             loadHotVersions(id)
             loadSkills(id)
           }
-
-          const chooseModeProfile = (id) => {
-            setModeProfile(id)
-            const profile = ((modeInfo && modeInfo.profiles) || []).find((item) => item.id === id)
-            if (profile) {
-              setModeLimits({ ...(profile.limits || {}) })
-              setModePermissions({ ...(profile.permissions || {}) })
-            }
-            setMessage(null)
-          }
-
-          const saveTaskMode = async () => {
-            if (!selectedId) {
-              setMessage({ kind: 'err', text: t('settingsModeNeedProject') })
-              return
-            }
-            if (!modeProfile) {
-              setMessage({ kind: 'err', text: t('settingsModeNeedProfile') })
-              return
-            }
-            setBusy('task-mode')
-            setMessage(null)
-            try {
-              const payload = { projectId: Number(selectedId) }
-              if (modeProfile) {
-                payload.defaultProfile = modeProfile
-                payload.limits = modeLimits
-                const selectedProfile = ((modeInfo && modeInfo.profiles) || []).find((item) => item.id === modeProfile)
-                if (selectedProfile && JSON.stringify(selectedProfile.permissions) !== JSON.stringify(modePermissions)) payload.permissions = modePermissions
-              }
-              const data = await call('/settings/task-mode', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify(payload),
-              })
-              if (!mounted.current) return
-              adoptMode(data)
-              setMessage({ kind: 'ok', text: t('settingsModeSaved') })
-            } catch (cause) {
-              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
-            } finally {
-              if (mounted.current) setBusy('')
-            }
-          }
-
           const savePrompt = async (reset = false) => {
             if (!reset && !String(promptText || '').trim()) {
               setMessage({ kind: 'err', text: t('settingsPromptEmpty') })
@@ -1025,32 +936,7 @@ window.__ModuleLoader__.load({
           }
 
           const projects = (settings && settings.projects) || []
-          const modeProfiles = (modeInfo && modeInfo.profiles) || []
-          const modeGroups = (modeInfo && modeInfo.groups) || []
-          const permissionLabel = (value) => t(({ ask: 'settingsPermissionAsk', notify: 'settingsPermissionNotify', self: 'settingsPermissionSelf' })[value] || 'settingsPermissionAsk')
-          const boolSetting = (field, label, hint, checked, onChange, disabled) =>
-            h(
-              'div',
-              { className: 'dpt-settings-row' },
-              h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, label), h('span', { className: 'dpt-settings-hint' }, hint)),
-              h('input', { type: 'checkbox', 'data-field': field, checked: Boolean(checked), disabled: Boolean(disabled), onChange: (event) => onChange(event.target.checked) }),
-            )
-          const numberSetting = (field, label, hint, value, min, max, onChange) =>
-            h(
-              'div',
-              { className: 'dpt-settings-row' },
-              h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, label), h('span', { className: 'dpt-settings-hint' }, hint)),
-              h('input', { type: 'number', className: 'dpt-settings-input', 'data-field': field, min, max, value: value == null ? '' : value, onChange: (event) => onChange(Number(event.target.value)) }),
-            )
-          const selectSetting = (field, label, hint, value, options, onChange) =>
-            h(
-              'div',
-              { className: 'dpt-settings-row' },
-              h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, label), h('span', { className: 'dpt-settings-hint' }, hint)),
-              h('select', { className: 'dpt-settings-select', 'data-field': field, value: value == null ? '' : String(value), onChange: (event) => onChange(event.target.value) }, options.map(([optionValue, text]) => h('option', { key: optionValue, value: optionValue }, text))),
-            )
           const settingsGroups = [
-            ['task', t('settingsGroupTask')],
             ['skills', t('settingsGroupSkills')],
             ['content', t('settingsGroupContent')],
             ['data', t('settingsGroupData')],
@@ -1142,70 +1028,6 @@ window.__ModuleLoader__.load({
                 'aria-pressed': settingsGroup === id,
                 onClick: () => chooseSettingsGroup(id),
               }, label)),
-            ),
-            h(
-              'div',
-              { className: 'dpt-settings-section', 'data-section': 'task-mode', hidden: settingsGroup !== 'task' },
-              h('h3', { className: 'dpt-settings-section-title' }, t('settingsModeTitle')),
-              h(
-                'div',
-                { className: 'dpt-settings-card dpt-mode-card' },
-                h(
-                  'div',
-                  { className: 'dpt-settings-row dpt-mode-primary' },
-                  h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsModeProfileLabel')), h('span', { className: 'dpt-settings-hint' }, t('settingsModeProfileHint'))),
-                  h(
-                    'div',
-                    { className: 'dpt-settings-form' },
-                    h(
-                      'select',
-                      { className: 'dpt-settings-select', 'data-field': 'mode-profile', value: modeProfile, onChange: (event) => chooseModeProfile(event.target.value) },
-                      [h('option', { key: '', value: '' }, t('settingsModeProfileNone')), ...modeProfiles.map((profile) => h('option', { key: profile.id, value: profile.id }, profile.builtin ? profile.name : `${profile.name}${t('settingsModeCustomSuffix')}`))],
-                    ),
-                  ),
-                ),
-                h(
-                  'div',
-                  { className: 'dpt-settings-grid' },
-                  h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsLimitStopLabel')),
-                    h('select', { className: 'dpt-settings-select', 'data-field': 'limit-stop-after', value: modeLimits.stopAfter || 'milestone', onChange: (event) => { const stopAfter = event.target.value; setModeLimits({ ...modeLimits, stopAfter, ...(stopAfter === 'goal' ? { autoContinue: false } : {}) }) } }, [['task', t('settingsLimitStopTask')], ['milestone', t('settingsLimitStopMilestone')], ['goal', t('settingsLimitStopGoal')]].map(([value, text]) => h('option', { key: value, value }, text)))),
-                  h('label', { className: 'dpt-settings-field dpt-settings-check', title: t('settingsLimitAutoHint') },
-                    h('input', { type: 'checkbox', 'data-field': 'limit-auto-continue', checked: Boolean(modeLimits.autoContinue), disabled: (modeLimits.stopAfter || 'milestone') === 'goal', onChange: (event) => setModeLimits({ ...modeLimits, autoContinue: event.target.checked }) }),
-                    h('span', {}, t('settingsLimitAutoLabel')),
-                  ),
-                  h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsLimitParallelLabel')),
-                    h('input', { type: 'number', className: 'dpt-settings-input', 'data-field': 'limit-max-parallel', min: 1, max: 8, value: modeLimits.maxParallel == null ? '' : modeLimits.maxParallel, onChange: (event) => setModeLimits({ ...modeLimits, maxParallel: Number(event.target.value) }) })),
-                  h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsLimitAttemptsLabel')),
-                    h('input', { type: 'number', className: 'dpt-settings-input', 'data-field': 'limit-max-attempts', min: 1, max: 20, value: modeLimits.maxAttempts == null ? '' : modeLimits.maxAttempts, onChange: (event) => setModeLimits({ ...modeLimits, maxAttempts: Number(event.target.value) }) })),
-                ),
-                modeInfo && modeInfo.notice ? h('p', { className: 'dpt-settings-foot dpt-mode-notice' }, modeInfo.notice) : null,
-              ),
-            ),
-            h(
-              'div',
-              { className: 'dpt-settings-section', 'data-section': 'permissions', hidden: settingsGroup !== 'task' },
-              h('h3', { className: 'dpt-settings-section-title' }, t('settingsPermissionsTitle')),
-              h(
-                'div',
-                { className: 'dpt-settings-card dpt-permission-card' },
-                modeGroups.map((group) => h(
-                  'div',
-                  { key: group.key, className: 'dpt-permission-group', 'data-permission-group': group.key },
-                  h('div', { className: 'dpt-permission-group-title' }, group.label),
-                  h('div', { className: 'dpt-permission-grid' }, group.items.map((item) => h(
-                    'label',
-                    { className: 'dpt-settings-field', key: item.key, 'data-permission-row': item.key, title: item.label },
-                    h('span', { className: 'dpt-field-label' }, item.label),
-                    h('select', { className: 'dpt-settings-select', 'data-permission': item.key, value: modePermissions[item.key] || 'ask', onChange: (event) => setModePermissions({ ...modePermissions, [item.key]: event.target.value }) }, ['ask', 'notify', 'self'].map((value) => h('option', { key: value, value }, permissionLabel(value)))),
-                  ))),
-                )),
-              ),
-              h('p', { className: 'dpt-settings-foot' }, t('settingsPermissionsHint')),
-            ),
-            h(
-              'div',
-              { className: 'dpt-settings-actions', 'data-section': 'task-actions', hidden: settingsGroup !== 'task' },
-              h('button', { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'save-task-mode', disabled: Boolean(busy) || !selectedId, onClick: saveTaskMode }, busy === 'task-mode' ? t('settingsModeSaving') : t('settingsModeSave')),
             ),
             h(
               'div',

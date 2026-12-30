@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   DOC_SCHEMA,
   DocError,
+  RETIRED_TASK_FIELDS,
   decodeDocument,
   encodeDocument,
   parseYamlSubset,
@@ -199,6 +200,151 @@ test('task document round-trips losslessly, keeps unknown fields, body is notes 
   assert.match(fm, /^id: T-0123$/m)
   assert.match(fm, /^doneEvidence: \|-$/m)
   assert.match(fm, /^futureField:$/m)
+})
+
++test('task serialization omits null/empty fields and retired Git fields, and decode restores normalized defaults', () => {
+  const loc = taskLocation({ id: 'T-0123', versionId: 'v0.4.0', milestoneId: 'M-0047' })
+  const retired = {
+    branch: 'feature/retired',
+    branchSource: 'feature',
+    doneBranch: 'main',
+    deliveredCommit: 'deadbeef',
+    deliveryCapturedAt: '2026-12-25T11:30:31.960Z',
+    worktreePath: '/tmp/retired-worktree',
+    worktreeBase: 'main',
+    mergedInto: 'main',
+    mergedAt: '2026-12-25T11:31:00.000Z',
+    mergeCommit: 'cafebabe',
+    awaitingMerge: false,
+  }
+  assert.deepEqual([...RETIRED_TASK_FIELDS].sort(), Object.keys(retired).sort(), 'retired list matches normalizeTask/0.5.0 cleanup list')
+  const raw = {
+    ...sampleTask(),
+    tags: [],
+    holder: null,
+    parentId: null,
+    blockMeta: null,
+    size: null,
+    doneVersion: null,
+    doneEvidence: null,
+    claimedAt: null,
+    doneAt: null,
+    legacyId: null,
+    holderSession: null,
+    createdSession: null,
+    statusChangedAt: null,
+    ...retired,
+    futureField: { keep: ['me', 1] },
+  }
+  const expected = normalizeTask(structuredClone(raw))
+  const text = encodeDocument('task', raw)
+  const fm = text.slice(4, text.indexOf('\n---\n'))
+  const topKeys = fm.split('\n').filter((line) => /^[A-Za-z0-9_][A-Za-z0-9_.-]*:/.test(line)).map((line) => line.slice(0, line.indexOf(':')))
+  for (const key of RETIRED_TASK_FIELDS) assert.equal(topKeys.includes(key), false, `retired field must not be written: ${key}`)
+  assert.doesNotMatch(fm, /: (null|\[\]|\{\})$/, 'no null / empty array / empty object is serialized')
+  assert.equal(topKeys.includes('doneEvidence'), false)
+  assert.equal(topKeys.includes('blockMeta'), false)
+  assert.equal(topKeys.includes('context'), true, 'non-empty context is kept, with its empty members omitted')
+  assert.equal(topKeys.includes('futureField'), true, 'unknown extras are preserved')
+  assert.ok(topKeys.length <= 22, `slim top-level key count should drop clearly, got ${topKeys.length}`)
+  assert.ok(Object.keys(raw).length - topKeys.length >= 20, 'many null/empty/retired fields were dropped')
+  const back = decodeDocument('task', text, loc)
+  assert.deepEqual(back, expected, 'omitted null/empty fields are restored on decode; retired fields stay gone')
+  for (const key of ['holder', 'parentId', 'doneVersion', 'doneEvidence', 'claimedAt', 'statusChangedAt', 'doneAt', 'legacyId']) {
+    assert.equal(back[key], null, `decoded default restored for ${key}`)
+  }
+  assert.deepEqual(back.tags, [])
+  assert.equal(back.context.goal, '让索引自愈过程可观测')
+  assert.deepEqual(back.context.openLoops, [])
+  assert.equal(back.context.handoff, null)
+  assert.deepEqual(back.futureField, { keep: ['me', 1] })
+  assert.equal(encodeDocument('task', back), text, 'slim encoding is byte-stable')
+
+  const bare = { ...sampleTask(), context: { goal: null, progress: null, decisions: [], openLoops: [], handoff: null, decisionRequest: null } }
+  const bareText = encodeDocument('task', bare)
+  assert.doesNotMatch(bareText.slice(4, bareText.indexOf('\n---\n')), /^context:/m, 'a default-only context object is omitted entirely')
+  assert.deepEqual(decodeDocument('task', bareText, loc).context, normalizeTask(bare).context, 'the default context is restored on decode')
+})
+
+test('legacy task document with retired fields and empty values is cleaned on re-encode without losing data', () => {
+  const loc = taskLocation({ id: 'T-0123', versionId: 'v0.4.0', milestoneId: 'M-0047' })
+  const legacy = [
+    '---',
+    'schema: ptask/v1',
+    'kind: task',
+    'id: T-0123',
+    'title: 旧格式任务',
+    'status: done',
+    'priority: P2',
+    'urgency: 3',
+    'size: null',
+    'holder: OptimisticGeek',
+    'tags: []',
+    'archived: false',
+    'archiveExempt: false',
+    'parentId: null',
+    'blockMeta: null',
+    'dependsOn: []',
+    'preconditions: []',
+    'resources: []',
+    'causedBy: []',
+    'causes: []',
+    'context:',
+    '  goal: null',
+    '  progress: 完成交付。',
+    '  decisions: []',
+    '  openLoops: []',
+    '  handoff: null',
+    '  decisionRequest: null',
+    'branch: feature/legacy',
+    'branchSource: feature',
+    'doneBranch: main',
+    'worktreePath: null',
+    'worktreeBase: null',
+    'mergedInto: null',
+    'mergedAt: null',
+    'mergeCommit: null',
+    'awaitingMerge: false',
+    'deliveredCommit: abc123',
+    'deliveryCapturedAt: 2026-12-25T11:30:31.960Z',
+    'doneVersion: v0.4.0',
+    'doneVersionSource: manual',
+    'doneEvidence: 关键证据保留。',
+    'createdBy: OptimisticGeek',
+    'claimedBy: OptimisticGeek',
+    'doneBy: OptimisticGeek',
+    'releasedBy: null',
+    'createdAt: 2026-12-25T11:27:13.850Z',
+    'updatedAt: 2026-12-25T12:29:30.086Z',
+    'claimedAt: 2026-12-25T11:28:36.039Z',
+    'statusChangedAt: 2026-12-25T12:29:30.086Z',
+    'doneAt: 2026-12-25T11:30:31.960Z',
+    'archivedAt: null',
+    'archivedBy: null',
+    'legacyId: null',
+    'revision: 7',
+    '---',
+    '旧正文第一行',
+    '',
+    '## 小节',
+    '保留正文',
+    '',
+  ].join('\n')
+  const decoded = decodeDocument('task', legacy, loc)
+  assert.equal(decoded.title, '旧格式任务')
+  assert.equal(decoded.context.progress, '完成交付。')
+  assert.equal(decoded.doneEvidence, '关键证据保留。')
+  const cleaned = encodeDocument('task', decoded)
+  const fm = cleaned.slice(4, cleaned.indexOf('\n---\n'))
+  for (const key of RETIRED_TASK_FIELDS) assert.doesNotMatch(fm, new RegExp(`^${key}:`, 'm'))
+  assert.doesNotMatch(fm, /: (null|\[\]|\{\})$/m)
+  assert.doesNotMatch(fm, /^branch:|^worktreePath:|^mergedInto:/m)
+  const back = decodeDocument('task', cleaned, loc)
+  assert.deepEqual(back, decoded, 'lazy cleanup is lossless for retained data')
+  assert.equal(back.notes, '旧正文第一行\n\n## 小节\n保留正文\n')
+  assert.equal(back.doneEvidence, '关键证据保留。')
+  assert.equal(back.doneVersion, 'v0.4.0')
+  assert.equal(back.revision, 7)
 })
 
 test('decode rejects identity/structure violations with DocError', () => {
