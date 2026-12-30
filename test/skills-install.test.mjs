@@ -381,13 +381,15 @@ test('skill groups use SKILL.md version comparison and only linked up-to-date ta
 
       const command = skillInstallCommand({ source: SOURCE })
       assert.equal(status.command, command)
+      assert.equal(command.split('\n').length, 1, 'the copy prompt is one sentence')
       assert.match(command, /每个 skill 子目录/)
-      assert.match(command, /当前 agent 的用户级 skills 目录/)
+      assert.match(command, /你的用户级 skills 目录/)
       assert.match(command, /NTFS junction/)
       assert.match(command, /已有同名旧链接则替换/)
       assert.match(command, /同名非目录文件跳过并告知/)
-      assert.ok(command.includes(path.resolve(SOURCE, '..', '..')), 'command names the plugin directory')
+      assert.match(command, /不改源目录、不删其他 skill/)
       assert.ok(command.includes(path.resolve(SOURCE, '..')), 'command names the skills directory')
+      assert.equal(command.includes('插件目录：'), false, 'no multi-line headings')
       assert.equal(command.includes('Claude Code'), false, 'command does not enumerate this machine agent targets')
       assert.equal(command.includes('.trae'), false, 'undetected agent tools do not leak into the command')
     } finally {

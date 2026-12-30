@@ -186,21 +186,7 @@ window.__ModuleLoader__.load({
       const sep = source.includes('\\') ? '\\' : '/'
       const parts = source.split(/[\\/]/)
       const skillsDir = parts[parts.length - 1] === name ? parts.slice(0, -1).join(sep) : source
-      const pluginParts = skillsDir.split(/[\\/]/).slice(0, -1)
-      const pluginDir = pluginParts.length ? pluginParts.join(sep) : '.'
-      return [
-        '请将以下插件目录中 skills 下的每个 skill 子目录，逐个以目录软链接方式安装到当前 agent 的用户级 skills 目录：',
-        '',
-        `插件目录：${pluginDir}`,
-        `skills 目录：${skillsDir}`,
-        '',
-        '要求：',
-        '1. 逐个处理 skills 目录下的每个 skill 子目录；为每个 skill 创建指向对应源目录的目录软链接（Windows 无法创建符号链接时改用 NTFS junction），不要复制文件。',
-        '2. 已有同名旧链接则替换为指向当前源目录的链接。',
-        '3. 遇到同名非目录文件跳过并告知。',
-        '4. 不要修改源目录，也不要删除其他 skill。',
-        '完成后确认每个 skill 的 SKILL.md 可读，并告诉我安装路径。',
-      ].join('\n')
+      return `请将 ${skillsDir} 下的每个 skill 子目录以目录软链接（Windows 无法创建符号链接时用 NTFS junction）安装到你的用户级 skills 目录，已有同名旧链接则替换，遇到同名非目录文件跳过并告知，不改源目录、不删其他 skill，完成后确认各 SKILL.md 可读并告知安装路径。`
     }
 
     const DICT = {
