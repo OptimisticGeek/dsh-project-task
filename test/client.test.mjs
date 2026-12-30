@@ -85,14 +85,6 @@ async function renderClient(state, options = {}) {
     projects: [{ id: 1, name: state.board?.project || 'demo', username: '', effectiveUsername: '', activeCount: state.board?.tasks?.length || 0, archiveCount: 0 }],
     selectedProjectId: 1,
   })
-  const mockSkills = structuredClone(options.skills || {
-    selectedProjectId: 1,
-    skills: ['project-task-board', 'boss-communication'],
-    targets: [{
-      name: 'project', label: '当前项目', path: 'demo/.agents/skills', detected: true, note: '', state: 'linked',
-      skills: [{ name: 'project-task-board', state: 'linked' }, { name: 'boss-communication', state: 'linked' }],
-    }],
-  })
   const mockMode = structuredClone(options.taskMode || {
     configured: false, defaultProfile: null, permissions: null, limits: null,
     profiles: Object.entries(BUILTIN_PROFILES).map(([id, gear]) => ({ id, name: gear.name, description: gear.description, builtin: true, permissions: gear.permissions, limits: gear.limits })),
@@ -120,74 +112,6 @@ async function renderClient(state, options = {}) {
     hot: ['v0.4.1', 'v0.4.0', 'v0.3.1', 'v0.2.0'],
     storage: '~/.config/ptask/hot-versions.json',
   }
-  const mockMcp = structuredClone(options.mcp || {
-    ok: true,
-    mcpManagerAvailable: true,
-    storage: '~/.config/ptask/mcp.json',
-    stateStorage: '~/.config/ptask/mcp-state.json',
-    config: {
-      enabled: true,
-      dshTransport: 'stdio',
-      http: { host: '127.0.0.1', port: 41740, path: '/mcp', allowRemote: false, tokenSet: false },
-    },
-    configError: null,
-    runtime: {
-      state: 'ready',
-      running: true,
-      pid: 24680,
-      pidAlive: true,
-      host: '127.0.0.1',
-      port: 41740,
-      path: '/mcp',
-      url: 'http://127.0.0.1:41740/mcp',
-      updatedAt: '2026-12-29T16:00:00.000Z',
-      applyError: null,
-      applyErrorAt: null,
-    },
-  })
-  const mockMcpSync = structuredClone(options.mcpSync || {
-    ok: true,
-    storage: '~/.config/ptask/mcp.json',
-    config: {
-      enabled: true,
-      transport: 'stdio',
-      serverName: 'ptask',
-      targets: [
-        { id: 'codex', label: 'Codex', format: 'codex', enabled: false, file: 'C:/Users/tester/.codex/config.toml' },
-        { id: 'claude-code', label: 'Claude Code', format: 'claude-code', enabled: false, file: 'C:/Users/tester/.claude.json' },
-        { id: 'cursor', label: 'Cursor', format: 'cursor', enabled: false, file: 'C:/Users/tester/.cursor/mcp.json' },
-        { id: 'kimi-code', label: 'Kimi Code', format: 'kimi-code', enabled: false, file: 'C:/Users/tester/.kimi-code/mcp.json' },
-        { id: 'zcode', label: 'ZCode', format: 'zcode', enabled: false, file: 'C:/Users/tester/.zcode/cli/config.json' },
-        { id: 'antigravity', label: 'Antigravity', format: 'antigravity', enabled: false, file: 'C:/Users/tester/.gemini/config/mcp_config.json' },
-        { id: 'workbuddy', label: 'WorkBuddy', format: 'workbuddy', enabled: false, file: 'C:/Users/tester/.workbuddy/mcp.json' },
-      ],
-    },
-    dsh: {
-      available: true,
-      serverName: 'ptask',
-      rowId: 'mcp-server-ptask',
-      profile: 'desktop',
-      patchFile: '~/.dsh/profiles/desktop/cordis.patch.yml',
-      mcpManagerAvailable: true,
-      configEditorAvailable: true,
-      autoRegistered: false,
-      configured: false,
-      rowExists: false,
-      rowEditable: false,
-      message: null,
-    },
-    copyFormats: [
-      { id: 'generic-json', label: 'JSON (mcpServers)', language: 'json' },
-      { id: 'dsh-patch', label: 'DSH profile patch (YAML)', language: 'yaml' },
-      { id: 'codex', label: 'Codex (config.toml)', language: 'toml' },
-      { id: 'claude-code', label: 'Claude Code (.claude.json)', language: 'json' },
-      { id: 'cursor', label: 'Cursor (mcp.json)', language: 'json' },
-      { id: 'kimi-code', label: 'Kimi Code (mcp.json)', language: 'json' },
-      { id: 'zcode', label: 'ZCode (config.json)', language: 'json' },
-      { id: 'antigravity', label: 'Antigravity (mcp_config.json)', language: 'json' },
-      { id: 'workbuddy', label: 'WorkBuddy (mcp.json)', language: 'json' },
-    ],
-  })
   const copied = []
   const confirmations = []
   // Optional mock of DSH's right sidebar for the task-mode progress watcher.
@@ -291,23 +215,6 @@ async function renderClient(state, options = {}) {
           const parsed = JSON.parse(input.text)
           return jsonResponse({ ok: true, tasks: parsed.tasks || 0, archived: parsed.archived || 0, settings: mockSettings })
         }
-        if (text.includes('/skills/install')) {
-          const input = JSON.parse(body)
-          const target = mockSkills.targets.find((entry) => entry.name === input.targets[0])
-          const results = []
-          for (const skill of target.skills) {
-            if (Array.isArray(input.skills) && !input.skills.includes(skill.name)) continue
-            if (skill.state === 'linked') results.push({ name: target.name, skill: skill.name, state: 'linked', path: target.path })
-            else if (skill.state === 'foreign' && !input.force) results.push({ name: target.name, skill: skill.name, state: skill.state, path: target.path })
-            else { skill.state = 'linked'; results.push({ name: target.name, skill: skill.name, state: 'linked', path: target.path }) }
-          }
-          target.state = target.skills.every((skill) => skill.state === 'linked') ? 'linked' : target.state
-          for (const skill of target.skills) skill.installed = ['linked', 'copy', 'drift'].includes(skill.state)
-          target.installed = target.skills.some((skill) => skill.installed)
-          target.installedCount = target.skills.filter((skill) => skill.installed).length
-          return jsonResponse({ ok: true, complete: results.every((item) => item.state === 'linked'), results, status: mockSkills })
-        }
-        if (text.includes('/skills')) return jsonResponse(mockSkills)
         if (text.includes('/settings/version-prompt')) {
           if (method === 'POST') {
             const input = JSON.parse(body)
@@ -338,61 +245,6 @@ async function renderClient(state, options = {}) {
             return jsonResponse({ ...mockHotVersions, saved: true, affected: [{ projectId: 1, hot: ['v0.4.1'] }] })
           }
           return jsonResponse(mockHotVersions)
-        }
-        if (text.includes('/settings/mcp-sync')) {
-          if (method === 'POST') {
-            const input = JSON.parse(body)
-            if (input.action === 'copy') {
-              const format = mockMcpSync.copyFormats.find((entry) => entry.id === input.format) || mockMcpSync.copyFormats[0]
-              const snippets = {
-                'generic-json': '{\n  "mcpServers": {\n    "ptask": { "type": "stdio" }\n  }\n}\n',
-                codex: '[mcp_servers.ptask]\ncommand = "node"\n',
-                'dsh-patch': '- insert:\n    - id: mcp-server-ptask\n',
-              }
-              return jsonResponse({ ok: true, format: format.id, label: format.label, language: format.language, snippet: snippets[format.id] || '{"mcpServers":{}}\n', containsSecret: false })
-            }
-            if (input.action === 'sync') {
-              if (options.mcpSyncFailure) return jsonResponse({ ok: false, code: 'INVALID', message: options.mcpSyncFailure }, { ok: false, status: 400 })
-              mockMcpSync.config.transport = input.transport === 'http' ? 'http' : 'stdio'
-              const targets = input.targets || {}
-              for (const target of mockMcpSync.config.targets) {
-                const draft = targets[target.id]
-                if (!draft) continue
-                target.enabled = draft.enabled === true
-                target.file = String(draft.file || target.file)
-              }
-              const results = mockMcpSync.config.targets.filter((target) => target.enabled).map((target) => ({ id: target.id, label: target.label, file: target.file, action: 'merged' }))
-              return jsonResponse({ ok: true, results, transport: mockMcpSync.config.transport, serverName: 'ptask', view: structuredClone(mockMcpSync) })
-            }
-            if (input.action === 'dsh') {
-              if (options.mcpSyncDshFailure) return jsonResponse({ ok: false, code: 'INVALID', message: options.mcpSyncDshFailure }, { ok: false, status: 400 })
-              mockMcpSync.config.transport = input.transport === 'http' ? 'http' : 'stdio'
-              return jsonResponse({ ok: true, action: options.mcpSyncDshAction || 'inserted', transport: mockMcpSync.config.transport, serverName: 'ptask', view: structuredClone(mockMcpSync) })
-            }
-            return jsonResponse({ ok: false, code: 'INVALID', message: '未知 MCP 同步操作' }, { ok: false, status: 400 })
-          }
-          return jsonResponse(structuredClone(mockMcpSync))
-        }
-        if (text.includes('/settings/mcp')) {
-          if (method === 'POST') {
-            const input = JSON.parse(body)
-            mockMcp.config = {
-              ...mockMcp.config,
-              enabled: input.enabled !== false,
-              dshTransport: input.dshTransport === 'http' ? 'http' : 'stdio',
-              http: {
-                ...mockMcp.config.http,
-                host: String(input.http?.host ?? mockMcp.config.http.host),
-                port: input.http?.port === '' || input.http?.port == null ? mockMcp.config.http.port : Number(input.http.port),
-                path: String(input.http?.path ?? mockMcp.config.http.path),
-                allowRemote: Boolean(input.http?.allowRemote),
-                tokenSet: input.http?.clearToken === true ? false : Boolean(input.http?.token) || mockMcp.config.http.tokenSet,
-              },
-            }
-            mockMcp.saved = true
-            return jsonResponse({ ...mockMcp, config: structuredClone(mockMcp.config), runtime: mockMcp.runtime })
-          }
-          return jsonResponse({ ...mockMcp, config: structuredClone(mockMcp.config) })
         }
         if (text.includes('/settings/task-mode')) {
           if (method === 'POST') {
@@ -600,11 +452,8 @@ async function renderClient(state, options = {}) {
   Object.defineProperty(tree, 'openedLinks', { value: openedLinks, enumerable: false })
   Object.defineProperty(tree, 'openedSessions', { value: openedSessions, enumerable: false })
   Object.defineProperty(tree, 'externalLinks', { value: externalLinks, enumerable: false })
-  Object.defineProperty(tree, 'mockSkills', { value: mockSkills, enumerable: false })
         Object.defineProperty(tree, 'mockPrompt', { value: mockPrompt, enumerable: false })
         Object.defineProperty(tree, 'mockHotVersions', { value: mockHotVersions, enumerable: false })
-  Object.defineProperty(tree, 'mockMcp', { value: mockMcp, enumerable: false })
-  Object.defineProperty(tree, 'mockMcpSync', { value: mockMcpSync, enumerable: false })
   Object.defineProperty(tree, 'copied', { value: copied, enumerable: false })
   Object.defineProperty(tree, 'confirmations', { value: confirmations, enumerable: false })
   Object.defineProperty(tree, 'watchRequests', { value: watchRequests, enumerable: false })
@@ -757,7 +606,7 @@ function buttonLabels(node) {
 
 function assertReadOnlySurface(tree, options = {}) {
   assert.ok(tree.requests.length > 0, 'view did not load any read-only data')
-  const writesAllowed = (request) => options.allowSettingsWrites === true && request.method === 'POST' && /\/skills\/install$|\/settings\/(username|import|mcp)$/.test(new URL(request.url, 'http://localhost').pathname)
+  const writesAllowed = (request) => options.allowSettingsWrites === true && request.method === 'POST' && /\/settings\/(username|import)$/.test(new URL(request.url, 'http://localhost').pathname)
   assert.ok(tree.requests.every((request) => request.method === 'GET' || writesAllowed(request)), `unexpected non-GET request: ${JSON.stringify(tree.requests.filter((request) => request.method !== 'GET' && !writesAllowed(request)))}`)
   for (const stale of ['/action', '/dsh-project-task/import', '/people', '/version', '/timeline', '/dsh-project-task/task']) {
     const hit = tree.requests.some((request) => {
@@ -1332,40 +1181,18 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
           assert.equal(option('view', 'focus').props['aria-checked'], true)
           assert.equal(option('view', 'panorama').props['aria-checked'], false)
           assert.equal(option('sort', 'priority').props['aria-checked'], true)
-          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '保存 MCP 配置', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '内容与索引', '刷新运行状态', '同步到所选 agent', '同步到 DSH agent', '复制配置', '显示与数据', 'MCP 服务', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
+          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '内容与索引', '显示与数据', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
           assert.equal(field('global-username').props.value, '')
           assert.equal(field('project-username').props.value, '')
           assert.equal(field('project-picker').props.value, '1')
-          assert.equal(nodesByClass(settings, 'dpt-settings-select').length, 18, 'project picker, gear, stop point, 12 permission selects, MCP transport, sync transport and copy format')
-          assert.equal(nodesByClass(settings, 'dpt-settings-input').length, 16, 'two usernames, two numeric task mode limits, the hot-version count N, four MCP inputs and seven agent target paths')
+          assert.equal(nodesByClass(settings, 'dpt-settings-select').length, 15, 'project picker, gear, stop point and 12 permission selects')
+          assert.equal(nodesByClass(settings, 'dpt-settings-input').length, 5, 'two usernames, two numeric task mode limits and the hot-version count N')
           await clickButton(settings, 'view', 'panorama')
           settings = await mountSettings()
           assert.equal(findNode(settings, (node) => node?.type === 'button' && node.props['data-setting'] === 'view' && node.props['data-value'] === 'panorama').props['aria-checked'], true)
           await clickButton(settings, 'sort', 'updated')
           settings = await mountSettings()
           assert.equal(findNode(settings, (node) => node?.type === 'button' && node.props['data-setting'] === 'sort' && node.props['data-value'] === 'updated').props['aria-checked'], true)
-
-          // MCP settings: form values, masked token, runtime status and save payload.
-          const mcpSection = () => findNode(settings, (node) => node.props?.['data-section'] === 'mcp')
-          assert.equal(findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-host').props.value, '127.0.0.1')
-          assert.equal(findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-port').props.value, 41740)
-          assert.equal(findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-path').props.value, '/mcp')
-          assert.equal(findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-transport').props.value, 'stdio')
-          assert.match(nodeText(findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-token-state')), /未设置 token/)
-          assert.match(nodeText(findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-runtime-state')), /运行中/)
-          assert.match(nodeText(findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-runtime-url')), /http:\/\/127\.0\.0\.1:41740\/mcp/)
-          assert.match(nodeText(mcpSection()), /状态来自 mcp-state\.json/)
-          findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-port').props.onChange({ target: { value: '41888' } })
-          findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-transport').props.onChange({ target: { value: 'http' } })
-          findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-token').props.onChange({ target: { value: 'new-secret-token' } })
-          settings = await mountSettings()
-          await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'save-mcp').props.onClick()
-          settings = await mountSettings()
-          assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /MCP 配置已保存/)
-          assert.equal(nodeText(settings).includes('new-secret-token'), false, 'the token never appears in rendered text')
-          assert.equal(findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-token').props.value, '', 'the token input is cleared after save')
-          assert.match(nodeText(findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-token-state')), /已设置 token/)
-          assert.equal(findNode(mcpSection(), (node) => node.props?.['data-field'] === 'mcp-port').props.value, 41888)
 
           // Configured usernames: global is the fallback and project overrides it.
           field('global-username').props.onChange({ target: { value: '全局甲' } })
@@ -1397,23 +1224,17 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
     assert.equal(nodesByClass(tree, 'dpt-panorama').length, 1)
     assert.equal(nodesByClass(tree, 'dpt-focus').length, 0)
     assert.deepEqual(leafTitles(tree), ['较新日期的任务', '较早日期的任务'])
-    const mcpPosts = tree.requests.filter((request) => request.method === 'POST' && request.url.includes('/settings/mcp'))
-    assert.equal(mcpPosts.length, 1)
-    const mcpPayload = JSON.parse(mcpPosts[0].body)
-    assert.equal(String(mcpPayload.http.port), '41888')
-    assert.equal(mcpPayload.http.token, 'new-secret-token')
-    assert.equal(mcpPayload.dshTransport, 'http')
+    assert.deepEqual(JSON.parse(storage['dsh-project-task-view-prefs-v1']), { view: 'panorama', status: 'active', owner: 'all', sort: 'updated' })
     assert.deepEqual(JSON.parse(storage['dsh-project-task-view-prefs-v1']), { view: 'panorama', status: 'active', owner: 'all', sort: 'updated' })
     assert.equal(tree.mockSettings.globalUsername, '全局甲')
     assert.equal(tree.mockSettings.projects[0].username, '项目乙')
     assert.equal(tree.mockSettings.projects[0].effectiveUsername, '项目乙')
     assert.equal(tree.downloads.length, 1)
     const posts = tree.requests.filter((request) => request.method === 'POST')
-    assert.deepEqual(posts.map((request) => new URL(request.url, 'http://localhost').pathname), ['/api/dsh-project-task/settings/mcp', '/api/dsh-project-task/settings/username', '/api/dsh-project-task/settings/username', '/api/dsh-project-task/settings/import'])
-    assert.equal(JSON.parse(posts[0].body).dshTransport, 'http')
-    assert.equal(JSON.parse(posts[1].body).scope, 'global')
-    assert.equal(JSON.parse(posts[2].body).projectId, 1)
-    assert.deepEqual(JSON.parse(posts[3].body), { projectId: 1, text: JSON.stringify({ tasks: 2, archived: 1 }) })
+    assert.deepEqual(posts.map((request) => new URL(request.url, 'http://localhost').pathname), ['/api/dsh-project-task/settings/username', '/api/dsh-project-task/settings/username', '/api/dsh-project-task/settings/import'])
+    assert.equal(JSON.parse(posts[0].body).scope, 'global')
+    assert.equal(JSON.parse(posts[1].body).projectId, 1)
+    assert.deepEqual(JSON.parse(posts[2].body), { projectId: 1, text: JSON.stringify({ tasks: 2, archived: 1 }) })
     assert.equal(tree.requests.filter((request) => request.url.includes('/settings/export?projectId=1')).length, 1)
     assertReadOnlySurface(tree, { allowSettingsWrites: true })
 
@@ -1480,11 +1301,10 @@ test('settings page groups features into tabs and hides inactive groups', async 
         assert.equal(tabbar.props.role, 'group')
         assert.equal(tabbar.props['aria-label'], '设置分组')
         assert.equal(tab('task').props['aria-pressed'], true)
-        for (const id of ['content', 'mcp', 'data']) assert.equal(tab(id).props['aria-pressed'], false)
+        for (const id of ['content', 'data']) assert.equal(tab(id).props['aria-pressed'], false)
         const visible = {
           task: ['task-mode', 'permissions', 'task-actions'],
           content: ['version-prompt', 'hot-versions'],
-          mcp: ['mcp'],
           data: ['view', 'identity', 'backup'],
         }
         const assertGroup = (group) => {
@@ -1495,11 +1315,6 @@ test('settings page groups features into tabs and hides inactive groups', async 
           }
         }
         assertGroup('task')
-        await tab('mcp').props.onClick()
-        settings = await mountSettings()
-        assert.equal(tab('mcp').props['aria-pressed'], true)
-        assert.equal(tab('task').props['aria-pressed'], false)
-        assertGroup('mcp')
         await tab('content').props.onClick()
         settings = await mountSettings()
         assertGroup('content')
@@ -1512,38 +1327,6 @@ test('settings page groups features into tabs and hides inactive groups', async 
       }],
     })
     assert.equal(tree.requests.some((request) => request.method === 'POST'), false, 'switching groups must not write settings')
-  })
-})
-
-test('MCP settings page surfaces the missing mcpManager hint and refreshes runtime status without writing config', async () => {
-  await withRoot(async (root) => {
-    const state = await viewState(root)
-    const tree = await renderClient(state, {
-      surface: 'settings',
-      mcp: {
-        ok: true,
-        mcpManagerAvailable: false,
-        storage: '~/.config/ptask/mcp.json',
-        stateStorage: '~/.config/ptask/mcp-state.json',
-        config: { enabled: true, dshTransport: 'stdio', http: { host: '127.0.0.1', port: 41740, path: '/mcp', allowRemote: false, tokenSet: false } },
-        configError: null,
-        runtime: { state: 'not-running', running: false, pid: null, pidAlive: false, host: null, port: null, path: null, url: null, updatedAt: null, applyError: null, applyErrorAt: null },
-      },
-      interact: [async ({ mountSettings }) => {
-        let settings = await mountSettings()
-        let section = findNode(settings, (node) => node.props?.['data-section'] === 'mcp')
-        assert.match(nodeText(section), /缺少 mcpManager 服务/)
-        assert.match(nodeText(findNode(section, (node) => node.props?.['data-field'] === 'mcp-runtime-state')), /未运行/)
-        await findNode(section, (node) => node.props?.['data-action'] === 'refresh-mcp').props.onClick()
-        settings = await mountSettings()
-        section = findNode(settings, (node) => node.props?.['data-section'] === 'mcp')
-        assert.match(nodeText(section), /缺少 mcpManager 服务/, 'the degradation hint survives a status refresh')
-        assert.match(nodeText(findNode(section, (node) => node.props?.['data-field'] === 'mcp-token-state')), /未设置 token/)
-      }],
-    })
-    const mcpGets = tree.requests.filter((request) => request.method === 'GET' && request.url.includes('/settings/mcp'))
-    assert.ok(mcpGets.length >= 2, 'mount and refresh both read the settings view')
-    assert.equal(tree.requests.some((request) => request.method === 'POST' && request.url.includes('/settings/mcp')), false, 'refresh does not write config')
   })
 })
 
@@ -2155,50 +1938,4 @@ test('the watcher reuses an existing progress tab instead of stacking duplicates
   await tree.tickWatch()
   assert.equal(tree.openedTabs.length, tabsBefore, 'no duplicate browser tab is stacked')
   assert.equal(tree.focusedTabs.includes('tab-prog'), true, 'the existing tab is focused instead')
-})
-
-test('MCP sync UI copies a codex snippet, syncs selected external agents and writes the DSH row', async () => {
-  await withRoot(async (root) => {
-    const state = await viewState(root)
-    let settings = null
-    const tree = await renderClient(state, {
-      surface: 'settings',
-      interact: [async ({ mountSettings }) => {
-        settings = await mountSettings()
-        const syncSection = () => findNode(settings, (node) => node.props?.['data-section'] === 'mcp-sync')
-        assert.ok(syncSection(), 'the MCP group renders the copy/sync card')
-        assert.equal(findNode(syncSection(), (node) => node.props?.['data-field'] === 'mcp-sync-transport').props.value, 'stdio')
-        assert.equal(findNode(syncSection(), (node) => node.props?.['data-field'] === 'mcp-sync-format').props.value, 'generic-json')
-        findNode(syncSection(), (node) => node.props?.['data-field'] === 'mcp-sync-format').props.onChange({ target: { value: 'codex' } })
-        settings = await mountSettings()
-        findNode(syncSection(), (node) => node.props?.['data-field'] === 'mcp-sync-transport').props.onChange({ target: { value: 'http' } })
-        settings = await mountSettings()
-        await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'copy-mcp').props.onClick()
-        settings = await mountSettings()
-        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /Codex/)
-
-        findNode(syncSection(), (node) => node.props?.['data-field'] === 'mcp-sync-agent-codex').props.onChange({ target: { checked: true } })
-        settings = await mountSettings()
-        findNode(syncSection(), (node) => node.props?.['data-field'] === 'mcp-sync-agent-codex-file').props.onChange({ target: { value: 'C:/custom/codex.toml' } })
-        settings = await mountSettings()
-        await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'sync-mcp-external').props.onClick()
-        settings = await mountSettings()
-        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已同步到 1 个外部 agent/)
-
-        await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'sync-mcp-dsh').props.onClick()
-        settings = await mountSettings()
-        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已写入 DSH MCP 配置行/)
-      }],
-    })
-    assert.deepEqual(tree.copied, ['[mcp_servers.ptask]\ncommand = "node"\n'])
-    const posts = tree.requests
-      .filter((request) => request.method === 'POST' && request.url.includes('/settings/mcp-sync'))
-      .map((request) => JSON.parse(request.body))
-    assert.deepEqual(posts.find((entry) => entry.action === 'copy'), { action: 'copy', format: 'codex', transport: 'http' })
-    const synced = posts.find((entry) => entry.action === 'sync')
-    assert.equal(synced.transport, 'http')
-    assert.equal(synced.targets.codex.enabled, true)
-    assert.equal(synced.targets.codex.file, 'C:/custom/codex.toml')
-    assert.deepEqual(posts.find((entry) => entry.action === 'dsh'), { action: 'dsh', transport: 'http' })
-  })
 })

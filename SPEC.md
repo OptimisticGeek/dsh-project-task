@@ -4,6 +4,8 @@
 >
 > **2026-12 文档更新：** 通用技能清单包含 `project-task-board`（0.1.0，ptask 使用范式）与独立的 `boss-communication`（0.1.0，向老板汇报与请示）。两者都采用 RISEN 结构；`project-task-board` 明确“用户习惯优先／默认边界”、按复杂度分档、写回有据与真实任务链接，并同步版本规则、里程碑级版本文档（写作标准与提示词）与发版归档；`boss-communication` 负责结果先行的汇报、用提问工具给可行选项与推荐、未获真实答复不当作同意。技能安装、状态与移除只由 `ptask skill` CLI 负责，按“目标入口 × 技能”分别形成链接与状态；任务页不再承载技能引导或安装；详见两份技能源稿。文档已移除项目专属流程、旧版 G0–G4 强制阶段、内部导出和过时版本日志；不再保留第二套行为规范。
 >
+> **2026-12-30 更新（v0.5.0 改写）：** 当前实现为 `ptask` CLI（10 命令 / 35 动作；`mcp` 命令已移除，新增 `skills install`）+ 唯一跨宿主 skill `skills/ptask-workflow`。本文件部分章节仍保留旧基线描述（如 §15 旧双技能/`ptask skill` 说明、早期代码版本与页面细节），已被现行 README/HELP 与当前代码取代；以当前代码、CLI 帮助和 README/HELP 为准。
+>
 > **代码基线回顾：** 当前 0.1.0 代码基线沿用任务依赖与就绪、开工简报、任务上下文、前置条件/资料/因果、Actor 与 Git、任务库 v4／归档 v3／组织文档 v2／标签 v1 数据版本与扩展退出码。早期 4.0.0 的三层组织（里程碑、阶段、任务，嵌套 ≤ 5）已在 org v2 重构后改为 版本→里程碑→任务（见 §4/§5/§19）；阶段层与旧历史基线仅属兼容口径，现行版本域默认格式为 `v{x.y.z}`、基线版本为 `v0.1.0`（规则见 §4.2 与 §19 第 14 条）。
 
 ## 1. 定位与边界
@@ -358,7 +360,7 @@ batch:      { claimLimit: 3 }
 
 ## 12. UI 契约（只读：聚焦看板 + 任务全景）
 
-**定位：** DSH「任务」页是只读视图，用来回答“现在最该关注什么”和“整体做到哪了”。任务、组织、标签、技能或配置的变更全部由 Agent 使用 `ptask` CLI；页面不接收任务内容输入、不展示命令示例或操作指引，只显示任务事实、视图内导航、显示筛选所需的状态单选与负责人筛选，以及导出和刷新。默认视图与任务全景的同状态排序属于低频全局偏好，放在 DSH「插件 → 任务」插件页的原生配置区调整；插件设置页按「任务 / 内容与索引 / MCP 服务 / 显示与数据」四个分组页签展示，默认任务组，只显示当前分组。用户只需告诉 Agent 想做什么，或让 Agent 自主推进。页面是 `conversation.view`，`id="task"`，label 走 locale（zh 任务 / en Tasks）。
+**定位：** DSH「任务」页是只读视图，用来回答“现在最该关注什么”和“整体做到哪了”。任务、组织、标签、技能或配置的变更全部由 Agent 使用 `ptask` CLI；页面不接收任务内容输入、不展示命令示例或操作指引，只显示任务事实、视图内导航、显示筛选所需的状态单选与负责人筛选，以及导出和刷新。默认视图与任务全景的同状态排序属于低频全局偏好，放在 DSH「插件 → 任务」插件页的原生配置区调整；插件设置页按「任务 / 内容与索引 / 显示与数据」四个分组页签展示，默认任务组，只显示当前分组。用户只需告诉 Agent 想做什么，或让 Agent 自主推进。页面是 `conversation.view`，`id="task"`，label 走 locale（zh 任务 / en Tasks）。
 
 **HTTP 接口。** 共享 `/api/dsh-project-task` 通道精确注册以下端点：
 
@@ -370,8 +372,6 @@ batch:      { claimLimit: 3 }
 - POST `/settings/username` → `{scope:"global", username}` 或 `{scope:"project", projectId, username}`；保存后返回最新设置摘要，并刷新已打开任务页的身份。
 - GET `/settings/export?projectId=…` → 从 SQLite 生成完整 `ptask.snapshot` 附件（`application/json`）；不写项目文件。
 - POST `/settings/import` → `{projectId, text|dataBase64}`，解析并事务性导入备份，返回任务／归档计数与最新设置；导入后刷新任务页。
-- GET `/settings/mcp` → 返回设置页可编辑的 MCP 配置字段（`mcp.json`；token 只返回 `tokenSet`，不显式回显）、`mcp-state.json` 运行状态及 `mcpManagerAvailable` 降级标记；配置读取仅用于本地设置页编辑。
-- POST `/settings/mcp` → 只写入 `mcp.json`（保留未知字段与未修改 token，token 可显式清除）；MCP 运行时在内部读取、校验并应用，运行/失败状态由 `mcp-state.json` 提供，不在该 POST 中校验或启动服务，也不通过 MCP 工具/资源或 CLI 参数暴露配置读取。
 
 `/action`、`/import`、`/skills`、`/version`、`/timeline`、`/people` 等旧任务写接口不挂载。非声明方法返回 405 `METHOD_NOT_ALLOWED` 与 Allow；POST 仅限设置／备份端点并要求本机插件客户端头 `x-dsh-project-task-client: 1`。设置写入是插件自己的配置／备份能力，不是任务编辑。`ui.defaultTab` 已停用；`ui.enabled` 仍控制是否挂载视图。CLI 的 `admin people` 等能力不受影响。
 

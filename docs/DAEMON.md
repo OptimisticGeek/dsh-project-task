@@ -17,7 +17,7 @@
 3. **结果可隔离**：worker 串行执行请求，每请求在 `try/finally` 中切换 `process.cwd()` 与完整环境快照，并捕获 `process.stdout/stderr.write` 及 `process.exitCode`。串行化避免并发请求互相覆盖全局 cwd/env；写命令也不会交叉。
 4. **独立后台可行**：Node 支持 `spawn(...,{detached:true,stdio:'ignore',windowsHide:true}).unref()`；项目已有 detached 只读服务的先例。worker 不依赖父 shell、DSH、Electron 或任务模式，父进程退出后仍监听。
 5. **本机认证可行**：只绑定 `127.0.0.1` 随机端口，每实例生成 256 位随机令牌；状态文件在当前用户目录并尽量限制为 0600。Windows/POSIX 都不需要管理员、防火墙规则或外部依赖。
-6. **比 MCP 更普适**：MCP 本地进程只帮助支持 MCP 的宿主，且要额外配置工具发现/协议映射；ptask daemon 对任何能执行 CLI 的 shell、AI 工具、脚本都透明生效，也可被直接程序化连接。MCP 仅作为未来若某宿主需要结构化工具时的可选适配，不是本需求的必要路径。
+6. **比 MCP 更普适**：MCP 本地进程只帮助支持 MCP 的宿主，且要额外配置工具发现/协议映射；ptask daemon 对任何能执行 CLI 的 shell、AI 工具、脚本都透明生效，也可被直接程序化连接。当前 0.5.0 已移除 MCP，CLI + shell 是唯一接入路径。
 
 一个必须说清的边界：**普通 `ptask ...` 是操作系统的独立 CLI 调用，无法从新 shell 直接“跳进”已有进程而不启动任何客户端**。4.5.0 把每次调用的重型工作进程消除，只保留很小的 Node launcher；若要求连 launcher 也不逐条启动，使用 `ptask daemon run` 的单进程/单连接批处理，N 条命令只产生一个常驻 worker 和一个批量 client。
 

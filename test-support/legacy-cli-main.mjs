@@ -161,16 +161,6 @@ export async function main(argv) {
     return
   }
 
-  // 0.5.0-beta: local MCP service. Configuration is read internally by the
-  // MCP process; this CLI entry only starts the service (no config flags).
-  if (parsed.command === 'mcp') {
-    const action = parsed.args && parsed.args[0] ? parsed.args[0] : 'serve'
-    if (action !== 'serve') throw new TodoError('INVALID', `未知 mcp 子命令：${action}（仅 serve）`)
-    const { serveMcp } = await import('../lib/mcp/server.mjs')
-    await serveMcp()
-    return
-  }
-
   const ctx = makeContext(flags, parsed.command)
   ctx.positional = parsed.args
 
@@ -291,4 +281,3 @@ export async function main(argv) {
 
   throw new TodoError('INVALID', `未知命令：${parsed.command}。运行 ptask --help 查看可用命令。`)
 }
-

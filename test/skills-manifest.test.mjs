@@ -10,17 +10,36 @@ import { cleanupLegacySkillLinks } from '../lib/skill-links.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BIN = path.join(ROOT, 'bin', 'ptask.mjs')
+const SKILL = path.join(ROOT, 'skills', 'ptask-workflow', 'SKILL.md')
 
-test('skills are absent from the package and the public CLI', () => {
-  assert.equal(existsSync(path.join(ROOT, 'skill')), false)
+test('the new skill manifest is valid and thin; old skills and MCP stay retired', () => {
+  assert.equal(existsSync(path.join(ROOT, 'skill')), false, 'old skill/ directory stays removed')
+  assert.equal(existsSync(path.join(ROOT, 'lib', 'mcp')), false, 'MCP implementation is removed')
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
   assert.equal(pkg.files.some((entry) => String(entry).startsWith('skill/')), false)
+  assert.ok(pkg.files.includes('skills'), 'package ships the new skills/ source')
+
+  const content = readFileSync(SKILL, 'utf8')
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/)
+  assert.ok(match, 'SKILL.md has YAML frontmatter')
+  const front = match[1]
+  const body = match[2].trim()
+  assert.match(front, /^name: ptask-workflow$/m)
+  const description = front.match(/^description:\s*"?(.*?)"?$/m)
+  assert.ok(description, 'description is present')
+  assert.ok(description[1].length <= 60, `description stays short (${description[1].length} chars)`)
+  assert.ok(body.length <= 1200, `skill body stays thin (${body.length} chars)`)
+  assert.doesNotMatch(content, /MCP|mcp|project-task-board|boss-communication|SuperAgent/, 'new skill is CLI-only and does not revive old skills')
+  for (const phrase of ['version suggest', 'milestone list', '--accept-mode', '--evidence', '--sign-off', 'task complete', '--closeout']) {
+    assert.ok(body.includes(phrase), `skill keeps core rule: ${phrase}`)
+  }
+
   const result = spawnSync(process.execPath, [BIN, 'skill', 'status', '--json'], {
-    cwd: ROOT, env: testEnv({ PTASK_ACTOR: 'tester', PTASK_SESSION: 'skills-removed' }), encoding: 'utf8', windowsHide: true,
+    cwd: ROOT, env: testEnv({ PTASK_ACTOR: 'tester', PTASK_SESSION: 'skills-manifest' }), encoding: 'utf8', windowsHide: true,
   })
   assert.equal(result.status, 5)
   assert.match(result.stderr, /已移除/)
-  assert.match(result.stderr, /彻底移除|已彻底移除/)
+  assert.match(result.stderr, /ptask skills install/)
 })
 
 test('legacy skill link cleanup removes only links into this plugin and keeps copies', () => {

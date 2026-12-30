@@ -42,7 +42,7 @@ async function withRoot(runTest) {
 test('the CLI catalog is exactly 10 commands and 35 actions', () => {
   assert.equal(COMMAND_COUNT, 10)
   assert.equal(ACTION_COUNT, 35)
-  assert.deepEqual(COMMANDS.map((command) => command.name), ['status', 'task', 'version', 'milestone', 'inbox', 'init', 'doctor', 'migrate', 'backup', 'mcp'])
+  assert.deepEqual(COMMANDS.map((command) => command.name), ['status', 'task', 'version', 'milestone', 'inbox', 'init', 'doctor', 'migrate', 'backup', 'skills'])
   assert.deepEqual(
     ACTIONS.filter((entry) => entry.command === 'task').map((entry) => entry.action),
     ['list', 'show', 'create', 'update', 'start', 'complete', 'block', 'unblock', 'release', 'handoff', 'reopen', 'note', 'dependency', 'heartbeat'],
@@ -66,7 +66,7 @@ test('every new command help exits cleanly and old top-level commands are loudly
     [['closeout'], /status --closeout/],
     [['whoami'], /status/],
     [['admin', 'backup-export'], /backup export/],
-    [['skill', 'status'], /彻底移除/],
+    [['skill', 'status'], /ptask skills install/],
     [['worktree', 'status'], /直接使用 git/],
     [['policy', 'show'], /DSH 插件/],
   ]) {

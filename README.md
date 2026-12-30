@@ -4,7 +4,7 @@
 
 > 一个项目一份任务台账：人在 DSH「任务」页查看，Agent 通过 `ptask` 推进跨会话工作。
 >
-> 代码版本 **0.5.0**；**skills 已彻底移除、不恢复**；公开 CLI 为 10 命令 / 35 动作，Git 管理功能已移除（仅保留自动探测）。版本域默认命名 `v{x.y.z}`，基线版本 **v0.1.0**；版本号规则、里程碑级版本文档与版本说明见 [版本规则与版本说明](docs/VERSIONING.md)，写作标准与专用提示词见 [版本说明生成提示词](docs/templates/version-notes-prompt.md)。
+> 代码版本 **0.5.0**；**旧 skills 已退场，仅保留 1 个跨宿主薄 skill（`skills/ptask-workflow`，用 `ptask skills install` 软连接安装）；MCP 已移除，能力层只有 `ptask` CLI**；公开 CLI 为 10 命令 / 35 动作，Git 管理功能已移除（仅保留自动探测）。版本域默认命名 `v{x.y.z}`，基线版本 **v0.1.0**；版本号规则、里程碑级版本文档与版本说明见 [版本规则与版本说明](docs/VERSIONING.md)，写作标准与专用提示词见 [版本说明生成提示词](docs/templates/version-notes-prompt.md)。
 
 > **任务模式与实时进度页（`feat/project-leader-progress` 新增）**：当前任务插件同时提供可选的「任务模式」负责人预设，与任务页、CLI、授权档位和进度链接相辅相成；内置四个中文名档位、自定义权限与运行限制、项目默认档位；右侧只读页面定时刷新版本里程碑、展开进行中任务的重要更新，按「进行中 → 待开始 → 阻塞 → 已完成」呈现并默认收起较早完成的历史任务。**普通任务不绑定 git 分支**，可选分支仅作参考元数据。用法、规则、实践问题与更优方案见 [任务模式与实时进度页](docs/PROJECT-LEADER.md)。唯一进度展示面是只读详情服务的「项目进度」URL 页（`/progress?id=…`）：总体进度、状态计数、里程碑、任务时间线与项目决策（全文 inline、最新 5 条＋显示更多），自带可见 3 秒／后台 10 秒轮询与可见性即刷，加载失败与空台账均有明确反馈，行为与删除自定义窗口前一致。右侧栏引导页保留「项目进度」胶囊：点击后本体解析该会话项目并改开右侧栏页内 Browser 标签承载该 URL 页（不新窗口）；该进度链接已有打开的 Browser 标签时直接聚焦复用、不再叠开重复页，本体只负责解析，打开后即关闭自身。左侧栏入口、主栏全局面板、会话自动显示及其开关与 `/progress-panel` 路由已随自定义窗口一并删除，不留残留引用。任务模式进度自动打开按「每会话 id 至多一次」调整：仅在检测到会话 id 之后、且任务真实进入进行中时打开一次；新建会话或进入会话（含重新加载）不再自动打开；打开过后即使关闭页面或再次开始任务也不再自动打开，再次打开只能手动点击胶囊（该记忆保存在当前浏览器，跨 GUI 刷新生效）。决策信息：任务详情页顶部「关键决策」卡展示该任务的决策结论/原因（含记录人与时间）与交付物（完成版本、验收证据要点）；项目进度页与侧边栏面板以「项目决策」区聚合任务级决策记录（标注来源任务并链接详情），无记录时给出明确空状态；数据源复用 `context.decisions` 与 `doneVersion/doneEvidence`，不虚构内容。
 >
@@ -85,9 +85,8 @@ ptask status
 - 任务编号 `T-0001` 起单调分配，不复用；新建默认不指派负责人。
 - 完成必须带可复核证据；非 git 项目需显式传 `--version`。简单任务可完成后 `done --backfill --version <版本> --evidence "..."` 补记，不伪造认领过程。
 - 轻量流程、阻塞、交接、验收证据和归档口径见 [使用帮助](docs/HELP.md)；参数细节用 `ptask <命令> --help`，完整行为以 [设计规格](SPEC.md) 为准。
-- **设置页分组**：「插件 → 任务」的插件配置页按「任务」「内容与索引」「MCP 服务」「显示与数据」四个分组页签展示，默认打开任务组，只显示当前分组，避免长列表一次铺开；任务模式/权限、提示词/活跃索引、MCP 配置、任务视图/身份/备份分别归入对应分组。
-- **MCP 服务配置**：「插件 → 任务」配置区的「MCP 服务」可设置启用/禁用、DSH 自动注册传输（stdio / streamable-http）、本地 HTTP 监听地址/端口/路径、允许非回环监听和 Bearer token，并显示来自 `~/.config/ptask/mcp-state.json` 的运行状态与最近应用错误；token 不在页面或日志回显。保存只写入 `~/.config/ptask/mcp.json`，MCP 运行时在后台校验并自动重启/重新注册；默认 `127.0.0.1:41740/mcp`，非回环监听必须显式允许并提供非空 token。
-- **MCP 配置复制与同步**：同一设置区可把 `ptask` 的 MCP 配置生成并复制为通用 JSON、DSH patch、Codex TOML、Claude Code、Cursor、Kimi Code、ZCode、Antigravity 或 WorkBuddy 格式；可按 agent 分别指定配置文件并一次同步多个外部 agent，已有条目保留、格式错误整体拒绝且不改原文件。DSH agent 走 DSH 原生 `mcp-manager`/`configEditor` 配置行，已由插件自动注册时不重复写入。支持 stdio 与 Streamable HTTP；支持的目标、默认写入路径和字段见 [MCP 配置复制与同步](docs/MCP-SYNC.md)。
+- **设置页分组**：「插件 → 任务」的插件配置页按「任务」「内容与索引」「显示与数据」三个分组页签展示，默认打开任务组，只显示当前分组；任务模式/权限、提示词/活跃索引、任务视图/身份/备份分别归入对应分组。
+- **跨宿主 skill**：唯一 skill 为 `skills/ptask-workflow/SKILL.md`（CLI-only，约 1,190 字）；运行 `ptask skills install` 把它以软连接安装到当前项目 `.agents/skills/ptask-workflow`（幂等；已有用户副本不覆盖）。旧 `ptask skill` 入口保持移除，MCP 服务与配置同步已移除。
 
 ## 安装与更新
 
@@ -100,7 +99,7 @@ npm link
 ptask doctor
 ```
 
-**skills 已彻底移除：** 0.5.0 起不再随插件提供、安装或加载任何旧 skills，也不恢复旧 `project-task-board` / `boss-communication` 内容；`ptask skill`、设置页技能面板和 `/skills` 接口均已移除。升级后可用 `ptask doctor --repair` 安全清理仍指向本插件旧技能目录的链接（不删除用户副本、其他技能或任务数据）。
+**skills：** 0.5.0 的旧 skills（`project-task-board` / `boss-communication`）保持退场，不沿用旧内容；新方案只提供 `ptask-workflow` 一个薄 skill，用 `ptask skills install` 安装。旧 `ptask skill`、设置页技能面板和 `/skills` 接口已移除；`ptask doctor --repair` 仍可清理指向旧技能目录的链接（不删除用户副本、其他技能或任务数据）。MCP 服务/配置同步/相关设置页也已移除，外部 agent 通过 `ptask` CLI + skill 接入。
 
 ## 数据与边界
 
@@ -125,7 +124,7 @@ ptask doctor
 | [使用帮助](docs/HELP.md) | 面向人和代理的日常用法、证据与排障 |
 | [版本规则与版本说明](docs/VERSIONING.md) | 版本号规则（`v{x.y.z}`、`v0.1.0` 基线、项目 `versioning` 配置）、里程碑级版本文档与版本说明写法、发版汇总与归档恢复、与 `done --version` 的区别 |
 | [版本说明生成提示词](docs/templates/version-notes-prompt.md) | 版本文档写作标准 10 条（含对照预期目标写结果）、模式 A（里程碑级 150–300 字）与模式 B（版本说明 300–600 字）输出结构、带预期目标的输入材料与输出前自检 |
-| [安装指南](docs/INSTALL.md) | 安装、MCP 连接、兼容性与升级 |
+| [安装指南](docs/INSTALL.md) | 安装、skill 一键安装、兼容性与升级 |
 | [只读详情](docs/DETAIL.md) | 本机只读服务、项目总览/里程碑/任务视图、跳转/回调、链接与隐私边界 |
 | [Git 交付去向后台监测](docs/GIT-DELIVERY-MONITOR.md) | 完成快照、SQLite 五态判定、活跃分支/遗漏补查、24h 提醒与详情展示；进度页“分支”以分支为主体，每个仓库面板内用**一条扁平分支列表**把默认分支（main）与全部独立分支（未进入主分支且无任何下游接续合并的终点分支，含其已并入的旧分支）合并、按最新提交时间倒序（最新在前），默认最多 5 条、支持展开/收起——无分组展示与时间轴；独立分支只是尚未合并、并非错误，故用紫罗兰色而非表示异常的红色标识；已合并进主分支的分支不再显示（读者无需对其采取行动，API 仍保留 `normal` 字段）；每张卡片不重复状态徽标或通用合并去向，只保留最新提交与分支特有事实；有远端时在分支卡片上标注本地与远端的同步状态（领先/落后/仅本地未推送，与远端同步则不显示），领先分支（含默认分支）还会以独立分支归属块同样的样式列出未推送的任务与提交记录；独立卡片标注分支内已确认任务、归属待核对项与未关联任务的提交记录，支持非 Git 根目录下的嵌套 Git 仓库按仓库分块展示 |
 | [项目进度页信息架构](docs/PROGRESS-INFO-ARCHITECTURE.md) | 收敛为「总览 / 协作」两个视角：总览负责现状与交付（里程碑仅摘要、分支仅在近期完成后），协作负责人员、接手与核验 |
@@ -140,7 +139,7 @@ ptask doctor
 | [ptask 独立使用](docs/STANDALONE.md) | 其他 AI 工具接入、核心层/DSH可选适配边界、身份规则与独立环境实测 |
 | [插件简介（中文）](docs/INTRO.zh.md) · [English](docs/INTRO.en.md) | DSH 插件页展示的极简说明；完整使用方式仍看本 README |
 | [设计规格](SPEC.md) | 数据、状态机、命令与接口契约 |
-| [MCP 替换规划](docs/MCP-REPLACEMENT-PLAN.md) | 0.5.0 的 10 命令/35 动作 CLI、MCP 边界与退场清单 |
+| [项目周期约束 skill](skills/ptask-workflow/SKILL.md) | 唯一跨宿主薄 skill 的规则正文（CLI-only；用 `ptask skills install` 安装） |
 | [项目管理运行手册](docs/PM-OPERATIONS-HANDBOOK.md) | 单人异步项目的立项、计划、执行、监控、发版与编号规则/模板 |
 
 ## 开发与许可
@@ -149,4 +148,4 @@ ptask doctor
 npm test
 ```
 
-`npm test` 只运行新 CLI/MCP/skills 退场的快速核心回归；发版前需要完整覆盖时再运行 `npm run test:full`（串行全量，含真实浏览器用例，耗时较长）。日常开发只跑受影响文件的针对性测试。源码可用，许可证为 **MIT + NO CLAUDE License 1.0（MITNC-1.0）**，并非 OSI 开源许可；权利范围、排除方与历史版本见 [LICENSE](LICENSE)。
+`npm test` 只运行 CLI/skill 契约、启动预算与 skill 安装的快速核心回归；发版前需要完整覆盖时再运行 `npm run test:full`（串行全量，含真实浏览器用例，耗时较长）。日常开发只跑受影响文件的针对性测试。源码可用，许可证为 **MIT + NO CLAUDE License 1.0（MITNC-1.0）**，并非 OSI 开源许可；权利范围、排除方与历史版本见 [LICENSE](LICENSE)。

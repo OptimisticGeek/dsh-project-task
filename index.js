@@ -149,42 +149,6 @@ export function apply(ctx, rawConfig) {
     }
   })
 
-  // 0.5.0-beta: the DSH plugin host is the long-lived HTTP owner. The host MCP
-  // runtime starts the embedded HTTP endpoint itself (so the endpoint survives
-  // individual stdio tool processes), registers the service with the host
-  // manager, and watches the MCP config file so settings saved by the user
-  // page are validated/applied internally. When dshTransport=http the
-  // registration carries the actual URL, including any port fallback; stdio
-  // remains the default and its child reuses the host-owned endpoint. If
-  // mcpManager is unavailable (older DSH), the plugin keeps working without
-  // MCP and logs a diagnostic.
-  ctx.inject(['mcpManager'], (scoped) => {
-    try {
-      if (!scoped.mcpManager) return
-      scoped.effect(() => {
-        let disposed = false
-        let runtime = null
-        const ready = (async () => {
-          const { startHostMcpRuntime } = await import('./lib/mcp/host.mjs')
-          if (disposed) return
-          runtime = startHostMcpRuntime({ mcpManager: scoped.mcpManager, logger: ctx.logger })
-          await runtime.start()
-        })().catch((error) => {
-          if (!disposed) ctx.logger?.warn?.(`${name}: 启动/注册 MCP 服务失败：${error?.message || error}`)
-        })
-        return () => {
-          disposed = true
-          if (runtime) void runtime.dispose()
-          else void ready.then(() => {
-            if (runtime) return runtime.dispose()
-          })
-        }
-      })
-    } catch (error) {
-      ctx.logger?.warn?.(`${name}: 注册 MCP 服务失败：${error?.message || error}`)
-    }
-  })
-
   ctx.effect(() => () => {
     for (const disposer of agentScopes.values()) {
       try {

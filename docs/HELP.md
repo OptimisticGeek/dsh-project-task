@@ -1,11 +1,11 @@
 # ptask 使用帮助（0.5.0）
 
-> 公开 CLI 为 **10 个顶层命令 / 35 个动作**；`ptask <命令> --help` 或 `ptask --help --all` 查看全部动作。旧 CLI、skills、Git 管理入口已移除。
+> 公开 CLI 为 **10 个顶层命令 / 35 个动作**；`ptask <命令> --help` 或 `ptask --help --all` 查看全部动作。旧 CLI、旧 skills 与 Git 管理入口已移除；新 skill 用 `ptask skills install` 安装。
 
 ## 1. 边界
 
-- 项目任务事实保存在项目 `docs/ptask/`（新项目由文件账本承载；旧 SQLite 自动迁移）。DSH「任务」页是只读视图；任务操作由 Agent 通过 `ptask` CLI 或 MCP 完成。
-- DSH 插件自己的编排/代理能力（任务模式、policy/limits、delegation、goal/ask、进度页自动展开）保留在插件侧，不走新 CLI / MCP。
+- 项目任务事实保存在项目 `docs/ptask/`（新项目由文件账本承载；旧 SQLite 自动迁移）。DSH「任务」页是只读视图；任务操作由 Agent 通过 `ptask` CLI 完成（MCP 已移除）。
+- DSH 插件自己的编排/代理能力（任务模式、policy/limits、delegation、goal/ask、进度页自动展开）保留在插件侧，不走 CLI。
 - Git 仅保留自动探测（完成版本/证据提示、Git 作者回退、索引快速路径）；分支、worktree、合并、标签、推送等直接使用 `git`，ptask 不再提供工具、字段或门禁。
 
 ## 2. 日常流程
@@ -51,7 +51,7 @@ ptask version release v0.5.0
 - 同一时刻仅一个 `active` 版本；基线 `v0.1.0` 不可删除；归档用 `version update --status archived`。
 - 里程碑 `description` 与 `deliverable` 必填，`criteria` 建议填写；任务全完成不等于里程碑验收。
 
-## 4. 运维与 MCP
+## 4. 运维与 skill 安装
 
 ```bash
 ptask init
@@ -59,14 +59,12 @@ ptask doctor [--repair]                    # 体检；--repair 安全清理旧 s
 ptask migrate [--dry-run]                  # 自动迁移旧数据到当前文件账本
 ptask backup export [--out backup.json]    # stdout 默认输出可直接导入的备份 JSON
 ptask backup import backup.json
-ptask mcp serve                            # 启动 stdio + 自动本地 HTTP MCP；配置由 MCP 内部读取
+ptask skills install                       # 软连接安装 ptask-workflow 到当前项目 .agents/skills
 ```
 
-- MCP 工具：`status`、`task`、`version`、`milestone`、`inbox`、`guide`（6 工具 / 28 动作）。不暴露 `heartbeat`、页面链接、Git 管理、policy/delegation、配置读取。
-- MCP 设置页还支持复制配置片段与同步到外部 agent / DSH；只复制和写入配置，不测试连接、不管理运行时。支持的目标与默认写入路径见 [MCP 配置复制与同步](MCP-SYNC.md)。
-- `project` / `session` / `actor` 只作定位与参考，不是严格流程约束、租约或授权凭证。
-- 旧顶层短命令（`start`、`done`、`show`、`closeout`、`policy`、`worktree`、`admin`、`skill` 等）会返回“已移除”与迁移提示；旧调用请按 `docs/MCP-REPLACEMENT-PLAN.md` §3.4 迁移。
-
+- 唯一 skill：`skills/ptask-workflow/SKILL.md`（CLI-only，正文约 1,190 字）。`ptask skills install` 默认链接到当前项目 `.agents/skills/ptask-workflow`（Windows 为 junction），幂等；已有用户副本或指向其他位置的链接会跳过并报告。
+- 旧顶层短命令（`start`、`done`、`show`、`closeout`、`policy`、`worktree`、`admin`、`skill` 等）会返回“已移除”与迁移提示；新 skill 用 `ptask skills install`。
+- MCP 已整体移除：不再有 `ptask mcp serve`、MCP 设置页/同步/工具与 guide 资源；外部 agent 通过 `ptask` CLI + skill 接入（需能执行 shell/CLI）。
 ## 5. 迁移速查
 
 | 旧调用 | 新调用 |
@@ -82,7 +80,7 @@ ptask mcp serve                            # 启动 stdio + 自动本地 HTTP MC
 | `ptask admin backup-export` | `ptask backup export` |
 | `ptask admin backup-import file` | `ptask backup import file` |
 | `ptask migrate files --dry-run` | `ptask migrate --dry-run` |
-| `ptask skill ...` | 已移除；`ptask doctor --repair` 清理旧链接 |
+| `ptask skill ...` | 已移除；新 skill 用 `ptask skills install`；`ptask doctor --repair` 清理旧链接 |
 | `ptask worktree/git ...` | 已移除；直接使用 `git` |
-| `ptask policy ...` | 已移出公开 CLI/MCP；由 DSH 插件自身承载 |
+| `ptask policy ...` | 已移出公开 CLI；由 DSH 插件自身承载 |
 | `ptask superagent ...` | 已移除；不再支持 SuperAgent 多主会话派工 |

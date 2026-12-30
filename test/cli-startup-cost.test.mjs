@@ -8,9 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 import { testEnv } from '../test-support/home.mjs'
-import { GUIDES } from '../lib/mcp/guides.mjs'
-import { SERVER_INSTRUCTIONS, TOOLS } from '../lib/mcp/tools.mjs'
-import { actionsOf } from '../lib/cli/catalog.mjs'
+import { COMMANDS } from '../lib/cli/catalog.mjs'
 
 const BIN = fileURLToPath(new URL('../test-support/legacy-cli.mjs', import.meta.url))
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -106,7 +104,7 @@ test('milestone list --active filters to active milestones and keeps the default
   })
 })
 
-test('task-mode persona stays slim and no bundled skill files are shipped', () => {
+test('task-mode persona stays slim, legacy skills are gone, and the new skill ships', () => {
   const patch = readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8')
   const marker = '              prefix: |\n'
   const start = patch.indexOf(marker)
@@ -123,24 +121,18 @@ test('task-mode persona stays slim and no bundled skill files are shipped', () =
   assert.ok(persona.length <= 4300, `persona stays slim (${persona.length} chars)`)
   assert.equal(existsSync(path.join(ROOT, 'skill')), false, 'bundled skill directory is removed')
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
-  assert.equal(pkg.files.some((entry) => String(entry).startsWith('skill/')), false, 'package no longer ships skill files')
+  assert.equal(pkg.files.some((entry) => String(entry).startsWith('skill/')), false, 'package no longer ships old skill files')
+  assert.ok(pkg.files.includes('skills'), 'package ships the new skills/ directory')
+  assert.equal(Object.prototype.hasOwnProperty.call(pkg.dependencies || {}, 'smol-toml'), false, 'MCP-only dependency is removed')
   assert.doesNotMatch(persona, /skill project-task-board|boss-communication|references\//, 'persona no longer points at deleted skill files')
 })
 
-test('MCP instructions, guides and tool schema stay within the agreed startup budgets', () => {
-  assert.ok(Buffer.byteLength(SERVER_INSTRUCTIONS, 'utf8') <= 8 * 1024, 'MCP instructions ≤ 8KB')
-  for (const [topic, guide] of Object.entries(GUIDES)) {
-    assert.ok(Buffer.byteLength(guide.text, 'utf8') <= 6 * 1024, `guide ${topic} ≤ 6KB`)
-  }
-  assert.ok(Buffer.byteLength(JSON.stringify(TOOLS), 'utf8') <= 16 * 1024, 'tool schema ≤ 16KB')
-  assert.deepEqual(TOOLS.map((tool) => tool.name).sort(), ['guide', 'inbox', 'milestone', 'status', 'task', 'version'])
-  const task = TOOLS.find((tool) => tool.name === 'task')
-  const actions = task.inputSchema.properties.action.enum
-  assert.equal(actions.length, 13, 'MCP task exposes 13 actions (heartbeat stays CLI-only)')
-  assert.deepEqual(actions, actionsOf('task').filter((action) => action !== 'heartbeat'), 'MCP task actions derive from the CLI catalog')
-  for (const tool of ['version', 'milestone', 'inbox']) {
-    assert.deepEqual(TOOLS.find((entry) => entry.name === tool).inputSchema.properties.action.enum, actionsOf(tool), `MCP ${tool} actions derive from the CLI catalog`)
-  }
-  const total = ['task', 'version', 'milestone', 'inbox'].reduce((sum, tool) => sum + TOOLS.find((entry) => entry.name === tool).inputSchema.properties.action.enum.length, 0) + 1
-  assert.equal(total, 28, 'MCP exposes 28 business actions including status')
+test('MCP is removed from the shipped CLI and package, so no MCP prompt/schema startup cost remains', () => {
+  assert.equal(existsSync(path.join(ROOT, 'lib', 'mcp')), false, 'lib/mcp is deleted')
+  const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+  assert.equal(pkg.files.some((entry) => String(entry).toLowerCase().includes('mcp')), false, 'package files no longer mention MCP')
+  const names = COMMANDS.map((command) => command.name)
+  assert.equal(names.includes('mcp'), false, 'mcp command is removed')
+  assert.ok(names.includes('skills'), 'skills command is present')
+  assert.equal(Object.prototype.hasOwnProperty.call(pkg.dependencies || {}, 'smol-toml'), false, 'MCP-only dependency is removed')
 })

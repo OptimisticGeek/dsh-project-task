@@ -209,11 +209,10 @@ window.__ModuleLoader__.load({
         sortCreated: '状态 → 创建时间',
         prefsSavedHint: '筛选与排序偏好会自动保存，重新打开后继续使用。',
         settingsTitle: '插件设置',
-        settingsSubtitle: '按功能分组配置任务、MCP、提示词与数据。',
+        settingsSubtitle: '按功能分组配置任务、提示词与数据。',
         settingsGroupsLabel: '设置分组',
         settingsGroupTask: '任务',
         settingsGroupContent: '内容与索引',
-        settingsGroupMcp: 'MCP 服务',
         settingsGroupData: '显示与数据',
         settingsViewSectionTitle: '任务视图',
         settingsViewLabel: '默认视图',
@@ -343,87 +342,6 @@ window.__ModuleLoader__.load({
         progressEntry: '项目进度',
         dockError: '打不开项目进度页',
         sessionBadgeLabel: '项目任务：进行中 {doing} · 待办 {open} · 受阻 {blocked} · 已完成 {done}',
-        /* MCP service settings */
-        settingsMcpTitle: 'MCP 服务',
-        settingsMcpHint: '保存只写入 mcp.json；MCP 服务会在后台读取、校验并应用，失败原因显示在运行状态里。',
-        settingsMcpEnabled: '启用 MCP 服务',
-        settingsMcpEnabledHint: '启用后随插件运行自动开启本地 HTTP；关闭后同时停止 HTTP，不影响任务页与新 CLI。',
-        settingsMcpEnabledCheck: '启用',
-        settingsMcpTransportLabel: 'DSH 自动注册传输',
-        settingsMcpTransportHint: 'DSH 只注册一种传输，避免工具重复；外部宿主可直连本地 HTTP 或走 stdio。',
-        settingsMcpTransportStdio: 'stdio（默认）',
-        settingsMcpTransportHttp: 'streamable-http',
-        settingsMcpHostLabel: '监听地址',
-        settingsMcpHostHint: '默认 127.0.0.1；非回环地址必须同时允许远程并提供非空 token，否则服务拒绝启动。',
-        settingsMcpPortLabel: '端口',
-        settingsMcpPortHint: '1024–65535，默认 41740；被占用时自动回退并记录实际端口。',
-        settingsMcpPathLabel: '路径',
-        settingsMcpPathHint: '默认 /mcp。',
-        settingsMcpRemoteLabel: '允许非回环监听',
-        settingsMcpRemoteHint: '显式允许远程绑定；必须同时提供非空 token。',
-        settingsMcpRemoteCheck: '允许',
-        settingsMcpTokenLabel: 'Bearer token',
-        settingsMcpTokenHint: 'token 不会回显在页面或日志中；留空表示保持现有值。',
-        settingsMcpTokenKeep: '留空保持不变',
-        settingsMcpTokenSetPlaceholder: '输入新 token',
-        settingsMcpTokenSet: '已设置 token',
-        settingsMcpTokenUnset: '未设置 token',
-        settingsMcpTokenClear: '清除现有 token',
-        settingsMcpSave: '保存 MCP 配置',
-        settingsMcpSaving: '正在保存…',
-        settingsMcpSaved: 'MCP 配置已保存，服务将在后台校验并应用；可刷新运行状态查看结果',
-        settingsMcpRefresh: '刷新运行状态',
-        settingsMcpRefreshing: '正在刷新…',
-        settingsMcpLoading: '读取 MCP 配置…',
-        settingsMcpRuntimeTitle: '运行状态',
-        settingsMcpRuntimeSource: '状态来自 mcp-state.json',
-        settingsMcpRuntimeStatusLabel: '当前状态',
-        settingsMcpRuntimeRunning: '运行中',
-        settingsMcpRuntimeStarting: '启动中',
-        settingsMcpRuntimeStopped: '未运行',
-        settingsMcpRuntimeDisabled: '已停用',
-        settingsMcpRuntimeStale: '状态残留（进程已退出）',
-        settingsMcpRuntimeError: '应用失败',
-        settingsMcpRuntimeUrl: 'HTTP 地址',
-        settingsMcpRuntimePid: 'PID',
-        settingsMcpRuntimeUpdated: '状态更新于',
-        settingsMcpConfigError: '当前 mcp.json 无法直接读取，保存将用表单内容重建',
-        settingsMcpNoManager: '当前 DSH 缺少 mcpManager 服务，MCP 工具不会自动注册；任务页与新 CLI 仍可使用，请升级 DSH 或在外部宿主手动配置。',
-        settingsMcpApplyError: '新配置未应用',
-        settingsMcpStorage: '配置位置',
-        settingsMcpStateStorage: '状态位置',
-        settingsMcpSyncTitle: '配置复制与同步',
-        settingsMcpSyncHint: '只复制配置和写入目标文件，不测试连接、不管理 MCP 运行时；同步会合并已有条目并保留其他配置。使用已保存的 mcp.json；修改监听地址或 token 后请先保存 MCP 配置。',
-        settingsMcpSyncTransportLabel: '同步传输方式',
-        settingsMcpSyncTransportHint: '决定复制片段和同步配置使用本地进程（stdio）还是 HTTP。',
-        settingsMcpSyncStdio: 'stdio（本地进程）',
-        settingsMcpSyncHttp: 'http（Streamable HTTP）',
-        settingsMcpCopyLabel: '复制格式',
-        settingsMcpCopyHint: '生成可直接粘贴到目标配置文件的片段，并标明格式；若已设置 token，片段会包含 Bearer token，请只粘贴到可信位置。',
-        settingsMcpCopyAction: '复制配置',
-        settingsMcpCopyBusy: '正在生成…',
-        settingsMcpCopied: '已复制 {format} 配置片段',
-        settingsMcpCopySecret: '（包含 Bearer token）',
-        settingsMcpCopyUnsupported: '当前环境不支持剪贴板写入，请检查浏览器权限',
-        settingsMcpSyncAgentsLabel: '外部 agent 目标',
-        settingsMcpSyncAgentsHint: '勾选要同步的 agent，并确认每个 agent 的配置文件路径；支持多个目标一次写入。',
-        settingsMcpSyncFileLabel: '配置文件',
-        settingsMcpSyncExternalAction: '同步到所选 agent',
-        settingsMcpSyncExternalBusy: '正在同步…',
-        settingsMcpSyncNone: '请至少选择一个外部 agent',
-        settingsMcpSynced: '已同步到 {count} 个外部 agent；已有配置已合并。',
-        settingsMcpSyncDshTitle: '同步到 DSH agent',
-        settingsMcpSyncDshHint: '使用 DSH 原生 mcp-manager 配置行写入当前 profile；若 DSH 已通过本插件自动注册 ptask，则不会重复写入。',
-        settingsMcpSyncDshAction: '同步到 DSH agent',
-        settingsMcpSyncDshBusy: '正在同步…',
-        settingsMcpSyncDshAuto: 'DSH 已通过插件自动注册 ptask，无需重复写入',
-        settingsMcpSyncDshPath: 'Profile patch',
-        settingsMcpSyncDshUnavailable: '当前 DSH 缺少 mcpManager/configEditor，无法写入',
-        settingsMcpSyncDshInserted: '已写入 DSH MCP 配置行（mcp-server-ptask）',
-        settingsMcpSyncDshUpdated: '已更新 DSH MCP 配置行（mcp-server-ptask）',
-        settingsMcpSyncDshAlready: 'DSH 已通过插件自动注册 ptask，未新增重复配置',
-        settingsMcpSyncDshChecking: '正在检查 DSH 配置…',
-        settingsMcpSyncDisabled: 'MCP 服务当前已禁用；复制仍可用，同步前请先启用并保存。',
       },
       en: {
         nav: 'Tasks', title: 'Tasks', loading: 'Loading tasks …', refresh: 'Refresh',
@@ -470,11 +388,10 @@ window.__ModuleLoader__.load({
         sortCreated: 'Status → Created',
         prefsSavedHint: 'Filters and sorting are saved automatically for your next visit.',
         settingsTitle: 'Plugin settings',
-        settingsSubtitle: 'Configure tasks, MCP, prompts, and data by group.',
+        settingsSubtitle: 'Configure tasks, prompts, and data by group.',
         settingsGroupsLabel: 'Settings groups',
         settingsGroupTask: 'Task',
         settingsGroupContent: 'Content & index',
-        settingsGroupMcp: 'MCP service',
         settingsGroupData: 'Display & data',
         settingsViewSectionTitle: 'Task view',
         settingsViewLabel: 'Default view',
@@ -604,87 +521,6 @@ window.__ModuleLoader__.load({
         progressEntry: 'Project Progress',
         dockError: 'Cannot open the project progress page',
         sessionBadgeLabel: 'Project tasks: {doing} in progress · {open} to do · {blocked} blocked · {done} done',
-        /* MCP service settings */
-        settingsMcpTitle: 'MCP service',
-        settingsMcpHint: 'Saving only writes mcp.json; the MCP service reads, validates and applies it in the background. Failures appear in runtime status.',
-        settingsMcpEnabled: 'Enable MCP service',
-        settingsMcpEnabledHint: 'When enabled, the local HTTP endpoint starts with the plugin and stops when disabled. The Tasks page and new CLI are unaffected.',
-        settingsMcpEnabledCheck: 'Enabled',
-        settingsMcpTransportLabel: 'DSH auto-registration transport',
-        settingsMcpTransportHint: 'DSH registers one transport to avoid duplicate tools; external hosts can use local HTTP or stdio.',
-        settingsMcpTransportStdio: 'stdio (default)',
-        settingsMcpTransportHttp: 'streamable-http',
-        settingsMcpHostLabel: 'Listen host',
-        settingsMcpHostHint: 'Defaults to 127.0.0.1. A non-loopback host requires remote access enabled and a non-empty token, or the service refuses to start.',
-        settingsMcpPortLabel: 'Port',
-        settingsMcpPortHint: '1024–65535, default 41740; falls back automatically when occupied and records the actual port.',
-        settingsMcpPathLabel: 'Path',
-        settingsMcpPathHint: 'Defaults to /mcp.',
-        settingsMcpRemoteLabel: 'Allow non-loopback listen',
-        settingsMcpRemoteHint: 'Explicitly allows remote binding; requires a non-empty token.',
-        settingsMcpRemoteCheck: 'Allow',
-        settingsMcpTokenLabel: 'Bearer token',
-        settingsMcpTokenHint: 'The token is never echoed on the page or in logs; leave blank to keep the current value.',
-        settingsMcpTokenKeep: 'Leave blank to keep',
-        settingsMcpTokenSetPlaceholder: 'Enter a new token',
-        settingsMcpTokenSet: 'Token set',
-        settingsMcpTokenUnset: 'No token',
-        settingsMcpTokenClear: 'Clear existing token',
-        settingsMcpSave: 'Save MCP config',
-        settingsMcpSaving: 'Saving…',
-        settingsMcpSaved: 'MCP config saved; the service will validate and apply it in the background. Refresh runtime status for the result.',
-        settingsMcpRefresh: 'Refresh status',
-        settingsMcpRefreshing: 'Refreshing…',
-        settingsMcpLoading: 'Loading MCP config…',
-        settingsMcpRuntimeTitle: 'Runtime status',
-        settingsMcpRuntimeSource: 'Status comes from mcp-state.json',
-        settingsMcpRuntimeStatusLabel: 'Current state',
-        settingsMcpRuntimeRunning: 'Running',
-        settingsMcpRuntimeStarting: 'Starting',
-        settingsMcpRuntimeStopped: 'Not running',
-        settingsMcpRuntimeDisabled: 'Disabled',
-        settingsMcpRuntimeStale: 'Stale state (process exited)',
-        settingsMcpRuntimeError: 'Apply failed',
-        settingsMcpRuntimeUrl: 'HTTP URL',
-        settingsMcpRuntimePid: 'PID',
-        settingsMcpRuntimeUpdated: 'Status updated',
-        settingsMcpConfigError: 'The current mcp.json cannot be read; saving rebuilds it from this form',
-        settingsMcpNoManager: 'This DSH lacks the mcpManager service, so MCP tools are not auto-registered. The Tasks page and new CLI still work; upgrade DSH or configure an external host manually.',
-        settingsMcpApplyError: 'New config was not applied',
-        settingsMcpStorage: 'Config file',
-        settingsMcpStateStorage: 'State file',
-        settingsMcpSyncTitle: 'Copy & sync',
-        settingsMcpSyncHint: 'Only copies config and writes target files; it does not test connections or manage the MCP runtime. Sync merges existing entries and preserves other settings. It uses the saved mcp.json; save MCP config after changing the host or token.',
-        settingsMcpSyncTransportLabel: 'Sync transport',
-        settingsMcpSyncTransportHint: 'Chooses whether copied snippets and synced configs use a local process (stdio) or HTTP.',
-        settingsMcpSyncStdio: 'stdio (local process)',
-        settingsMcpSyncHttp: 'http (Streamable HTTP)',
-        settingsMcpCopyLabel: 'Copy format',
-        settingsMcpCopyHint: 'Generates a paste-ready snippet for the target file and names its format. If a token is set, the snippet includes the Bearer token; paste only into trusted locations.',
-        settingsMcpCopyAction: 'Copy config',
-        settingsMcpCopyBusy: 'Generating…',
-        settingsMcpCopied: 'Copied {format} config snippet',
-        settingsMcpCopySecret: '(includes Bearer token)',
-        settingsMcpCopyUnsupported: 'Clipboard write is unavailable; check browser permissions',
-        settingsMcpSyncAgentsLabel: 'External agent targets',
-        settingsMcpSyncAgentsHint: 'Pick the agents to sync and confirm each agent config path; multiple targets are written in one go.',
-        settingsMcpSyncFileLabel: 'Config file',
-        settingsMcpSyncExternalAction: 'Sync to selected agents',
-        settingsMcpSyncExternalBusy: 'Syncing…',
-        settingsMcpSyncNone: 'Select at least one external agent',
-        settingsMcpSynced: 'Synced {count} external agent(s); existing config was merged.',
-        settingsMcpSyncDshTitle: 'Sync to DSH agent',
-        settingsMcpSyncDshHint: 'Writes a DSH-native mcp-manager row into the current profile. If DSH already has ptask through this plugin auto-registration, no duplicate row is added.',
-        settingsMcpSyncDshAction: 'Sync to DSH agent',
-        settingsMcpSyncDshBusy: 'Syncing…',
-        settingsMcpSyncDshAuto: 'DSH already has ptask through plugin auto-registration; no duplicate write is needed',
-        settingsMcpSyncDshPath: 'Profile patch',
-        settingsMcpSyncDshUnavailable: 'This DSH lacks mcpManager/configEditor; cannot write',
-        settingsMcpSyncDshInserted: 'Added the DSH MCP row (mcp-server-ptask)',
-        settingsMcpSyncDshUpdated: 'Updated the DSH MCP row (mcp-server-ptask)',
-        settingsMcpSyncDshAlready: 'DSH already has ptask through plugin auto-registration; no duplicate row was added',
-        settingsMcpSyncDshChecking: 'Checking DSH config…',
-        settingsMcpSyncDisabled: 'MCP service is disabled; copy still works, but enable and save it before syncing.',
       },
     }
 
@@ -706,35 +542,6 @@ window.__ModuleLoader__.load({
       }
       if (payload && payload.ok === false) throw new Error(payload.message || '操作失败')
       return payload
-    }
-
-    /** Copy text through the Clipboard API, with a legacy textarea fallback. */
-    async function writeClipboard(text) {
-      try {
-        const clipboard = window.navigator && window.navigator.clipboard
-        if (clipboard && typeof clipboard.writeText === 'function') {
-          await clipboard.writeText(text)
-          return true
-        }
-      } catch {
-        /* fall back to execCommand below */
-      }
-      try {
-        const doc = window.document
-        if (!doc || !doc.body || typeof doc.createElement !== 'function' || typeof doc.execCommand !== 'function') return false
-        const area = doc.createElement('textarea')
-        area.value = text
-        area.setAttribute('readonly', '')
-        area.style.position = 'fixed'
-        area.style.left = '-9999px'
-        doc.body.appendChild(area)
-        area.select()
-        const copied = doc.execCommand('copy')
-        doc.body.removeChild(area)
-        return copied === true
-      } catch {
-        return false
-      }
     }
 
     /** Order by `order`, then code; `lastCode` is pinned to the end. */
@@ -953,12 +760,6 @@ window.__ModuleLoader__.load({
       '.dpt-settings-field{display:flex;flex-direction:column;gap:5px;min-width:0}',
       '.dpt-settings-field .dpt-settings-select,.dpt-settings-field .dpt-settings-input{width:100%;min-width:0}',
       '.dpt-settings-check{flex-direction:row;align-items:center;gap:7px;align-self:end;min-height:30px;font-size:12.5px;color:var(--dsw-alias-label-primary);cursor:pointer}',
-      '.dpt-settings-sync-head{display:flex;flex-direction:column;gap:2px;padding:12px 16px 2px}',
-      '.dpt-settings-sync-actions{padding:0 16px 10px}',
-      '.dpt-settings-sync-agents{display:flex;flex-direction:column;gap:6px;padding:6px 16px 10px;border-top:1px solid var(--dsw-alias-border-l1)}',
-      '.dpt-settings-sync-target{display:flex;align-items:center;gap:10px;min-height:30px}',
-      '.dpt-settings-sync-target .dpt-settings-check{flex:0 0 auto;align-self:center;min-height:24px;min-width:96px}',
-      '.dpt-settings-sync-target .dpt-settings-input{flex:1 1 260px;min-width:0}',
       '.dpt-settings-checks{display:flex;flex-wrap:wrap;gap:8px 20px;padding:6px 4px 10px}',
       '.dpt-settings-checks .dpt-settings-check{min-height:24px;align-self:center}',
       '.dpt-mode-notice{padding:0 4px 8px}',
@@ -1025,7 +826,7 @@ window.__ModuleLoader__.load({
       '.dpt-pano-scope-link{padding:1px 2px;border-radius:5px;gap:6px}',
       '.dpt-pano-scope-link--static{cursor:default}',
       '.dpt-pano-scope-link:not(.dpt-pano-scope-link--static):hover .dpt-pano-versionbox-name,.dpt-pano-scope-link:not(.dpt-pano-scope-link--static):hover .dpt-pano-milestone-name{color:var(--dsw-alias-brand-primary);text-decoration:underline;text-underline-offset:3px}',
-      '@media (max-width:520px){.dpt-settings-row{align-items:stretch;gap:10px}.dpt-settings-control,.dpt-settings-form{width:100%}.dpt-settings-option{flex:1 1 auto}.dpt-settings-input,.dpt-settings-select{flex:1 1 160px;min-width:0}.dpt-settings-form{justify-content:flex-start}.dpt-settings-sync-target{flex-wrap:wrap}.dpt-settings-sync-target .dpt-settings-input{flex-basis:100%}}',
+      '@media (max-width:520px){.dpt-settings-row{align-items:stretch;gap:10px}.dpt-settings-control,.dpt-settings-form{width:100%}.dpt-settings-option{flex:1 1 auto}.dpt-settings-input,.dpt-settings-select{flex:1 1 160px;min-width:0}.dpt-settings-form{justify-content:flex-start}}',
       // ── Calm list redesign (T-0268) ─────────────────────────────────────
       // Hierarchy is carried by type, spacing and hairlines instead of nested
       // bordered cards. Colour is reserved for status dots, tiny progress
@@ -2463,14 +2264,6 @@ window.__ModuleLoader__.load({
           const [promptText, setPromptText] = useState('')
           const [hotVersionsInfo, setHotVersionsInfo] = useState(null)
           const [hotVersions, setHotVersions] = useState('')
-          const [mcpInfo, setMcpInfo] = useState(null)
-          const [mcpConfig, setMcpConfig] = useState(null)
-          const [mcpToken, setMcpToken] = useState('')
-          const [mcpClearToken, setMcpClearToken] = useState(false)
-          const [mcpSync, setMcpSync] = useState(null)
-          const [mcpSyncTransport, setMcpSyncTransport] = useState('stdio')
-          const [mcpSyncTargets, setMcpSyncTargets] = useState({})
-          const [mcpCopyFormat, setMcpCopyFormat] = useState('generic-json')
           const [settingsGroup, setSettingsGroup] = useState('task')
           const [busy, setBusy] = useState('')
           const [message, setMessage] = useState(null)
@@ -2528,47 +2321,6 @@ window.__ModuleLoader__.load({
             }
           }, [])
 
-          const adoptMcp = useCallback((data, keepDraft) => {
-            if (!mounted.current) return
-            setMcpInfo(data)
-            if (keepDraft) return
-            setMcpConfig(data && data.config ? data.config : null)
-            setMcpToken('')
-            setMcpClearToken(false)
-          }, [])
-
-          const loadMcp = useCallback(async (keepDraft = false) => {
-            try {
-              const data = await call('/settings/mcp')
-              adoptMcp(data, keepDraft)
-            } catch (cause) {
-              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
-            }
-          }, [adoptMcp])
-
-          const adoptMcpSync = useCallback((data, keepDraft = false) => {
-            if (!mounted.current) return
-            setMcpSync(data)
-            if (keepDraft) return
-            const config = data && data.config ? data.config : {}
-            setMcpSyncTransport(config.transport === 'http' ? 'http' : 'stdio')
-            const targets = {}
-            for (const target of config.targets || []) {
-              if (!target || !target.id) continue
-              targets[target.id] = { enabled: target.enabled === true, file: target.file || '' }
-            }
-            setMcpSyncTargets(targets)
-          }, [])
-
-          const loadMcpSync = useCallback(async (keepDraft = false) => {
-            try {
-              const data = await call('/settings/mcp-sync')
-              adoptMcpSync(data, keepDraft)
-            } catch (cause) {
-              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
-            }
-          }, [adoptMcpSync])
-
           const loadSettings = useCallback(async () => {
             try {
               const data = await call('/settings?projectId=' + encodeURIComponent(activeTaskProject?.id || ''))
@@ -2577,12 +2329,10 @@ window.__ModuleLoader__.load({
               await loadMode(data.selectedProjectId)
               await loadPrompt(data.selectedProjectId)
               await loadHotVersions(data.selectedProjectId)
-              await loadMcp()
-              await loadMcpSync()
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             }
-          }, [loadMode, loadPrompt, loadHotVersions, loadMcp, loadMcpSync])
+          }, [loadMode, loadPrompt, loadHotVersions])
 
           useEffect(() => {
             const off = subscribeViewPrefs(setPrefsState)
@@ -2752,130 +2502,6 @@ window.__ModuleLoader__.load({
             }
           }
 
-          const setMcpHttp = (patch) => setMcpConfig((current) => (current ? { ...current, http: { ...current.http, ...patch } } : current))
-
-          const saveMcp = async () => {
-            if (!mcpConfig) return
-            setBusy('mcp')
-            setMessage(null)
-            try {
-              const http = mcpConfig.http || {}
-              const payload = {
-                enabled: Boolean(mcpConfig.enabled),
-                dshTransport: mcpConfig.dshTransport === 'http' ? 'http' : 'stdio',
-                http: {
-                  host: String(http.host == null ? '' : http.host),
-                  port: http.port === '' || http.port == null ? '' : http.port,
-                  path: String(http.path == null ? '' : http.path),
-                  allowRemote: Boolean(http.allowRemote),
-                  ...(mcpClearToken ? { clearToken: true } : {}),
-                  ...(!mcpClearToken && mcpToken ? { token: mcpToken } : {}),
-                },
-              }
-              const data = await call('/settings/mcp', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify(payload),
-              })
-              if (!mounted.current) return
-              adoptMcp(data, false)
-              setMessage({ kind: 'ok', text: t('settingsMcpSaved') })
-            } catch (cause) {
-              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
-            } finally {
-              if (mounted.current) setBusy('')
-            }
-          }
-
-          const refreshMcp = async () => {
-            setBusy('mcp-refresh')
-            setMessage(null)
-            try {
-              await loadMcp(true)
-            } finally {
-              if (mounted.current) setBusy('')
-            }
-          }
-
-          const updateMcpSyncTarget = (id, patch) => {
-            setMcpSyncTargets((current) => ({
-              ...current,
-              [id]: { ...(current[id] || { enabled: false, file: '' }), ...patch },
-            }))
-          }
-
-          const copyMcp = async () => {
-            setBusy('mcp-copy')
-            setMessage(null)
-            try {
-              const data = await call('/settings/mcp-sync', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ action: 'copy', format: mcpCopyFormat, transport: mcpSyncTransport }),
-              })
-              if (!data || typeof data.snippet !== 'string') throw new Error(t('settingsMcpCopyUnsupported'))
-              if (!(await writeClipboard(data.snippet))) throw new Error(t('settingsMcpCopyUnsupported'))
-              if (!mounted.current) return
-              const label = data.label || data.format || mcpCopyFormat
-              setMessage({
-                kind: 'ok',
-                text: t('settingsMcpCopied').replace('{format}', label) + (data.containsSecret ? ' ' + t('settingsMcpCopySecret') : ''),
-              })
-            } catch (cause) {
-              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
-            } finally {
-              if (mounted.current) setBusy('')
-            }
-          }
-
-          const syncMcpExternal = async () => {
-            const selected = Object.values(mcpSyncTargets).filter((target) => target && target.enabled === true)
-            if (!selected.length) {
-              setMessage({ kind: 'err', text: t('settingsMcpSyncNone') })
-              return
-            }
-            setBusy('mcp-sync')
-            setMessage(null)
-            try {
-              const data = await call('/settings/mcp-sync', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ action: 'sync', transport: mcpSyncTransport, targets: mcpSyncTargets }),
-              })
-              if (!mounted.current) return
-              if (data.view) adoptMcpSync(data.view, false)
-              setMessage({ kind: 'ok', text: t('settingsMcpSynced').replace('{count}', String((data.results || []).length)) })
-            } catch (cause) {
-              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
-            } finally {
-              if (mounted.current) setBusy('')
-            }
-          }
-
-          const syncMcpDsh = async () => {
-            setBusy('mcp-sync-dsh')
-            setMessage(null)
-            try {
-              const data = await call('/settings/mcp-sync', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ action: 'dsh', transport: mcpSyncTransport }),
-              })
-              if (!mounted.current) return
-              if (data.view) adoptMcpSync(data.view, false)
-              const key = data.action === 'already-registered'
-                ? 'settingsMcpSyncDshAlready'
-                : data.action === 'updated'
-                  ? 'settingsMcpSyncDshUpdated'
-                  : 'settingsMcpSyncDshInserted'
-              setMessage({ kind: 'ok', text: t(key) })
-            } catch (cause) {
-              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
-            } finally {
-              if (mounted.current) setBusy('')
-            }
-          }
-
           const exportBackup = async () => {
             if (!selectedId) {
               setMessage({ kind: 'err', text: t('settingsNeedProject') })
@@ -2976,27 +2602,9 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, label), h('span', { className: 'dpt-settings-hint' }, hint)),
               h('select', { className: 'dpt-settings-select', 'data-field': field, value: value == null ? '' : String(value), onChange: (event) => onChange(event.target.value) }, options.map(([optionValue, text]) => h('option', { key: optionValue, value: optionValue }, text))),
             )
-          const mcpRuntime = (mcpInfo && mcpInfo.runtime) || {}
-          const mcpRuntimeLabel = (() => {
-            if (mcpRuntime.state === 'ready' && mcpRuntime.running) return t('settingsMcpRuntimeRunning')
-            if (mcpRuntime.state === 'starting') return t('settingsMcpRuntimeStarting')
-            if (mcpRuntime.state === 'error') return t('settingsMcpRuntimeError')
-            if (mcpRuntime.state === 'stale') return t('settingsMcpRuntimeStale')
-            if (mcpConfig && mcpConfig.enabled === false) return t('settingsMcpRuntimeDisabled')
-            return t('settingsMcpRuntimeStopped')
-          })()
-          const mcpSyncDsh = mcpSync && mcpSync.dsh ? mcpSync.dsh : null
-          const mcpSyncDshLabel = (() => {
-            if (!mcpSync) return t('settingsMcpSyncDshChecking')
-            if (!mcpSyncDsh) return t('settingsMcpSyncDshUnavailable')
-            if (mcpSyncDsh.autoRegistered) return t('settingsMcpSyncDshAuto')
-            if (!mcpSyncDsh.available) return t('settingsMcpSyncDshUnavailable')
-            return `${t('settingsMcpSyncDshPath')}: ${mcpSyncDsh.patchFile || '—'}`
-          })()
           const settingsGroups = [
             ['task', t('settingsGroupTask')],
             ['content', t('settingsGroupContent')],
-            ['mcp', t('settingsGroupMcp')],
             ['data', t('settingsGroupData')],
           ]
           const chooseSettingsGroup = (group) => {
@@ -3177,172 +2785,6 @@ window.__ModuleLoader__.load({
                   ),
                 ),
               ),
-            ),
-            h(
-              'div',
-              { className: 'dpt-settings-section', 'data-section': 'mcp', hidden: settingsGroup !== 'mcp' },
-              h('h3', { className: 'dpt-settings-section-title' }, t('settingsMcpTitle')),
-              mcpConfig
-                ? h(
-                    'div',
-                    { className: 'dpt-settings-card' },
-                    mcpInfo && mcpInfo.configError
-                      ? h('p', { className: 'dpt-settings-message dpt-settings-message--err', 'data-field': 'mcp-config-error' }, `${t('settingsMcpConfigError')} — ${mcpInfo.configError}`)
-                      : null,
-                    h(
-                      'div',
-                      { className: 'dpt-settings-row' },
-                      h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpEnabled')), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpEnabledHint'))),
-                      h('label', { className: 'dpt-settings-check' }, h('input', { type: 'checkbox', 'data-field': 'mcp-enabled', checked: Boolean(mcpConfig.enabled), onChange: (event) => setMcpConfig((current) => (current ? { ...current, enabled: event.target.checked } : current)) }), h('span', {}, t('settingsMcpEnabledCheck'))),
-                    ),
-                    h(
-                      'div',
-                      { className: 'dpt-settings-grid' },
-                      h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpTransportLabel')), h('select', { className: 'dpt-settings-select', 'data-field': 'mcp-transport', value: mcpConfig.dshTransport, onChange: (event) => setMcpConfig((current) => (current ? { ...current, dshTransport: event.target.value } : current)) }, [['stdio', t('settingsMcpTransportStdio')], ['http', t('settingsMcpTransportHttp')]].map(([value, text]) => h('option', { key: value, value }, text))), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpTransportHint'))),
-                      h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpHostLabel')), h('input', { className: 'dpt-settings-input', 'data-field': 'mcp-host', type: 'text', value: mcpConfig.http.host == null ? '' : mcpConfig.http.host, onChange: (event) => setMcpHttp({ host: event.target.value }) }), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpHostHint'))),
-                      h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpPortLabel')), h('input', { className: 'dpt-settings-input', 'data-field': 'mcp-port', type: 'number', min: 1024, max: 65535, step: 1, value: mcpConfig.http.port == null ? '' : mcpConfig.http.port, onChange: (event) => setMcpHttp({ port: event.target.value }) }), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpPortHint'))),
-                      h('label', { className: 'dpt-settings-field' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpPathLabel')), h('input', { className: 'dpt-settings-input', 'data-field': 'mcp-path', type: 'text', value: mcpConfig.http.path == null ? '' : mcpConfig.http.path, onChange: (event) => setMcpHttp({ path: event.target.value }) }), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpPathHint'))),
-                    ),
-                    h(
-                      'div',
-                      { className: 'dpt-settings-row' },
-                      h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpRemoteLabel')), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpRemoteHint'))),
-                      h('label', { className: 'dpt-settings-check' }, h('input', { type: 'checkbox', 'data-field': 'mcp-allow-remote', checked: Boolean(mcpConfig.http.allowRemote), onChange: (event) => setMcpHttp({ allowRemote: event.target.checked }) }), h('span', {}, t('settingsMcpRemoteCheck'))),
-                    ),
-                    h(
-                      'div',
-                      { className: 'dpt-settings-row' },
-                      h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpTokenLabel')), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpTokenHint')), h('span', { className: 'dpt-prompt-meta', 'data-field': 'mcp-token-state' }, mcpConfig.http.tokenSet ? t('settingsMcpTokenSet') : t('settingsMcpTokenUnset'))),
-                      h(
-                        'div',
-                        { className: 'dpt-settings-form' },
-                        h('input', { className: 'dpt-settings-input', 'data-field': 'mcp-token', type: 'password', autoComplete: 'new-password', placeholder: mcpConfig.http.tokenSet ? t('settingsMcpTokenKeep') : t('settingsMcpTokenSetPlaceholder'), value: mcpToken, disabled: Boolean(busy) || mcpClearToken, onChange: (event) => { setMcpToken(event.target.value); if (event.target.value) setMcpClearToken(false) } }),
-                        mcpConfig.http.tokenSet ? h('label', { className: 'dpt-settings-check' }, h('input', { type: 'checkbox', 'data-field': 'mcp-clear-token', checked: mcpClearToken, onChange: (event) => { setMcpClearToken(event.target.checked); if (event.target.checked) setMcpToken('') } }), h('span', {}, t('settingsMcpTokenClear'))) : null,
-                      ),
-                    ),
-                    h(
-                      'div',
-                      { className: 'dpt-settings-actions' },
-                      h('button', { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'save-mcp', disabled: Boolean(busy) || !mcpConfig, onClick: saveMcp }, busy === 'mcp' ? t('settingsMcpSaving') : t('settingsMcpSave')),
-                    ),
-                  )
-                : h('p', { className: 'dpt-settings-foot' }, t('settingsMcpLoading')),
-              h(
-                'div',
-                { className: 'dpt-settings-card', 'data-mcp-runtime': mcpRuntime.state || 'not-running' },
-                h(
-                  'div',
-                  { className: 'dpt-settings-row' },
-                  h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpRuntimeTitle')), h('span', { className: 'dpt-settings-hint' }, t('settingsMcpRuntimeSource'))),
-                  h('div', { className: 'dpt-settings-form' }, h('button', { type: 'button', className: 'dpt-settings-action', 'data-action': 'refresh-mcp', disabled: Boolean(busy), onClick: refreshMcp }, busy === 'mcp-refresh' ? t('settingsMcpRefreshing') : t('settingsMcpRefresh'))),
-                ),
-                mcpInfo && mcpInfo.mcpManagerAvailable === false ? h('p', { className: 'dpt-settings-message dpt-settings-message--err', 'data-field': 'mcp-no-manager' }, t('settingsMcpNoManager')) : null,
-                h(
-                  'div',
-                  { className: 'dpt-settings-row' },
-                  h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, t('settingsMcpRuntimeStatusLabel')), h('span', { className: 'dpt-settings-hint', 'data-field': 'mcp-runtime-state' }, mcpRuntimeLabel)),
-                  h('div', { className: 'dpt-settings-form' }, h('span', { className: 'dpt-settings-hint', 'data-field': 'mcp-runtime-url' }, `${t('settingsMcpRuntimeUrl')}: ${mcpRuntime.url || '—'}`)),
-                ),
-                h(
-                  'div',
-                  { className: 'dpt-settings-row' },
-                  h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-hint', 'data-field': 'mcp-runtime-pid' }, `${t('settingsMcpRuntimePid')}: ${mcpRuntime.pid == null ? '—' : mcpRuntime.pid}`), h('span', { className: 'dpt-settings-hint', 'data-field': 'mcp-runtime-updated' }, `${t('settingsMcpRuntimeUpdated')}: ${mcpRuntime.updatedAt ? shortTime(mcpRuntime.updatedAt) : '—'}`)),
-                ),
-                mcpRuntime.applyError ? h('p', { className: 'dpt-settings-message dpt-settings-message--err', 'data-field': 'mcp-apply-error' }, `${t('settingsMcpApplyError')} — ${mcpRuntime.applyError}`) : null,
-              ),
-              mcpSync
-                ? h(
-                    'div',
-                    { className: 'dpt-settings-card', 'data-section': 'mcp-sync' },
-                    h(
-                      'div',
-                      { className: 'dpt-settings-sync-head' },
-                      h('span', { className: 'dpt-settings-label' }, t('settingsMcpSyncTitle')),
-                      h('span', { className: 'dpt-settings-hint' }, t('settingsMcpSyncHint')),
-                    ),
-                    mcpSync.config && mcpSync.config.enabled === false
-                      ? h('p', { className: 'dpt-settings-message dpt-settings-message--err', 'data-field': 'mcp-sync-disabled' }, t('settingsMcpSyncDisabled'))
-                      : null,
-                    h(
-                      'div',
-                      { className: 'dpt-settings-grid' },
-                      h(
-                        'label',
-                        { className: 'dpt-settings-field' },
-                        h('span', { className: 'dpt-settings-label' }, t('settingsMcpSyncTransportLabel')),
-                        h(
-                          'select',
-                          { className: 'dpt-settings-select', 'data-field': 'mcp-sync-transport', value: mcpSyncTransport, disabled: Boolean(busy), onChange: (event) => setMcpSyncTransport(event.target.value === 'http' ? 'http' : 'stdio') },
-                          [['stdio', t('settingsMcpSyncStdio')], ['http', t('settingsMcpSyncHttp')]].map(([value, text]) => h('option', { key: value, value }, text)),
-                        ),
-                        h('span', { className: 'dpt-settings-hint' }, t('settingsMcpSyncTransportHint')),
-                      ),
-                      h(
-                        'div',
-                        { className: 'dpt-settings-field' },
-                        h('span', { className: 'dpt-settings-label' }, t('settingsMcpCopyLabel')),
-                        h(
-                          'div',
-                          { className: 'dpt-settings-form' },
-                          h(
-                            'select',
-                            { className: 'dpt-settings-select', 'data-field': 'mcp-sync-format', value: mcpCopyFormat, disabled: Boolean(busy), onChange: (event) => setMcpCopyFormat(event.target.value) },
-                            (mcpSync.copyFormats || []).map((format) => h('option', { key: format.id, value: format.id }, format.label)),
-                          ),
-                          h('button', { type: 'button', className: 'dpt-settings-action', 'data-action': 'copy-mcp', disabled: Boolean(busy), onClick: copyMcp }, busy === 'mcp-copy' ? t('settingsMcpCopyBusy') : t('settingsMcpCopyAction')),
-                        ),
-                        h('span', { className: 'dpt-settings-hint' }, t('settingsMcpCopyHint')),
-                      ),
-                    ),
-                    h(
-                      'div',
-                      { className: 'dpt-settings-row' },
-                      h(
-                        'div',
-                        { className: 'dpt-settings-copy' },
-                        h('span', { className: 'dpt-settings-label' }, t('settingsMcpSyncAgentsLabel')),
-                        h('span', { className: 'dpt-settings-hint' }, t('settingsMcpSyncAgentsHint')),
-                      ),
-                    ),
-                    h(
-                      'div',
-                      { className: 'dpt-settings-sync-agents' },
-                      ((mcpSync.config && mcpSync.config.targets) || []).map((target) => {
-                        const draft = mcpSyncTargets[target.id] || { enabled: target.enabled === true, file: target.file || '' }
-                        return h(
-                          'div',
-                          { key: target.id, className: 'dpt-settings-sync-target', 'data-agent': target.id },
-                          h(
-                            'label',
-                            { className: 'dpt-settings-check' },
-                            h('input', { type: 'checkbox', 'data-field': `mcp-sync-agent-${target.id}`, checked: draft.enabled === true, disabled: Boolean(busy), onChange: (event) => updateMcpSyncTarget(target.id, { enabled: event.target.checked }) }),
-                            h('span', {}, target.label || target.id),
-                          ),
-                          h('input', { type: 'text', className: 'dpt-settings-input', 'data-field': `mcp-sync-agent-${target.id}-file`, value: draft.file || '', disabled: Boolean(busy), 'aria-label': `${target.label || target.id} ${t('settingsMcpSyncFileLabel')}`, onChange: (event) => updateMcpSyncTarget(target.id, { file: event.target.value }) }),
-                        )
-                      }),
-                    ),
-                    h(
-                      'div',
-                      { className: 'dpt-settings-actions dpt-settings-sync-actions' },
-                      h('button', { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'sync-mcp-external', disabled: Boolean(busy), onClick: syncMcpExternal }, busy === 'mcp-sync' ? t('settingsMcpSyncExternalBusy') : t('settingsMcpSyncExternalAction')),
-                      h('button', { type: 'button', className: 'dpt-settings-action', 'data-action': 'sync-mcp-dsh', disabled: Boolean(busy) || Boolean(mcpSyncDsh && !mcpSyncDsh.available), onClick: syncMcpDsh }, busy === 'mcp-sync-dsh' ? t('settingsMcpSyncDshBusy') : t('settingsMcpSyncDshAction')),
-                    ),
-                    h(
-                      'div',
-                      { className: 'dpt-settings-row' },
-                      h(
-                        'div',
-                        { className: 'dpt-settings-copy' },
-                        h('span', { className: 'dpt-settings-label' }, t('settingsMcpSyncDshTitle')),
-                        h('span', { className: 'dpt-settings-hint' }, t('settingsMcpSyncDshHint')),
-                        h('span', { className: 'dpt-settings-hint', 'data-field': 'mcp-sync-dsh-info' }, mcpSyncDshLabel + (mcpSyncDsh && mcpSyncDsh.message ? ` · ${mcpSyncDsh.message}` : '')),
-                      ),
-                    ),
-                  )
-                : null,
-              mcpInfo ? h('p', { className: 'dpt-settings-foot', 'data-field': 'mcp-storage' }, `${t('settingsMcpStorage')}: ${mcpInfo.storage} · ${t('settingsMcpStateStorage')}: ${mcpInfo.stateStorage}`) : null,
-              h('p', { className: 'dpt-settings-foot' }, t('settingsMcpHint')),
             ),
             h(
               'div',

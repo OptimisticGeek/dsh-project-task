@@ -43,9 +43,15 @@ npm link          # 或 npm i -g .
 ptask doctor
 ```
 
-### 2.3 skills（已彻底移除）
+### 2.3 skill 安装
 
-0.5.0 起不再提供或安装任何旧 skills；旧 `ptask skill`、设置页技能面板和 `/skills` 接口均已移除。升级后运行 `ptask doctor --repair` 可安全清理仍指向本插件旧技能目录的链接（不删除用户副本、陌生目录或其他技能）。后续如需要 skills，将从零重新设计，不沿用旧技能内容或入口。
+0.5.0 的旧 skills 保持退场；新方案只提供 1 个薄 skill `ptask-workflow`：
+
+```bash
+ptask skills install
+```
+
+默认以软连接（Windows 为 junction）安装到当前项目 `.agents/skills/ptask-workflow`；幂等；已有真实目录（用户副本）或指向其他位置的链接会跳过并报告，不覆盖。旧 `ptask skill`、设置页技能面板、`/skills` 接口仍保持移除；`ptask doctor --repair` 可安全清理仍指向旧技能目录的链接。MCP 已移除，无需 MCP 配置；外部 agent 需能执行 `ptask` CLI 并能发现该项目 skill（DSH 已确认扫描项目 `.agents/skills`；其他宿主按各自 skill/规则机制接入）。
 
 ## 3. 自检
 
