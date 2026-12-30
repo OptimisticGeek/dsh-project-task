@@ -22,7 +22,7 @@ test('the task-mode policy module and its CLI adapter are removed', () => {
     assert.equal(source.includes('leader-policy'), false, `${file} must not reference leader-policy`)
     assert.equal(source.includes('/settings/task-mode'), false, `${file} must not reference /settings/task-mode`)
   }
-  assert.match(read('lib/cli/catalog.mjs'), /policy:\s*'已移除/, 'the retired policy command only carries a removal hint')
+  assert.match(read('lib/cli/catalog.mjs'), /policy:\s*\{\s*note:/, 'the retired policy command only carries a removal hint (structured note, T-0548)')
 })
 
 test('the settings page no longer renders task-mode, permission or limits controls', () => {
