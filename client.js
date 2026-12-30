@@ -1,14 +1,16 @@
 /**
  * Browser half of `dsh-project-task`.
  *
- * Read-only view with two local surfaces:
- *   - 聚焦看板 / Focus board (default): recommends one task and at most two
- *     alternatives using task facts only; no command snippets or prompts.
- *   - 任务全景 / Task panorama (secondary): version → milestone → parent task →
- *     leaf task hierarchy. Only leaf tasks show a textual status; summaries
- *     show multi-segment progress bars in the shared status palette.
- * The legacy task board, filters, quick capture, mutation buttons, modal
- * editors and skill installer are gone. Writes belong to the Agent, not here.
+ * Surfaces:
+ *   - Plugin settings page (`plugins.bundle.config`): task-mode policy, skills,
+ *     version content, usernames and JSON backup/restore.
+ *   - Conversation header: one icon button that opens the project progress page
+ *     in the right sidebar's Browser tab and reuses an existing tab.
+ *   - Task-mode auto-open watcher: reveals the progress page once when a task
+ *     genuinely starts in a task-mode session.
+ *
+ * The legacy "任务" conversation view has been removed; task writes belong to
+ * the Agent through `ptask`, not here.
  *
  * React.createElement only (no JSX), no dependencies, one inline stylesheet.
  */
@@ -22,13 +24,11 @@ window.__ModuleLoader__.load({
     const BASE = '/api/dsh-project-task'
     /** Low-frequency task-mode watch: progress auto-open does not need real-time polling. */
     const PROGRESS_WATCH_POLL_MS = 4000
-    /** Right-sidebar entry id; the docked tab body shares this id. */
-    const PROGRESS_PANEL_ID = 'dsh-project-task-progress'
     /**
      * Browser-local memory of session ids that already spent their one
      * progress auto-open. The reveal is deliberately once-per-session-id and
      * survives GUI reloads: once it fired — even if the user closed the page
-     * afterwards — only a manual click on the sidebar entry may open the
+     * afterwards — only a manual click on the header entry may open the
      * board again for that session id.
      */
     const AUTO_OPENED_SESSIONS_KEY = 'dsh-project-task-auto-opened-sessions-v1'
@@ -63,106 +63,6 @@ window.__ModuleLoader__.load({
         ? 'Host 半边未加载或版本不一致（HTTP 404）：页面可能已加载新 Client，但 Host 插件尚未重载。请在「插件」页重新启用 dsh-project-task 触发重载（无需完整重启）；仍失败再重启 DSH，并确认插件行在 profile 的 dsh.profile.bundles 中、ui.enabled 未被关闭。'
         : 'Host half is not loaded or is out of date (HTTP 404): the page may be running a newer Client while the Host plugin was not reloaded. Re-enable dsh-project-task on the Plugins page to trigger recomposition (no full restart needed); restart DSH only if that still fails, and check the plugin row in the profile bundles and that ui.enabled is not disabled.'
     }
-    const PRIORITIES = ['P0', 'P1', 'P2', 'P3', 'P4', 'P5']
-    const STATUS_ZH = { open: '未开始', doing: '进行中', blocked: '受阻', done: '已完成', cancelled: '已取消' }
-    const STATUS_EN = { open: 'Not started', doing: 'In progress', blocked: 'Blocked', done: 'Done', cancelled: 'Cancelled' }
-    const ACTION_ZH = {
-      create: '新建', update: '修改', claim_batch: '批量认领', release: '释放',
-      release_batch: '批量释放', done: '完成', block: '阻塞', unblock: '解除阻塞', reopen: '恢复',
-      delete: '删除', purge: '彻底删除', import: '导入',
-      auto_archive: '自动归档', reclaim_stale: '自动回收', start: '开工',
-      dep_add: '加依赖', dep_remove: '去依赖', dependency_resolved: '依赖解锁',
-      context_decision: '记录决策', context_progress: '更新进度', context_loop: '记录未关闭',
-      context_loop_close: '关闭未关闭', res_add: '加资料', res_approve: '批准资料',
-      res_supersede: '替换资料', pre_add: '加前置', pre_remove: '去前置', pre_confirm: '确认前置',
-      cause_add: '记录因果', cause_remove: '移除因果',
-    }
-    const ACTION_EN = {
-      create: 'created', update: 'updated', claim_batch: 'claimed batch', release: 'released',
-      release_batch: 'released batch', done: 'completed', block: 'blocked', unblock: 'unblocked',
-      reopen: 'reopened', delete: 'deleted', purge: 'purged',
-      import: 'imported', auto_archive: 'auto-archived', reclaim_stale: 'reclaimed', start: 'started',
-      dep_add: 'dependency added', dep_remove: 'dependency removed', dependency_resolved: 'dependency resolved',
-      context_decision: 'decision logged', context_progress: 'progress updated', context_loop: 'open loop added',
-      context_loop_close: 'open loop closed', res_add: 'resource added', res_approve: 'resource approved',
-      res_supersede: 'resource superseded', pre_add: 'precondition added', pre_remove: 'precondition removed',
-      pre_confirm: 'precondition confirmed', cause_add: 'cause added', cause_remove: 'cause removed',
-    }
-    /** Two read-only surfaces: the focus board and the panorama. The preferred one opens first. */
-    const VIEW_FOCUS = 'focus'
-    const VIEW_PANORAMA = 'panorama'
-    const VIEW_MODES = [VIEW_FOCUS, VIEW_PANORAMA]
-    /** One tone per task status; the same variables colour leaf pills and progress segments. */
-    const STATUS_TONE = Object.freeze({ open: 'info', doing: 'debug', blocked: 'warn', done: 'success', cancelled: 'error' })
-    const TONE_ORDER = ['info', 'debug', 'warn', 'success', 'error']
-    const SEGMENT_ORDER = ['success', 'debug', 'warn', 'info', 'error']
-    /** Task-list order: in progress > ready > blocked > completed > cancelled. */
-    const STATUS_ORDER = ['doing', 'ready', 'blocked', 'done', 'cancelled']
-    const ACTIVE_STATUSES = new Set(['doing', 'ready', 'blocked'])
-    const STATUS_FILTERS = ['active', ...STATUS_ORDER, 'all']
-    const SORT_MODES = ['priority', 'updated', 'created']
-    /**
-     * Browser-local display preferences, shared by the Tasks tab and the native
-     * task settings page. They apply across projects and never touch task data.
-     */
-    const VIEW_PREFS_KEY = 'dsh-project-task-view-prefs-v1'
-    const DEFAULT_PREFS = Object.freeze({ view: VIEW_FOCUS, status: 'active', owner: 'all', sort: 'priority' })
-    const prefsListeners = new Set()
-
-    function normalizeViewPrefs(parsed) {
-      const value = parsed && typeof parsed === 'object' ? parsed : {}
-      return {
-        view: VIEW_MODES.includes(value.view) ? value.view : DEFAULT_PREFS.view,
-        status: STATUS_FILTERS.includes(value.status) ? value.status : DEFAULT_PREFS.status,
-        owner: typeof value.owner === 'string' && value.owner.trim() ? (['all', 'unassigned'].includes(value.owner) ? value.owner : value.owner.trim().toLowerCase()) : DEFAULT_PREFS.owner,
-        sort: SORT_MODES.includes(value.sort) ? value.sort : DEFAULT_PREFS.sort,
-      }
-    }
-
-    function readViewPrefs() {
-      try {
-        const raw = typeof window !== 'undefined' && window.localStorage ? window.localStorage.getItem(VIEW_PREFS_KEY) : null
-        return normalizeViewPrefs(raw ? JSON.parse(raw) : {})
-      } catch {
-        return { ...DEFAULT_PREFS }
-      }
-    }
-
-    function subscribeViewPrefs(listener) {
-      prefsListeners.add(listener)
-      return () => prefsListeners.delete(listener)
-    }
-
-    function saveViewPrefs(prefs) {
-      const next = normalizeViewPrefs(prefs)
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(VIEW_PREFS_KEY, JSON.stringify(next))
-      } catch {
-        /* Preference persistence is best-effort; the current session still works. */
-      }
-      for (const listener of [...prefsListeners]) {
-        try {
-          listener(next)
-        } catch {
-          /* One surface failing to refresh must not block another. */
-        }
-      }
-      return next
-    }
-
-    /** Last project opened in the Tasks tab; helps Settings preselect it. */
-    let activeTaskProject = null
-    const taskRefreshListeners = new Set()
-    function subscribeTaskRefresh(listener) {
-      taskRefreshListeners.add(listener)
-      return () => taskRefreshListeners.delete(listener)
-    }
-    function refreshTaskViews() {
-      for (const listener of [...taskRefreshListeners]) {
-        try { listener() } catch { /* another surface can still refresh */ }
-      }
-    }
-
     /** Group skill targets into the two collapsible sections shown in settings. */
     function skillTargetGroup(target) {
       if (!target) return 'uninstalled'
@@ -191,49 +91,10 @@ window.__ModuleLoader__.load({
 
     const DICT = {
       zh: {
-        nav: '任务', title: '任务', loading: '读取任务 …', refresh: '刷新',
-        priority: '优先级', status: '状态',
-        tabBlocked: '被阻塞',
-        done: '完成', block: '阻塞', unblock: '恢复', release: '释放', reopen: '恢复',
-        detail: '详情', openDetail: '打开任务详情链接', detailUnavailable: '详情链接暂不可用', openInSession: '在会话中打开', save: '保存', close: '关闭',
-        children: '子任务', parent: '父任务', history: '最近变更', notes: '备注',
-        releaseMine: '释放我的',
-        export: '导出', import: '导入', exportMd: '导出 Markdown', exportXlsx: '导出 Excel',
-        exportHtml: '导出 HTML 汇报页',
-        exportAll: '含归档', importHint: '支持 .md / .xlsx', needHolder: '先填写会话名（持有者）',
-        viewReadOnly: '只读视图',
-        viewReadOnlyHint: '这里只展示任务信息与建议，不修改任务。想做什么，直接告诉 Agent 即可。',
-        focusTitle: '现在做什么',
-        focusDoNext: '建议优先关注',
-        focusContinue: '正在推进',
-        focusReasonReady: '{priority} 优先 · 已满足开工条件',
-        focusReasonDoing: '由你负责 · {priority} · 正在推进',
-        focusNext: '其他可开始的任务',
-        viewFocus: '聚焦看板',
-        viewPanorama: '任务全景',
-        projectOverview: '项目总览',
-        overviewHint: '版本、里程碑与全部任务',
-        openOverview: '打开项目总览',
-        openMilestone: '打开里程碑详情',
+        status: '状态',
+        block: '阻塞',
+        export: '导出', import: '导入',
         milestone: '里程碑',
-        version: '版本',
-        currentScope: '当前任务归属',
-        overallProgress: '总体进度',
-        panoSubtitle: '版本包含里程碑，里程碑包含任务。',
-        panoMilestoneTasks: '里程碑内任务',
-        panoOverall: '总体进度',
-        progressTitle: '完成进度',
-        statusFilterLabel: '状态',
-        filterActive: '活跃',
-        filterAll: '全部',
-        ownerFilterLabel: '负责人',
-        ownerAll: '全部',
-        ownerUnassigned: '未指派',
-        sortLabel: '排序',
-        sortPriority: '状态 → 优先级',
-        sortUpdated: '状态 → 最近更新',
-        sortCreated: '状态 → 创建时间',
-        prefsSavedHint: '筛选与排序偏好会自动保存，重新打开后继续使用。',
         settingsTitle: '插件设置',
         settingsSubtitle: '按功能分组配置任务、技能与数据。',
         settingsGroupsLabel: '设置分组',
@@ -241,12 +102,6 @@ window.__ModuleLoader__.load({
         settingsGroupSkills: '技能',
         settingsGroupContent: '内容与索引',
         settingsGroupData: '显示与数据',
-        settingsViewSectionTitle: '任务视图',
-        settingsViewLabel: '默认视图',
-        settingsViewHint: '打开任务页时先展示的视图',
-        settingsSortLabel: '任务全景排序',
-        settingsSortHint: '同一状态内的排序方式',
-        settingsFoot: '视图与排序偏好仅保存在当前浏览器，对所有项目生效。',
         settingsAccountTitle: '身份',
         settingsProjectsLabel: '项目',
         settingsProjectPickerHint: '选择要配置的项目',
@@ -259,7 +114,6 @@ window.__ModuleLoader__.load({
         settingsSaveGlobal: '保存全局用户名',
         settingsSaveProject: '保存项目用户名',
         settingsSaved: '用户名已保存',
-        settingsLoading: '读取设置…',
         settingsBackupTitle: '备份与恢复',
         settingsBackupHint: '导出生成 JSON 备份；导入会替换所选项目的任务、归档、组织和历史。',
         settingsExport: '导出备份',
@@ -328,7 +182,6 @@ window.__ModuleLoader__.load({
         settingsModeProfileNone: '请选择档位（由你决定）',
         settingsModeCustomSuffix: '（自定义）',
         settingsLimitStopLabel: '推进到哪里停',
-        settingsLimitStopHint: '一次自主推进的停止点',
         settingsLimitStopTask: '做完一个任务',
         settingsLimitStopMilestone: '做完一个里程碑',
         settingsLimitStopGoal: '到最终目标交付',
@@ -336,108 +189,25 @@ window.__ModuleLoader__.load({
         settingsLimitAutoHint: '到达任务/里程碑边界后汇报并继续；仅对已启动的持续目标有效，最终目标总会停止。',
         settingsLimitParallelLabel: '并行上限（单负责人）',
         settingsLimitAttemptsLabel: '同一问题最多尝试次数',
-        settingsLimitAttemptsHint: '防止死循环重试',
         settingsPermissionsTitle: '权限配置（任务模式）',
         settingsPermissionsHint: '先请示＝停下等批准；先做后报＝可决定并写回说明；自主处理＝档位内自行判断。修改会保存为项目自定义档位。',
         settingsPermissionAsk: '先请示',
         settingsPermissionNotify: '先做后报',
         settingsPermissionSelf: '自主处理',
-        filteredEmptyTitle: '没有符合条件的任务',
-        filteredEmptyHint: '调整状态颜色或负责人筛选即可查看其他任务。',
-        panoMilestone: '里程碑',
-        panoVersion: '版本',
-        panoParent: '父任务',
-        panoReady: '可开始',
-        panoDoing: '进行中',
-        panoBlocked: '受阻',
-        panoDone: '已完成',
-        panoCancelled: '已取消',
-        panoEmptyTitle: '还没有任务',
-        panoEmptyHint: '告诉 Agent 想做什么，任务会在这里按层级展开。',
-        focusDoing: '进行中',
-        focusReady: '可开始',
-        focusBlocked: '已阻塞',
-        focusEmptyTitle: '现在没有可推进的任务',
-        focusEmptyQueue: '暂时没有可就绪的任务。可以先看看等待中的事项，或告诉 Agent 下一件想推进的小事。',
-        focusEmptyFirst: '这里还没有任务',
-        focusEmptyFirstHint: '想做什么，直接告诉 Agent 即可；这里只负责告诉你现在最该关注什么。',
-        updatedPrefix: '更新',
-        exportDone: '已开始下载',
-        versionLabel: '版本', versionMissing: '未记录版本',
-        versionPlanning: '规划中', versionActive: '进行中', versionReleased: '已发版', versionArchived: '已归档',
-        doneVersionLabel: '完成版本',
-        evidence: '验收证据', evidencePlaceholder: '可选：验证方式、命令或产物路径',
         /* v3 */
-        version: '版本', group: '分组', milestone: '里程碑', inbox: '需求池',
-        graphExpand: '展开全部', graphCollapse: '收起',
-        sectionGoal: '目标', sectionProgress: '进度', sectionDecisions: '决策',
-        sectionResources: '资料', sectionOpenLoops: '未关闭事项',
-        sectionPreconditions: '前置条件', sectionBlocking: '受阻',
-        sectionDependencies: '依赖', sectionContext: '任务上下文', sectionCauses: '因果',
-        sectionCommits: '相关提交', noExtraInfo: '暂无上下文、依赖、前置、资料或因果记录',
-        sectionRelations: '关联图谱', latest: '最新', blocked: '受阻', summary: '汇总', thisTask: '本任务', upstream: '上游', downstream: '下游', system: '系统', noRelations: '暂无父任务、子任务、依赖或前置条件',
-        resDraft: '草稿', resApproved: '已批准', resSuperseded: '已替换',
-        preTaskDone: '任务完成', preTagDone: '标签任务完成', preResourceApproved: '资料已批准',
-        preCommitExists: '提交已存在', preManualConfirm: '人工确认',
-        statusActive: '进行中', statusArchived: '已归档', statusPending: '待开始',
-        statusSkipped: '已跳过', statusBlockedUpstream: '上游未完成',
-        missingTask: '任务不存在', optional: '可选', archivedShort: '已归档',
-        effectiveStatus: '实际状态',
+        group: '分组', milestone: '里程碑',
         /* table / filters */
-        needPerson: '请输入负责人名称',
-        owner: '负责人', actorLabel: '操作人', actions: '操作', updatedTime: '更新时间',
         /* list view switch */
-        treeToggleExpand: '展开', treeToggleCollapse: '收起', treeStatus: '状态', treeOwner: '负责人',
         /* people + archive */
-        peoplePick: '已选 {n} 人',
         /* left-sidebar progress panel */
         progressEntry: '项目进度',
         dockError: '打不开项目进度页',
       },
       en: {
-        nav: 'Tasks', title: 'Tasks', loading: 'Loading tasks …', refresh: 'Refresh',
-        priority: 'Priority', status: 'Status',
-        tabBlocked: 'Blocked',
-        done: 'Done', block: 'Block', unblock: 'Unblock', release: 'Release', reopen: 'Reopen',
-        detail: 'Details', openDetail: 'Open task detail link', detailUnavailable: 'Detail link is temporarily unavailable', openInSession: 'Open in session', save: 'Save', close: 'Close',
-        children: 'Children', parent: 'Parent', history: 'Recent changes', notes: 'Notes',
-        releaseMine: 'Release mine',
-        export: 'Export', import: 'Import', exportMd: 'Export Markdown', exportXlsx: 'Export Excel',
-        exportHtml: 'Export HTML report',
-        exportAll: 'with archive', importHint: 'Supports .md / .xlsx', needHolder: 'Enter a session name first',
-        viewReadOnly: 'Read-only view',
-        viewReadOnlyHint: 'This view only shows task information and suggestions; it never changes tasks. Just tell the Agent what you want to do.',
-        focusTitle: 'What to do now',
-        focusDoNext: 'Suggested focus',
-        focusContinue: 'In progress',
-        focusReasonReady: '{priority} first · ready for work',
-        focusReasonDoing: 'Owned by you · {priority} · in progress',
-        focusNext: 'Other ready tasks',
-        viewFocus: 'Focus board',
-        viewPanorama: 'Task panorama',
-        projectOverview: 'Project overview',
-        overviewHint: 'Versions, milestones and all tasks',
-        openOverview: 'Open project overview',
-        openMilestone: 'Open milestone details',
+        status: 'Status',
+        block: 'Block',
+        export: 'Export', import: 'Import',
         milestone: 'Milestone',
-        version: 'Version',
-        currentScope: 'Current task belongs to',
-        overallProgress: 'Overall progress',
-        panoSubtitle: 'Versions contain milestones, and milestones contain tasks.',
-        panoMilestoneTasks: 'Tasks in this milestone',
-        panoOverall: 'Overall progress',
-        progressTitle: 'Completion progress',
-        statusFilterLabel: 'Status',
-        filterActive: 'Active',
-        filterAll: 'All',
-        ownerFilterLabel: 'Owner',
-        ownerAll: 'All',
-        ownerUnassigned: 'Unassigned',
-        sortLabel: 'Sort',
-        sortPriority: 'Status → Priority',
-        sortUpdated: 'Status → Recently updated',
-        sortCreated: 'Status → Created',
-        prefsSavedHint: 'Filters and sorting are saved automatically for your next visit.',
         settingsTitle: 'Plugin settings',
         settingsSubtitle: 'Configure tasks, skills, and data by group.',
         settingsGroupsLabel: 'Settings groups',
@@ -445,12 +215,6 @@ window.__ModuleLoader__.load({
         settingsGroupSkills: 'Skills',
         settingsGroupContent: 'Content & index',
         settingsGroupData: 'Display & data',
-        settingsViewSectionTitle: 'Task view',
-        settingsViewLabel: 'Default view',
-        settingsViewHint: 'The view shown first in the Tasks tab',
-        settingsSortLabel: 'Panorama order',
-        settingsSortHint: 'Sort order within each status',
-        settingsFoot: 'View and sort preferences are saved only in this browser and shared across projects.',
         settingsAccountTitle: 'Identity',
         settingsProjectsLabel: 'Project',
         settingsProjectPickerHint: 'Choose the project to configure',
@@ -463,7 +227,6 @@ window.__ModuleLoader__.load({
         settingsSaveGlobal: 'Save global username',
         settingsSaveProject: 'Save project username',
         settingsSaved: 'Username saved',
-        settingsLoading: 'Loading settings…',
         settingsBackupTitle: 'Backup & restore',
         settingsBackupHint: 'Export creates a JSON backup; import replaces the selected project’s tasks, archive, organization, and history.',
         settingsExport: 'Export backup',
@@ -532,7 +295,6 @@ window.__ModuleLoader__.load({
         settingsModeProfileNone: 'Choose a gear (your decision)',
         settingsModeCustomSuffix: ' (custom)',
         settingsLimitStopLabel: 'Stop after',
-        settingsLimitStopHint: 'Boundary of one autonomous run',
         settingsLimitStopTask: 'One task',
         settingsLimitStopMilestone: 'One milestone',
         settingsLimitStopGoal: 'Goal delivery',
@@ -540,60 +302,16 @@ window.__ModuleLoader__.load({
         settingsLimitAutoHint: 'Report and continue at a task/milestone boundary; only for an already-started sustained goal. The final goal always stops.',
         settingsLimitParallelLabel: 'Parallel limit (single leader)',
         settingsLimitAttemptsLabel: 'Attempts per problem',
-        settingsLimitAttemptsHint: 'Prevents endless retries',
         settingsPermissionsTitle: 'Permissions (task mode)',
         settingsPermissionsHint: 'Ask first = stop for approval; Decide and report = act and write back; Act autonomously = decide within the gear. Changes save a project custom gear.',
         settingsPermissionAsk: 'Ask first',
         settingsPermissionNotify: 'Decide and report',
         settingsPermissionSelf: 'Act autonomously',
-        filteredEmptyTitle: 'No tasks match these filters',
-        filteredEmptyHint: 'Adjust the status colour or owner filter to see other tasks.',
-        panoMilestone: 'Milestone',
-        panoVersion: 'Version',
-        panoParent: 'Parent task',
-        panoReady: 'Ready',
-        panoDoing: 'In progress',
-        panoBlocked: 'Blocked',
-        panoDone: 'Done',
-        panoCancelled: 'Cancelled',
-        panoEmptyTitle: 'No tasks yet',
-        panoEmptyHint: 'Tell the Agent what you want to do; tasks will appear here in their hierarchy.',
-        focusDoing: 'In progress',
-        focusReady: 'Ready',
-        focusBlocked: 'Blocked',
-        focusEmptyTitle: 'Nothing to move forward right now',
-        focusEmptyQueue: 'No task is ready yet. Check what is waiting, or tell the Agent the next small thing to move forward.',
-        focusEmptyFirst: 'No tasks here yet',
-        focusEmptyFirstHint: 'Just tell the Agent what you want to do; this view only shows what deserves attention.',
-        updatedPrefix: 'Updated',
-        exportDone: 'Download started',
-        versionLabel: 'Version', versionMissing: 'No version recorded',
-        versionPlanning: 'Planning', versionActive: 'In progress', versionReleased: 'Released', versionArchived: 'Archived',
-        doneVersionLabel: 'Completion version',
-        evidence: 'Acceptance evidence', evidencePlaceholder: 'Optional: how it was verified',
         /* v3 */
-        version: 'Version', group: 'Group', milestone: 'Milestone', inbox: 'Inbox',
-        graphExpand: 'Expand all', graphCollapse: 'Collapse',
-        sectionGoal: 'Goal', sectionProgress: 'Progress', sectionDecisions: 'Decisions',
-        sectionResources: 'Resources', sectionOpenLoops: 'Open loops',
-        sectionPreconditions: 'Preconditions', sectionBlocking: 'Blocked by',
-        sectionDependencies: 'Dependencies', sectionContext: 'Context', sectionCauses: 'Causes',
-        sectionCommits: 'Related commits', noExtraInfo: 'No context, dependencies, preconditions, resources or causes',
-        sectionRelations: 'Relations', latest: 'Latest', blocked: 'Blocked', summary: 'Summary', thisTask: 'Current task', upstream: 'Upstream', downstream: 'Downstream', system: 'System', noRelations: 'No parent, child, dependency or precondition',
-        resDraft: 'draft', resApproved: 'approved', resSuperseded: 'superseded',
-        preTaskDone: 'task done', preTagDone: 'tag done', preResourceApproved: 'resource approved',
-        preCommitExists: 'commit exists', preManualConfirm: 'manual confirm',
-        statusActive: 'Active', statusArchived: 'Archived', statusPending: 'Pending',
-        statusSkipped: 'Skipped', statusBlockedUpstream: 'Blocked by upstream',
-        missingTask: 'Missing task', optional: 'optional', archivedShort: 'archived',
-        effectiveStatus: 'effective',
+        group: 'Group', milestone: 'Milestone',
         /* table / filters */
-        needPerson: 'Enter an owner name',
-        owner: 'Owner', actorLabel: 'Actor', actions: 'Actions', updatedTime: 'Updated',
         /* list view switch */
-        treeToggleExpand: 'Expand', treeToggleCollapse: 'Collapse', treeStatus: 'Status', treeOwner: 'Owner',
         /* people + archive */
-        peoplePick: '{n} selected',
         /* left-sidebar progress panel */
         progressEntry: 'Project Progress',
         dockError: 'Cannot open the project progress page',
@@ -620,191 +338,7 @@ window.__ModuleLoader__.load({
       return payload
     }
 
-    /** Order by `order`, then code; `lastCode` is pinned to the end. */
-    function compareNodes(left, right, lastCode) {
-      const leftLast = Boolean(lastCode) && left.code === lastCode
-      const rightLast = Boolean(lastCode) && right.code === lastCode
-      if (leftLast !== rightLast) return leftLast ? 1 : -1
-      const leftOrder = Number.isFinite(Number(left.order)) ? Number(left.order) : 0
-      const rightOrder = Number.isFinite(Number(right.order)) ? Number(right.order) : 0
-      if (leftOrder !== rightOrder) return leftOrder - rightOrder
-      return String(left.code || '').localeCompare(String(right.code || ''))
-    }
-
-    function sortNodes(nodes, lastCode) {
-      return [...nodes].sort((left, right) => compareNodes(left, right, lastCode))
-    }
-
-    function priorityRankOf(priority) {
-      const index = PRIORITIES.indexOf(priority)
-      return index === -1 ? PRIORITIES.length : index
-    }
-
-    function progressText(progress) {
-      if (!progress) return ''
-      const done = Number(progress.done)
-      const total = Number(progress.total)
-      if (!Number.isFinite(total) || total <= 0) return ''
-      return `${Number.isFinite(done) ? done : 0}/${total}`
-    }
-
-    function paramsText(params) {
-      if (!params || typeof params !== 'object') return ''
-      const parts = Object.entries(params)
-        .filter(([, value]) => value !== null && value !== undefined && value !== '')
-        .map(([key, value]) => `${key}=${String(value)}`)
-      return parts.length ? ` · ${parts.join(' ')}` : ''
-    }
-
-    function shortTime(value) {
-      if (!value) return '—'
-      const date = new Date(value)
-      if (Number.isNaN(date.getTime())) return String(value)
-      const pad = (number) => String(number).padStart(2, '0')
-      return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-    }
-
-    function taskVersion(task) {
-      if (!task) return ''
-      return String(task.doneVersion || task.version || '').trim()
-    }
-
-    function taskEvidence(task) {
-      if (!task) return ''
-      return String(task.doneEvidence || task.evidence || '').trim()
-    }
-
     const CSS = [
-      '.dsh-project-task{--dpt-tone-success:#3fb950;--dpt-tone-debug:#a371f7;--dpt-tone-warn:#d29922;--dpt-tone-error:#f85149;--dpt-tone-info:#58a6ff;box-sizing:border-box;height:100%;min-height:0;overflow:auto;padding:14px 18px 32px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:12px;line-height:1.4}',
-      '.dpt-tone--success{--tone:var(--dpt-tone-success)}',
-      '.dpt-tone--debug{--tone:var(--dpt-tone-debug)}',
-      '.dpt-tone--warn{--tone:var(--dpt-tone-warn)}',
-      '.dpt-tone--error{--tone:var(--dpt-tone-error)}',
-      '.dpt-tone--info{--tone:var(--dpt-tone-info)}',
-      '.dsh-project-task *{box-sizing:border-box}',
-      '.dpt-inner{max-width:1400px;margin:0 auto}',
-      '.dpt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}',
-      '.dpt-title{margin:0;font-size:16px;font-weight:650;letter-spacing:-0.01em}',
-      '.dpt-sub{margin:2px 0 0;color:var(--dsw-alias-label-secondary);font-size:11px;word-break:break-all}',
-      '.dpt-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}',
-      '.dpt-btn{height:24px;padding:0 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap}',
-      '.dpt-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2)}',
-      '.dpt-btn:disabled{opacity:.45;cursor:default}',
-      '.dpt-focus{display:flex;flex-direction:column;gap:8px}',
-      '.dpt-focus-top{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;flex-wrap:wrap}',
-      '.dpt-focus-title{margin:0;font-size:15px;font-weight:650;letter-spacing:-0.01em}',
-      '.dpt-focus-hint{margin:2px 0 0;color:var(--dsw-alias-label-secondary);font-size:11.5px}',
-      '.dpt-focus-stats{display:flex;align-items:center;gap:5px;flex-wrap:wrap}',
-      '.dpt-focus-stat{padding:2px 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:11px;color:var(--dsw-alias-label-secondary)}',
-      '.dpt-focus-card{padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-left:3px solid var(--dsw-alias-brand-primary);border-radius:9px;background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-focus-primary{display:flex;flex-direction:column;gap:6px}',
-      '.dpt-focus-session-row{display:flex;justify-content:flex-end}',
-      '.dpt-focus-session-btn{height:24px;padding:0 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;font-weight:550;cursor:pointer;white-space:nowrap}',
-      '.dpt-focus-session-btn:hover{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-focus-session-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
-      '.dpt-focus-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
-      '.dpt-focus-kicker{color:var(--dsw-alias-brand-primary);font-weight:650}',
-      '.dpt-focus-task-title{margin:5px 0 0;font-size:16px;line-height:1.35;font-weight:650}',
-      '.dpt-focus-desc{margin:5px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.55;white-space:pre-wrap}',
-      '.dpt-focus-primary-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:9px}',
-      '.dpt-focus-empty{padding:16px 14px;border:1px dashed var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:12px}',
-      '.dpt-focus-empty strong{display:block;margin-bottom:3px;color:var(--dsw-alias-label-primary);font-size:14px;font-weight:650}',
-      '.dpt-focus-next{display:flex;flex-direction:column;gap:3px}',
-      '.dpt-focus-next-head{margin-bottom:1px;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600}',
-      '.dpt-focus-next-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:5px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-layer-1);cursor:pointer}',
-      '.dpt-focus-next-row:hover{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-focus-next-title{flex:1;min-width:160px;font-size:12px;font-weight:550}',
-      '.dpt-focus-guide{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;border:1px dashed var(--dsw-alias-border-l1);border-radius:7px;color:var(--dsw-alias-label-secondary);font-size:11.5px}',
-      '.dpt-focus-readonly{flex:1;min-width:220px}',
-      '.dpt-nav{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-nav-btn{height:24px;padding:0 10px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;font-weight:550;cursor:pointer;white-space:nowrap}',
-      '.dpt-nav-btn:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-nav-btn--on{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l2);font-weight:700}',
-      '.dpt-panorama{display:flex;flex-direction:column;gap:6px;margin-top:2px}',
-      '.dpt-pano-hero{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 11px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-pano-title{margin:0;font-size:15px;font-weight:680;letter-spacing:-0.01em}',
-      '.dpt-pano-sub{margin:2px 0 0;color:var(--dsw-alias-label-secondary);font-size:11px}',
-      '.dpt-pano-overall{flex:1 1 220px;max-width:340px;min-width:200px}',
-      '.dpt-pano-overview-meta{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:3px;font-size:11px;color:var(--dsw-alias-label-secondary)}',
-      '.dpt-pano-overview-value{font-size:12px;font-weight:700;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}',
-      '.dpt-progress-track{display:flex;align-items:stretch;width:100%;height:5px;border-radius:999px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}',
-      '.dpt-progress-track--lg{height:8px}',
-      '.dpt-progress-seg{display:block;height:100%;min-width:0;background:var(--tone)}',
-      '.dpt-progress-seg+.dpt-progress-seg{box-shadow:inset 1px 0 0 color-mix(in srgb,var(--dsw-alias-bg-base) 65%,transparent)}',
-      '.dpt-pano-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:4px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-status-filter{display:flex;align-items:center;gap:3px;flex-wrap:wrap}',
-      '.dpt-status-filter-label{padding-right:2px;color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap}',
-      '.dpt-status-btn{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;font-weight:550;cursor:pointer;white-space:nowrap}',
-      '.dpt-status-btn:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
-      '.dpt-status-btn--on{color:var(--tone,var(--dsw-alias-label-primary));border-color:color-mix(in srgb,var(--tone,var(--dsw-alias-border-l2)) 50%,transparent);background:color-mix(in srgb,var(--tone,var(--dsw-alias-bg-layer-2)) 14%,transparent);font-weight:700}',
-      '.dpt-status-btn--neutral{--tone:var(--dsw-alias-label-secondary)}',
-      '.dpt-status-btn-dot{width:6px;height:6px;flex:none;border-radius:50%;background:var(--tone)}',
-      '.dpt-pano-list{display:flex;flex-direction:column;gap:10px}',
-      '.dpt-pano-milestone{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
-      '.dpt-pano-milestone-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 11px;background:transparent;cursor:default;border-bottom:1px solid transparent}',
-      '.dpt-pano-milestone--open .dpt-pano-milestone-head{border-bottom-color:var(--dsw-alias-border-l1)}',
-      '.dpt-pano-milestone-head:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-pano-milestone-name{font-size:13.5px;font-weight:720;letter-spacing:-0.01em;line-height:1.35}',
-      '.dpt-pano-kind{flex:none;padding:0 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:650;line-height:18px}',
-      '.dpt-pano-kind--version{border-color:color-mix(in srgb,var(--dpt-tone-info) 30%,var(--dsw-alias-border-l1));color:var(--dpt-tone-info);background:color-mix(in srgb,var(--dpt-tone-info) 8%,transparent)}',
-      '.dpt-pano-progress{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1 1 160px;min-width:130px;max-width:300px;margin-left:auto}',
-      '.dpt-pano-progress .dpt-progress-track{flex:1;min-width:76px}',
-      '.dpt-pano-progress-value{flex:none;min-width:34px;text-align:right;color:var(--dsw-alias-label-secondary);font-size:11px;font-variant-numeric:tabular-nums}',
-      '.dpt-pano-body{display:flex;flex-direction:column;gap:8px;padding:8px 9px 9px}',
-      '.dpt-pano-versionbox{margin:0;padding:0;border:1px solid color-mix(in srgb,var(--dpt-tone-info) 26%,var(--dsw-alias-border-l1));border-radius:10px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
-      '.dpt-pano-versionbox--active{border-color:color-mix(in srgb,var(--dpt-tone-info) 55%,var(--dsw-alias-border-l1))}',
-      '.dpt-pano-versionbox-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;background:color-mix(in srgb,var(--dpt-tone-info) 7%,var(--dsw-alias-bg-layer-1));cursor:default}',
-      '.dpt-pano-versionbox-head:hover{background:color-mix(in srgb,var(--dpt-tone-info) 11%,var(--dsw-alias-bg-layer-1))}',
-      '.dpt-pano-versionbox-name{font-size:13px;font-weight:700;line-height:1.35;color:var(--dsw-alias-label-primary)}',
-      '.dpt-pano-versionbox-status{flex:none;padding:1px 7px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:10.5px;font-weight:650;line-height:1.5;white-space:nowrap}',
-      '.dpt-pano-versionbox--active .dpt-pano-versionbox-status{color:var(--dpt-tone-info);border-color:color-mix(in srgb,var(--dpt-tone-info) 40%,var(--dsw-alias-border-l1))}',
-      '.dpt-pano-versionbox-body{padding:8px 10px 10px;border-top:1px solid color-mix(in srgb,var(--dpt-tone-info) 20%,var(--dsw-alias-border-l1))}',
-      '.dpt-pano-caption{display:flex;align-items:center;gap:5px;margin:0 0 6px 1px;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:650;letter-spacing:.02em}',
-      '.dpt-pano-tasks{display:flex;flex-direction:column;gap:3px;margin:0;padding-left:11px;border-left:1px solid color-mix(in srgb,var(--dpt-tone-info) 30%,var(--dsw-alias-border-l1))}',
-      '.dpt-pano-task-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:27px;padding:3px 7px;border:1px solid transparent;border-left:2px solid var(--tone,var(--dsw-alias-border-l1));border-radius:5px;background:color-mix(in srgb,var(--tone,var(--dsw-alias-bg-layer-1)) 5%,var(--dsw-alias-bg-layer-1));cursor:pointer}',
-      '.dpt-pano-task-row:hover{border-color:var(--dsw-alias-border-l2);border-left-color:var(--tone,var(--dsw-alias-border-l2));background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-pano-task-row--parent{--tone:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-pano-caret{width:16px;height:17px;flex:none;padding:0;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:10px;line-height:17px;cursor:pointer}',
-      '.dpt-pano-caret:hover{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
-      '.dpt-pano-id{padding:0 4px;border:1px solid var(--dsw-alias-border-l1);border-radius:4px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:16px;white-space:nowrap}',
-      '.dpt-pano-task-title{flex:1;min-width:150px;font-size:11.5px;font-weight:560;line-height:1.35;word-break:break-word}',
-      '.dpt-pano-task-row--done .dpt-pano-task-title{color:var(--dsw-alias-label-secondary)}',
-      '.dpt-pano-task-row--parent .dpt-pano-task-title{font-weight:650}',
-      '.dpt-pano-meta{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;color:var(--dsw-alias-label-secondary);font-size:11px}',
-      '.dpt-pano-owner{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dpt-pano-time{font-variant-numeric:tabular-nums;white-space:nowrap}',
-      '.dpt-pano-version{padding:0 4px;border:1px solid var(--dsw-alias-border-l1);border-radius:4px;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px;white-space:nowrap}',
-      '.dpt-pano-status{display:inline-flex;align-items:center;gap:4px;flex:none;height:20px;padding:0 7px;border:1px solid color-mix(in srgb,var(--tone) 42%,transparent);border-radius:999px;background:color-mix(in srgb,var(--tone) 12%,transparent);color:var(--tone);font-size:11px;font-weight:650;white-space:nowrap}',
-      '.dpt-pano-status-dot{width:5px;height:5px;flex:none;border-radius:50%;background:var(--tone)}',
-      '.dpt-pano-children{display:flex;flex-direction:column;gap:3px;margin:1px 0 1px 12px;padding-left:8px;border-left:1px solid var(--dsw-alias-border-l1)}',
-      '.dpt-pano-empty{padding:20px 14px;border:1px dashed var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);text-align:center;color:var(--dsw-alias-label-secondary);font-size:11.5px}',
-      '.dpt-pano-empty strong{display:block;margin-bottom:2px;color:var(--dsw-alias-label-primary);font-size:13px}',
-      '.dpt-task{cursor:pointer}',
-      '.dpt-task:hover td{background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:16px;padding:0 5px;border:1px solid var(--dsw-alias-border-l1);border-radius:4px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;letter-spacing:0}',
-      '.dpt-badge{font-size:11px;line-height:16px;padding:0 5px;border-radius:4px;border:1px solid currentColor;white-space:nowrap}',
-      '.dpt-badge--P0{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, transparent);font-weight:700}',
-      '.dpt-badge--P1{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 13%, transparent);font-weight:600}',
-      '.dpt-badge--P2{color:var(--dsw-alias-brand-primary)}',
-      '.dpt-badge--P3{color:var(--dsw-alias-label-secondary)}',
-      '.dpt-badge--P4,.dpt-badge--P5{color:var(--dsw-alias-state-idle-primary)}',
-      '.dpt-badge--doing,.dpt-badge--blocked,.dpt-badge--done,.dpt-badge--cancelled{font-weight:500}',
-      '.dpt-badge--blocked{color:var(--dsw-alias-state-warn-primary);border-color:currentColor}',
-      '.dpt-badge--done{color:var(--dsw-alias-state-success-primary);border-color:currentColor}',
-      '.dpt-badge--active{color:var(--dsw-alias-brand-primary);border-color:currentColor}',
-      '.dpt-badge--archived{color:var(--dsw-alias-label-secondary);border-color:currentColor}',
-      '.dpt-badge--pending{color:var(--dsw-alias-label-secondary);border-color:var(--dsw-alias-border-l1)}',
-      '.dpt-badge--skipped{color:var(--dsw-alias-state-idle-primary);border-color:currentColor}',
-      '.dpt-alert,.dpt-notice{margin:0 0 10px;padding:7px 11px;border-radius:7px;border:1px solid var(--dsw-alias-border-l1);font-size:12px;white-space:pre-wrap}',
-      '.dpt-alert{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent)}',
-      '.dpt-notice--ok{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}',
-      '.dpt-notice--err{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}',
-      '.dpt-empty{padding:32px 0;text-align:center;color:var(--dsw-alias-label-secondary);border:1px dashed var(--dsw-alias-border-l1);border-radius:8px}',
-      '.dpt-menu{position:relative;display:inline-block}',
-      '.dpt-menu-panel{position:absolute;top:30px;right:0;z-index:45;min-width:180px;padding:4px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-overlay);box-shadow:0 8px 24px var(--dsw-alias-border-l2)}',
-      '.dpt-menu-panel button{display:block;width:100%;padding:6px 9px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer;white-space:nowrap}',
-      '.dpt-menu-panel button:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-dt-ico{width:13px;height:13px;flex:none}',
       '.dpt-settings{box-sizing:border-box;display:flex;flex-direction:column;gap:16px;padding:2px 0 24px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.5}',
       '.dpt-settings *{box-sizing:border-box}',
       '.dpt-settings-head{display:flex;flex-direction:column;gap:3px}',
@@ -823,10 +357,6 @@ window.__ModuleLoader__.load({
       '.dpt-settings-label{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}',
       '.dpt-settings-hint{font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
       '.dpt-settings-control{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:2px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);flex-wrap:wrap}',
-      '.dpt-settings-option{height:28px;padding:0 11px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:550;cursor:pointer;white-space:nowrap}',
-      '.dpt-settings-option:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-settings-option--on{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l2);font-weight:650;box-shadow:0 1px 2px color-mix(in srgb,var(--dsw-alias-label-primary) 10%,transparent)}',
-      '.dpt-settings-option:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
       '.dpt-settings-foot{margin:0;padding:0 2px;color:var(--dsw-alias-label-secondary);font-size:11.5px}',
       '.dpt-settings-section{display:flex;flex-direction:column;gap:7px}',
       '.dpt-settings-section-title{margin:0;padding:0 2px;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:650;letter-spacing:.02em}',
@@ -836,7 +366,6 @@ window.__ModuleLoader__.load({
       '.dpt-settings-field{display:flex;flex-direction:column;gap:5px;min-width:0}',
       '.dpt-settings-field .dpt-settings-select,.dpt-settings-field .dpt-settings-input{width:100%;min-width:0}',
       '.dpt-settings-check{flex-direction:row;align-items:center;gap:7px;align-self:end;min-height:30px;font-size:12.5px;color:var(--dsw-alias-label-primary);cursor:pointer}',
-      '.dpt-settings-checks{display:flex;flex-wrap:wrap;gap:8px 20px;padding:6px 4px 10px}',
       '.dpt-settings-checks .dpt-settings-check{min-height:24px;align-self:center}',
       '.dpt-mode-notice{padding:0 4px 8px}',
       '.dpt-permission-card{padding:6px 12px 10px}',
@@ -879,201 +408,10 @@ window.__ModuleLoader__.load({
       '.dpt-prompt-actions{justify-content:flex-start;padding:0}',
       '.dpt-prompt-meta{color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:1.5;overflow-wrap:anywhere}',
       '.dpt-settings-message{margin:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
-      '.dpt-settings-message--ok{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 45%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-success-primary)}',
-      '.dpt-settings-message--err{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-error-primary)}',
-      '.dpt-settings-action--danger{color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,var(--dsw-alias-border-l1))}',
-      '.dpt-focus-card--link{display:block;color:inherit;text-decoration:none;cursor:pointer;transition:border-color .15s ease,background .15s ease}',
-      '.dpt-focus-card--link:hover{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-focus-more{color:var(--dsw-alias-brand-primary);font-size:12px;font-weight:600}',
-      '.dpt-focus-more--off{color:var(--dsw-alias-label-secondary);font-weight:400}',
-      '.dpt-focus-next-row{color:inherit;text-decoration:none}',
-      '.dpt-pano-task-row{color:inherit;text-decoration:none}',
-      '.dpt-pano-link{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0;color:inherit;text-decoration:none}',
-      '.dpt-focus-card--link:focus-visible,.dpt-focus-next-row:focus-visible,.dpt-pano-task-row:focus-visible,.dpt-pano-link:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
-      '.dpt-focus-context{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;min-width:0}',
-      '.dpt-focus-overview{display:flex;align-items:center;gap:8px;flex:1 1 240px;min-width:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:linear-gradient(135deg,color-mix(in srgb,var(--dsw-alias-brand-primary) 11%,var(--dsw-alias-bg-layer-1)),var(--dsw-alias-bg-layer-1) 66%);color:inherit;text-decoration:none}',
-      '.dpt-focus-overview--link{cursor:pointer;transition:border-color .15s ease,background .15s ease}',
-      '.dpt-focus-overview--link:hover{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-focus-overview:focus-visible,.dpt-focus-scope-chip--link:focus-visible,.dpt-pano-overall--link:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
-      '.dpt-focus-overview-icon{display:inline-flex;flex:none;align-items:center;justify-content:center;width:27px;height:27px;border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);color:var(--dsw-alias-brand-primary)}',
-      '.dpt-focus-overview-copy{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}',
-      '.dpt-focus-overview-label{font-size:12.5px;font-weight:680;color:var(--dsw-alias-label-primary);line-height:1.35}',
-      '.dpt-focus-overview-meta{font-size:10.5px;color:var(--dsw-alias-label-secondary);line-height:1.45;overflow-wrap:anywhere}',
-      '.dpt-focus-ctx-arrow{flex:none;color:var(--dsw-alias-brand-primary);font-size:12px;font-weight:650;line-height:1}',
-      '.dpt-focus-scope{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:0 1 auto;min-width:0;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-focus-scope-label{flex:none;color:var(--dsw-alias-label-secondary);font-size:10.5px}',
-      '.dpt-focus-scope-links{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}',
-      '.dpt-focus-scope-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-height:23px;padding:2px 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:10.5px;line-height:1.4;text-decoration:none}',
-      '.dpt-focus-scope-chip--link{cursor:pointer;transition:border-color .15s ease,background .15s ease}',
-      '.dpt-focus-scope-chip--link:hover{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-2))}',
-      '.dpt-focus-scope-kind{flex:none;color:var(--dsw-alias-label-secondary);font-weight:550}',
-      '.dpt-focus-scope-name{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}',
-      '.dpt-pano-overall--link{display:block;color:inherit;text-decoration:none;padding:3px 5px;margin:-3px -5px;border-radius:7px;cursor:pointer;transition:background .15s ease}',
-      '.dpt-pano-overall--link:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-pano-overall--link:hover .dpt-pano-overview-value{color:var(--dsw-alias-brand-primary)}',
-      '.dpt-pano-overview-label{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}',
-      '.dpt-pano-scope-open{flex:none;color:var(--dsw-alias-brand-primary);font-size:10px;font-weight:650;line-height:1.2}',
-      '.dpt-pano-milestone-head .dpt-pano-kind{color:var(--dsw-alias-brand-primary);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 36%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,var(--dsw-alias-bg-base))}',
-      '.dpt-pano-scope-link{padding:1px 2px;border-radius:5px;gap:6px}',
-      '.dpt-pano-scope-link--static{cursor:default}',
-      '.dpt-pano-scope-link:not(.dpt-pano-scope-link--static):hover .dpt-pano-versionbox-name,.dpt-pano-scope-link:not(.dpt-pano-scope-link--static):hover .dpt-pano-milestone-name{color:var(--dsw-alias-brand-primary);text-decoration:underline;text-underline-offset:3px}',
       '@media (max-width:520px){.dpt-settings-row{align-items:stretch;gap:10px}.dpt-settings-control,.dpt-settings-form{width:100%}.dpt-settings-option{flex:1 1 auto}.dpt-settings-input,.dpt-settings-select{flex:1 1 160px;min-width:0}.dpt-settings-form{justify-content:flex-start}}',
-      // ── Calm list redesign (T-0268) ─────────────────────────────────────
       // Hierarchy is carried by type, spacing and hairlines instead of nested
       // bordered cards. Colour is reserved for status dots, tiny progress
       // segments and priority text; surfaces stay quiet in dark and light.
-      '.dsh-project-task{--dpt-tone-success:var(--dsw-alias-state-success-primary,#3fb950);--dpt-tone-debug:#a78bfa;--dpt-tone-warn:var(--dsw-alias-state-warn-primary,#d29922);--dpt-tone-error:var(--dsw-alias-state-error-primary,#f85149);--dpt-tone-info:var(--dsw-alias-brand-primary,#58a6ff);padding:16px 20px 40px;line-height:1.45}',
-      '.dpt-inner{max-width:1120px}',
-      '.dpt-head{align-items:center;gap:8px 12px;margin-bottom:10px}',
-      '.dpt-title{font-size:15px;font-weight:650;line-height:1.3}',
-      '.dpt-sub{margin-top:1px;font-size:10.5px;line-height:1.4;opacity:.85;word-break:normal}',
-      '.dpt-actions{gap:3px}',
-      '.dpt-btn{height:26px;padding:0 9px;border-color:transparent;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11.5px;font-weight:550;transition:background .12s ease,color .12s ease}',
-      '.dpt-btn:hover:not(:disabled){border-color:transparent;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
-      '.dpt-btn:focus-visible,.dpt-nav-btn:focus-visible,.dpt-status-btn:focus-visible,.dpt-pano-caret:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
-      '.dpt-nav{gap:2px;padding:2px;border-color:transparent;border-radius:9px;background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-nav-btn{height:24px;padding:0 10px;border-radius:6px;font-size:11.5px;font-weight:550;transition:background .12s ease,color .12s ease}',
-      '.dpt-nav-btn:hover{background:transparent;color:var(--dsw-alias-label-primary)}',
-      '.dpt-nav-btn--on,.dpt-nav-btn--on:hover{border-color:transparent;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:650;box-shadow:0 1px 2px color-mix(in srgb,var(--dsw-alias-bg-base) 55%,transparent)}',
-      '.dpt-menu-panel{top:31px;min-width:196px;padding:5px;border-radius:10px;box-shadow:0 12px 30px color-mix(in srgb,var(--dsw-alias-bg-base) 72%,transparent)}',
-      '.dpt-panorama{gap:0;margin-top:0}',
-      '.dpt-pano-hero{align-items:flex-end;gap:8px 20px;padding:2px 2px 10px;border:0;border-radius:0;background:transparent}',
-      '.dpt-pano-title{margin:0;font-size:14px;font-weight:650;letter-spacing:-.01em;line-height:1.35}',
-      '.dpt-pano-sub{margin-top:2px;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.45}',
-      '.dpt-pano-overall{flex:0 1 290px;min-width:190px;max-width:320px}',
-      '.dpt-pano-overview-meta{margin-bottom:5px;font-size:11px;line-height:1.3}',
-      '.dpt-pano-overview-value{font-size:11.5px;font-weight:650}',
-      '.dpt-pano-overall--link{padding:0;margin:0;border-radius:6px;transition:none}',
-      '.dpt-pano-overall--link:hover{background:transparent}',
-      '.dpt-pano-scope-open{color:var(--dsw-alias-label-secondary);font-size:10px;font-weight:550;opacity:.78;transition:color .12s ease,opacity .12s ease}',
-      '.dpt-pano-scope-link:hover .dpt-pano-scope-open{color:var(--dsw-alias-brand-primary);opacity:1}',
-      '.dpt-progress-track{height:4px;border:0;background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-progress-track--lg{height:5px}',
-      '.dpt-progress-seg{opacity:.9}',
-      '.dpt-progress-seg+.dpt-progress-seg{box-shadow:inset 1px 0 0 color-mix(in srgb,var(--dsw-alias-bg-base) 78%,transparent)}',
-      '.dpt-pano-toolbar{align-items:center;gap:6px 12px;padding:0 2px 8px;border:0;border-bottom:1px solid var(--dsw-alias-border-l1);border-radius:0;background:transparent}',
-      '.dpt-status-filter{gap:2px}',
-      '.dpt-status-filter-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
-      '.dpt-status-btn{gap:5px;height:24px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:550;transition:background .12s ease,color .12s ease}',
-      '.dpt-status-btn:hover{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
-      '.dpt-status-btn--on,.dpt-status-btn--on:hover{border:0;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:650}',
-      '.dpt-status-btn--neutral .dpt-status-btn-dot{display:none}',
-      '.dpt-status-btn-dot{width:5px;height:5px;opacity:.92}',
-      '.dpt-pano-prefs{display:flex;align-items:center;gap:4px;margin-left:auto}',
-      '.dpt-pref{position:relative;display:inline-flex;align-items:center;gap:5px;color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap}',
-      '.dpt-pref::after{content:"";position:absolute;right:9px;top:50%;width:5px;height:5px;border-right:1.25px solid currentColor;border-bottom:1.25px solid currentColor;transform:translateY(-68%) rotate(45deg);pointer-events:none;opacity:.7}',
-      '.dpt-pref-select{appearance:none;-webkit-appearance:none;height:24px;min-width:82px;padding:0 24px 0 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:11px;font-weight:550;cursor:pointer;outline:none;transition:background .12s ease,border-color .12s ease}',
-      '.dpt-pref-select:hover{background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-pref-select:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}',
-      '.dpt-pref-select option{background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary)}',
-      '.dpt-pano-list{gap:0;padding-top:2px}',
-      '.dpt-pano-milestone{padding:10px 0 4px;border:0;border-radius:0;background:transparent;overflow:visible;box-shadow:none}',
-      '.dpt-pano-milestone+.dpt-pano-milestone{margin-top:2px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1)}',
-      '.dpt-pano-milestone-head{gap:4px;padding:2px 2px 4px;border-bottom:0;border-radius:6px;background:transparent}',
-      '.dpt-pano-milestone-head:hover,.dpt-pano-milestone--open .dpt-pano-milestone-head{border-bottom-color:transparent;background:transparent}',
-      '.dpt-pano-body{gap:0;padding:0 0 2px 12px}',
-      '.dpt-pano-versionbox{margin:0;padding:0;border:0;border-radius:0;background:transparent;overflow:visible}',
-      '.dpt-pano-versionbox-head{gap:4px;padding:3px 4px 3px 2px;border-radius:6px;background:transparent}',
-      '.dpt-pano-versionbox-head:hover{background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-pano-versionbox-body{padding:0 0 4px 20px;border-top:0}',
-      '.dpt-pano-caption{gap:0;margin:1px 0 3px 1px;color:var(--dsw-alias-label-secondary);font-size:10px;font-weight:550;letter-spacing:.04em;opacity:.72}',
-      '.dpt-pano-versionbox+.dpt-pano-versionbox .dpt-pano-caption{display:none}',
-      '.dpt-pano-tasks{gap:0;margin-left:2px;padding-left:10px;border-left:1px solid var(--dsw-alias-border-l1)}',
-      '.dpt-pano-children{gap:0;margin:0 0 1px 10px;padding-left:10px;border-left:1px solid var(--dsw-alias-border-l1)}',
-      '.dpt-pano-kind{padding:0;border:0;border-radius:0;background:transparent;color:var(--dsw-alias-label-secondary);font-size:9.5px;font-weight:650;line-height:1.4;letter-spacing:.08em;opacity:.78}',
-      '.dpt-pano-milestone-head .dpt-pano-kind{border:0;background:transparent;color:var(--dsw-alias-label-secondary);opacity:.8}',
-      '.dpt-pano-kind--versionbox,.dpt-pano-versionbox-head .dpt-pano-kind{border:0;background:transparent;color:var(--dsw-alias-brand-primary);opacity:.92}',
-      '.dpt-pano-milestone-name{font-size:14px;font-weight:680;line-height:1.4;letter-spacing:-.012em}',
-      '.dpt-pano-versionbox-name{font-size:12.5px;font-weight:600;line-height:1.4}',
-      '.dpt-pano-link{gap:6px}',
-      '.dpt-pano-scope-link{padding:0;gap:6px}',
-      '.dpt-pano-progress{flex:0 1 190px;gap:8px;min-width:118px;max-width:230px;margin-left:auto}',
-      '.dpt-pano-progress .dpt-progress-track{flex:1;min-width:60px}',
-      '.dpt-pano-progress-value{min-width:28px;color:var(--dsw-alias-label-secondary);font-size:10.5px;font-weight:550;opacity:.9}',
-      '.dpt-pano-caret{display:inline-grid;place-items:center;width:18px;height:22px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:0;line-height:0;transition:background .12s ease,color .12s ease}',
-      '.dpt-pano-caret::before{content:"";display:block;width:5px;height:5px;border-right:1.4px solid currentColor;border-bottom:1.4px solid currentColor;transform:translateY(-1.5px) rotate(45deg);transition:transform .12s ease}',
-      '.dpt-pano-caret[aria-expanded="false"]::before{transform:translateX(-1.5px) rotate(-45deg)}',
-      '.dpt-pano-caret:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
-      '.dpt-pano-task-row{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"status id title meta";align-items:center;column-gap:8px;row-gap:1px;min-height:29px;padding:4px 8px;border:0;border-radius:6px;background:transparent;transition:background .12s ease}',
-      '.dpt-pano-task-row:hover{border:0;background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-pano-task-row:not(.dpt-pano-task-row--parent)>.dpt-pano-status{grid-area:status}',
-      '.dpt-pano-task-row:not(.dpt-pano-task-row--parent)>.dpt-pano-id{grid-area:id}',
-      '.dpt-pano-task-row:not(.dpt-pano-task-row--parent)>.dpt-pano-task-title{grid-area:title}',
-      '.dpt-pano-task-row:not(.dpt-pano-task-row--parent)>.dpt-pano-meta{grid-area:meta}',
-      '.dpt-pano-task-row--parent{display:flex;align-items:center;flex-wrap:nowrap;gap:2px;min-height:29px;padding:3px 8px 3px 0;border-radius:6px;background:transparent}',
-      '.dpt-pano-task-row--parent:hover{background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-pano-status{gap:5px;height:auto;padding:0;border:0;border-radius:0;background:transparent;color:var(--dsw-alias-label-secondary);font-size:10.5px;font-weight:550;line-height:1.4}',
-      '.dpt-pano-task-row.dpt-tone--debug .dpt-pano-status{color:color-mix(in srgb,var(--tone) 72%,var(--dsw-alias-label-primary));font-weight:650}',
-      '.dpt-pano-task-row.dpt-tone--warn .dpt-pano-status{color:color-mix(in srgb,var(--tone) 72%,var(--dsw-alias-label-primary));font-weight:600}',
-      '.dpt-pano-status-dot{width:5px;height:5px;opacity:.95}',
-      '.dpt-pano-id{padding:0;border:0;border-radius:0;background:transparent;color:var(--dsw-alias-label-secondary);font-size:10px;line-height:1.4;letter-spacing:.01em;opacity:.78}',
-      '.dpt-pano-task-title{min-width:0;font-size:12px;font-weight:500;line-height:1.45;letter-spacing:.002em}',
-      '.dpt-pano-task-row--parent .dpt-pano-task-title{font-weight:600}',
-      '.dpt-pano-task-row.dpt-tone--debug .dpt-pano-task-title{font-weight:600}',
-      '.dpt-pano-task-row.dpt-tone--warn .dpt-pano-task-title{font-weight:550}',
-      '.dpt-pano-task-row--done .dpt-pano-task-title{color:var(--dsw-alias-label-secondary);font-weight:450}',
-      '.dpt-pano-task-row.dpt-tone--error .dpt-pano-status,.dpt-pano-task-row.dpt-tone--error .dpt-pano-task-title,.dpt-pano-task-row.dpt-tone--error .dpt-pano-meta{opacity:.62}',
-      '.dpt-pano-meta{gap:5px 7px;color:var(--dsw-alias-label-secondary);font-size:10.5px;line-height:1.4}',
-      '.dpt-pano-owner{max-width:118px;opacity:.86}',
-      '.dpt-pano-time{font-size:10px;letter-spacing:.01em;opacity:.78}',
-      '.dpt-pano-version{padding:0;border:0;border-radius:0;color:var(--dsw-alias-label-secondary);font-size:10px;line-height:1.4;opacity:.86}',
-      '.dpt-badge{padding:0;border:0;border-radius:0;background:transparent;font-family:inherit;font-size:10px;font-weight:650;letter-spacing:.03em;line-height:1.4}',
-      '.dpt-badge--P0{color:var(--dpt-tone-error);font-weight:700}',
-      '.dpt-badge--P1{color:color-mix(in srgb,var(--dpt-tone-warn) 78%,var(--dsw-alias-label-secondary))}',
-      '.dpt-badge--P2{color:var(--dsw-alias-label-secondary);font-weight:600}',
-      '.dpt-badge--P3{color:var(--dsw-alias-label-secondary);opacity:.78}',
-      '.dpt-badge--P4,.dpt-badge--P5{color:var(--dsw-alias-label-secondary);opacity:.65}',
-      '.dpt-code{padding:0;border:0;border-radius:0;background:transparent;color:var(--dsw-alias-label-secondary);font-size:10.5px;line-height:1.4;letter-spacing:.01em;opacity:.82}',
-      '.dpt-pano-empty{padding:36px 16px;border:1px dashed var(--dsw-alias-border-l1);border-radius:10px;background:transparent}',
-      '.dpt-focus{gap:14px}',
-      '.dpt-focus-top{gap:8px 12px}',
-      '.dpt-focus-title{font-size:16px;font-weight:680;letter-spacing:-.012em;line-height:1.35}',
-      '.dpt-focus-hint{margin-top:3px;color:var(--dsw-alias-label-secondary);font-size:11.5px}',
-      '.dpt-focus-stats{gap:14px;padding-bottom:2px}',
-      '.dpt-focus-stat{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;border-radius:0;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;font-variant-numeric:tabular-nums}',
-      '.dpt-focus-stat::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--dpt-tone-info);opacity:.9}',
-      '.dpt-focus-stat:nth-child(1)::before{background:var(--dpt-tone-debug)}',
-      '.dpt-focus-stat:nth-child(2)::before{background:var(--dpt-tone-info)}',
-      '.dpt-focus-stat:nth-child(3)::before{background:var(--dpt-tone-warn)}',
-      '.dpt-focus-context{align-items:center;gap:2px 6px}',
-      '.dpt-focus-overview{gap:9px;padding:6px 8px;border:0;border-radius:8px;background:transparent}',
-      '.dpt-focus-overview--link{transition:background .12s ease}',
-      '.dpt-focus-overview--link:hover{border-color:transparent;background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-focus-overview-icon{width:24px;height:24px;border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 11%,transparent);color:var(--dsw-alias-brand-primary)}',
-      '.dpt-focus-overview-label{font-size:12px;font-weight:650;line-height:1.4}',
-      '.dpt-focus-overview-meta{color:var(--dsw-alias-label-secondary);font-size:10.5px;line-height:1.45;opacity:.9}',
-      '.dpt-focus-ctx-arrow{color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:550;line-height:1;opacity:.7}',
-      '.dpt-focus-scope{gap:5px;padding:4px 6px;border:0;border-radius:0;background:transparent}',
-      '.dpt-focus-scope-label{color:var(--dsw-alias-label-secondary);font-size:10.5px;opacity:.82}',
-      '.dpt-focus-scope-links{gap:2px 8px}',
-      '.dpt-focus-scope-chip{gap:4px;min-height:24px;padding:2px 5px;border:0;border-radius:6px;background:transparent;font-size:10.5px;transition:background .12s ease}',
-      '.dpt-focus-scope-chip--link{cursor:pointer}',
-      '.dpt-focus-scope-chip--link:hover{border-color:transparent;background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-focus-scope-kind{color:var(--dsw-alias-label-secondary);font-weight:500;opacity:.78}',
-      '.dpt-focus-scope-name{color:var(--dsw-alias-label-primary);font-weight:600}',
-      '.dpt-focus-card{padding:16px 18px 14px;border:1px solid var(--dsw-alias-border-l1);border-left:2px solid var(--dsw-alias-brand-primary);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-focus-card--link{transition:background .15s ease,border-color .15s ease}',
-      '.dpt-focus-card--link:hover{border-color:var(--dsw-alias-border-l2);border-left-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 88%,var(--dsw-alias-bg-layer-2))}',
-      '.dpt-focus-meta{gap:7px;font-size:11px}',
-      '.dpt-focus-kicker{font-size:11px;font-weight:650;letter-spacing:.01em}',
-      '.dpt-focus-task-title{margin:7px 0 0;font-size:17px;font-weight:670;line-height:1.4;letter-spacing:-.01em}',
-      '.dpt-focus-desc{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:6px 0 0;font-size:12px;line-height:1.65}',
-      '.dpt-focus-primary-actions{margin-top:10px}',
-      '.dpt-focus-more{font-size:11.5px;font-weight:600}',
-      '.dpt-focus-next{gap:0}',
-      '.dpt-focus-next-head{margin:0 0 2px 2px;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600;letter-spacing:.01em}',
-      '.dpt-focus-next-row{gap:8px;padding:7px 8px;border:0;border-radius:6px;background:transparent;transition:background .12s ease}',
-      '.dpt-focus-next-row:hover{border-color:transparent;background:var(--dsw-alias-bg-layer-1)}',
-      '.dpt-focus-next-title{font-size:12px;font-weight:500;line-height:1.45}',
-      '.dpt-focus-guide{margin-top:1px;padding:2px;border:0;border-radius:0;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.55;opacity:.86}',
-      '.dpt-focus-readonly{min-width:0;flex:1 1 auto}',
-      '.dpt-focus-empty{padding:26px 18px;border:1px dashed var(--dsw-alias-border-l1);border-radius:10px;background:transparent}',
-      '@media (max-width:640px){.dsh-project-task{padding:14px 14px 32px}.dpt-head{align-items:flex-start;gap:6px 8px}.dpt-actions{gap:1px}.dpt-pano-hero{align-items:stretch;gap:8px 12px}.dpt-pano-overall{flex:1 1 100%;max-width:none}.dpt-pano-toolbar{gap:6px}.dpt-status-btn{padding:0 6px;font-size:10.5px}.dpt-pano-prefs{margin-left:0}.dpt-pano-body{padding-left:6px}.dpt-pano-versionbox-body{padding-left:15px}.dpt-pano-progress{flex-basis:150px;max-width:190px}.dpt-pano-task-row:not(.dpt-pano-task-row--parent){grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"status id meta" "title title title";row-gap:2px;padding:6px 8px}.dpt-focus-stats{gap:10px}}',
-      '@media (prefers-reduced-motion:reduce){.dsh-project-task *,.dsh-project-task *::before,.dsh-project-task *::after{transition:none!important}}',
-      /* left-sidebar progress panel */
-      '.dpt-dock-error{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2)}',
-      '.dpt-dock-error strong{font-size:13px;color:var(--dsw-alias-label-primary)}',
-      '.dpt-dock-error p{margin:0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}',
     ].join('\n')
 
     function StyleTag() {
@@ -1088,40 +426,10 @@ window.__ModuleLoader__.load({
         const zh = /^zh/i.test(active)
         const dict = zh ? DICT.zh : DICT.en
         const t = (key) => (dict[key] !== undefined ? dict[key] : DICT.en[key] !== undefined ? DICT.en[key] : key)
-        // org v2 version lifecycle labels (release train: planning → active → released → archived).
-        const versionStatusLabel = (status) =>
-          ({ planning: t('versionPlanning'), active: t('versionActive'), released: t('versionReleased'), archived: t('versionArchived') })[status] || status || ''
-        /**
-         * Hand an HTTP(S) task URL to DSH's native Browser tab. Destination
-         * follows the same ui-chat linkOpening preference as message links;
-         * when the native sidebar is unavailable, the browser handles target=_blank.
-         */
+        /** Resolve a DSH client service from the plugin context or an injected scope. */
         const dshService = (name, source) => {
           const from = source || ctx
           return from && typeof from.get === 'function' ? from.get(name) : undefined
-        }
-        /** Session id attached to a task: live holder session first, then creator session. */
-        const taskSessionId = (task) => {
-          if (!task || typeof task !== 'object') return ''
-          return String(task.holderSession || task.createdSession || '').trim()
-        }
-        /** True when the task has a linked session and DSH exposes the navigation service. */
-        const canOpenTaskSession = (task) => {
-          if (!taskSessionId(task)) return false
-          const workspace = dshService('uiWorkspace')
-          return Boolean(workspace && typeof workspace.openSession === 'function')
-        }
-        /** Navigate to the task's associated session through DSH uiWorkspace; best effort. */
-        const openTaskSession = (task) => {
-          const sessionId = taskSessionId(task)
-          const workspace = dshService('uiWorkspace')
-          if (!sessionId || !workspace || typeof workspace.openSession !== 'function') return false
-          try {
-            workspace.openSession(sessionId)
-            return true
-          } catch {
-            return false
-          }
         }
         /**
          * Task-mode progress auto-reveal. This is a best-effort side effect
@@ -1135,7 +443,7 @@ window.__ModuleLoader__.load({
          * progress/notes/completion writes never re-trigger it either. Once
          * the one auto-open for a session id is spent — even if the user
          * closes the page, starts more tasks, or reloads the GUI — only a
-         * manual click on the sidebar entry may open it again.
+         * manual click on the header entry may open it again.
          * The page refreshes itself; this watcher only handles presentation.
          */
         const startProgressWatch = (sidebarArg, tabsArg) => {
@@ -1220,7 +528,7 @@ window.__ModuleLoader__.load({
             // Once per session id: a session that already auto-opened its
             // board is never auto-opened again — not by later task starts, not
             // after the user closed the page, not after a preset switch or a
-            // GUI reload. Reopening is a manual sidebar click away, so skip
+            // GUI reload. Reopening is a manual header-button click away, so skip
             // polling it entirely.
             if (autoOpened.has(sessionId)) return
             inFlight = true
@@ -1282,885 +590,15 @@ window.__ModuleLoader__.load({
             window.clearInterval(timer)
           }
         }
-        const openTaskLink = (url) => {
-          let destination = 'sidebar'
-          try {
-            const snapshot = dshService('configForms')?.get?.('ui-chat')?.getSnapshot?.()
-            destination = snapshot?.value?.linkOpening || snapshot?.linkOpening || 'sidebar'
-          } catch { /* default matches DSH's link behavior */ }
-          const sidebar = dshService('sidebarRight')
-          const tabs = dshService('sidebarRightTabs')
-          if (destination === 'sidebar' && sidebar && typeof sidebar.openTab === 'function' && tabs && typeof tabs.get === 'function' && tabs.get('browser') !== undefined) {
-            sidebar.openTab('browser', { params: { url } })
-            return true
-          }
-          if (destination === 'new-tab' && typeof window !== 'undefined' && typeof window.open === 'function') {
-            window.open(url, '_blank', 'noopener,noreferrer')
-            return true
-          }
-          return false
-        }
-        const taskLinkProps = (href) => ({
-          href,
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          onClick: (event) => {
-            if (!event || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-            if (openTaskLink(href)) event.preventDefault()
-          },
-        })
-        const statusLabel = (status) => (zh ? STATUS_ZH : STATUS_EN)[status] || status || '—'
-        const actionLabel = (action) => (zh ? ACTION_ZH : ACTION_EN)[action] || action
-        const orgStatusLabel = (value) => {
-          if (!value) return '—'
-          if (value === 'blocked_by_upstream') return t('statusBlockedUpstream')
-          if (value === 'active') return t('statusActive')
-          if (value === 'archived') return t('statusArchived')
-          if (value === 'pending') return t('statusPending')
-          if (value === 'skipped') return t('statusSkipped')
-          if (value === 'done') return statusLabel('done')
-          return String(value)
-        }
-        const orgBadgeClass = (value) => {
-          if (value === 'blocked_by_upstream') return 'dpt-badge--blocked'
-          if (value === 'done') return 'dpt-badge--done'
-          if (value === 'archived') return 'dpt-badge--archived'
-          if (value === 'pending') return 'dpt-badge--pending'
-          if (value === 'skipped') return 'dpt-badge--skipped'
-          return 'dpt-badge--active'
-        }
-        const nodeName = (node) => (node && node.name) || (node && node.code === 'default' ? t('inbox') : (node && node.code) || '—')
-        const preTypeLabel = (type) =>
-          ({
-            task_done: t('preTaskDone'),
-            tag_done: t('preTagDone'),
-            resource_approved: t('preResourceApproved'),
-            commit_exists: t('preCommitExists'),
-            manual_confirm: t('preManualConfirm'),
-          })[type] || type || '—'
-        const resStatusLabel = (status) =>
-          ({ draft: t('resDraft'), approved: t('resApproved'), superseded: t('resSuperseded') })[status] || status || '—'
-
-        function TaskView(props) {
-          const sessionId = props && props.sessionId
-          const [board, setBoard] = useState(null)
-          const [archived, setArchived] = useState([])
-          const [milestones, setMilestones] = useState([])
-          // org v2: versions group milestones (版本 → 里程碑 → 任务); the stage
-          // layer is retired (boss decision 2026-12-28).
-          const [versions, setVersions] = useState([])
-          const [currentVersion, setCurrentVersion] = useState(null)
-          const [actor, setActor] = useState(null)
-          const [error, setError] = useState('')
-          const [notice, setNotice] = useState(null)
-          const [detailInfo, setDetailInfo] = useState(null)
-          const [prefs, setPrefsState] = useState(readViewPrefs)
-          const view = prefs.view
-          const [treeCollapsed, setTreeCollapsed] = useState(() => new Set())
-          const [exportOpen, setExportOpen] = useState(false)
-          const mounted = useRef(true)
-
-          useEffect(() => () => {
-            mounted.current = false
-          }, [])
-
-          const query = '?sessionId=' + encodeURIComponent(sessionId || '')
-
-          const load = useCallback(async () => {
-            if (!sessionId) return
-            try {
-              const data = await call('/state' + query)
-              if (!mounted.current) return
-              setBoard(data.board)
-              setArchived(data.archived || [])
-              setMilestones(data.milestones || [])
-              setVersions(data.versions || [])
-              setCurrentVersion(data.currentVersion || null)
-              setActor(data.actor || null)
-              setDetailInfo(data.detail || null)
-              if (data.database && data.database.id) activeTaskProject = { id: data.database.id, name: data.board?.project || '' }
-              setError('')
-            } catch (cause) {
-              if (mounted.current) setError(cause.message || String(cause))
-            }
-          }, [query, sessionId])
-
-          useEffect(() => {
-            load()
-          }, [load])
-
-          // Display preferences can change on the native task settings page
-          // while this tab stays mounted; reflect accepted changes immediately.
-          useEffect(() => subscribeViewPrefs(setPrefsState), [])
-          // Snapshot import and username changes in Settings refresh this view.
-          useEffect(() => subscribeTaskRefresh(load), [load])
-
-          /** Ordinary loopback HTTP links; DSH/browser handles every click. */
-          const detailHref = (target) => {
-            if (!detailInfo || !detailInfo.available || !detailInfo.origin || !detailInfo.projectId) return null
-            const origin = String(detailInfo.origin).replace(/\/+$/, '')
-            return `${origin}/detail?id=${encodeURIComponent(detailInfo.projectId)}#${encodeURIComponent(target)}`
-          }
-          const taskHref = (taskId) => detailHref(taskId)
-
-          const activeTasks = (board && board.tasks) || []
-          const archivedTasks = archived || []
-          const allTasks = [...activeTasks, ...archivedTasks]
-          const mePerson = (actor && (actor.person || actor.actor)) || ''
-          const personKey = (value) => String(value == null ? '' : value).trim().toLowerCase()
-          const isContainerOf = (task) => activeTasks.some((candidate) => candidate.parentId === task.id)
-          const effectiveOf = (task) => task.effectiveStatus || task.status
-          const isReadyOf = (task) => {
-            if (typeof task.isReady === 'boolean') return task.isReady
-            return task.status === 'open' && !task.holder && !isContainerOf(task) && effectiveOf(task) === 'open'
-          }
-
-          // Focus board ordering matches the read-only recommendation semantics.
-          const focusRank = (left, right) =>
-            priorityRankOf(left.priority) - priorityRankOf(right.priority) ||
-            (Number(right.urgency) || 0) - (Number(left.urgency) || 0) ||
-            String(left.createdAt || '').localeCompare(String(right.createdAt || '')) ||
-            String(left.id).localeCompare(String(right.id))
-          const myFocusKey = personKey(mePerson)
-          const focusDoingAll = activeTasks.filter((task) => task.status === 'doing')
-          const focusDoingMine = focusDoingAll
-            .filter((task) => myFocusKey && personKey(task.holder) === myFocusKey)
-            .sort(focusRank)
-          const focusReady = activeTasks.filter(isReadyOf).sort(focusRank)
-          const focusPrimary = focusDoingMine[0] || focusReady[0] || null
-          const focusPrimaryDoing = Boolean(focusPrimary && focusPrimary.status === 'doing')
-          const focusAlternatives = (focusPrimaryDoing ? focusReady : focusReady.filter((task) => !focusPrimary || task.id !== focusPrimary.id)).slice(0, 2)
-          const focusCounts = {
-            doing: focusDoingAll.length,
-            ready: focusReady.length,
-            blocked: activeTasks.filter((task) => task.status !== 'done' && task.status !== 'cancelled' && effectiveOf(task) === 'blocked').length,
-          }
-
-          const sortedMilestones = sortNodes((milestones || []).filter((entry) => entry && entry.code), 'default')
-          const milestoneByCode = new Map(sortedMilestones.map((entry) => [entry.code, entry]))
-          const sortedVersions = sortNodes((versions || []).filter((entry) => entry && entry.code), null)
-          const versionByCode = new Map(sortedVersions.map((entry) => [entry.code, entry]))
-          // A task hangs on its milestone directly; the version comes from it.
-          const milestoneCodeOf = (task) => task.milestoneCode || 'default'
-          const milestoneNodeOf = (task) => milestoneByCode.get(milestoneCodeOf(task)) || null
-          const versionNodeOf = (task) => {
-            const milestone = milestoneNodeOf(task)
-            return (milestone && milestone.versionCode && versionByCode.get(milestone.versionCode)) || null
-          }
-          const nodeName = (node) => (node && node.name) || (node && node.code === 'default' ? t('inbox') : (node && node.code) || '—')
-          // Whole-project pulse for the focus board. Leaf tasks only, including
-          // archived work, matching the panorama's 总体进度 calculation.
-          const parentTaskIds = new Set(allTasks.filter((task) => task.parentId).map((task) => task.parentId))
-          const focusLeafTasks = allTasks.filter((task) => !parentTaskIds.has(task.id))
-          const focusOverall = {
-            done: focusLeafTasks.filter((task) => task.status === 'done').length,
-            total: focusLeafTasks.length,
-          }
-
-          /** Status tone for a leaf task; summary rows never call this for a text badge. */
-          const leafStatusOf = (task) => {
-            if (task.status === 'done') return { key: 'done', tone: 'success', label: t('panoDone') }
-            if (task.status === 'cancelled') return { key: 'cancelled', tone: 'error', label: t('panoCancelled') }
-            if (effectiveOf(task) === 'blocked') return { key: 'blocked', tone: 'warn', label: t('panoBlocked') }
-            if (task.status === 'doing') return { key: 'doing', tone: 'debug', label: t('panoDoing') }
-            if (isReadyOf(task)) return { key: 'ready', tone: 'info', label: t('panoReady') }
-            return { key: 'ready', tone: 'info', label: statusLabel('open') }
-          }
-
-          const updatePrefs = (patch) => {
-            setPrefsState(saveViewPrefs({ ...prefs, ...patch }))
-          }
-
-          const toggleTreeNode = (key) => {
-            setTreeCollapsed((previous) => {
-              const next = new Set(previous)
-              if (next.has(key)) next.delete(key)
-              else next.add(key)
-              return next
-            })
-          }
-
-          const downloadExport = async (format, scope) => {
-            try {
-              const response = await window.fetch(`${BASE}/export?sessionId=${encodeURIComponent(sessionId || '')}&format=${format}&scope=${scope}`, {
-                headers: { 'x-dsh-project-task-client': '1' },
-              })
-              const contentType = response.headers.get('content-type') || ''
-              if (!response.ok || contentType.includes('application/json')) {
-                // The host answers failures with a JSON body; surface the real
-                // message instead of downloading it under an .xlsx extension.
-                let message = `HTTP ${response.status}`
-                try {
-                  const payload = await response.json()
-                  if (payload && payload.message) message = payload.message
-                } catch {
-                  /* keep the HTTP status text */
-                }
-                throw new Error(message)
-              }
-              const blob = await response.blob()
-              const disposition = response.headers.get('content-disposition') || ''
-              const match = /filename="([^"]+)"/.exec(disposition)
-              const filename = match ? decodeURIComponent(match[1]) : `tasks-${scope}.${format}`
-              const url = URL.createObjectURL(blob)
-              const anchor = document.createElement('a')
-              anchor.href = url
-              anchor.download = filename
-              document.body.appendChild(anchor)
-              anchor.click()
-              anchor.remove()
-              URL.revokeObjectURL(url)
-              setNotice({ kind: 'ok', text: t('exportDone') })
-            } catch (cause) {
-              setNotice({ kind: 'err', text: cause.message || String(cause) })
-            } finally {
-              setExportOpen(false)
-            }
-          }
-
-        const dtIconPaths = {
-          target: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z', 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z', 'M12 12h.01'],
-          activity: ['M3 12h4l2-6 4 12 2-6h6'],
-          check: ['m5 12 4 4L19 6'],
-          checkcircle: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z', 'm8 12 3 3 5-6'],
-          warning: ['M10.3 4.1 2.2 18.2a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 4.1a2 2 0 0 0-3.4 0Z', 'M12 9v4', 'M12 17h.01'],
-          file: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z', 'M14 2v6h6', 'M8 13h8', 'M8 17h6'],
-          link: ['M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2', 'M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2'],
-          history: ['M3 12a9 9 0 1 0 2.6-6.4L3 8', 'M3 3v5h5', 'M12 7.5V12l3 2'],
-          user: ['M20 21a8 8 0 1 0-16 0', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
-          flag: ['M5 21V4', 'M5 4h11l-2 4 2 4H5'],
-          cube: ['M12 2 3 7v10l9 5 9-5V7Z', 'M3 7l9 5 9-5', 'M12 12v10'],
-          calendar: ['M4 6h16v15H4Z', 'M8 3v6', 'M16 3v6', 'M4 11h16'],
-          archive: ['M4 4h16v5H4Z', 'M6 9v11h12V9', 'M10 13h4'],
-          layers: ['m12 2 9 5-9 5-9-5Z', 'm3 12 9 5 9-5', 'm3 17 9 5 9-5'],
-          git: ['M6 3v12a3 3 0 0 0 3 3h9', 'M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z', 'M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z'],
-          circle: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z'],
-          x: ['M6 6l12 12', 'M18 6 6 18'],
-        }
-        const dtIcon = (name) => {
-          const paths = dtIconPaths[name] || dtIconPaths.circle
-          return h('svg', {
-            className: 'dpt-dt-ico', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-            strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
-          }, paths.map((d, index) => h('path', { key: index, d })))
-        }
-          const exportMenu = h(
-            'div',
-            { className: 'dpt-menu' },
-            h('button', { className: 'dpt-btn', onClick: () => setExportOpen(!exportOpen) }, t('export')),
-            exportOpen
-              ? h(
-                  'div',
-                  { className: 'dpt-menu-panel' },
-                  h('button', { onClick: () => downloadExport('md', 'active') }, t('exportMd')),
-                  h('button', { onClick: () => downloadExport('xlsx', 'active') }, t('exportXlsx')),
-                  // HTML is a self-contained offline report (see templates/report.html).
-                  h('button', { onClick: () => downloadExport('html', 'active') }, t('exportHtml')),
-                  h('button', { onClick: () => downloadExport('md', 'all') }, `${t('exportMd')}（${t('exportAll')}）`),
-                  h('button', { onClick: () => downloadExport('xlsx', 'all') }, `${t('exportXlsx')}（${t('exportAll')}）`),
-                  h('button', { onClick: () => downloadExport('html', 'all') }, `${t('exportHtml')}（${t('exportAll')}）`),
-                )
-              : null,
-          )
-
-          const renderFocus = () => {
-            const primary = focusPrimary
-            const isDoing = focusPrimaryDoing
-            const primaryMilestone = primary ? milestoneNodeOf(primary) : null
-            // org v2: the version chip is informational — versions have no
-            // own detail page, so it renders as a static chip.
-            const primaryVersion = primary ? versionNodeOf(primary) : null
-            const overviewHref = detailHref('overview')
-            const primaryMilestoneHref = primaryMilestone ? detailHref(primaryMilestone.code === 'default' ? 'M-default' : primaryMilestone.code) : null
-            const raw = primary ? String(primary.context?.goal || primary.notes || '').trim() : ''
-            const description = raw.length > 160 ? `${raw.slice(0, 160)}…` : raw
-            const reason = primary
-              ? (isDoing ? t('focusReasonDoing') : t('focusReasonReady'))
-                  .replace('{priority}', primary.priority || 'P2')
-              : ''
-            return h(
-              'div',
-              { className: 'dpt-focus' },
-              h(
-                'div',
-                { className: 'dpt-focus-top' },
-                h(
-                  'div',
-                  null,
-                h('h2', { className: 'dpt-focus-title' }, primary ? t('focusTitle') : t('focusEmptyTitle')),
-                  h('p', { className: 'dpt-focus-hint' }, primary ? reason : activeTasks.length ? t('focusEmptyQueue') : t('focusEmptyFirstHint')),
-                ),
-                h(
-                  'div',
-                  { className: 'dpt-focus-stats' },
-                  h('span', { className: 'dpt-focus-stat' }, `${t('focusDoing')} ${focusCounts.doing}`),
-                  h('span', { className: 'dpt-focus-stat' }, `${t('focusReady')} ${focusCounts.ready}`),
-                  focusCounts.blocked ? h('span', { className: 'dpt-focus-stat' }, `${t('focusBlocked')} ${focusCounts.blocked}`) : null,
-                ),
-              ),
-              h(
-                'div',
-                { className: 'dpt-focus-context' },
-                h(
-                  overviewHref ? 'a' : 'div',
-                  {
-                    className: 'dpt-focus-overview' + (overviewHref ? ' dpt-focus-overview--link' : ''),
-                    'data-scope': 'overview',
-                    title: overviewHref ? t('openOverview') : undefined,
-                    ...(overviewHref ? taskLinkProps(overviewHref) : {}),
-                  },
-                  h('span', { className: 'dpt-focus-overview-icon' }, dtIcon('target')),
-                  h(
-                    'span',
-                    { className: 'dpt-focus-overview-copy' },
-                    h('span', { className: 'dpt-focus-overview-label' }, t('projectOverview')),
-                    h('span', { className: 'dpt-focus-overview-meta' }, `${t('overallProgress')} ${focusOverall.done}/${focusOverall.total} · ${t('overviewHint')}`),
-                  ),
-                  overviewHref ? h('span', { className: 'dpt-focus-ctx-arrow', 'aria-hidden': 'true' }, '↗') : null,
-                ),
-                primaryMilestone && (primaryVersion || primaryMilestone.code !== 'default')
-                  ? h(
-                      'div',
-                      { className: 'dpt-focus-scope' },
-                      h('span', { className: 'dpt-focus-scope-label' }, t('currentScope')),
-                      h(
-                        'div',
-                        { className: 'dpt-focus-scope-links' },
-                        primaryVersion
-                          ? h(
-                              'span',
-                              {
-                                className: 'dpt-focus-scope-chip',
-                                'data-scope': 'version',
-                                title: primaryVersion.name && primaryVersion.name !== primaryVersion.code ? primaryVersion.name : undefined,
-                              },
-                              h('span', { className: 'dpt-focus-scope-kind' }, t('version')),
-                              h('span', { className: 'dpt-focus-scope-name' }, nodeName(primaryVersion)),
-                            )
-                          : null,
-                        h(
-                          primaryMilestoneHref ? 'a' : 'span',
-                          {
-                            className: 'dpt-focus-scope-chip' + (primaryMilestoneHref ? ' dpt-focus-scope-chip--link' : ''),
-                            'data-scope': 'milestone',
-                            title: primaryMilestoneHref ? t('openMilestone') + ' · ' + primaryMilestone.code : undefined,
-                            ...(primaryMilestoneHref ? taskLinkProps(primaryMilestoneHref) : {}),
-                          },
-                          h('span', { className: 'dpt-focus-scope-kind' }, t('milestone')),
-                          h('span', { className: 'dpt-focus-scope-name' }, nodeName(primaryMilestone)),
-                          primaryMilestoneHref ? h('span', { className: 'dpt-focus-ctx-arrow', 'aria-hidden': 'true' }, '↗') : null,
-                        ),
-                      ),
-                    )
-                  : null,
-              ),
-              primary
-                ? h('div', { className: 'dpt-focus-primary' }, [
-                    h(
-                      taskHref(primary.id) ? 'a' : 'section',
-                      {
-                        key: 'card',
-                        className: 'dpt-focus-card' + (taskHref(primary.id) ? ' dpt-focus-card--link' : ''),
-                        'data-task': primary.id,
-                        title: taskHref(primary.id) ? t('openDetail') : undefined,
-                        ...(taskHref(primary.id) ? taskLinkProps(taskHref(primary.id)) : {}),
-                      },
-                      h(
-                        'div',
-                        { className: 'dpt-focus-meta' },
-                        h('span', { className: 'dpt-focus-kicker' }, isDoing ? t('focusContinue') : t('focusDoNext')),
-                        h('span', { className: 'dpt-code' }, primary.id),
-                        h('span', { className: 'dpt-badge dpt-badge--' + primary.priority }, primary.priority),
-                        primary.holder ? h('span', null, `${t('owner')} ${primary.holder}${primary.holderSession ? '@' + String(primary.holderSession).replace(/^session-/, '').slice(0, 8) : ''}`) : null,
-                      ),
-                      h('h3', { className: 'dpt-focus-task-title' }, primary.title),
-                      description ? h('p', { className: 'dpt-focus-desc' }, description) : null,
-                      h(
-                        'div',
-                        { className: 'dpt-focus-primary-actions' },
-                        h('span', { className: 'dpt-focus-more' + (taskHref(primary.id) ? '' : ' dpt-focus-more--off') }, taskHref(primary.id) ? t('detail') + ' ↗' : t('detailUnavailable')),
-                      ),
-                    ),
-                    canOpenTaskSession(primary)
-                      ? h(
-                          'div',
-                          { key: 'session', className: 'dpt-focus-session-row' },
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'dpt-focus-session-btn',
-                              title: t('openInSession'),
-                              onClick: (event) => {
-                                if (event && typeof event.preventDefault === 'function') event.preventDefault()
-                                if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
-                                openTaskSession(primary)
-                              },
-                            },
-                            t('openInSession'),
-                          ),
-                        )
-                      : null,
-                  ])
-                : h(
-                    'div',
-                    { className: 'dpt-focus-empty' },
-                    h('strong', null, activeTasks.length ? t('focusEmptyTitle') : t('focusEmptyFirst')),
-                    h('span', null, activeTasks.length ? t('focusEmptyQueue') : t('focusEmptyFirstHint')),
-                  ),
-              focusAlternatives.length
-                ? h(
-                    'section',
-                    { className: 'dpt-focus-next' },
-                    h('div', { className: 'dpt-focus-next-head' }, t('focusNext')),
-                    ...focusAlternatives.map((task) =>
-                      h(
-                        taskHref(task.id) ? 'a' : 'div',
-                        { className: 'dpt-focus-next-row', key: task.id, title: taskHref(task.id) ? t('openDetail') + ' ' + task.id : t('detailUnavailable'), ...(taskHref(task.id) ? taskLinkProps(taskHref(task.id)) : {}) },
-                        h('span', { className: 'dpt-code' }, task.id),
-                        h('span', { className: 'dpt-focus-next-title' }, task.title),
-                        h('span', { className: 'dpt-badge dpt-badge--' + task.priority }, task.priority),
-                      ),
-                    ),
-                  )
-                : null,
-              h(
-                'div',
-                { className: 'dpt-focus-guide' },
-                h('span', { className: 'dpt-focus-readonly' }, t('viewReadOnlyHint')),
-              ),
-            )
-          }
-
-          const renderPanorama = () => {
-            const byParent = new Map()
-            for (const task of allTasks) {
-              if (!task.parentId) continue
-              if (!byParent.has(task.parentId)) byParent.set(task.parentId, [])
-              byParent.get(task.parentId).push(task)
-            }
-            const childrenAll = (task) => byParent.get(task.id) || []
-            const isSummary = (task) => task.role === 'container' || childrenAll(task).length > 0
-            const leafOwnerOf = (task) => task.holder || (task.status === 'done' ? task.doneBy : '') || ''
-            const ownerKeyOf = (value) => String(value == null ? '' : value).trim().toLowerCase()
-            const leavesOf = (task) => (isSummary(task) ? childrenAll(task).flatMap((child) => leavesOf(child)) : [task])
-            const visibleLeaf = (task) => {
-              const key = leafStatusOf(task).key
-              const statusMatch = prefs.status === 'active' ? ACTIVE_STATUSES.has(key) : prefs.status === 'all' ? true : key === prefs.status
-              if (!statusMatch) return false
-              if (prefs.owner === 'all') return true
-              const owner = ownerKeyOf(leafOwnerOf(task))
-              if (prefs.owner === 'unassigned') return !owner
-              return owner === prefs.owner
-            }
-            const visibleLeavesOf = (task) => (isSummary(task) ? childrenAll(task).flatMap(visibleLeavesOf) : visibleLeaf(task) ? [task] : [])
-            const summarize = (leaves) => {
-              const counts = { success: 0, debug: 0, warn: 0, error: 0, info: 0 }
-              for (const leaf of leaves) counts[leafStatusOf(leaf).tone] += 1
-              return { total: leaves.length, done: counts.success, counts }
-            }
-            const progressBar = (summary, large) =>
-              h(
-                'div',
-                {
-                  className: 'dpt-progress-track' + (large ? ' dpt-progress-track--lg' : ''),
-                  role: 'progressbar',
-                  'aria-valuemin': 0,
-                  'aria-valuemax': summary.total,
-                  'aria-valuenow': summary.done,
-                },
-                SEGMENT_ORDER.map((tone) => {
-                  const count = summary.counts[tone]
-                  if (!count) return null
-                  return h('span', {
-                    key: tone,
-                    className: 'dpt-progress-seg dpt-tone--' + tone,
-                    style: { width: `${(count * 100) / summary.total}%` },
-                  })
-                }),
-              )
-            const summaryMeta = (summary) =>
-              h(
-                'div',
-                { className: 'dpt-pano-progress', title: t('progressTitle') },
-                h('span', { className: 'dpt-pano-progress-value' }, `${summary.done}/${summary.total}`),
-                progressBar(summary, false),
-              )
-            const toggleButton = (key, collapsedValue) =>
-              h(
-                'button',
-                {
-                  className: 'dpt-pano-caret',
-                  title: collapsedValue ? t('treeToggleExpand') : t('treeToggleCollapse'),
-                  'aria-expanded': !collapsedValue,
-                  onClick: () => toggleTreeNode(key),
-                },
-                collapsedValue ? '▸' : '▾',
-              )
-
-            // Whole-scope progress always uses every leaf, independent of display filters.
-            const overall = summarize(allTasks.filter((task) => !isSummary(task)))
-            // Owner options are keyed case-insensitively: one person gets one option and one count.
-            const ownerLabels = new Map()
-            for (const task of allTasks.filter((candidate) => !isSummary(candidate))) {
-              const raw = String(leafOwnerOf(task) || '').trim()
-              const key = ownerKeyOf(raw)
-              if (key && !ownerLabels.has(key)) ownerLabels.set(key, raw)
-            }
-            if (prefs.owner !== 'all' && prefs.owner !== 'unassigned' && !ownerLabels.has(prefs.owner)) ownerLabels.set(prefs.owner, prefs.owner)
-            const ownerNames = [...ownerLabels.entries()].sort((left, right) => left[1].localeCompare(right[1], zh ? 'zh-CN' : 'en'))
-
-            const statusRank = (task) => {
-              const visible = visibleLeavesOf(task)
-              if (!visible.length) return STATUS_ORDER.length
-              return Math.min(...visible.map((leaf) => STATUS_ORDER.indexOf(leafStatusOf(leaf).key)))
-            }
-            const taskSort = (left, right) => {
-              const byStatus = statusRank(left) - statusRank(right)
-              if (byStatus !== 0) return byStatus
-              if (prefs.sort === 'updated') {
-                const byUpdated = String(right.updatedAt || '').localeCompare(String(left.updatedAt || ''))
-                if (byUpdated !== 0) return byUpdated
-              } else if (prefs.sort === 'created') {
-                const byCreated = String(right.createdAt || '').localeCompare(String(left.createdAt || ''))
-                if (byCreated !== 0) return byCreated
-              } else {
-                const byPriority = priorityRankOf(left.priority) - priorityRankOf(right.priority)
-                if (byPriority !== 0) return byPriority
-                const byUpdated = String(right.updatedAt || '').localeCompare(String(left.updatedAt || ''))
-                if (byUpdated !== 0) return byUpdated
-              }
-              return String(left.id).localeCompare(String(right.id))
-            }
-            const renderLeaf = (task) => {
-              if (!visibleLeaf(task)) return null
-              const status = leafStatusOf(task)
-              const owner = leafOwnerOf(task)
-              const ownerDisplay = task.holder && task.holderSession ? `${task.holder}@${String(task.holderSession).replace(/^session-/, '').slice(0, 8)}` : owner
-              const href = taskHref(task.id)
-              return h(
-                href ? 'a' : 'div',
-                {
-                  key: task.id,
-                  className:
-                    'dpt-pano-task-row dpt-task dpt-tone--' + status.tone +
-                    (task.status === 'done' ? ' dpt-pano-task-row--done' : ''),
-                  'data-level': 'task',
-                  title: href ? t('openDetail') + ' ' + task.id : t('detailUnavailable'),
-                  ...(href ? taskLinkProps(href) : {}),
-                },
-                h('span', { className: 'dpt-pano-status' }, h('span', { className: 'dpt-pano-status-dot' }), status.label),
-                h('span', { className: 'dpt-pano-id' }, task.id),
-                h('span', { className: 'dpt-pano-task-title' }, task.title),
-                h(
-                  'span',
-                  { className: 'dpt-pano-meta' },
-                  h('span', { className: 'dpt-badge dpt-badge--' + (task.priority || 'P2'), title: t('priority') }, task.priority || '—'),
-                  owner ? h('span', { className: 'dpt-pano-owner', title: `${t('owner')} ${ownerDisplay}` }, ownerDisplay) : null,
-                  task.status === 'done' && taskVersion(task) ? h('span', { className: 'dpt-pano-version', title: t('versionLabel') }, `${t('versionLabel')} ${taskVersion(task)}`) : null,
-                  h('span', { className: 'dpt-pano-time', title: task.updatedAt || '' }, shortTime(task.updatedAt || task.statusChangedAt)),
-                ),
-              )
-            }
-            const renderTaskNode = (task) => {
-              if (!isSummary(task)) return renderLeaf(task)
-              const children = childrenAll(task).filter((child) => visibleLeavesOf(child).length > 0).sort(taskSort)
-              if (!children.length) return null
-              const key = 'task:' + task.id
-              const isCollapsed = treeCollapsed.has(key)
-              return h(
-                'div',
-                { key: task.id, className: 'dpt-pano-task-group', 'data-level': 'task-group' },
-                h(
-                  'div',
-                  { className: 'dpt-pano-task-row dpt-pano-task-row--parent dpt-task' },
-                  toggleButton(key, isCollapsed),
-                  h(
-                    taskHref(task.id) ? 'a' : 'div',
-                    {
-                      className: 'dpt-pano-link',
-                      title: taskHref(task.id) ? t('openDetail') + ' ' + task.id : t('detailUnavailable'),
-                      ...(taskHref(task.id) ? taskLinkProps(taskHref(task.id)) : {}),
-                    },
-                    h('span', { className: 'dpt-pano-kind' }, t('panoParent')),
-                    h('span', { className: 'dpt-pano-id' }, task.id),
-                    h('span', { className: 'dpt-pano-task-title' }, task.title),
-                    summaryMeta(summarize(leavesOf(task))),
-                  ),
-                ),
-                !isCollapsed ? h('div', { className: 'dpt-pano-children' }, children.map((child) => renderTaskNode(child)).filter(Boolean)) : null,
-              )
-            }
-            // org v2 panorama: 版本 → 里程碑 → 任务. Legacy rows referencing a
-            // missing milestone get a synthetic node so no task disappears;
-            // milestones without a version render after the version groups.
-            const viewMilestones = [...sortedMilestones]
-            for (const task of allTasks) {
-              const code = milestoneCodeOf(task)
-              if (!viewMilestones.some((milestone) => milestone.code === code)) {
-                viewMilestones.push({ code, name: task.milestoneName || code, versionCode: null, order: 999 })
-              }
-            }
-            const viewMilestoneOrder = sortNodes(viewMilestones, 'default')
-            const viewVersions = [...sortedVersions]
-            for (const milestone of viewMilestones) {
-              const code = milestone.versionCode
-              if (code && !viewVersions.some((version) => version.code === code)) {
-                viewVersions.push({ code, name: code, status: 'planning', order: 900 })
-              }
-            }
-            const viewVersionOrder = sortNodes(viewVersions, null)
-            const renderMilestone = (milestone) => {
-              const tasksIn = allTasks.filter((task) => milestoneCodeOf(task) === milestone.code)
-              if (!tasksIn.length) return null
-              const ids = new Set(tasksIn.map((task) => task.id))
-              const roots = tasksIn.filter((task) => !task.parentId || !ids.has(task.parentId)).filter((task) => visibleLeavesOf(task).length > 0).sort(taskSort)
-              if (!roots.length) return null
-              const key = 'milestone:' + milestone.code
-              const isCollapsed = treeCollapsed.has(key)
-              const milestoneHref = detailHref(milestone.code === 'default' ? 'M-default' : milestone.code)
-              return h(
-                'section',
-                {
-                  key: milestone.code,
-                  className: 'dpt-pano-milestone' + (isCollapsed ? '' : ' dpt-pano-milestone--open'),
-                  'data-level': 'milestone',
-                  'data-milestone': milestone.code,
-                  'aria-label': t('panoMilestone') + ' ' + nodeName(milestone),
-                },
-                h(
-                  'div',
-                  { className: 'dpt-pano-milestone-head', title: milestone.milestoneLabel || milestone.code },
-                  toggleButton(key, isCollapsed),
-                  h(
-                    milestoneHref ? 'a' : 'div',
-                    {
-                      className: 'dpt-pano-link dpt-pano-scope-link' + (milestoneHref ? '' : ' dpt-pano-scope-link--static'),
-                      'data-scope': 'milestone',
-                      title: milestoneHref ? t('openMilestone') + ' · ' + milestone.code : undefined,
-                      ...(milestoneHref ? taskLinkProps(milestoneHref) : {}),
-                    },
-                    h('span', { className: 'dpt-pano-kind' }, t('panoMilestone')),
-                    h('span', { className: 'dpt-pano-milestone-name' }, nodeName(milestone)),
-                    summaryMeta(summarize(tasksIn.filter((task) => !isSummary(task)))),
-                    milestoneHref ? h('span', { className: 'dpt-pano-scope-open', 'aria-hidden': 'true', title: t('openMilestone') }, '↗') : null,
-                  ),
-                ),
-                !isCollapsed
-                  ? h(
-                      'div',
-                      { className: 'dpt-pano-body' },
-                      h(
-                        'div',
-                        { className: 'dpt-pano-caption' },
-                        h('span', { className: 'dpt-pano-caption-text' }, t('panoMilestoneTasks')),
-                      ),
-                      h('div', { className: 'dpt-pano-tasks' }, roots.map((task) => renderTaskNode(task)).filter(Boolean)),
-                    )
-                  : null,
-              )
-            }
-            const renderVersion = (version) => {
-              const tasksIn = allTasks.filter((task) => {
-                const milestone = milestoneNodeOf(task)
-                return Boolean(milestone && milestone.versionCode === version.code)
-              })
-              if (!tasksIn.length) return null
-              const milestonesIn = viewMilestoneOrder.filter((milestone) => milestone.versionCode === version.code)
-              const rendered = milestonesIn.map((milestone) => renderMilestone(milestone)).filter(Boolean)
-              if (!rendered.length) return null
-              const key = 'version:' + version.code
-              const isCollapsed = treeCollapsed.has(key)
-              const statusLabel = versionStatusLabel(version.status)
-              return h(
-                'section',
-                {
-                  key: version.code,
-                  className:
-                    'dpt-pano-versionbox' + (isCollapsed ? '' : ' dpt-pano-versionbox--open') +
-                    (version.status === 'active' ? ' dpt-pano-versionbox--active' : ''),
-                  'data-level': 'version',
-                  'data-version': version.code,
-                  'aria-label': t('panoVersion') + ' ' + nodeName(version),
-                },
-                h(
-                  'div',
-                  { className: 'dpt-pano-versionbox-head', title: version.code },
-                  toggleButton(key, isCollapsed),
-                  h(
-                    'div',
-                    { className: 'dpt-pano-link dpt-pano-scope-link dpt-pano-scope-link--static', 'data-scope': 'version' },
-                    h('span', { className: 'dpt-pano-kind dpt-pano-kind--versionbox' }, t('panoVersion')),
-                    h('span', { className: 'dpt-pano-versionbox-name' }, nodeName(version)),
-                    statusLabel ? h('span', { className: 'dpt-pano-versionbox-status' }, statusLabel) : null,
-                    summaryMeta(summarize(tasksIn.filter((task) => !isSummary(task)))),
-                  ),
-                ),
-                !isCollapsed ? h('div', { className: 'dpt-pano-body' }, rendered) : null,
-              )
-            }
-
-            if (!allTasks.length) {
-              return h(
-                'div',
-                { className: 'dpt-panorama' },
-                h('div', { className: 'dpt-pano-empty' }, h('strong', null, t('panoEmptyTitle')), h('span', null, t('panoEmptyHint'))),
-              )
-            }
-
-            const statusChoices = [
-              { key: 'active', label: t('filterActive'), tone: '' },
-              { key: 'doing', label: t('panoDoing'), tone: 'debug' },
-              { key: 'ready', label: t('panoReady'), tone: 'info' },
-              { key: 'blocked', label: t('panoBlocked'), tone: 'warn' },
-              { key: 'done', label: t('panoDone'), tone: 'success' },
-              { key: 'cancelled', label: t('panoCancelled'), tone: 'error' },
-              { key: 'all', label: t('filterAll'), tone: '' },
-            ]
-            const toolbar = h(
-              'div',
-              { className: 'dpt-pano-toolbar' },
-              h(
-                'div',
-                { className: 'dpt-status-filter', role: 'radiogroup', 'aria-label': t('statusFilterLabel') },
-                h('span', { className: 'dpt-status-filter-label' }, t('statusFilterLabel')),
-                statusChoices.map((choice) => {
-                  const chosen = prefs.status === choice.key
-                  return h(
-                    'button',
-                    {
-                      key: choice.key,
-                      type: 'button',
-                      role: 'radio',
-                      'aria-checked': chosen,
-                      className:
-                        'dpt-status-btn' + (choice.tone ? ` dpt-tone--${choice.tone}` : ' dpt-status-btn--neutral') +
-                        (chosen ? ' dpt-status-btn--on' : ''),
-                      onClick: () => updatePrefs({ status: choice.key }),
-                    },
-                    h('span', { className: 'dpt-status-btn-dot' }),
-                    choice.label,
-                  )
-                }),
-              ),
-              h(
-                'div',
-                { className: 'dpt-pano-prefs' },
-                h(
-                  'label',
-                  { className: 'dpt-pref' },
-                  h('span', null, t('ownerFilterLabel')),
-                  h(
-                    'select',
-                    {
-                      className: 'dpt-pref-select',
-                      'data-pref': 'owner',
-                      value: prefs.owner,
-                      title: t('ownerFilterLabel'),
-                      'aria-label': t('ownerFilterLabel'),
-                      onChange: (event) => updatePrefs({ owner: event.target.value }),
-                    },
-                    h('option', { value: 'all' }, t('ownerAll')),
-                    h('option', { value: 'unassigned' }, t('ownerUnassigned')),
-                    ownerNames.map(([key, name]) => h('option', { key, value: key }, name)),
-                  ),
-                ),
-              ),
-            )
-            const renderedVersions = viewVersionOrder.map((version) => renderVersion(version)).filter(Boolean)
-            const renderedUnversioned = viewMilestoneOrder
-              .filter((milestone) => !milestone.versionCode)
-              .map((milestone) => renderMilestone(milestone))
-              .filter(Boolean)
-            const overviewHref = detailHref('overview')
-            return h(
-              'section',
-              { className: 'dpt-panorama', 'aria-label': t('viewPanorama') },
-              h(
-                'div',
-                { className: 'dpt-pano-hero' },
-                h('div', null, h('h2', { className: 'dpt-pano-title' }, t('viewPanorama')), h('p', { className: 'dpt-pano-sub' }, t('panoSubtitle'))),
-                h(
-                  overviewHref ? 'a' : 'div',
-                  {
-                    className: 'dpt-pano-overall' + (overviewHref ? ' dpt-pano-overall--link' : ''),
-                    'data-scope': 'overview',
-                    title: overviewHref ? t('openOverview') : undefined,
-                    ...(overviewHref ? taskLinkProps(overviewHref) : {}),
-                  },
-                  h(
-                    'div',
-                    { className: 'dpt-pano-overview-meta' },
-                    h(
-                      'span',
-                      { className: 'dpt-pano-overview-label' },
-                      h('span', null, t('panoOverall')),
-                      overviewHref ? h('span', { className: 'dpt-pano-scope-open' }, t('projectOverview') + ' ↗') : null,
-                    ),
-                    h('span', { className: 'dpt-pano-overview-value' }, `${overall.done}/${overall.total}`),
-                  ),
-                  progressBar(overall, true),
-                ),
-              ),
-              toolbar,
-              renderedVersions.length || renderedUnversioned.length
-                ? h('div', { className: 'dpt-pano-list' }, renderedVersions.concat(renderedUnversioned))
-                : h('div', { className: 'dpt-pano-empty' }, h('strong', null, t('filteredEmptyTitle')), h('span', null, t('filteredEmptyHint'))),
-            )
-          }
-
-          const isFocus = view === VIEW_FOCUS
-          return h(
-            'div',
-            { className: 'dsh-project-task' },
-            h(StyleTag),
-            h(
-              'div',
-              { className: 'dpt-inner' },
-              h(
-                'header',
-                { className: 'dpt-head' },
-                h(
-                  'div',
-                  null,
-                  h('h1', { className: 'dpt-title' }, t('title')),
-                  h('p', { className: 'dpt-sub' }, board ? t('viewReadOnly') : t('loading')),
-                ),
-                h(
-                  'div',
-                  { className: 'dpt-actions' },
-                  h(
-                    'div',
-                    { className: 'dpt-nav', role: 'group', 'aria-label': t('viewReadOnly') },
-                    h(
-                      'button',
-                      { className: 'dpt-nav-btn' + (isFocus ? ' dpt-nav-btn--on' : ''), 'aria-pressed': isFocus, onClick: () => updatePrefs({ view: VIEW_FOCUS }) },
-                      t('viewFocus'),
-                    ),
-                    h(
-                      'button',
-                      { className: 'dpt-nav-btn' + (!isFocus ? ' dpt-nav-btn--on' : ''), 'aria-pressed': !isFocus, onClick: () => updatePrefs({ view: VIEW_PANORAMA }) },
-                      t('viewPanorama'),
-                    ),
-                  ),
-                  exportMenu,
-                  h('button', { className: 'dpt-btn', onClick: load }, t('refresh')),
-                ),
-              ),
-              error ? h('div', { className: 'dpt-alert' }, error) : null,
-              notice ? h('div', { className: 'dpt-notice dpt-notice--' + notice.kind }, notice.text) : null,
-              board ? (isFocus ? renderFocus() : renderPanorama()) : h('p', { className: 'dpt-empty' }, t('loading')),
-              exportOpen ? h('div', { style: { position: 'fixed', inset: 0, zIndex: 44, background: 'transparent' }, onClick: () => setExportOpen(false) }) : null,
-            ),
-          )
-        }
-
+        /**
+         * Native Settings → Task view: task-mode policy, skills, version content,
+         * usernames and JSON backup/restore. Task content itself is never edited here.
+         */
         /**
          * Native Settings → Task view: display preferences, usernames and
          * JSON backup/restore. Task content itself is never edited here.
          */
         function TaskSettings() {
-          const [prefs, setPrefsState] = useState(readViewPrefs)
           const [settings, setSettings] = useState(null)
           const [globalName, setGlobalName] = useState('')
           const [projectName, setProjectName] = useState('')
@@ -2202,7 +640,7 @@ window.__ModuleLoader__.load({
 
           const loadMode = useCallback(async (projectId) => {
             try {
-              const data = await call('/settings/task-mode?projectId=' + encodeURIComponent(projectId == null ? activeTaskProject?.id || '' : projectId))
+              const data = await call('/settings/task-mode?projectId=' + encodeURIComponent(projectId == null ? '' : projectId))
               if (mounted.current) adoptMode(data)
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
@@ -2211,7 +649,7 @@ window.__ModuleLoader__.load({
 
           const loadPrompt = useCallback(async (projectId) => {
             try {
-              const data = await call('/settings/version-prompt?projectId=' + encodeURIComponent(projectId == null ? activeTaskProject?.id || '' : projectId))
+              const data = await call('/settings/version-prompt?projectId=' + encodeURIComponent(projectId == null ? '' : projectId))
               if (mounted.current) {
                 setPromptInfo(data)
                 setPromptText(data.prompt || '')
@@ -2223,7 +661,7 @@ window.__ModuleLoader__.load({
 
           const loadHotVersions = useCallback(async (projectId) => {
             try {
-              const data = await call('/settings/hot-versions?projectId=' + encodeURIComponent(projectId == null ? activeTaskProject?.id || '' : projectId))
+              const data = await call('/settings/hot-versions?projectId=' + encodeURIComponent(projectId == null ? '' : projectId))
               if (mounted.current) {
                 setHotVersionsInfo(data)
                 setHotVersions(String(data.hotVersions ?? ''))
@@ -2245,7 +683,7 @@ window.__ModuleLoader__.load({
 
           const loadSkills = useCallback(async (projectId) => {
             try {
-              const data = await call('/settings/skills?projectId=' + encodeURIComponent(projectId == null ? activeTaskProject?.id || '' : projectId))
+              const data = await call('/settings/skills?projectId=' + encodeURIComponent(projectId == null ? '' : projectId))
               if (mounted.current) adoptSkillsInfo(data)
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
@@ -2254,7 +692,7 @@ window.__ModuleLoader__.load({
 
           const loadSettings = useCallback(async () => {
             try {
-              const data = await call('/settings?projectId=' + encodeURIComponent(activeTaskProject?.id || ''))
+              const data = await call('/settings?projectId=')
               if (!mounted.current) return
               adoptSettings(data)
               await loadMode(data.selectedProjectId)
@@ -2267,38 +705,8 @@ window.__ModuleLoader__.load({
           }, [loadMode, loadPrompt, loadHotVersions, loadSkills])
 
           useEffect(() => {
-            const off = subscribeViewPrefs(setPrefsState)
             loadSettings()
-            return off
           }, [loadSettings])
-
-          const change = (patch) => setPrefsState(saveViewPrefs({ ...prefs, ...patch }))
-          const choice = (setting, value, label, current) =>
-            h(
-              'button',
-              {
-                key: value,
-                type: 'button',
-                role: 'radio',
-                'aria-checked': current === value,
-                'data-setting': setting,
-                'data-value': value,
-                className: 'dpt-settings-option' + (current === value ? ' dpt-settings-option--on' : ''),
-                onClick: () => change({ [setting]: value }),
-              },
-              label,
-            )
-          const row = (setting, label, hint, choices) =>
-            h(
-              'div',
-              { className: 'dpt-settings-row' },
-              h('div', { className: 'dpt-settings-copy' }, h('span', { className: 'dpt-settings-label' }, label), h('span', { className: 'dpt-settings-hint' }, hint)),
-              h(
-                'div',
-                { className: 'dpt-settings-control', role: 'radiogroup', 'aria-label': label },
-                choices.map(([value, text]) => choice(setting, value, text, prefs[setting])),
-              ),
-            )
 
           const saveUsername = async (scope) => {
             setBusy(scope)
@@ -2315,7 +723,6 @@ window.__ModuleLoader__.load({
               if (!mounted.current) return
               adoptSettings(data, selectedId)
               setMessage({ kind: 'ok', text: t('settingsSaved') })
-              refreshTaskViews()
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             } finally {
@@ -2559,7 +966,6 @@ window.__ModuleLoader__.load({
               if (!mounted.current) return
               adoptSettings(data.settings || data, selectedId)
               setMessage({ kind: 'ok', text: `${t('settingsImportDone')}（${data.tasks} / ${data.archived}）` })
-              refreshTaskViews()
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             } finally {
@@ -2883,25 +1289,6 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'dpt-settings-section', 'data-section': 'view', hidden: settingsGroup !== 'data' },
-              h('h3', { className: 'dpt-settings-section-title' }, t('settingsViewSectionTitle')),
-              h(
-                'div',
-                { className: 'dpt-settings-card' },
-                row('view', t('settingsViewLabel'), t('settingsViewHint'), [
-                  [VIEW_FOCUS, t('viewFocus')],
-                  [VIEW_PANORAMA, t('viewPanorama')],
-                ]),
-                row('sort', t('settingsSortLabel'), t('settingsSortHint'), [
-                  ['priority', t('sortPriority')],
-                  ['updated', t('sortUpdated')],
-                  ['created', t('sortCreated')],
-                ]),
-              ),
-              h('p', { className: 'dpt-settings-foot' }, t('settingsFoot')),
-            ),
-            h(
-              'div',
               { className: 'dpt-settings-section', 'data-section': 'identity', hidden: settingsGroup !== 'data' },
               h('h3', { className: 'dpt-settings-section-title' }, t('settingsAccountTitle')),
               h(
@@ -2970,7 +1357,54 @@ window.__ModuleLoader__.load({
           )
         }
 
-        /** Left-sidebar entry icon: ascending bars in the host's currentColor. */
+        /**
+         * Resolve this session's project and its project-progress page URL.
+         * The URL page is the only progress surface; an unavailable detail
+         * service surfaces to the caller as an error instead of opening a
+         * broken tab.
+         */
+        const resolveProgressUrl = async (sessionId) => {
+          const data = await call(`/state?sessionId=${encodeURIComponent(sessionId || '')}`)
+          const detail = data && data.detail
+          if (!detail || detail.available !== true || !detail.origin || !detail.projectId) {
+            throw new Error(detail && detail.error ? String(detail.error) : '项目进度地址暂不可用')
+          }
+          return `${String(detail.origin).replace(/\/+$/, '')}/progress?id=${encodeURIComponent(detail.projectId)}${sessionId ? `&session=${encodeURIComponent(sessionId)}` : ''}`
+        }
+        const tabUrlOf = (tab) => {
+          const params = tab && tab.params
+          return (params && typeof params.url === 'string' && params.url) || (tab && typeof tab.url === 'string' && tab.url) || ''
+        }
+        /** Focus an already-open progress tab for this session (expanding a collapsed dock), or null. */
+        const focusOpenProgressTab = (sidebar, sessionId, url) => {
+          try {
+            const tabs = typeof sidebar.tabsIn === 'function' ? sidebar.tabsIn(sessionId) : []
+            const reusable = [...(tabs || [])].find((tab) => tab && tab.kind === 'browser' && tabUrlOf(tab) === url)
+            if (!reusable || typeof sidebar.focus !== 'function') return null
+            sidebar.focus(reusable.id)
+            if (typeof sidebar.isExpanded === 'function' && !sidebar.isExpanded() && typeof sidebar.toggleExpanded === 'function') {
+              sidebar.toggleExpanded()
+            }
+            return reusable
+          } catch {
+            return null
+          }
+        }
+        /**
+         * Open the project progress page for one session in the right sidebar's
+         * Browser tab, reusing an existing tab on the same link instead of
+         * stacking duplicates.
+         */
+        const openProgressPage = async (sessionId, sidebarArg) => {
+          const sidebar = sidebarArg || dshService('sidebarRight')
+          if (!sidebar || typeof sidebar.openTab !== 'function') throw new Error('右侧栏服务不可用')
+          const url = await resolveProgressUrl(sessionId)
+          if (focusOpenProgressTab(sidebar, sessionId, url)) return { url, reused: true }
+          sidebar.openTab('browser', { params: { url } })
+          return { url, reused: false }
+        }
+
+        /** Header entry icon: ascending bars in the host's currentColor. */
         function ProgressEntryIcon({ size }) {
           const edge = typeof size === 'number' && Number.isFinite(size) ? size : 16
           return h('svg', {
@@ -2988,139 +1422,65 @@ window.__ModuleLoader__.load({
           )
         }
 
+        const PROGRESS_ENTRY_CSS = [
+          '.dpt-progress-entry-wrap{position:relative;display:inline-flex;flex:none}',
+          '.dpt-progress-entry{display:inline-flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+          '@media (hover:hover){.dpt-progress-entry:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}',
+          '.dpt-progress-entry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
+          '.dpt-progress-entry:disabled{opacity:.45;cursor:default}',
+          '.dpt-progress-entry svg{display:block}',
+          '.dpt-progress-error{position:absolute;top:34px;right:0;z-index:60;display:block;max-width:260px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-2));box-shadow:0 8px 24px var(--dsw-alias-border-l2);color:var(--dsw-alias-state-error-primary);font-size:11.5px;line-height:1.5;white-space:normal}',
+        ].join('\n')
+
         /**
-         * UI-less handoff body for the right-sidebar capsule: the URL page is
-         * the only progress surface, so this body resolves the session's
-         * project, opens it in the shell's in-page Browser tab and closes its
-         * own dock tab. The success path renders nothing, so a click reaches
-         * the URL page in one step with no intermediate window; only a failed
-         * handoff renders an error card.
-         * When this session's dock already carries a browser tab on the same
-         * progress link — an earlier click, the auto-open watcher, or a
-         * restored layout — the handoff focuses and reuses that tab instead of
-         * stacking a duplicate; reopening never piles up copies.
+         * Conversation-header entry to the project progress page. Registered in
+         * the right-aligned utilities list, so it sits left of the overflow menu
+         * and the right-sidebar toggle. A click resolves this session's project
+         * and opens (or focuses) the progress page in a right-sidebar Browser tab.
          */
-        function ProgressDockHandoff() {
+        function ProgressHeaderButton(props) {
+          const sessionId = props && props.sessionId ? String(props.sessionId) : ''
+          const [busy, setBusy] = useState(false)
           const [error, setError] = useState('')
           const mounted = useRef(true)
-
           useEffect(() => () => {
             mounted.current = false
           }, [])
-
-          useEffect(() => {
-            let retried = false
-            const sidebar = dshService('sidebarRight')
-            const mountedSession = () => {
-              try {
-                return sidebar && sidebar.mounted && typeof sidebar.mounted.getSnapshot === 'function'
-                  ? sidebar.mounted.getSnapshot()
-                  : ''
-              } catch {
-                return ''
-              }
-            }
-            const closeOwn = () => {
-              try {
-                const tabs = sidebar && typeof sidebar.tabsIn === 'function' ? sidebar.tabsIn(mountedSession()) : []
-                const mine = (tabs || []).find((tab) => tab && tab.kind === PROGRESS_PANEL_ID)
-                if (mine && typeof sidebar.close === 'function') {
-                  sidebar.close(mine.id)
-                  return true
-                }
-              } catch { /* the tab inventory is optional */ }
-              return false
-            }
-            const run = async () => {
-              try {
-                if (!sidebar || typeof sidebar.openTab !== 'function') throw new Error('右侧栏服务不可用')
-                const dockSession = mountedSession() || ''
-                const data = await call(`/state?sessionId=${encodeURIComponent(dockSession)}`)
-                const detail = data && data.detail
-                if (!detail || detail.available !== true || !detail.origin || !detail.projectId) {
-                  throw new Error(detail && detail.error ? String(detail.error) : '项目进度地址暂不可用')
-                }
-                const url = `${String(detail.origin).replace(/\/+$/, '')}/progress?id=${encodeURIComponent(detail.projectId)}${dockSession ? `&session=${encodeURIComponent(dockSession)}` : ''}`
-                // Reuse instead of stack: match an already-open browser tab on
-                // this exact progress link (same rule the auto-open watcher
-                // uses) and focus it — expanding a collapsed dock — instead of
-                // opening another copy of the page.
-                const urlOf = (tab) => {
-                  const params = tab && tab.params
-                  return (params && typeof params.url === 'string' && params.url) || (tab && typeof tab.url === 'string' && tab.url) || ''
-                }
-                let reusable
-                try {
-                  const tabs = typeof sidebar.tabsIn === 'function' ? sidebar.tabsIn(mountedSession()) : []
-                  reusable = [...(tabs || [])].find((tab) => tab && tab.kind === 'browser' && urlOf(tab) === url)
-                } catch {
-                  reusable = undefined
-                }
-                if (reusable && typeof sidebar.focus === 'function') {
-                  sidebar.focus(reusable.id)
-                  if (typeof sidebar.isExpanded === 'function' && !sidebar.isExpanded() && typeof sidebar.toggleExpanded === 'function') {
-                    sidebar.toggleExpanded()
-                  }
-                } else {
-                  sidebar.openTab('browser', { params: { url } })
-                }
-                if (!closeOwn() && !retried) {
-                  retried = true
-                  setTimeout(() => { closeOwn() }, 250)
-                }
-              } catch (cause) {
-                if (mounted.current) setError(cause.message || String(cause))
-              }
-            }
-            void run()
-          }, [])
-
-          if (error) {
-            return h('div', { className: 'dsh-project-task' },
-              h(StyleTag),
-              h('div', { className: 'dpt-dock-error', role: 'alert' },
-                h('strong', null, t('dockError')),
-                h('p', null, error),
-              ),
-            )
-          }
-          // Success renders nothing: the dock tab closes before any relay UI
-          // could be perceived and the URL page carries the click onward.
-          return null
-        }
-
-        /**
-         * Register the right-sidebar page type and its guide capsule through
-         * the same public path the shipped tabs use. The capsule hands its
-         * click to the in-page Browser tab that shows the URL page; the dock
-         * body is an UI-less handoff that closes itself right after.
-         */
-        const registerProgressDockTab = (tabsArg) => {
-          const tabs = tabsArg || dshService('sidebarRightTabs')
-          if (!tabs || typeof tabs.register !== 'function') return () => {}
-          const dispose = tabs.register({
-            id: PROGRESS_PANEL_ID,
-            kind: PROGRESS_PANEL_ID,
-            title: () => t('progressEntry'),
-            guide: [{
-              id: PROGRESS_PANEL_ID,
-              order: 30,
-              title: () => t('progressEntry'),
-              description: () => t('ppGuideDescription'),
-              icon: ProgressEntryIcon,
-            }],
-          })
-          return () => {
+          const open = async () => {
+            if (busy) return
+            setBusy(true)
+            setError('')
             try {
-              if (typeof dispose === 'function') dispose()
-            } catch { /* the tab service already went away */ }
+              await openProgressPage(sessionId)
+            } catch (cause) {
+              if (mounted.current) setError(cause && cause.message ? String(cause.message) : String(cause))
+            } finally {
+              if (mounted.current) setBusy(false)
+            }
           }
+          return h(
+            'span',
+            { className: 'dpt-progress-entry-wrap' },
+            h('style', null, PROGRESS_ENTRY_CSS),
+            h('button', {
+              type: 'button',
+              className: 'dpt-progress-entry',
+              'data-action': 'open-progress',
+              'aria-label': t('progressEntry'),
+              title: t('progressEntry'),
+              disabled: busy,
+              onClick: () => { void open() },
+            }, h(ProgressEntryIcon, { size: 16 })),
+            error
+              ? h('span', { className: 'dpt-progress-error', role: 'alert' }, `${t('dockError')}: ${error}`)
+              : null,
+          )
         }
 
         // The right-sidebar services are provided by a sibling client plugin
         // (ui-sidebar-right) whose apply can finish after ours. Calling
         // ctx.get() synchronously here would silently get undefined and leave
-        // the guide entry and the auto-open watcher unregistered until a
+        // the auto-open watcher unregistered until a
         // plugin restart. Cordis injection defers the work until the services
         // exist and disposes/re-runs it when they are withdrawn and re-provided.
         const whenService = (deps, label, run) => {
@@ -3134,24 +1494,19 @@ window.__ModuleLoader__.load({
           // Older client contexts without ctx.inject: best-effort immediate attempt.
           if (typeof ctx.effect === 'function') ctx.effect(() => run(ctx), label)
         }
-        whenService(['sidebarRightTabs'], 'dsh-project-task: right sidebar dock tab', (scope) =>
-          registerProgressDockTab(scope.sidebarRightTabs || dshService('sidebarRightTabs', scope)))
         whenService(['sidebarRight', 'sidebarRightTabs'], 'dsh-project-task: progress auto-open', (scope) =>
           startProgressWatch(scope.sidebarRight || dshService('sidebarRight', scope), scope.sidebarRightTabs || dshService('sidebarRightTabs', scope)))
-        ctx.slots.inject('conversation.view', () =>
-          ctx.slots.register({ name: 'conversation.view', id: 'task', order: 5, label: () => t('nav') }, TaskView),
+        // Conversation header: the icon entry opens the project progress page in
+        // the right sidebar. It is the last utilities entry (order 10), beside
+        // the overflow menu and the right-sidebar toggle.
+        ctx.slots.inject('conversation.session.header.utilities', () =>
+          ctx.slots.register({ name: 'conversation.session.header.utilities', id: 'project-progress', order: 10 }, ProgressHeaderButton),
         )
         // Bundle-owned configuration belongs on Plugins → Tasks itself, not
         // behind a nested row Configure page. DSH renders this keyed slot
         // between the bundle description and its rows.
         ctx.slots.inject('plugins.bundle.config', () =>
           ctx.slots.register({ name: 'plugins.bundle.config', key: 'dsh-project-task' }, TaskSettings),
-        )
-        // Right sidebar: the docked body hands the capsule click to the shell's in-page Browser tab.
-        // above; the guide capsule is the entry the user clicks. Owner props
-        // switch the panel into its narrow-column presentation.
-        ctx.slots.inject('sidebar.right.pane.tab', () =>
-        ctx.slots.register({ name: 'sidebar.right.pane.tab', key: PROGRESS_PANEL_ID }, ProgressDockHandoff),
         )
       },
     }

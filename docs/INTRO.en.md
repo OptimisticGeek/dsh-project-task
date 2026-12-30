@@ -1,5 +1,5 @@
-Focus board suggests the next task; panorama shows versions, milestones, owners, status and progress. Task links open read-only details.
+The session header's project progress button opens versions, milestones, task status and progress in the right sidebar, with read-only detail links.
 
-Agents create, claim, block and complete tasks with priorities, dependencies, decisions and evidence.
+Agents create, claim, block and complete tasks with priorities, owners, dependencies, decisions and evidence.
 
-SQLite is the live store; JSON backups are explicit only. The Plugins → Tasks page imports/exports them and sets global or project usernames (project wins; global defaults to your global Git user.name).
+SQLite is the live store; JSON backups are explicit. The Plugins → Tasks page imports/exports backups and sets global or project usernames (project wins; global defaults to Git user.name).

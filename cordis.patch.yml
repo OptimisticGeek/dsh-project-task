@@ -1,5 +1,6 @@
 # Host half: project-scoped task store (docs/ptask), prompt context, Web API and
-# the global `ptask` CLI bin. Client half: the per-session "任务" view.
+# the global `ptask` CLI bin. Client half: the plugin settings page, the
+# conversation-header 项目进度 entry and the task-mode progress watcher.
 # The same plugin also contributes the optional 任务模式 agent preset, which uses
 # these task tools, policy commands and progress link together.
 - insert:

@@ -19,8 +19,8 @@
 
 - 包：`dsh-project-task`（目录 `dsh-plugins/dsh-project-task`），bin 为全局命令 `ptask`。
 - Host 半边：项目解析、全局 SQLite 存储（任务、归档、组织、遗留标签、时间线、用户名）、CLI、只读视图 HTTP 与设置／备份操作接口。运行要求 Node.js ≥ 24，使用内置 `node:sqlite`。
-- Client 半边：`conversation.view` 标签页「任务」与 `plugins.bundle.config` 插件页原生配置区（key=`dsh-project-task`）；**不注册** `sidebar.panellist` / `main`、`settings.section` 或嵌套行配置。右侧栏仅注册一个页类型与引导胶囊（`sidebar.right.pane.tab`）：点击后本体解析会话项目并改开右侧栏页内 Browser 标签承载「项目进度」URL 页（唯一进度展示面），本体打开后即关闭自身。任务项通过 DSH 的 `sidebarRight.openTab('browser', { params: { url } })` 在右侧栏打开只读链接，与正文消息链接使用同一原生入口并遵循 Chat 的链接打开位置偏好。
-- **不再注册任何 model-facing `ptask_*` 工具**；CLI 是唯一任务写入入口，通过 `service.act()` 变更 SQLite；Web 任务视图只调用只读投影 `getState/getTask/getPeople` 与导出。插件配置区只允许保存用户名、导入／导出 JSON 备份。
+- Client 半边：`plugins.bundle.config` 插件页原生配置区（key=`dsh-project-task`）与会话页头部 `conversation.session.header.utilities` 的「项目进度」图标按钮（`id=project-progress`、`order=10`）。按钮点击后解析该会话项目并在右侧栏页内 Browser 标签打开「项目进度」URL 页；已有同链接的 Browser 标签时聚焦复用，不叠开重复页。**不注册** `conversation.view` 任务标签页、`sidebar.panellist` / `main`、`settings.section`、嵌套行配置，也不注册右侧栏页类型/引导胶囊（原 `sidebar.right.pane.tab` 项目进度 dock tab 已移除）。
+- **不再注册任何 model-facing `ptask_*` 工具**；CLI 是唯一任务写入入口，通过 `service.act()` 变更 SQLite；会话页头部进度按钮只读取 `/state` 的 `detail` 链接信息，任务模式观察器只读取 `/progress-watch`。插件配置区只允许保存任务模式/技能/提示词/活跃范围设置、用户名、导入／导出 JSON 备份。
 
 ## 3. 项目解析
 
@@ -358,88 +358,47 @@ batch:      { claimLimit: 3 }
 - `git link` 写 `config.version.gitDir`（`--dir` 默认当前 shell 目录，不是 `--root`）；`git hook install` 安装 `prepare-commit-msg`，在 `ptask_TASK` 存在时追加 `Refs: T-xxxx`。
 - 所有 git 调用 best-effort：非仓库/沙箱拒绝子进程时降级为「无数据」，不阻断 ptask。
 
-## 12. UI 契约（只读：聚焦看板 + 任务全景）
+## 12. UI 契约（进度入口与插件设置）
 
-**定位：** DSH「任务」页是只读视图，用来回答“现在最该关注什么”和“整体做到哪了”。任务、组织、标签、技能或配置的变更全部由 Agent 使用 `ptask` CLI；页面不接收任务内容输入、不展示命令示例或操作指引，只显示任务事实、视图内导航、显示筛选所需的状态单选与负责人筛选，以及导出和刷新。默认视图与任务全景的同状态排序属于低频全局偏好，放在 DSH「插件 → 任务」插件页的原生配置区调整；插件设置页按「任务 / 内容与索引 / 显示与数据」四个分组页签展示，默认任务组，只显示当前分组。用户只需告诉 Agent 想做什么，或让 Agent 自主推进。页面是 `conversation.view`，`id="task"`，label 走 locale（zh 任务 / en Tasks）。
+**定位：** DSH 任务插件的浏览器侧只保留两类界面：会话页头部的「项目进度」入口与插件配置区（`plugins.bundle.config`，key=`dsh-project-task`）。任务内容与状态仍只由 Agent 通过 `ptask` CLI 写入；界面不提供任务写入按钮，也不展示命令示例或操作步骤。会话页原有的「任务」标签页（`conversation.view`，`id=task`）及其只读视图、前端状态、导出与任务链接逻辑已整体移除，不保留残留入口。
+
+**会话页头部「项目进度」按钮。**
+
+- 注册：`ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({ name: 'conversation.session.header.utilities', id: 'project-progress', order: 10 }, ProgressHeaderButton))`。该列表右对齐，`order=10` 使其位于头部工具区最右端，紧邻更多菜单与右侧侧边栏切换按钮。
+- 展示：纯图标按钮（16px 升序柱状图，`currentColor`），无可见文字；`aria-label` 与 `title` 为「项目进度」；遵循宿主主题 token（`--dsw-alias-*`）与紧凑头部按钮尺寸（28px）。
+- 行为：点击后读取当前会话的 `GET /state?sessionId=…`，取得 `detail.origin` 与 `detail.projectId`，拼出 `<origin>/progress?id=<projectId>&session=<sessionId>`；在右侧栏通过 `sidebarRight.openTab('browser', { params: { url } })` 打开该 URL 页并展开右栏。若右侧栏已存在同 URL 的 Browser 标签，则聚焦复用（`focus`）并在右栏收起时展开，不叠开重复页。右侧栏服务不可用或进度地址不可用时，不打开标签，在按钮下方显示可读错误（`role="alert"`，文案含「打不开项目进度页」）。
+- 旧入口清理：右侧栏引导页（guide）的「项目进度」胶囊、进度页类型 `dsh-project-task-progress`（`sidebarRightTabs.register` 的 guide 声明）与 `sidebar.right.pane.tab` 的 dock 本体均已移除，避免与新按钮形成重复入口。
+- 自动打开观察器保留：客户端仍通过 `GET /progress-watch?sessionId=…` 低频观察任务模式会话；仅当任务真实进入 `doing` 时自动打开/聚焦进度页一次，按会话 id 记忆在浏览器本地；普通写回不抢占焦点。详见 [只读详情与进度页](docs/DETAIL.md)。
 
 **HTTP 接口。** 共享 `/api/dsh-project-task` 通道精确注册以下端点：
 
 - GET `/health` → `{ version, services, hint }`，区分接口缺失与会话服务缺失。
-- GET `/state?sessionId=…` → SQLite 实时读取的 tasks/派生字段、归档、版本/里程碑、标签、counts、actor，并附 `database.id` 与 `detail` 链接信息。为任务链接确保登记和只读服务可用。
-- GET `/task?id=…&sessionId=…` → 兼容用的单任务只读投影；新 UI 不再请求它，详情由独立 link 页读取。
-- GET `/export?…` → 只读导出 md/xlsx/json/html；只接受内置 HTML 模板名。
+- GET `/sessions/alive?ids=…` → 宿主权威的会话存活查询。
+- GET `/state?sessionId=…` → 当前会话项目实时状态（`board`/`archived`/`milestones`/`versions`/`actor`/`database.id`/`detail`）；`detail` 由 Host 调用 `prepareDetailLinks` 确保项目登记与只读服务可用，供头部按钮解析进度 URL。
+- GET `/progress-watch?sessionId=…` → 任务模式进度自动打开所需的只读投影（活动哈希、doing 任务 id、进度 URL；不含任务标题、进展正文、证据或路径）。
+- GET `/task?id=…&sessionId=…` → 兼容用的单任务只读投影。
 - GET `/settings?projectId=…` → `{globalUsername, projects:[{id,name,username,effectiveUsername,activeCount,archiveCount,updatedAt}], selectedProjectId}`；不暴露根路径。
-- POST `/settings/username` → `{scope:"global", username}` 或 `{scope:"project", projectId, username}`；保存后返回最新设置摘要，并刷新已打开任务页的身份。
+- POST `/settings/username` → `{scope:"global"|"project", projectId?, username}`；保存后返回最新设置摘要。
 - GET `/settings/export?projectId=…` → 从 SQLite 生成完整 `ptask.snapshot` 附件（`application/json`）；不写项目文件。
-- POST `/settings/import` → `{projectId, text|dataBase64}`，解析并事务性导入备份，返回任务／归档计数与最新设置；导入后刷新任务页。
+- POST `/settings/import` → `{projectId, text|dataBase64}`，解析并事务性导入备份，返回任务／归档计数与最新设置。
+- GET／POST `/settings/task-mode`、`/settings/version-prompt`、`/settings/hot-versions`；GET `/settings/skills`、POST `/settings/skills/install`。
 
-`/action`、`/import`、`/skills`、`/version`、`/timeline`、`/people` 等旧任务写接口不挂载。非声明方法返回 405 `METHOD_NOT_ALLOWED` 与 Allow；POST 仅限设置／备份端点并要求本机插件客户端头 `x-dsh-project-task-client: 1`。设置写入是插件自己的配置／备份能力，不是任务编辑。`ui.defaultTab` 已停用；`ui.enabled` 仍控制是否挂载视图。CLI 的 `admin people` 等能力不受影响。
+`/action`、`/import`、`/export`、`/skills`、`/version`、`/timeline`、`/people`、`/session-badges` 等已移除接口不挂载。非声明方法返回 405 `METHOD_NOT_ALLOWED` 与 Allow；POST 仅限设置／备份端点并要求本机插件客户端头 `x-dsh-project-task-client: 1`。`ui.enabled` 控制是否挂载 Web 接口；`ui.defaultTab` 已停用。
 
-**统一头部与导航。** 「聚焦看板」与「任务全景」两个只读视图切换按钮，加导出、刷新。首次使用默认打开聚焦看板，之后沿用最近一次选择的视图；该选择也会在设置的默认视图中同步显示。标题区只显示“任务／只读视图”或加载状态，不显示路径、revision、命令或操作步骤。主界面只在任务全景保留负责人筛选下拉，不提供自由输入框、排序下拉、技能按钮、校验按钮或任务写入按钮。
+**插件 → 任务：原生插件配置区。**
 
-### 12.1 聚焦看板（初始默认主视图）
+- Client 通过 `slots.inject('plugins.bundle.config', …)` 注册 `{ name:'plugins.bundle.config', key:'dsh-project-task' }`，DSH 插件管理器把该组件直接渲染在插件详情页的描述与组件列表之间（`view:'page'`）。不注册 `settings.section` 或 `plugins.row.config`；不替换根节点，不新增独立页面或服务。
+- 分组页签：「任务」「技能」「内容与索引」「显示与数据」，默认任务组，只显示当前分组。
+  - **任务**：任务模式默认档位、四个运行限制（`stopAfter`/`autoContinue`/`maxParallel`/`maxAttempts`）与 12 项细粒度权限；保存即写入本机策略，下一次读取策略的负责人立即采用。
+  - **技能**：按本机已安装 agent 目录展示目标，按「未安装」「已安装」折叠分组，支持一键安装/更新为指向插件源码的目录链接（Windows 无权限回退 junction）与复制一句话安装提示词。
+  - **内容与索引**：版本说明生成提示词查看/编辑/保存/恢复默认；活跃索引版本数 N（0–20）。
+  - **显示与数据**：全局用户名与项目用户名（项目优先、空值继承全局）；JSON 备份导出/导入（导入前浏览器确认，按所选项目替换，成功显示任务/归档计数）。
+- 任务视图偏好（默认视图/同状态排序、`dsh-project-task-view-prefs-v1`）已随任务标签页移除，设置页不再包含「任务视图」分区。
 
-- **目的：** 先告诉用户当前最值得关注或推进的一件事，不承担全量管理。
-- **主任务选择：** 先选负责人是当前 `actor.person`（大小写不敏感）的 `doing` 任务；否则选 `isReady` 就绪叶子。顺序与 CLI `suggest` 一致：优先级 P0→P5、紧急度降序、创建时间升序、ID 升序。
-- **主卡内容：** 仅任务事实：眉标“正在推进”或“建议优先关注”、ID、优先级、负责人（有则显示）、标题、目标或备注摘要（最多 180 字）和一个只读“详情”按钮。**不渲染 `ptask` 命令、参数、证据/版本模板、操作提示或代码块。**
-- **备选：** 最多两条“其他可开始的任务”，只显示 ID、标题、优先级，整行可点开详情。已完成、已取消不进入推荐。
-- **统计与空态：** 只显示进行中／可开始／已阻塞计数。没有可推进任务时显示等待或“这里还没有任务”，可写“想做什么，直接告诉 Agent 即可”；没有命令示例或输入。底部只保留非命令的只读说明，不得出现 `ptask`、CLI 或操作参数。
-
-### 12.2 任务全景（次入口）
-
-**任务全景**是唯一的完整只读查看视图，也是导出之外的只读盘点入口。它覆盖活跃与归档任务，展示范围、状态、进度和下一步所需的完整任务事实。
-
-**密度。** 整体基准字号 12px／行高 1.4，页面内边距 14px 18px 32px，内容最大宽度 1400px；全景标题 15px，版本名 12.5px，里程碑名 12.5px，叶子标题 11.5px，元信息与状态 10.5px；叶子行最小高度 27px、上下内边距 3px、行间距 2px，列表/卡片间距 6px。保持同等信息量的同时让单屏能显示更多任务。聚焦看板同步收敛字号、头部和卡片间距。
-
-**层级与排序。**
-
-- 组织顺序（org v2）：版本 → 里程碑 → 父任务（容器）→ 子任务／叶子任务。未归版本的里程碑（`default` 需求池／历史遗留）置底单独成组（进度页分组显示为「需求池（未归版本）」）；未知里程碑由任务数据合成显示，不丢任务。版本框头部显示版本编码/名称/生命周期状态标签（规划中/进行中/已发版/已归档），active 版本高亮。
-- 具有子任务或 `role=container` 的任务是汇总父任务，递归展示子级；普通叶子任务直接列在里程碑下。
-- 叶子状态顺序固定为 **进行中 `debug` > 可开始 `info` > 受阻 `warn` > 已完成 `success` > 已取消 `error`**。父任务按其可见后代的最早状态排序。始终先按状态排序，再按设置中选择的同状态排序方式：`priority`（默认，P0→P5 再最近更新）、`updated`（最近更新在前）或 `created`（最近创建在前），同值按 ID。界面不展示紧急度，也不将其作为前端排序展示项。
-- 里程碑、父任务行可点击折叠/展开（版本是静态分组头，不可折叠），折叠状态保存在当前页面内存；点击里程碑行内 ID/标题或叶子和父任务行可打开只读详情。任务行的版本 chip 只是信息展示——版本没有独立页面。
-
-**文字状态只属于叶子任务。** 只有可执行叶子任务显示颜色一致的胶囊标签；父任务、里程碑、版本不显示任何文字状态、状态徽标或流转标签，只显示标题与进度条／完成数（版本框的生命周期状态标签是版本自身的流转事实，不是任务状态）。
-
-| 叶子状态（按派生后） | 标签 | 语义色键 |
-|---|---|---|
-| `done`（含归档完成） | 已完成 | `success` |
-| `doing` 且未被阻塞 | 进行中 | `debug` |
-| 有未完成硬依赖或未满足必填前置（有效状态 blocked） | 受阻 | `warn` |
-| `open` 且 `isReady`（或同一 info 类的未开始开放任务） | 可开始（不就绪时文字为未开始） | `info` |
-| `cancelled` | 已取消 | `error` |
-
-**颜色、筛选与进度条。**
-
-- 在 `.dsh-project-task` 上定义一组语义变量：`--dpt-tone-success:#3fb950`、`--dpt-tone-debug:#a371f7`、`--dpt-tone-warn:#d29922`、`--dpt-tone-error:#f85149`、`--dpt-tone-info:#58a6ff`。`.dpt-tone--<key>` 映射为 `--tone`。
-- 叶子状态胶囊文字/边框/底色、图例圆点、分段进度条和详情中的主状态 chip 共用同一组色键；不得为同一状态另起颜色。
-- 每个版本、里程碑和父任务的进度条是多段颜色条：按 `success → debug → warn → info → error` 排列，每段宽度＝该语义状态的叶子任务数／总叶子数。旁边只显示数字如 `39/48`，不写状态文字。进度只统计其下最底层叶子，不把父任务再计一次。
-- 全景顶部显示“任务全景”、简短说明、总体进度（全部叶子的多段条与完成数/总数）。进度始终统计完整范围，不随显示筛选缩减。
-- **状态筛选行：** 在全景英雄区下方放一行紧凑工具栏。左侧是单选状态颜色按钮：活跃（默认，中性色，显示进行中／可开始／受阻）、进行中（debug）、可开始（info）、受阻（warn）、已完成（success）、已取消（error）、全部（中性色）。按钮圆点与选中态使用同一 `--tone`，同一时刻仅一个 `aria-checked=true`；任务可见性依此筛选。右侧同一行只保留“按负责人筛选”下拉（全部负责人／未指派／任务负责人，归档完成取完成人）；排序下拉移到设置，不占用全景工具栏。
-- **全局偏好：** 当前视图、筛选状态、负责人和同状态排序保存在浏览器 `localStorage` 的全局键 `dsh-project-task-view-prefs-v1`（JSON `{view,status,owner,sort}`），跨项目共享并在重启/重新打开后恢复；读取时校验枚举值并回退默认，旧版缺少 `view` 的存储仍打开聚焦看板。控件只写当前浏览器的显示偏好，不调用任务写接口。筛选后没有匹配任务时显示“没有符合条件的任务”说明，不显示命令。没有任务时只显示“还没有任务／告诉 Agent 想做什么”。
-
-**叶子行信息（只读）。** 状态胶囊、ID、标题、P0–P5 优先级徽标、负责人（归档完成取完成人）、更新时间、完成版本（done 且有版本）。**移除标签和紧急程度展示**：不渲染标签名、紧急度数字/文字或相应空占位；详情头部也只保留优先级徽标，不显示紧急度或标签。其余上下文、依赖、证据等通过只读详情查看。
-
-**详情与导出。**
-
-- **旧 UI 详情弹窗已删除**：不再有 `detailId/detail` 状态、`/task` 前端请求、详情弹窗 DOM、关系图／流转图组件或对应样式。聚焦看板任务卡、备选行、全景叶子和父任务项统一为 `<a href="http://127.0.0.1:<全局端口>/detail?id=<项目标识>#<完整任务编号>" target="_blank" rel="noopener noreferrer">`；父任务行仅折叠箭头不是链接，点击题名／行主体进入详情。
-- **链接点击由 DSH 原生打开**：普通左键按 Chat 同一规则读取 `ui-chat.linkOpening`；为 `sidebar` 且 DSH 注册了 Browser 类型时调用 `ctx.sidebarRight.openTab('browser', { params: { url } })`，在当前会话右侧栏显示 link 详情；`new-tab` 时调用 `window.open(url,'_blank','noopener,noreferrer')`；Ctrl／Shift／Alt 等修饰点击保留浏览器原生行为。任务插件不自行创建窗口、iframe 或改写侧栏，也不修改 DSH 的原生处理器。`/state.detail` 不可用时条目降级为非链接事实显示。
-- `/state` 由 Host 调用 `prepareDetailLinks`：登记项目、解析全局端口并复用 `ensureDetailService` 唤醒只读服务，使普通锚点无需再发 JS 请求。DSH 重启后首次打开任务页会重新确保服务可用。
-- 导出仍从只读 GET `/export` 下载：HTML 为单文件离线报告；XLSX 纯 JS 生成 `总览`（KPI、分布与 4 张图表）和 `任务明细`（配色、隔行、冻结、筛选、打印设置），失败返回错误 JSON。此导出是表格／报告快照；整项目备份导出走插件配置区 GET `/settings/export`。
-
-**视图边界：** 只提供上述两个只读视图、只读详情与导出。全景主界面只保留状态单选与负责人筛选；默认视图与同状态排序在插件页原生配置区调整，四类显示偏好均只写浏览器全局存储；不提供任务写入、标签/关键字筛选、旧标签页、自定义布局、快速新建、技能检测与安装入口。不要为已移除能力保留残留路由、按钮、提示或文档说明。
-
-### 12.3 插件 → 任务：原生插件配置区
-
-- Client 通过 `slots.inject('plugins.bundle.config', …)` 注册 `{ name:'plugins.bundle.config', key:'dsh-project-task' }`，DSH 插件管理器把该组件直接渲染在插件包「任务」详情页的描述与组件列表之间（`view:'page'`）。**不要注册 `settings.section` 或 `plugins.row.config`**，否则用户会被迫多点一层「插件 → 任务 → 组件行」才能看到配置；插件自有配置按 DSH 约定放回插件页，而不是全局设置弹窗。不替换根节点，不新增独立页面或服务。
-- **显示偏好：** 默认视图（聚焦看板／任务全景）和任务全景排序（状态 → 优先级／最近更新／创建时间）。写浏览器 `localStorage`，所有项目共享；改变即时同步已打开任务页。
-- **身份：** 全局用户名输入＋保存；首次初始化默认显示用户全局 git 名称，用户可修改或清空（显式清空持久保持，不再重置为默认）。项目下拉选择（显示数据库项目列表及当前项目用户名／继承占位）、项目用户名输入＋保存。项目空值＝继承全局；Host 通过原生用户名 API 持久化到 SQLite，保存后触发任务页刷新 `actor`，无需重启。输入最多 80 字符。
-- **备份与恢复：** 「导出备份」以下载附件方式取得完整 JSON 备份包，不写任何项目快照；「导入备份」使用隐藏文件选择器接收 `.json`，先调用浏览器确认，再提交所选项目；成功后显示任务／归档数量并刷新任务页。JSON 错误、缺项目、无效备份均显示可读错误；导入事务失败不会部分覆盖，输入备份保持原样。项目选择默认取最近打开的任务页对应行，否则取数据库最近更新项目。
-- **不放这里的功能：** 状态单选与负责人筛选随当前项目、查看目的而变，留在全景；刷新和打开详情是任务上下文操作，仍在任务页。任务内容／状态仍只由 CLI 写入。
-
-### 12.4 插件介绍元数据
+**插件介绍元数据。**
 
 - `locale/zh.json`、`locale/en.json` 的 `meta.title`、`meta.description` 与 `meta.detail` 指向打包内 `docs/INTRO.zh.md`、`docs/INTRO.en.md`，避免插件页回退到 README。
-- 采用「标准版极简」：说明插件是什么、聚焦看板／任务全景与只读链接详情、Agent 代办任务与管理能力（优先级、依赖、进展、决策、证据）、全局 SQLite 主库与显式 JSON 备份、插件配置区及用户名优先级。中文标题＋描述＋详情原文含 Markdown 和空白须为 200–300 字符（当前约 243，去格式空白约 223）；英文本地化允许自然扩展但仍只保留必要说明。`docs/DETAIL.md` 仍是任务详情服务技术文档，不复用为插件介绍。
+- 中文标题＋描述＋详情原文含 Markdown 和空白须为 200–300 字符；英文本地化允许自然扩展但仍只保留必要说明。`docs/DETAIL.md` 仍是任务详情与进度服务技术文档，不复用为插件介绍。
 
 ## 13. 迁移
 
