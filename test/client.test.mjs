@@ -112,6 +112,17 @@ async function renderClient(state, options = {}) {
     hot: ['v0.4.1', 'v0.4.0', 'v0.3.1', 'v0.2.0'],
     storage: '~/.config/ptask/hot-versions.json',
   }
+  const mockSkills = structuredClone(options.skills || {
+    ok: true,
+    projectId: 1,
+    projectName: 'demo',
+    skill: 'ptask-workflow',
+    source: 'demo/skills/ptask-workflow',
+    targets: [
+      { id: 'project', label: '当前项目', path: 'demo/.agents/skills', note: '', detected: true, state: 'missing', installed: false },
+      { id: 'claude', label: 'Claude Code', path: 'C:/Users/tester/.claude/skills', note: '', detected: true, state: 'linked', installed: true },
+    ],
+  })
   const copied = []
   const confirmations = []
   // Optional mock of DSH's right sidebar for the task-mode progress watcher.
@@ -246,6 +257,18 @@ async function renderClient(state, options = {}) {
           }
           return jsonResponse(mockHotVersions)
         }
+        if (text.includes('/settings/skills/install')) {
+          const input = JSON.parse(body)
+          const wanted = Array.isArray(input.targets) ? input.targets.map(String) : mockSkills.targets.map((target) => target.id)
+          const results = mockSkills.targets.filter((target) => wanted.includes(target.id)).map((target) => {
+            if (target.state === 'conflict') return { targetId: target.id, status: 'skipped', reason: 'existing-path-is-not-a-link' }
+            target.state = 'linked'
+            target.installed = true
+            return { targetId: target.id, status: 'installed' }
+          })
+          return jsonResponse({ ok: true, action: 'skills_install', results, complete: mockSkills.targets.every((target) => target.state === 'linked'), view: structuredClone(mockSkills) })
+        }
+        if (text.includes('/settings/skills')) return jsonResponse(structuredClone(mockSkills))
         if (text.includes('/settings/task-mode')) {
           if (method === 'POST') {
             const input = JSON.parse(body)
@@ -606,7 +629,7 @@ function buttonLabels(node) {
 
 function assertReadOnlySurface(tree, options = {}) {
   assert.ok(tree.requests.length > 0, 'view did not load any read-only data')
-  const writesAllowed = (request) => options.allowSettingsWrites === true && request.method === 'POST' && /\/settings\/(username|import)$/.test(new URL(request.url, 'http://localhost').pathname)
+  const writesAllowed = (request) => options.allowSettingsWrites === true && request.method === 'POST' && /\/settings\/(username|import|skills\/install)$/.test(new URL(request.url, 'http://localhost').pathname)
   assert.ok(tree.requests.every((request) => request.method === 'GET' || writesAllowed(request)), `unexpected non-GET request: ${JSON.stringify(tree.requests.filter((request) => request.method !== 'GET' && !writesAllowed(request)))}`)
   for (const stale of ['/action', '/dsh-project-task/import', '/people', '/version', '/timeline', '/dsh-project-task/task']) {
     const hit = tree.requests.some((request) => {
@@ -1181,7 +1204,7 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
           assert.equal(option('view', 'focus').props['aria-checked'], true)
           assert.equal(option('view', 'panorama').props['aria-checked'], false)
           assert.equal(option('sort', 'priority').props['aria-checked'], true)
-          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '内容与索引', '显示与数据', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
+          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '一键安装 / 同步', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '内容与索引', '显示与数据', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
           assert.equal(field('global-username').props.value, '')
           assert.equal(field('project-username').props.value, '')
           assert.equal(field('project-picker').props.value, '1')
@@ -1303,7 +1326,7 @@ test('settings page groups features into tabs and hides inactive groups', async 
         assert.equal(tab('task').props['aria-pressed'], true)
         for (const id of ['content', 'data']) assert.equal(tab(id).props['aria-pressed'], false)
         const visible = {
-          task: ['task-mode', 'permissions', 'task-actions'],
+          task: ['task-mode', 'permissions', 'task-actions', 'skills'],
           content: ['version-prompt', 'hot-versions'],
           data: ['view', 'identity', 'backup'],
         }
@@ -1327,6 +1350,41 @@ test('settings page groups features into tabs and hides inactive groups', async 
       }],
     })
     assert.equal(tree.requests.some((request) => request.method === 'POST'), false, 'switching groups must not write settings')
+  })
+})
+
+test('settings page installs the skill to every detected target in one click', async () => {
+  await withRoot(async (root) => {
+    const state = await viewState(root)
+    const tree = await renderClient(state, {
+      surface: 'settings',
+      skills: {
+        ok: true,
+        projectId: 1,
+        projectName: 'demo',
+        skill: 'ptask-workflow',
+        source: 'demo/skills/ptask-workflow',
+        targets: [
+          { id: 'project', label: '当前项目', path: 'demo/.agents/skills', note: '', detected: true, state: 'missing', installed: false },
+          { id: 'claude', label: 'Claude Code', path: 'C:/Users/tester/.claude/skills', note: '', detected: true, state: 'missing', installed: false },
+        ],
+      },
+      interact: [async ({ mountSettings }) => {
+        let settings = await mountSettings()
+        const section = () => findNode(settings, (node) => node.props?.['data-section'] === 'skills')
+        assert.ok(section(), 'skills card is rendered in the task group')
+        assert.deepEqual(findAllNodes(section(), (node) => node.props?.['data-skill-target']).map((node) => node.props['data-skill-target']), ['project', 'claude'])
+        assert.equal(findAllNodes(section(), (node) => node.props?.['data-skill-target'] === 'codex').length, 0, 'undetected agents are not rendered')
+        await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'install-skills').props.onClick()
+        settings = await mountSettings()
+        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已安装\/同步 2 个目标/)
+        assert.deepEqual(findAllNodes(section(), (node) => node.props?.['data-skill-target']).map((node) => node.props['data-skill-state']), ['linked', 'linked'])
+      }],
+    })
+    const writes = tree.requests.filter((request) => request.method === 'POST' && request.url.includes('/settings/skills/install')).map((request) => JSON.parse(request.body))
+    assert.equal(writes.length, 1)
+    assert.deepEqual(writes[0].targets, ['project', 'claude'])
+    assert.equal(writes[0].projectId, 1)
   })
 })
 

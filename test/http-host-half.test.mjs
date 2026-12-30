@@ -34,8 +34,8 @@ const get = (routes, path) => routes.get(API_CHANNEL + '/dsh-project-task' + pat
 
 test('the API mounts read-only task routes plus explicit username and backup settings routes', () => {
   const { routes } = mount()
-  const getRoutes = ['/health', '/sessions/alive', '/state', '/progress-watch', '/session-badges', '/task', '/export', '/settings', '/settings/export']
-  const postRoutes = ['/settings/username', '/settings/import']
+  const getRoutes = ['/health', '/sessions/alive', '/state', '/progress-watch', '/session-badges', '/task', '/export', '/settings', '/settings/export', '/settings/skills']
+  const postRoutes = ['/settings/username', '/settings/import', '/settings/skills/install']
   assert.deepEqual(
     [...routes.keys()].sort(),
     [...new Set([...getRoutes, ...postRoutes, '/settings/task-mode', '/settings/version-prompt', '/settings/hot-versions'])].map((suffix) => `${API_CHANNEL}/dsh-project-task${suffix}`).sort(),
@@ -44,7 +44,9 @@ test('the API mounts read-only task routes plus explicit username and backup set
   for (const suffix of postRoutes) assert.deepEqual(get(routes, suffix).methods, ['POST'], `${suffix} is an explicit settings action`)
   assert.deepEqual(get(routes, '/settings/task-mode').methods, ['GET', 'POST'])
 assert.deepEqual(get(routes, '/settings/version-prompt').methods, ['GET', 'POST'])
-assert.deepEqual(get(routes, '/settings/hot-versions').methods, ['GET', 'POST'])
+  assert.deepEqual(get(routes, '/settings/hot-versions').methods, ['GET', 'POST'])
+  assert.deepEqual(get(routes, '/settings/skills').methods, ['GET'])
+  assert.deepEqual(get(routes, '/settings/skills/install').methods, ['POST'])
   for (const removed of ['/action', '/version', '/timeline', '/people', '/settings/action', '/settings/mcp', '/settings/mcp-sync', '/skills', '/skills/install']) {
     assert.equal(get(routes, removed), undefined, `${removed} must not be mounted`)
   }

@@ -86,7 +86,7 @@ ptask status
 - 完成必须带可复核证据；非 git 项目需显式传 `--version`。简单任务可完成后 `done --backfill --version <版本> --evidence "..."` 补记，不伪造认领过程。
 - 轻量流程、阻塞、交接、验收证据和归档口径见 [使用帮助](docs/HELP.md)；参数细节用 `ptask <命令> --help`，完整行为以 [设计规格](SPEC.md) 为准。
 - **设置页分组**：「插件 → 任务」的插件配置页按「任务」「内容与索引」「显示与数据」三个分组页签展示，默认打开任务组，只显示当前分组；任务模式/权限、提示词/活跃索引、任务视图/身份/备份分别归入对应分组。
-- **跨宿主 skill**：唯一 skill 为 `skills/ptask-workflow/SKILL.md`（CLI-only，约 1,190 字）；运行 `ptask skills install` 把它以软连接安装到当前项目 `.agents/skills/ptask-workflow`（幂等；已有用户副本不覆盖）。旧 `ptask skill` 入口保持移除，MCP 服务与配置同步已移除。
+- **跨宿主 skill**：唯一 skill 为 `skills/ptask-workflow/SKILL.md`（CLI-only，约 1,190 字）；`ptask skills install` 把它软连接到当前项目 `.agents/skills/ptask-workflow`。插件设置页「任务」分组提供「技能一键安装 / 同步」：一键安装到当前项目和本机检测到的 agent 目录（Claude Code、Codex、Cursor、WorkBuddy、ZCode、Kimi Code、Trae、DSH、通用 agents 目录；只显示存在目录的工具，不存在的 agent 不显示）；幂等，已有用户副本或其他链接跳过不覆盖。旧 `ptask skill` 入口保持移除，MCP 服务与配置同步已移除。
 
 ## 安装与更新
 
@@ -99,7 +99,7 @@ npm link
 ptask doctor
 ```
 
-**skills：** 0.5.0 的旧 skills（`project-task-board` / `boss-communication`）保持退场，不沿用旧内容；新方案只提供 `ptask-workflow` 一个薄 skill，用 `ptask skills install` 安装。旧 `ptask skill`、设置页技能面板和 `/skills` 接口已移除；`ptask doctor --repair` 仍可清理指向旧技能目录的链接（不删除用户副本、其他技能或任务数据）。MCP 服务/配置同步/相关设置页也已移除，外部 agent 通过 `ptask` CLI + skill 接入。
+**skills：** 0.5.0 的旧 skills（`project-task-board` / `boss-communication`）保持退场，不沿用旧内容；新方案只提供 `ptask-workflow` 一个薄 skill，用 `ptask skills install` 或插件设置页「技能一键安装 / 同步」安装。旧 `ptask skill` 与旧 `/skills` 接口保持移除；新设置页卡片使用 `/settings/skills`，只显示存在目录的 agent 目标。`ptask doctor --repair` 仍可清理指向旧技能目录的链接（不删除用户副本、其他技能或任务数据）。MCP 服务/配置同步/相关设置页也已移除，外部 agent 通过 `ptask` CLI + skill 接入。
 
 ## 数据与边界
 

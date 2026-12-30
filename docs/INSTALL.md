@@ -51,7 +51,11 @@ ptask doctor
 ptask skills install
 ```
 
-默认以软连接（Windows 为 junction）安装到当前项目 `.agents/skills/ptask-workflow`；幂等；已有真实目录（用户副本）或指向其他位置的链接会跳过并报告，不覆盖。旧 `ptask skill`、设置页技能面板、`/skills` 接口仍保持移除；`ptask doctor --repair` 可安全清理仍指向旧技能目录的链接。MCP 已移除，无需 MCP 配置；外部 agent 需能执行 `ptask` CLI 并能发现该项目 skill（DSH 已确认扫描项目 `.agents/skills`；其他宿主按各自 skill/规则机制接入）。
+默认以软连接（Windows 为 junction）安装到当前项目 `.agents/skills/ptask-workflow`；幂等；已有真实目录（用户副本）或指向其他位置的链接会跳过并报告，不覆盖。
+
+也可在 DSH 插件设置页「任务」分组点击「技能一键安装 / 同步」：会安装到当前项目和本机检测到的 agent 技能目录（Claude Code、Codex、Cursor、WorkBuddy、ZCode、Kimi Code、Trae、DSH、通用 agents 目录；只显示存在目录的工具，不存在的 agent 不显示）；冲突跳过，不覆盖用户副本。
+
+旧 `ptask skill` 与旧 `/skills` 接口仍保持移除；新设置页卡片使用 `/settings/skills` 路由。`ptask doctor --repair` 可安全清理仍指向旧技能目录的链接。MCP 已移除，无需 MCP 配置；外部 agent 需能执行 `ptask` CLI 并能发现该项目 skill（DSH 已确认扫描项目 `.agents/skills`；其他宿主按各自 skill/规则机制接入）。
 
 ## 3. 自检
 

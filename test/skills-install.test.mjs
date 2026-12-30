@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { testEnv } from '../test-support/home.mjs'
+import { detectedSkillTargets, installSkills, skillStatus } from '../lib/skills-install.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BIN = path.join(ROOT, 'bin', 'ptask.mjs')
@@ -74,5 +75,61 @@ test('skills install skips a link that points somewhere else', () => {
   } finally {
     rmSync(root, { recursive: true, force: true })
     rmSync(other, { recursive: true, force: true })
+  }
+})
+
+test('skill targets only include the project and agent directories that exist', () => {
+  const root = tempRoot()
+  const home = tempRoot()
+  try {
+    mkdirSync(path.join(home, '.claude'))
+    mkdirSync(path.join(home, '.workbuddy'))
+    mkdirSync(path.join(home, '.cursor'))
+    const ids = detectedSkillTargets({ root, home }).map((target) => target.id)
+    assert.deepEqual(ids, ['project', 'claude', 'cursor', 'workbuddy'])
+    assert.equal(ids.includes('codex'), false, 'missing agent directories are hidden')
+    assert.equal(ids.includes('trae'), false, 'missing agent directories are hidden')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('one-click install links every detected target and skips existing conflicts', () => {
+  const root = tempRoot()
+  const home = tempRoot()
+  try {
+    mkdirSync(path.join(home, '.claude', 'skills', 'ptask-workflow'), { recursive: true })
+    writeFileSync(path.join(home, '.claude', 'skills', 'ptask-workflow', 'SKILL.md'), 'user copy', 'utf8')
+    mkdirSync(path.join(home, '.workbuddy'))
+    mkdirSync(path.join(home, '.cursor'))
+
+    const before = skillStatus({ root, home })
+    assert.deepEqual(before.targets.map((target) => target.id), ['project', 'claude', 'cursor', 'workbuddy'])
+    assert.deepEqual(before.targets.map((target) => target.state), ['missing', 'conflict', 'missing', 'missing'])
+
+    const first = installSkills({ root, home })
+    assert.deepEqual(first.results.map((result) => [result.targetId, result.status]), [
+      ['project', 'installed'],
+      ['claude', 'skipped'],
+      ['cursor', 'installed'],
+      ['workbuddy', 'installed'],
+    ])
+    assert.equal(first.complete, false)
+    assert.equal(readFileSync(path.join(home, '.claude', 'skills', 'ptask-workflow', 'SKILL.md'), 'utf8'), 'user copy')
+    for (const rel of ['.agents/skills', '.cursor/skills', '.workbuddy/skills']) {
+      assert.equal(realpathSync(path.join(rel.startsWith('.agents') ? root : home, rel, 'ptask-workflow')), realpathSync(SOURCE))
+    }
+
+    // Removing the user conflict lets a later one-click complete every visible target.
+    rmSync(path.join(home, '.claude', 'skills', 'ptask-workflow'), { recursive: true, force: true })
+    const second = installSkills({ root, home })
+    assert.equal(second.complete, true)
+    assert.ok(second.view.targets.every((target) => target.state === 'linked'))
+    assert.equal(second.view.targets.some((target) => target.id === 'codex'), false)
+    assert.throws(() => installSkills({ root, home, targets: ['codex'] }), /未检测到|未知或未检测到/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
   }
 })

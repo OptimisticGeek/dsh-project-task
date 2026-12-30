@@ -265,6 +265,16 @@ window.__ModuleLoader__.load({
         settingsHotSaving: '正在保存并重算…',
         settingsHotSaved: '活跃范围已保存，热库已按新 N 重算',
         settingsHotInvalid: '活跃索引版本数 N 必须是 0–20 之间的整数',
+        settingsSkillsTitle: '技能一键安装',
+        settingsSkillsHint: '把内置 ptask-workflow 以软链接安装到当前项目和本机已存在的 agent 工具技能目录；只显示检测到目录的目标。',
+        settingsSkillsInstall: '一键安装 / 同步',
+        settingsSkillsWorking: '正在安装…',
+        settingsSkillsDone: '已安装/同步 {linked} 个目标；跳过 {skipped} 个冲突',
+        settingsSkillsEmpty: '暂无检测到的可安装目标',
+        settingsSkillsProject: '当前项目',
+        settingsSkillsStateLinked: '已安装',
+        settingsSkillsStateMissing: '未安装',
+        settingsSkillsStateConflict: '已占用（跳过）',
         settingsModeNeedProject: '请先初始化并打开一个项目',
         settingsModeNeedProfile: '请选择默认档位',
         settingsModeSaving: '正在保存…',
@@ -444,6 +454,16 @@ window.__ModuleLoader__.load({
         settingsHotSaving: 'Saving and rebuilding…',
         settingsHotSaved: 'Hot scope saved; the hot index was rebuilt for the new N',
         settingsHotInvalid: 'Active index version count N must be an integer between 0 and 20',
+        settingsSkillsTitle: 'One-click skill install',
+        settingsSkillsHint: 'Link the bundled ptask-workflow into the current project and existing local agent skill directories. Only targets with an existing directory are shown.',
+        settingsSkillsInstall: 'Install / sync',
+        settingsSkillsWorking: 'Installing…',
+        settingsSkillsDone: 'Installed/synced {linked} target(s); skipped {skipped} conflict(s)',
+        settingsSkillsEmpty: 'No installable target detected',
+        settingsSkillsProject: 'Current project',
+        settingsSkillsStateLinked: 'Installed',
+        settingsSkillsStateMissing: 'Not installed',
+        settingsSkillsStateConflict: 'Occupied (skipped)',
         settingsModeTitle: 'Task mode settings',
         settingsModeNeedProject: 'Open or initialize a project first',
         settingsModeNeedProfile: 'Choose a default gear',
@@ -2264,6 +2284,7 @@ window.__ModuleLoader__.load({
           const [promptText, setPromptText] = useState('')
           const [hotVersionsInfo, setHotVersionsInfo] = useState(null)
           const [hotVersions, setHotVersions] = useState('')
+          const [skillsInfo, setSkillsInfo] = useState(null)
           const [settingsGroup, setSettingsGroup] = useState('task')
           const [busy, setBusy] = useState('')
           const [message, setMessage] = useState(null)
@@ -2321,6 +2342,15 @@ window.__ModuleLoader__.load({
             }
           }, [])
 
+          const loadSkills = useCallback(async (projectId) => {
+            try {
+              const data = await call('/settings/skills?projectId=' + encodeURIComponent(projectId == null ? activeTaskProject?.id || '' : projectId))
+              if (mounted.current) setSkillsInfo(data)
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            }
+          }, [])
+
           const loadSettings = useCallback(async () => {
             try {
               const data = await call('/settings?projectId=' + encodeURIComponent(activeTaskProject?.id || ''))
@@ -2329,10 +2359,11 @@ window.__ModuleLoader__.load({
               await loadMode(data.selectedProjectId)
               await loadPrompt(data.selectedProjectId)
               await loadHotVersions(data.selectedProjectId)
+              await loadSkills(data.selectedProjectId)
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             }
-          }, [loadMode, loadPrompt, loadHotVersions])
+          }, [loadMode, loadPrompt, loadHotVersions, loadSkills])
 
           useEffect(() => {
             const off = subscribeViewPrefs(setPrefsState)
@@ -2495,6 +2526,31 @@ window.__ModuleLoader__.load({
               const failed = Array.isArray(data.affected) ? data.affected.filter((item) => item && item.error) : []
               if (failed.length) setMessage({ kind: 'err', text: `${t('settingsHotSaved')}: ${failed.map((item) => item.error).join('; ')}` })
               else setMessage({ kind: 'ok', text: t('settingsHotSaved') })
+            } catch (cause) {
+              if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
+            } finally {
+              if (mounted.current) setBusy('')
+            }
+          }
+
+          const installSkillsAll = async () => {
+            if (!skillsInfo || !Array.isArray(skillsInfo.targets) || !skillsInfo.targets.length) return
+            setBusy('skills')
+            setMessage(null)
+            try {
+              const data = await call('/settings/skills/install', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ projectId: skillsInfo.projectId ?? (selectedId ? Number(selectedId) : undefined), targets: skillsInfo.targets.map((target) => target.id) }),
+              })
+              if (!mounted.current) return
+              const view = data && data.view ? data.view : null
+              if (view) setSkillsInfo(view)
+              const results = Array.isArray(data?.results) ? data.results : []
+              const skipped = results.filter((item) => item && item.status === 'skipped').length
+              const targets = view && Array.isArray(view.targets) ? view.targets : skillsInfo.targets
+              const linked = targets.filter((target) => target && target.state === 'linked').length
+              setMessage({ kind: skipped ? 'err' : 'ok', text: t('settingsSkillsDone').replace('{linked}', String(linked)).replace('{skipped}', String(skipped)) })
             } catch (cause) {
               if (mounted.current) setMessage({ kind: 'err', text: cause.message || String(cause) })
             } finally {
@@ -2696,6 +2752,50 @@ window.__ModuleLoader__.load({
               'div',
               { className: 'dpt-settings-actions', 'data-section': 'task-actions', hidden: settingsGroup !== 'task' },
               h('button', { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'save-task-mode', disabled: Boolean(busy) || !selectedId, onClick: saveTaskMode }, busy === 'task-mode' ? t('settingsModeSaving') : t('settingsModeSave')),
+            ),
+            h(
+              'div',
+              { className: 'dpt-settings-section', 'data-section': 'skills', hidden: settingsGroup !== 'task' },
+              h('h3', { className: 'dpt-settings-section-title' }, t('settingsSkillsTitle')),
+              h(
+                'div',
+                { className: 'dpt-settings-card' },
+                h(
+                  'div',
+                  { className: 'dpt-settings-row' },
+                  h(
+                    'div',
+                    { className: 'dpt-settings-copy' },
+                    h('span', { className: 'dpt-settings-label' }, t('settingsSkillsTitle')),
+                    h('span', { className: 'dpt-settings-hint' }, t('settingsSkillsHint')),
+                  ),
+                ),
+                skillsInfo && Array.isArray(skillsInfo.targets) && skillsInfo.targets.length
+                  ? skillsInfo.targets.map((target) => {
+                    const stateKey = target.state === 'linked' ? 'settingsSkillsStateLinked' : target.state === 'missing' ? 'settingsSkillsStateMissing' : 'settingsSkillsStateConflict'
+                    return h(
+                      'div',
+                      { key: target.id, className: 'dpt-settings-row', 'data-skill-target': target.id, 'data-skill-state': target.state },
+                      h(
+                        'div',
+                        { className: 'dpt-settings-copy' },
+                        h('span', { className: 'dpt-settings-label' }, target.id === 'project' ? t('settingsSkillsProject') : target.label),
+                        h('span', { className: 'dpt-settings-hint' }, target.path + (target.note ? ` — ${target.note}` : '')),
+                      ),
+                      h('span', { className: 'dpt-settings-hint', 'data-field': `skill-state-${target.id}` }, t(stateKey)),
+                    )
+                  })
+                  : h('div', { className: 'dpt-settings-row' }, h('span', { className: 'dpt-settings-hint' }, t('settingsSkillsEmpty'))),
+                h(
+                  'div',
+                  { className: 'dpt-settings-actions' },
+                  h(
+                    'button',
+                    { type: 'button', className: 'dpt-settings-action dpt-settings-action--primary', 'data-action': 'install-skills', disabled: Boolean(busy) || !skillsInfo || !Array.isArray(skillsInfo.targets) || !skillsInfo.targets.length, onClick: installSkillsAll },
+                    busy === 'skills' ? t('settingsSkillsWorking') : t('settingsSkillsInstall'),
+                  ),
+                ),
+              ),
             ),
             h(
               'div',
