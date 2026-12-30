@@ -171,7 +171,8 @@ export function buildPlan(changedFiles, options = {}) {
     dynamic,
     unmatched,
     notes: [
-      tier === 'T3' ? '大改动：仅在集成/验收阶段跑一次全量（npm run test:full）；若分域证据已覆盖且集成核对通过，可引用证据不重复。' : '',
+      tier === 'T3' ? '大改动：集成/验收阶段跑一次全量（npm run test:full）；分域证据可复用，但发版前必须全量测试通过（docs/TESTING.md §3.1）。' : '',
+      '发版前硬门槛：任何发版/发布/部署/对外交付前必须全量测试通过；见 docs/TESTING.md 与 skills/ptask-workflow/references/testing.md。',
       tier === 'T2' ? '跨区域改动：只跑受影响测试并集；发现缺口再升级。' : '',
       tier === 'T1' ? '单点改动：只跑直接映射测试。' : '',
       tier === 'T0' ? '文档/文案改动：不跑单测；docs/versions 改动跑 version lint。' : '',

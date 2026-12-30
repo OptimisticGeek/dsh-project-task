@@ -12,6 +12,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BIN = path.join(ROOT, 'bin', 'ptask.mjs')
 const SKILL = path.join(ROOT, 'skills', 'ptask-workflow', 'SKILL.md')
 const DOC_WRITING = path.join(ROOT, 'skills', 'ptask-workflow', 'references', 'doc-writing.md')
+const TESTING_REF = path.join(ROOT, 'skills', 'ptask-workflow', 'references', 'testing.md')
 
 test('the new skill manifest is valid and thin; old skills and MCP stay retired', () => {
   assert.equal(existsSync(path.join(ROOT, 'skill')), false, 'old skill/ directory stays removed')
@@ -27,7 +28,7 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
   const body = match[2].trim()
   assert.match(front, /^name: ptask-workflow$/m)
   assert.match(front, /^version: \d+\.\d+\.\d+$/m)
-  assert.match(front, /^version: 0\.5\.1$/m, 'skill version is bumped for the doc-writing rules')
+  assert.match(front, /^version: 0\.5\.2$/m, 'skill version is bumped for the testing rules')
   const description = front.match(/^description:\s*"?(.*?)"?$/m)
   assert.ok(description, 'description is present')
   assert.ok(description[1].length <= 60, `description stays short (${description[1].length} chars)`)
@@ -48,6 +49,17 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
   }
   for (const rule of ['只写最终状态', '整篇重写', '同一事实只写一次', '对照预期目标', '证据分层', '按模板与篇幅', '--append', '只在验收/发版/最终结果变化时重写']) {
     assert.ok(docWriting.includes(rule), `doc-writing reference keeps rule: ${rule}`)
+  }
+
+  assert.ok(body.includes('8. **测试**'), 'skill adds the testing rule as rule 8')
+  for (const phrase of ['references/testing.md', '小改只跑相关测试', '大改集成时全量一次', '子代理已测且未变更不重跑', '发版前必须全量测试通过']) {
+    assert.ok(body.includes(phrase), `rule 8 keeps testing constraint: ${phrase}`)
+  }
+  assert.ok(existsSync(TESTING_REF), 'skills/ptask-workflow/references/testing.md ships with the skill')
+  const testingRef = readFileSync(TESTING_REF, 'utf8')
+  assert.doesNotMatch(testingRef, /MCP|mcp|project-task-board|boss-communication|SuperAgent/, 'testing reference stays CLI-only too')
+  for (const phrase of ['跨项目通用', 'T0', 'T1', 'T2', 'T3', '子代理', '不重跑', '发版前硬门槛', '发版、发布、部署、对外交付之前', '全量测试', '没有自动化全量测试', '不得假设通过']) {
+    assert.ok(testingRef.includes(phrase), `testing reference keeps: ${phrase}`)
   }
 
   const result = spawnSync(process.execPath, [BIN, 'skill', 'status', '--json'], {

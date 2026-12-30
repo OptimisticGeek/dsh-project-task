@@ -214,7 +214,8 @@
    ptask version compile v0.1.0 --notes-file notes.md # 用现成稿件作为定稿版本说明（按模式 B 写）
    ```
    若 `docs/versions/v0.1.0.md` 已存在且不是 ptask 自动生成的（没有 `<!-- ptask:version-notes v0.1.0 -->` 标记，视为人工定稿），`compile` 默认保留不改；不带 `--notes-file` 而要强制用合并结果覆盖时加 `--force`。**带 `--notes-file` 时直接以该稿作为定稿版本说明写入**（覆盖现有说明，无需 `--force`）；发版前如需汇总成一份最终说明，用 `--notes-file` 或 `compile --force` 定稿后再发版。
-4. **发版时**（由人/发布流程明确授权后执行，本仓库本轮不真实发版）：
+4. **发版前全量测试（硬门槛）**：任何发版/发布/部署/对外交付前，必须运行项目全量测试并全部通过；在发版证据写清全量命令、通过/失败数、时间与版本/提交。不得以“改动小/只改文档/子代理已测过”跳过；环境无法执行时阻塞并请示用户。跨项目细则见 [testing.md](../skills/ptask-workflow/references/testing.md)。
+5. **发版时**（由人/发布流程明确授权后执行，本仓库本轮不真实发版）：
    ```bash
    ptask version release v0.1.0                        # 有现成定稿用 --notes-file 可选
    ptask version release v0.1.0 --notes-file notes.md

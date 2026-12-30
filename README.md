@@ -120,6 +120,7 @@ ptask doctor
 |---|---|
 | [使用帮助](docs/HELP.md) | 面向人和代理的日常用法、证据与排障 |
 | [测试与验证策略](docs/TESTING.md) | 按改动范围分级（T0 文档 / T1 单点 / T2 跨模块 / T3 大改）、子代理测试证据复用规则、`npm run test:scope` 工具；小改只跑直接相关测试，大改只在集成阶段全量一次 |
+| [跨项目测试分级细则](skills/ptask-workflow/references/testing.md) | 随 `ptask-workflow` skill 分发给其他项目/外部 agent：T0–T3 分级、子代理证据复用、**发版前必须全量测试通过**的硬门槛与证据格式 |
 | [版本规则与版本说明](docs/VERSIONING.md) | 版本号规则（`v{x.y.z}`、`v0.1.0` 基线、项目 `versioning` 配置）、里程碑级版本文档与版本说明写法、发版汇总与归档恢复、与 `done --version` 的区别 |
 | [版本说明生成提示词](docs/templates/version-notes-prompt.md) | v1.3：写作标准 12 条（含对照预期目标写结果、只写最终态/禁止追加、证据分层）、台账只写最终态、模式 A（里程碑级 150–300 字，上限 500 字）与模式 B（版本说明 300–600 字，上限 800 字）输出结构、带预期目标的输入材料与输出前自检 |
 | [文档写作细则](skills/ptask-workflow/references/doc-writing.md) | 五类文档职责/篇幅、硬规则、模板、错误→正确示例与输出前自检（写文档前先读） |
