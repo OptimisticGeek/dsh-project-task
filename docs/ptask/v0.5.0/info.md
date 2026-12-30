@@ -2,13 +2,13 @@
 schema: ptask/v1
 kind: version
 id: v0.5.0
-name: 0.5.0 CLI + skill 极简交付（MCP 退场）
+name: 0.5.0 CLI + skill 极简交付（MCP 与任务模式退场、文档链路治理）
 status: active
 order: 7
 activatedAt: 2026-12-29T14:08:12.569Z
 releasedAt: null
 createdAt: 2026-12-29T14:08:11.995Z
-updatedAt: 2026-12-30T02:49:07.814Z
-revision: 2
+updatedAt: 2026-12-30T08:17:49.489Z
+revision: 3
 ---
-目标：在 v0.5.0 内改写——彻底移除 MCP，只保留 ptask CLI（10 命令/35 动作）与 1 个跨宿主薄 skill（ptask-workflow，一键软连接安装），覆盖版本/里程碑/任务创建与维护；旧 MCP 交付退场并保留历史记录。范围：MCP 服务端/宿主集成/设置页/配置同步/依赖/文档/测试移除；skill 与 ptask skills install（替换 mcp serve，命令数不变）；测试、文档与版本说明改写。验收口径：MCP 现行入口清零；CLI 10/35 与硬门槛测试通过；skill/安装/退场扫描/预算测试通过；DSH 与至少一个有 shell 外部宿主的关键场景记录。
+目标：在 v0.5.0 内完成——彻底移除 MCP 与任务模式，保留 ptask CLI 与跨宿主薄 skill（ptask-workflow），并治理文档生成链路（写作规范可达、只写最终态、证据单源、无逐任务催更）。范围：MCP 与任务模式相关预设/persona/设置/既有门禁移除；ptask-workflow 文档规则与 references、提示词/模板/CLI 文案统一；docHint、progress/doneEvidence、任务 md、compile、文档校验与 v0.5.0 文档重写；测试与文档更新。验收口径：MCP 与任务模式现行入口清零；文档规范可达且 v0.5.0 文档在篇幅内、无过程流水；progress/doneEvidence 不重复；受影响与新增测试通过；真实 DSH 重载后默认 ptc、无任务模式入口、skill 可加载、进度页可用。
