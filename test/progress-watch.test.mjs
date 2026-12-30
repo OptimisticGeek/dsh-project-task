@@ -139,6 +139,16 @@ test('progress-watch only projects task-mode sessions and never leaks task text 
 
     const state = await getState(root, CONFIG, { cwd: root })
     assert.equal(progressActivity(state).doing[0], created.task.id)
+    const linkRoute = routes.get(`${API_CHANNEL}/dsh-project-task/progress-link`)
+    assert.ok(linkRoute, 'progress-link route is mounted')
+    const linkResponse = await linkRoute.fetch(new Request(`http://localhost${API_CHANNEL}/dsh-project-task/progress-link?sessionId=session-task`))
+    assert.equal(linkResponse.status, 200)
+    const linkBody = await linkResponse.json()
+    assert.equal(linkBody.ok, true)
+    assert.equal(linkBody.detail.available, true)
+    assert.match(linkBody.detail.origin, new RegExp(`^http://127\\.0\\.0\\.1:${port}$`))
+    const linkText = JSON.stringify(linkBody)
+    for (const secret of ['私有任务标题不得外泄', '私有进展正文不得外泄', root, os.homedir()]) assert.equal(linkText.includes(secret), false, `progress-link projection leaked ${secret}`)
     assert.equal((await watch('sessionId=unknown-session')).status, 400)
     assert.equal((await watch('')).body.code, 'NO_PROJECT')
   } finally {

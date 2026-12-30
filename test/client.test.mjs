@@ -270,6 +270,7 @@ async function renderClient(state, options = {}) {
           return jsonResponse(mockMode)
         }
         if (text.includes('/settings')) return jsonResponse({ ok: true, ...refreshSettings() })
+        if (text.includes('/progress-link')) return jsonResponse({ ok: true, detail })
         if (text.includes('/state')) return jsonResponse({ ...state, database: { id: mockSettings.projects[0].id }, detail })
         return jsonResponse(state)
       },
@@ -1218,7 +1219,8 @@ test('the header progress button is icon-only and opens the project progress pag
   assert.equal(tree.openedTabs.length, 1)
   assert.equal(tree.sidebarState.expanded, true, 'opening the page reveals the right sidebar')
   assert.equal(tree.sidebarState.activeTabId, 'tab-1')
-  assert.equal(tree.requests.some((request) => request.url.includes('/state?sessionId=session-test')), true)
+  assert.equal(tree.requests.filter((request) => request.url.includes('/progress-link?sessionId=session-test')).length, 1, 'the progress link was prefetched once on mount and the click reused it')
+  assert.equal(tree.requests.some((request) => request.url.includes('/state?sessionId=session-test')), false, 'the click no longer loads full task state')
   assert.equal(nodeText(tree).includes('打不开项目进度页'), false)
 })
 

@@ -34,7 +34,7 @@ const get = (routes, path) => routes.get(API_CHANNEL + '/dsh-project-task' + pat
 
 test('the API mounts read-only task routes plus explicit username and backup settings routes', () => {
   const { routes } = mount()
-  const getRoutes = ['/health', '/sessions/alive', '/state', '/progress-watch', '/task', '/settings', '/settings/export', '/settings/skills']
+  const getRoutes = ['/health', '/sessions/alive', '/state', '/progress-link', '/progress-watch', '/task', '/settings', '/settings/export', '/settings/skills']
   const postRoutes = ['/settings/username', '/settings/import', '/settings/skills/install']
   assert.deepEqual(
     [...routes.keys()].sort(),

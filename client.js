@@ -56,6 +56,55 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /**
+     * Short-lived browser cache of each session's progress URL. The header
+     * entry prefetches it when the conversation mounts (and the auto-open
+     * watcher refreshes it), so a click opens the right sidebar immediately
+     * instead of waiting for a round trip.
+     */
+    const PROGRESS_LINK_TTL_MS = 15000
+    const progressLinkCache = new Map()
+
+    function peekProgressUrl(sessionId) {
+      const entry = progressLinkCache.get(String(sessionId || ''))
+      if (entry && entry.url && Date.now() - entry.at <= PROGRESS_LINK_TTL_MS) return entry.url
+      return ''
+    }
+
+    function rememberProgressUrl(sessionId, url) {
+      const session = String(sessionId || '')
+      if (!session || !url) return
+      progressLinkCache.set(session, { url: String(url), at: Date.now() })
+    }
+
+    /** Resolve (or reuse an in-flight request for) one session's progress URL via the lightweight Host endpoint. */
+    function loadProgressUrl(sessionId) {
+      const session = String(sessionId || '')
+      const cached = progressLinkCache.get(session)
+      if (cached && cached.promise) return cached.promise
+      const previousUrl = cached && cached.url ? cached.url : ''
+      const previousAt = cached && cached.at ? cached.at : 0
+      const promise = (async () => {
+        const data = await call(`/progress-link?sessionId=${encodeURIComponent(session)}`)
+        const detail = data && data.detail
+        if (!detail || detail.available !== true || !detail.origin || !detail.projectId) {
+          throw new Error(detail && detail.error ? String(detail.error) : '项目进度地址暂不可用')
+        }
+        const url = `${String(detail.origin).replace(/\/+$/, '')}/progress?id=${encodeURIComponent(detail.projectId)}${session ? `&session=${encodeURIComponent(session)}` : ''}`
+        progressLinkCache.set(session, { url, at: Date.now() })
+        return url
+      })()
+      progressLinkCache.set(session, { url: previousUrl, at: previousAt, promise })
+      promise.catch(() => {
+        const current = progressLinkCache.get(session)
+        if (current && current.promise === promise) {
+          if (previousUrl) progressLinkCache.set(session, { url: previousUrl, at: previousAt })
+          else progressLinkCache.delete(session)
+        }
+      })
+      return promise
+    }
+
     /** Explain a 404 from the carrier: the route is missing, not the data. */
     function hostHalfHint() {
       const zh = typeof navigator !== 'undefined' && /^zh/i.test(navigator.language || '')
@@ -570,6 +619,7 @@ window.__ModuleLoader__.load({
                 if (started) record.pendingOpen = true
               }
               const url = data.progress && data.progress.available === true ? String(data.progress.url || '') : ''
+              if (url) rememberProgressUrl(sessionId, url)
               if (record.pendingOpen && url && revealProgress(sessionId, url, record)) {
                 record.pendingOpen = false
                 // The one auto-open for this session id is now spent: remember
@@ -1357,20 +1407,6 @@ window.__ModuleLoader__.load({
           )
         }
 
-        /**
-         * Resolve this session's project and its project-progress page URL.
-         * The URL page is the only progress surface; an unavailable detail
-         * service surfaces to the caller as an error instead of opening a
-         * broken tab.
-         */
-        const resolveProgressUrl = async (sessionId) => {
-          const data = await call(`/state?sessionId=${encodeURIComponent(sessionId || '')}`)
-          const detail = data && data.detail
-          if (!detail || detail.available !== true || !detail.origin || !detail.projectId) {
-            throw new Error(detail && detail.error ? String(detail.error) : '项目进度地址暂不可用')
-          }
-          return `${String(detail.origin).replace(/\/+$/, '')}/progress?id=${encodeURIComponent(detail.projectId)}${sessionId ? `&session=${encodeURIComponent(sessionId)}` : ''}`
-        }
         const tabUrlOf = (tab) => {
           const params = tab && tab.params
           return (params && typeof params.url === 'string' && params.url) || (tab && typeof tab.url === 'string' && tab.url) || ''
@@ -1398,7 +1434,9 @@ window.__ModuleLoader__.load({
         const openProgressPage = async (sessionId, sidebarArg) => {
           const sidebar = sidebarArg || dshService('sidebarRight')
           if (!sidebar || typeof sidebar.openTab !== 'function') throw new Error('右侧栏服务不可用')
-          const url = await resolveProgressUrl(sessionId)
+          // A fresh prefetched URL opens the tab synchronously; only a cold or
+          // expired entry waits for the lightweight progress-link request.
+          const url = peekProgressUrl(sessionId) || await loadProgressUrl(sessionId)
           if (focusOpenProgressTab(sidebar, sessionId, url)) return { url, reused: true }
           sidebar.openTab('browser', { params: { url } })
           return { url, reused: false }
@@ -1443,9 +1481,11 @@ window.__ModuleLoader__.load({
           const [busy, setBusy] = useState(false)
           const [error, setError] = useState('')
           const mounted = useRef(true)
-          useEffect(() => () => {
-            mounted.current = false
-          }, [])
+          useEffect(() => {
+            mounted.current = true
+            if (sessionId) loadProgressUrl(sessionId).catch(() => {})
+            return () => { mounted.current = false }
+          }, [sessionId])
           const open = async () => {
             if (busy) return
             setBusy(true)

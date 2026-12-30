@@ -18,7 +18,7 @@
 ## 2. 交付形态
 
 - 包：`dsh-project-task`（目录 `dsh-plugins/dsh-project-task`），bin 为全局命令 `ptask`。
-- Host 半边：项目解析、全局 SQLite 存储（任务、归档、组织、遗留标签、时间线、用户名）、CLI、只读视图 HTTP 与设置／备份操作接口。运行要求 Node.js ≥ 24，使用内置 `node:sqlite`。
+- Host 半边：项目解析、以项目 `docs/ptask` Markdown 实体文档为事实源的账本（SQLite 仅作热索引/缓存，全局 `~/.config/ptask/ptask.sqlite` 保存项目登记、用户名、设置与旧 SQLite 模式项目数据）、CLI、只读视图 HTTP 与设置／备份操作接口。运行要求 Node.js ≥ 24，使用内置 `node:sqlite`。
 - Client 半边：`plugins.bundle.config` 插件页原生配置区（key=`dsh-project-task`）与会话页头部 `conversation.session.header.utilities` 的「项目进度」图标按钮（`id=project-progress`、`order=10`）。按钮点击后解析该会话项目并在右侧栏页内 Browser 标签打开「项目进度」URL 页；已有同链接的 Browser 标签时聚焦复用，不叠开重复页。**不注册** `conversation.view` 任务标签页、`sidebar.panellist` / `main`、`settings.section`、嵌套行配置，也不注册右侧栏页类型/引导胶囊（原 `sidebar.right.pane.tab` 项目进度 dock tab 已移除）。
 - **不再注册任何 model-facing `ptask_*` 工具**；CLI 是唯一任务写入入口，通过 `service.act()` 变更 SQLite；会话页头部进度按钮只读取 `/state` 的 `detail` 链接信息，任务模式观察器只读取 `/progress-watch`。插件配置区只允许保存任务模式/技能/提示词/活跃范围设置、用户名、导入／导出 JSON 备份。
 
@@ -34,12 +34,11 @@ CLI 可用 `--root DIR` 覆盖；`PTASK_ROOT` 次之。UI 侧由 Host 用 `worki
 
 ## 4. 数据模型
 
-### 4.0 全局 SQLite 主库与显式 JSON 备份
+### 4.0 文件为源（docs/ptask Markdown）、SQLite 索引/缓存与显式 JSON 备份
 
-- **主库**：用户全局 `~/.config/ptask/ptask.sqlite`（可用 `PTASK_DB_PATH` 覆盖用于隔离／测试），单文件保存所有项目；`PRAGMA user_version = 2`（org v2：tasks 表 `stage_code` 列已改名 `milestone_code`，v1 库由 `ptask migrate org-v2` 一次性迁移）、WAL、busy timeout、外键开启。
-- 表：`projects(id, project_key=规范化根路径, root, name, username, state_json, created_at, updated_at)`；`tasks(project_id, task_id, parent_id, status, priority, holder, milestone_code, archived, position, updated_at, task_json)`，主键 `(project_id,task_id)` 并有状态／负责人／更新时间索引；`history(seq, project_id, at, revision, action, actor, entry_json)`；`settings(key,value)` 保存 `global_username`。
-- 任务按行增量写入。`task_json` 保留完整领域对象与旧兼容字段；索引列是投影。`state_json` 保存 board/archive 头部、org v2 组织文档（versions + milestones）、遗留 tags 文档。SQLite 事务同时覆盖任务增量与时间线，消除跨文件半写。
-- `ptask` 的领域校验、状态机和导出仍在服务层；`lib/database.js` 的 `SqliteTodoStore` 是唯一在线存储，`lib/store.js` 的旧 `TodoStore` 仅保留作 `.dsh` 旧版迁移读取器和隔离契约测试。
+- **事实源（文件账本）**：已有 `docs/ptask` 实体文档的项目，版本 `docs/ptask/<版本>/info.md`、里程碑 `M-xxxx/info.md`、任务 `T-xxxx.md`（需求池 `_pool/default/`）等 Markdown 文件是唯一事实源；`ptask` 写入由 `lib/ledger/file-ledger.js` 落盘实体文档并同步索引。这些文件可直接查看、diff 与提交到 Git。
+- **SQLite 只做索引与缓存**：项目级热索引在 `docs/ptask/_index/hot.sqlite`（可重建，供列表与进度页快速读取并做增量同步）；全局 `~/.config/ptask/ptask.sqlite`（可用 `PTASK_DB_PATH` 覆盖用于隔离／测试）保存项目登记、用户名、设置以及尚未迁移到文件账本的旧项目数据；`PRAGMA user_version = 2`（org v2）、WAL、busy timeout、外键开启。全局表结构仍为 `projects`、`tasks`、`history`、`settings`（旧 SQLite 模式与登记/设置使用）。
+- `ptask` 的领域校验、状态机和导出仍在服务层；`lib/database.js` 的 `SqliteTodoStore` 代理两种模式：`docs/ptask` 实体文档存在的项目走文件账本（读/写实体文档 + 热索引），其余旧项目走全局 SQLite 行，可用 `ptask migrate files` 迁移为实体文档。
 - **项目内不再生成或保留任务 JSON 快照文件。** 原 `docs/ptask/tasks.json`、`archive.json`、`milestones.json`、`tags.json`、`history.jsonl` 仅作为以下两种兼容输入：首次发现旧项目时导入，或用户显式提供备份文件导入。正常 `init`、任务变更、备份导出、备份导入均不写项目快照。§4.1–4.5 的旧文件结构只用于描述旧输入与备份包 `files` 内的兼容载荷。
 - **兼容导入与删除**：`ensureProject` 在项目行缺失时读到旧文件，先解析校验全部相关旧文件，再在单一 SQLite 事务写入项目行、任务、归档、组织、遗留标签、时间线；仅在 COMMIT 成功后才逐个删除旧文件。解析、结构校验或写库失败则事务回滚／不提交，原文件一个不删，错误消息追加「旧快照已保留在原位置：…」及明确路径，修复后可重试。删除本身失败不影响已提交数据，也不回滚；遗留文件会留在原处。已有 SQLite 行时不再读取旧文件；`migrate --dry-run` 不写库、不删文件，也不触发自动登记。
 - **备份包** `ptask.snapshot` schema 2（org v2）：`{kind, schema, exportedAt, project, revision, files:{"tasks.json":…,"archive.json":…,"milestones.json":…(org v2 文档),…}, history:[…]}`。仅显式导出时由 SQLite 生成并作为下载／stdout 载荷，不写项目文件。导入同时接受完整备份包与裸 `tasks.json`；schema 1 的旧包可导入（阶段字段忽略、组织文档内存升级）。完整包事务性替换任务、归档、组织、标签、历史，裸任务快照只替换活跃任务并保留其余部分。导入不修改输入备份文件，也不生成项目快照。在线历史只在 SQLite。
@@ -366,7 +365,7 @@ batch:      { claimLimit: 3 }
 
 - 注册：`ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({ name: 'conversation.session.header.utilities', id: 'project-progress', order: 10 }, ProgressHeaderButton))`。该列表右对齐，`order=10` 使其位于头部工具区最右端，紧邻更多菜单与右侧侧边栏切换按钮。
 - 展示：纯图标按钮（16px 升序柱状图，`currentColor`），无可见文字；`aria-label` 与 `title` 为「项目进度」；遵循宿主主题 token（`--dsw-alias-*`）与紧凑头部按钮尺寸（28px）。
-- 行为：点击后读取当前会话的 `GET /state?sessionId=…`，取得 `detail.origin` 与 `detail.projectId`，拼出 `<origin>/progress?id=<projectId>&session=<sessionId>`；在右侧栏通过 `sidebarRight.openTab('browser', { params: { url } })` 打开该 URL 页并展开右栏。若右侧栏已存在同 URL 的 Browser 标签，则聚焦复用（`focus`）并在右栏收起时展开，不叠开重复页。右侧栏服务不可用或进度地址不可用时，不打开标签，在按钮下方显示可读错误（`role="alert"`，文案含「打不开项目进度页」）。
+- 行为：组件挂载时即向轻量接口 `GET /progress-link?sessionId=…` 预取该会话的进度链接（`detail.origin` 与 `detail.projectId` 拼出 `<origin>/progress?id=<projectId>&session=<sessionId>`，浏览器内缓存 15 秒；任务模式观察器收到进度 URL 时也会刷新缓存）；点击时命中缓存则立即在右侧栏通过 `sidebarRight.openTab('browser', { params: { url } })` 打开该 URL 页并展开右栏，未命中或过期时才等待轻量接口。若右侧栏已存在同 URL 的 Browser 标签，则聚焦复用（`focus`）并在右栏收起时展开，不叠开重复页。右侧栏服务不可用或进度地址不可用时，不打开标签，在按钮下方显示可读错误（`role="alert"`，文案含「打不开项目进度页」）。
 - 旧入口清理：右侧栏引导页（guide）的「项目进度」胶囊、进度页类型 `dsh-project-task-progress`（`sidebarRightTabs.register` 的 guide 声明）与 `sidebar.right.pane.tab` 的 dock 本体均已移除，避免与新按钮形成重复入口。
 - 自动打开观察器保留：客户端仍通过 `GET /progress-watch?sessionId=…` 低频观察任务模式会话；仅当任务真实进入 `doing` 时自动打开/聚焦进度页一次，按会话 id 记忆在浏览器本地；普通写回不抢占焦点。详见 [只读详情与进度页](docs/DETAIL.md)。
 
@@ -374,12 +373,13 @@ batch:      { claimLimit: 3 }
 
 - GET `/health` → `{ version, services, hint }`，区分接口缺失与会话服务缺失。
 - GET `/sessions/alive?ids=…` → 宿主权威的会话存活查询。
-- GET `/state?sessionId=…` → 当前会话项目实时状态（`board`/`archived`/`milestones`/`versions`/`actor`/`database.id`/`detail`）；`detail` 由 Host 调用 `prepareDetailLinks` 确保项目登记与只读服务可用，供头部按钮解析进度 URL。
-- GET `/progress-watch?sessionId=…` → 任务模式进度自动打开所需的只读投影（活动哈希、doing 任务 id、进度 URL；不含任务标题、进展正文、证据或路径）。
+- GET `/progress-link?sessionId=…` → 头部进度按钮使用的轻量接口：只解析项目并返回 `detail`（`origin`/`projectId` 等），不读取完整任务状态、不执行回收清扫；`detail` 由 Host 调用 `prepareDetailLinks` 确保项目登记与只读服务可用。
+- GET `/state?sessionId=…` → 当前会话项目实时状态（`board`/`archived`/`milestones`/`versions`/`actor`/`database.id`/`detail`）；兼容保留，头部按钮不再调用它。
+- GET `/progress-watch?sessionId=…` → 任务模式进度自动打开所需的只读投影（活动哈希、doing 任务 id、进度 URL；不含任务标题、进展正文、证据或路径）；轻量读取热索引，仅当存在 doing 任务时才触发回收清扫。
 - GET `/task?id=…&sessionId=…` → 兼容用的单任务只读投影。
 - GET `/settings?projectId=…` → `{globalUsername, projects:[{id,name,username,effectiveUsername,activeCount,archiveCount,updatedAt}], selectedProjectId}`；不暴露根路径。
 - POST `/settings/username` → `{scope:"global"|"project", projectId?, username}`；保存后返回最新设置摘要。
-- GET `/settings/export?projectId=…` → 从 SQLite 生成完整 `ptask.snapshot` 附件（`application/json`）；不写项目文件。
+- GET `/settings/export?projectId=…` → 从项目资料（文件账本或旧 SQLite 模式）生成完整 `ptask.snapshot` 附件（`application/json`）；不写项目文件。
 - POST `/settings/import` → `{projectId, text|dataBase64}`，解析并事务性导入备份，返回任务／归档计数与最新设置。
 - GET／POST `/settings/task-mode`、`/settings/version-prompt`、`/settings/hot-versions`；GET `/settings/skills`、POST `/settings/skills/install`。
 

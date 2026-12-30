@@ -103,17 +103,16 @@ ptask doctor
 
 ## 数据与边界
 
-**活跃主库是用户全局目录下的一个内嵌 SQLite 文件**：`~/.config/ptask/ptask.sqlite`（Windows 同样在用户主目录的 `.config\ptask\`）。所有项目共用该文件，以项目规范根路径分区；任务按行存储并带状态／负责人／更新时间等索引，归档、组织（版本/里程碑）、遗留标签数据、时间线和用户名配置也在其中。写入使用 SQLite 事务和 WAL，不再依赖项目 JSON 文件锁。
+**项目资料（版本、里程碑、任务、归档与标签）以项目内 `docs/ptask/` 下的 Markdown 文件为唯一事实源**：版本 `docs/ptask/<版本>/info.md`、里程碑 `docs/ptask/<版本>/M-xxxx/info.md`、任务 `docs/ptask/<版本>/M-xxxx/T-xxxx.md`（需求池在 `_pool/default/`）。`ptask` 的写入先更新这些实体文档，再把变更应用到索引；这些文件可直接查看、diff 与提交到 Git。
 
-**项目内不再生成或保留任务 JSON 快照文件。** 唯一在线主库是全局 SQLite；`docs/ptask/config.json` 仍可保存路径／版本等运行配置，它是配置而不是任务数据。
+**SQLite 只做索引与缓存**：项目级热索引在 `docs/ptask/_index/hot.sqlite`（可重建，供列表与进度页快速读取并做增量同步）；全局 `~/.config/ptask/ptask.sqlite`（可用 `PTASK_DB_PATH` 覆盖用于隔离／测试）保存项目登记、用户名、设置以及仍处于旧 SQLite 模式项目的数据。两者都不是需要手工编辑或作为交接资料保存的“主库”；旧 SQLite 模式项目可用 `ptask migrate files` 迁移为 `docs/ptask` 实体文档。
 
-- **备份只在显式操作时产生。**「插件 → 任务」配置区或 `ptask admin backup-export --json` 会从 SQLite 生成一个 `ptask.snapshot` JSON 备份包并下载／输出；它包含旧文件形状的 `tasks.json`、`archive.json`、`milestones.json`、`tags.json` 和时间线 `history`，但不会写回项目。恢复使用设置页「导入备份」或 `ptask admin backup-import <file>`；也可导入裸 `tasks.json`（旧版本自动归一）。完整备份导入是事务性的整项目替换，会覆盖当前任务、归档、组织、标签与历史，请先导出备份；输入备份文件保持原样。
-- **兼容性升级只发生一次。** 首次安装没有旧文件，`ptask init` 只创建 SQLite 数据。升级时若项目尚无 SQLite 行但发现旧版 `docs/ptask/{tasks,archive,milestones,tags}.json` 或旧 `history.jsonl`，首次读取会先校验并在单一事务中导入任务行、归档、组织、遗留标签与时间线；**只有提交成功后才删除这些旧文件**。任一文件损坏或结构错误会中止导入、保留全部原文件，并报告错误及被保留的路径，修复后可重试。`ptask migrate --dry-run` 不写库也不删文件；显式 `migrate` 可为旧 v2 等保留隐藏的回退备份。自动导入不会重读已存在项目的手改文件。org v2（阶段层弃用）的旧数据库用 `ptask migrate org-v2 [--dry-run]` 一次性迁移：自动全量备份作回退点，阶段实体整体丢弃，历史里程碑归入基线版本 `v0.1.0`。版本编码规则升级（旧历史基线与旧两段式版本如原 `v4.10` 合并进唯一 `v0.1.0`）用 `ptask migrate version-v0.1.0 [--dry-run]`：先全量备份数据库、幂等、历史任务 `doneVersion` 不改写；详见[项目管理运行手册](docs/PM-OPERATIONS-HANDBOOK.md)与[版本规则与版本说明](docs/VERSIONING.md)。
-- **项目发现与详情登记以 SQLite 为准。** CLI 从当前目录向上先查全局 SQLite 的项目根，再才用 `.git` 回退；不再要求项目内有 `tasks.json`。只有尚未导入的旧项目才用旧文件位置作一次迁移发现。详情登记只校验根目录可访问且 SQLite 存在对应项目行；登记中的 `board` 只是兼容标签，不要求文件存在。因此全新安装、升级后旧快照已删除、旧快照迁移完成三种情况都可正常发现项目并生成详情链接。
+- **备份只在显式操作时产生。**「插件 → 任务」配置区或 `ptask admin backup-export --json` 会导出一个 `ptask.snapshot` JSON 备份包并下载／输出；它包含旧文件形状的 `tasks.json`、`archive.json`、`milestones.json`、`tags.json` 和时间线 `history`，但不会写回项目。恢复使用设置页「导入备份」或 `ptask admin backup-import <file>`；也可导入裸 `tasks.json`（旧版本自动归一）。完整备份导入是事务性的整项目替换，会覆盖当前任务、归档、组织、标签与历史，请先导出备份；输入备份文件保持原样。
+- **兼容性升级只发生一次。** 旧 `docs/ptask/{tasks,archive,milestones,tags}.json`、旧 `history.jsonl` 或旧 SQLite 行会在首次读取／显式迁移时校验并转换；失败会保留原文件并报告错误。org v2（阶段层弃用）的旧数据库用 `ptask migrate org-v2 [--dry-run]` 一次性迁移：自动全量备份作回退点，阶段实体整体丢弃，历史里程碑归入基线版本 `v0.1.0`。版本编码规则升级（旧历史基线与旧两段式版本如原 `v4.10` 合并进唯一 `v0.1.0`）用 `ptask migrate version-v0.1.0 [--dry-run]`：先全量备份数据库、幂等、历史任务 `doneVersion` 不改写；详见[项目管理运行手册](docs/PM-OPERATIONS-HANDBOOK.md)与[版本规则与版本说明](docs/VERSIONING.md)。
+- **项目发现**：项目根由全局登记的规范根路径解析（从 cwd 向上匹配）；未登记时回退到包含 `docs/ptask` 实体文档或 `.git` 的目录。详情登记只校验根目录可访问并读取项目本地标识（Git 目录 `.git/ptask-detail.json` 或非 Git 的 `docs/ptask/.local-project.json`）。
 - **用户名**：同页可设全局用户名（所有项目默认）和项目用户名（覆盖全局）。**数据库首次初始化（或旧库升级后首次打开）时，若全局用户名键不存在，默认读取用户全局 git 配置的 `user.name`**（`~/.gitconfig`，其次 `~/.config/git/config`；不读取某个仓库的本地 `user.name`）；用户全局未配置则保持空。此后清空全局用户名会显式保存为空，重新打开不会再次按默认值覆盖。清空项目用户名即继承全局；两者都为空时才使用原有 git／环境回退。配置用户名即使不是 git 提交作者也可作为当前操作人、负责人和创建人。
-- CLI 是唯一任务写入入口；DSH 页面只读同一份 SQLite 数据。任务详情的只读链接受本机服务保护，但服务启停不影响主库。**不要把 JSON 快照当在线数据手改，也不要另建第二份任务台账。**
-- 归档由用户确认后显式执行，不会按天数自动发生。项目配置只保留实际生效的项：路径、`batch.claimLimit`、历史开关、`version.auto|require|gitDir`、`versioning.format|pattern|autoIncrement|notesDir|archiveDir`（可选 `initial`）、`ui.enabled`、`context.maxDecisions|maxOpenLoops`、`reclaim.*`、`branchAudit.*`。已停用或未知的键会被忽略，`ptask doctor` 会列出（非法的 `versioning` 配置会直接报错，不静默回退）；`ui.defaultTab` 也已停用，首次默认打开聚焦看板，当前视图偏好由任务页与「插件 → 任务」配置区维护。任务标签和紧急度已从界面与 CLI 命令中移除；旧任务行里的兼容字段只作历史数据保留。
-- SQLite 是二进制文件，不适合直接做 Git 行级 diff／合并；需要版本化、交接或回退时请显式导出 JSON 备份并妥善保存。旧版 JSON 在成功迁移后按设计删除，显式迁移产生的 `.backup` 安全副本由用户按需清理。
+- CLI 是唯一任务写入入口；DSH 页面只读同一份项目资料（进度页经本机只读服务读取，头部入口／设置页经 Host 接口读取）。**不要把 `docs/ptask/_index` 或 SQLite 缓存当在线数据手改，也不要另建第二份任务台账。**
+- 归档由用户确认后显式执行，不会按天数自动发生。项目配置只保留实际生效的项：路径、`batch.claimLimit`、历史开关、`version.auto|require|gitDir`、`versioning.format|pattern|autoIncrement|notesDir|archiveDir`（可选 `initial`）、`ui.enabled`、`context.maxDecisions|maxOpenLoops`、`reclaim.*`、`branchAudit.*`。已停用或未知的键会被忽略，`ptask doctor` 会列出（非法的 `versioning` 配置会直接报错，不静默回退）；`ui.defaultTab` 已停用。任务标签和紧急度已从界面与 CLI 命令中移除；旧任务行里的兼容字段只作历史数据保留。
 - 当前存储状态只有 `open / doing / blocked / done / cancelled`。开发完成、已交付、已验收、可发布仍须在汇报中区分；没有独立验收状态、多执行者资源锁或里程碑租约。
 - 这是本地优先、项目级的协调工具，不替代需求管理、测试用例系统、业务验收或发布审批；跨机器团队协作不是当前目标。
 

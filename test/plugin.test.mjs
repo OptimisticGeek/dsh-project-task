@@ -53,10 +53,10 @@ test('the portable route is mounted on /api as soon as connection exists', () =>
   for (const factory of effects) factory()
   assert.equal(webRoutes.length, 1)
   assert.deepEqual({ kind: webRoutes[0].kind, path: webRoutes[0].path }, { kind: 'prefix', path: '/dsh-project-task' })
-  assert.equal(fetchRoutes.length, 14)
+  assert.equal(fetchRoutes.length, 15)
   assert.ok(fetchRoutes.every((route) => route.path.startsWith('/api/dsh-project-task/')))
   const methodsOf = (suffix) => fetchRoutes.find((route) => route.path === `/api/dsh-project-task${suffix}`)?.methods
-  for (const suffix of ['/health', '/sessions/alive', '/state', '/progress-watch', '/task', '/settings', '/settings/export']) assert.deepEqual(methodsOf(suffix), ['GET'])
+  for (const suffix of ['/health', '/sessions/alive', '/state', '/progress-link', '/progress-watch', '/task', '/settings', '/settings/export']) assert.deepEqual(methodsOf(suffix), ['GET'])
   for (const suffix of ['/settings/username', '/settings/import']) assert.deepEqual(methodsOf(suffix), ['POST'])
   assert.deepEqual(methodsOf('/settings/task-mode'), ['GET', 'POST'])
 assert.deepEqual(methodsOf('/settings/version-prompt'), ['GET', 'POST'])
@@ -94,7 +94,7 @@ test('plugin detail metadata balances a 200–300 character Chinese intro with n
       assert.ok(compactLength >= 200 && compactLength <= 500, `en visible intro outside review budget: ${compactLength}`)
     }
     assert.ok(visible.includes(lang === 'zh' ? '插件 → 任务' : 'Plugins → Tasks'))
-    for (const capability of lang === 'zh' ? ['项目进度', '版本', '里程碑', '依赖', 'SQLite', 'JSON 备份', '用户名'] : ['progress', 'versions', 'milestones', 'dependencies', 'SQLite', 'JSON backups', 'usernames']) {
+    for (const capability of lang === 'zh' ? ['项目进度', '版本', '里程碑', '依赖', 'docs/ptask', 'Markdown', 'SQLite', 'JSON 备份', '用户名'] : ['progress', 'versions', 'milestones', 'dependencies', 'docs/ptask', 'Markdown', 'index/cache', 'JSON backups', 'usernames']) {
       assert.ok(visible.includes(capability), `${lang} intro must explain ${capability}`)
     }
     assert.equal(visible.includes('快照') || visible.includes('snapshots'), false, 'retired project snapshot model must not leak into plugin intro')
