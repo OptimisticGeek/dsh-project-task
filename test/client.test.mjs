@@ -1208,7 +1208,7 @@ test('plugin-page settings own view, sort, usernames and backups, update an open
           assert.equal(option('view', 'focus').props['aria-checked'], true)
           assert.equal(option('view', 'panorama').props['aria-checked'], false)
           assert.equal(option('sort', 'priority').props['aria-checked'], true)
-          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '一键安装 / 更新', '复制 Skill 命令', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '已安装 1 已链接且版本一致', '内容与索引', '未安装 1 需要安装、更新或重新链接', '显示与数据', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
+          assert.deepEqual([...new Set(buttonLabels(settings))].sort(), ['任务', '任务全景', '技能', '一键安装 / 更新', '复制 Skill 命令', '保存任务模式设置', '保存全局用户名', '保存提示词', '保存活跃范围', '保存项目用户名', '已安装 1', '内容与索引', '未安装 1', '显示与数据', '恢复默认', '导入备份', '导出备份', '状态 → 创建时间', '状态 → 优先级', '状态 → 最近更新', '聚焦看板'].sort())
           assert.equal(field('global-username').props.value, '')
           assert.equal(field('project-username').props.value, '')
           assert.equal(field('project-picker').props.value, '1')
@@ -1330,7 +1330,8 @@ test('settings page groups features into tabs and hides inactive groups', async 
         assert.equal(tab('task').props['aria-pressed'], true)
         for (const id of ['content', 'data']) assert.equal(tab(id).props['aria-pressed'], false)
         const visible = {
-          task: ['task-mode', 'permissions', 'task-actions', 'skills'],
+          task: ['task-mode', 'permissions', 'task-actions'],
+          skills: ['skills'],
           content: ['version-prompt', 'hot-versions'],
           data: ['view', 'identity', 'backup'],
         }
@@ -1342,6 +1343,10 @@ test('settings page groups features into tabs and hides inactive groups', async 
           }
         }
         assertGroup('task')
+        await tab('skills').props.onClick()
+        settings = await mountSettings()
+        assertGroup('skills')
+        assert.equal(tab('skills').props['aria-pressed'], true)
         await tab('content').props.onClick()
         settings = await mountSettings()
         assertGroup('content')
@@ -1380,18 +1385,24 @@ test('settings page groups skills into collapsible uninstalled/installed section
       },
       interact: [async ({ mountSettings }) => {
         let settings = await mountSettings()
+        const tab = (id) => findNode(settings, (node) => node?.type === 'button' && node.props?.['data-settings-tab'] === id)
         const section = () => findNode(settings, (node) => node.props?.['data-section'] === 'skills')
         const group = (key) => findNode(section(), (node) => node.props?.['data-skill-group'] === key)
         const panel = (key) => findNode(section(), (node) => node.props?.['data-skill-group-panel'] === key)
         const rows = () => findAllNodes(section(), (node) => node.props?.['data-skill-target'])
         const rowsIn = (key) => findAllNodes(group(key), (node) => node.props?.['data-skill-target'])
         const rowText = (id) => nodeText(findNode(section(), (node) => node.props?.['data-skill-target'] === id))
-        assert.ok(section(), 'skills card is rendered in the task group')
+        assert.ok(section(), 'skills card exists on the settings page')
+        assert.equal(section().props.hidden, true, 'skills are not mixed into the Task tab')
+        await tab('skills').props.onClick()
+        settings = await mountSettings()
+        assert.equal(tab('skills').props['aria-pressed'], true)
+        assert.equal(section().props.hidden, false, 'the Skills tab reveals the skills card')
         assert.deepEqual(rowsIn('uninstalled').map((node) => node.props['data-skill-target']), ['project', 'claude', 'qoder', 'kiro', 'junie'])
         assert.deepEqual(rowsIn('installed').map((node) => node.props['data-skill-target']), ['codex'])
         assert.deepEqual(rows().map((node) => node.props['data-skill-group-item']), ['uninstalled', 'uninstalled', 'uninstalled', 'uninstalled', 'uninstalled', 'installed'])
-        assert.match(nodeText(group('uninstalled')), /未安装 5 需要安装、更新或重新链接/)
-        assert.match(nodeText(group('installed')), /已安装 1 已链接且版本一致/)
+        assert.match(nodeText(group('uninstalled')), /未安装 5/)
+        assert.match(nodeText(group('installed')), /已安装 1/)
         assert.equal(panel('uninstalled').props.hidden, false, 'the group needing action starts expanded')
         assert.equal(panel('installed').props.hidden, true, 'the already-installed group starts collapsed')
         assert.match(rowText('project'), /未安装/)
@@ -1414,7 +1425,7 @@ test('settings page groups skills into collapsible uninstalled/installed section
 
         await findNode(section(), (node) => node?.type === 'button' && node.props?.['data-action'] === 'copy-skill-command').props.onClick()
         settings = await mountSettings()
-        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已复制 Skill 安装命令/)
+        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已复制，可直接粘贴给 agent 工具/)
 
         await findNode(settings, (node) => node?.type === 'button' && node.props?.['data-action'] === 'install-skills').props.onClick()
         settings = await mountSettings()
@@ -1425,7 +1436,7 @@ test('settings page groups skills into collapsible uninstalled/installed section
         assert.match(message, /已安装\/更新 4 个目标/)
         assert.match(message, /1 个已是最新/)
         assert.match(message, /跳过 1 个冲突/)
-        assert.match(message, /NTFS 目录联接 junction/)
+        assert.match(message, /因 Windows 权限使用 junction 链接/)
       }],
     })
     const writes = tree.requests.filter((request) => request.method === 'POST' && request.url.includes('/settings/skills/install')).map((request) => JSON.parse(request.body))
@@ -1477,11 +1488,11 @@ test('settings page opens Installed by default when everything is linked and cop
         await findNode(section(), (node) => node?.type === 'button' && node.props?.['data-skill-group-toggle'] === 'uninstalled').props.onClick()
         settings = await mountSettings()
         assert.equal(panel('uninstalled').props.hidden, false)
-        assert.match(nodeText(panel('uninstalled')), /没有待安装或待更新的目标/)
+        assert.match(nodeText(panel('uninstalled')), /暂无待处理项/)
 
         await findNode(section(), (node) => node?.type === 'button' && node.props?.['data-action'] === 'copy-skill-command').props.onClick()
         settings = await mountSettings()
-        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已复制 Skill 安装命令/)
+        assert.match(nodeText(findNode(settings, (node) => hasClass(node, 'dpt-settings-message'))), /已复制，可直接粘贴给 agent 工具/)
       }],
     })
     assert.deepEqual(tree.copied, [hostCommand], 'the Host-provided command is copied verbatim')

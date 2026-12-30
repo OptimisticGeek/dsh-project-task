@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import '../test-support/home.mjs'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -154,7 +154,43 @@ test('native settings API reads/saves usernames and exports/imports project JSON
     const missing = await request('/settings/export?projectId=999999', { method: 'GET' })
     assert.equal(missing.status, 400)
     assert.equal((await missing.json()).code, 'NOT_FOUND')
-  assert.equal(routes.size, 15)
+  assert.equal(routes.size, 16)
+  })
+})
+
+test('settings prefer initialized projects and the skills view omits any project skills directory that does not exist', async () => {
+  await withRoot(async (rootA) => {
+    await withRoot(async (rootB) => {
+      await act(rootA, CONFIG, { action: 'create', title: '初始化项目', priority: 'P1', by: 'tester' }, 'tester')
+      const idA = databaseInfo(rootA).projectId
+      await mkdir(path.join(rootA, 'docs', 'ptask'), { recursive: true })
+      await writeFile(path.join(rootA, 'docs', 'ptask', 'config.json'), '{}\n', 'utf8')
+      await mkdir(path.join(rootA, '.agents', 'skills'), { recursive: true })
+      await act(rootB, CONFIG, { action: 'create', title: '较新的自动登记项目', priority: 'P1', by: 'tester' }, 'tester')
+      const idB = databaseInfo(rootB).projectId
+      const { request } = mount(() => CONFIG)
+
+      const listed = await (await request('/settings', { method: 'GET' })).json()
+      assert.equal(listed.selectedProjectId, idA, 'an initialized project wins over a newer auto-registration')
+      assert.equal(listed.projects.some((project) => project.id === idB), false, 'uninitialized registrations are hidden when initialized projects exist')
+
+      const preferred = await (await request('/settings/skills', { method: 'GET' })).json()
+      assert.equal(preferred.projectId, idA)
+      assert.ok(preferred.targets.some((target) => target.id === 'project'), 'the existing .agents/skills directory is shown')
+
+      const withoutDir = await (await request(`/settings/skills?projectId=${idB}`, { method: 'GET' })).json()
+      assert.equal(withoutDir.projectId, idB)
+      assert.equal(withoutDir.targets.some((target) => target.id === 'project'), false, 'a project skills directory that does not exist is not displayed')
+      assert.equal(withoutDir.command.includes(path.join(rootB, '.agents', 'skills')), false, 'the copied command never mentions the missing directory')
+      assert.equal(withoutDir.targets.some((target) => target.id === 'agents'), false, 'the isolated test home has no common agent directories')
+
+      await mkdir(path.join(rootB, '.agents', 'skills'), { recursive: true })
+      const withDir = await (await request(`/settings/skills?projectId=${idB}`, { method: 'GET' })).json()
+      const project = withDir.targets.find((target) => target.id === 'project')
+      assert.ok(project)
+      assert.equal(project.state, 'missing')
+      assert.equal(project.skillPath, path.join(rootB, '.agents', 'skills', 'ptask-workflow'))
+    })
   })
 })
 

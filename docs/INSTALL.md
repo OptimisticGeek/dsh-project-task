@@ -53,7 +53,7 @@ ptask skills install
 
 默认以链接安装到当前项目 `.agents/skills/ptask-workflow`：优先目录符号链接；Windows 未开启开发者模式或非管理员时无法创建真正的符号链接（会报 EPERM），程序会先说明并回退为 NTFS 目录联接（junction）——两者都是指向插件源码的目录链接，不复制、不硬链接，改源码立即生效；幂等。已有同名副本、旧版本或指向其他位置的链接会覆盖更新为指向插件源码的链接。
 
-也可在 DSH 插件设置页「任务」分组点击「技能一键安装 / 更新」：按本机实际存在的 agent 工具目录检测目标（Claude Code、Codex、Cursor、Windsurf、Kiro、Junie、Qoder、Qoder CN、CodeBuddy、Kilo Code、OpenClaw、Pi、Factory、WorkBuddy、ZCode、Kimi Code、Trae、DSH、通用 agents 目录；未安装的工具不显示），一键安装/更新到当前项目和全部已安装目标；每个目标显示状态：未安装、已安装（链接）、版本不一致（需更新/覆盖）、副本（非链接，需转换）、链接指向别处（需重链）。结果按「未安装 / 已安装」折叠分组：已安装且 `SKILL.md` 版本与当前 skill 版本一致、链接指向插件源码的项归入「已安装」，其余需要处理的项归入「未安装」；默认有未安装项时展开「未安装」、折叠「已安装」，全部已安装时反之。卡片中的「复制 Skill 命令」会复制一段带源目录、目标路径与软链接要求的提示词，可直接粘贴给 agent 工具执行。已有副本/旧版本/他处链接会被覆盖为指向插件源码的链接，同名非目录文件跳过不删除。
+也可在 DSH 插件设置页独立「技能」标签页点击「技能一键安装 / 更新」：按固定常用 agent 目录清单逐个检测（Claude Code、Codex、Cursor、Windsurf、Kiro、Junie、Qoder、Qoder CN、CodeBuddy、Kilo Code、OpenClaw、Pi、Factory、WorkBuddy、ZCode、Kimi Code、Trae、DSH、通用 agents 目录；不遍历用户目录，未安装的 agent 不显示），一键安装/更新到当前项目和全部已安装目标；当前项目目标仅在所选项目已初始化且 `.agents/skills` 存在时显示。每个目标显示状态：未安装、已安装（链接）、版本不一致（需更新/覆盖）、副本（非链接，需转换）、链接指向别处（需重链）。结果按「未安装 / 已安装」折叠分组：已安装且 `SKILL.md` 版本与当前 skill 版本一致、链接指向插件源码的项归入「已安装」，其余需要处理的项归入「未安装」；默认有未安装项时展开「未安装」、折叠「已安装」，全部已安装时反之。卡片中的「复制 Skill 命令」会复制一段带源目录、目标路径与软链接要求的提示词，可直接粘贴给 agent 工具执行。已有副本/旧版本/他处链接会被覆盖为指向插件源码的链接，同名非目录文件跳过不删除。
 
 旧 `ptask skill` 与旧 `/skills` 接口仍保持移除；新设置页卡片使用 `/settings/skills` 路由。`ptask doctor --repair` 可安全清理仍指向旧技能目录的链接。MCP 已移除，无需 MCP 配置；外部 agent 需能执行 `ptask` CLI 并能发现该项目 skill（DSH 已确认扫描项目 `.agents/skills`；其他宿主按各自 skill/规则机制接入）。
 

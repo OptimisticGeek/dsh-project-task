@@ -195,6 +195,8 @@ test('skill targets only include the project and installed agent directories', (
       '.gemini/config',
       '.copilot',
       '.marvis/skills/market',
+      // An arbitrary directory not on the common-agent allowlist is never discovered.
+      '.random-agent/skills/ptask-workflow',
     ]) {
       mkdirSync(path.join(home, directory), { recursive: true })
     }
@@ -215,9 +217,18 @@ test('skill targets only include the project and installed agent directories', (
       'factory',
       'workbuddy',
     ])
-    for (const missing of ['codex', 'zcode', 'kimi-code', 'trae', 'dsh', 'agents', 'copilot', 'gemini', 'marvis']) {
+    for (const missing of ['codex', 'zcode', 'kimi-code', 'trae', 'dsh', 'agents', 'copilot', 'gemini', 'marvis', 'random-agent']) {
       assert.equal(ids.includes(missing), false, `${missing} is not installed and must stay hidden`)
     }
+    // The project target can be withheld when its skills directory does not exist.
+    const withoutProject = detectedSkillTargets({ root, home, includeProject: false }).map((target) => target.id)
+    assert.equal(withoutProject.includes('project'), false)
+    assert.equal(withoutProject.includes('claude'), true)
+    const status = skillStatus({ root, home, includeProject: false })
+    assert.equal(status.targets.some((target) => target.id === 'project'), false)
+    assert.equal(status.command.includes(path.join(root, '.agents', 'skills')), false)
+    const missingRoot = path.join(root, 'missing-project')
+    assert.equal(detectedSkillTargets({ root: missingRoot, home }).some((target) => target.id === 'project'), false)
     // A nested tool directory only counts when the tool's own directory exists.
     rmSync(path.join(home, '.codeium'), { recursive: true, force: true })
     rmSync(path.join(home, '.pi'), { recursive: true, force: true })
