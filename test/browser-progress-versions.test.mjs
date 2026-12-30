@@ -12,13 +12,13 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { startDetailServer } from '../lib/detail-server.js'
 import { findBrowser, launchBrowser } from '../test-support/browser.mjs'
 import { cleanupWorld, freePort, initProject, makeWorld, readRegistry, runCli } from '../test-support/detail-helpers.mjs'
 
 const TEMPLATES = fileURLToPath(new URL('../templates/', import.meta.url))
-const DEFAULT_SHOTS = fileURLToPath(new URL('../docs/assets/v0.1.0-progress/', import.meta.url))
 
 function json(result, label) {
   assert.equal(result.status, 0, `${label}: ${result.stderr || result.stdout}`)
@@ -26,7 +26,11 @@ function json(result, label) {
 }
 
 function shotDir() {
-  return process.env.PTASK_SCREENSHOT_DIR || DEFAULT_SHOTS
+  // T-0551: default to a system temp dir — full-suite runs must not rewrite the
+  // committed docs/assets/v0.1.0-progress evidence screenshots with the current
+  // UI. Refreshing the doc screenshots is an explicit opt-in:
+  //   PTASK_SCREENSHOT_DIR=docs/assets/v0.1.0-progress node --test <this file>
+  return process.env.PTASK_SCREENSHOT_DIR || path.join(os.tmpdir(), 'ptask-progress-shots')
 }
 
 const LONG_NOTES = [

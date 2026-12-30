@@ -151,6 +151,8 @@ node --test test/browser-progress.test.mjs test/browser-progress-views.test.mjs 
 
 ### 真实浏览器截图索引（`docs/assets/v0.1.0-progress/`，由 `test/browser-progress-versions.test.mjs` 生成）
 
+> 这些是 v0.1.0 时期的历史证据截图，不随日常测试更新：测试默认把截图写到系统临时目录（T-0551）。确需刷新文档截图时显式指定：`PTASK_SCREENSHOT_DIR=docs/assets/v0.1.0-progress node --test test/browser-progress-versions.test.mjs`，刷新后单独提交并说明界面变化。
+
 | 截图 | 说明 |
 | --- | --- |
 | `overview-default.png` | 默认总览（暗色）：顶栏项目名与 v1.0.0 徽标、整体进度、当前激活版本卡片、六标签、结论、正在做、最新进展、接下来 |
