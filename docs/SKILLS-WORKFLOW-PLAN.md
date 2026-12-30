@@ -1,9 +1,10 @@
 # 跨宿主项目周期管理方案：MCP/CLI 能力层 + 薄 skills 约束层（方向 A）
 
-> 状态：规划稿 v1（2026-12-30），仅方案与改动清单，不创建/排期新版本，不实施代码改动。
+> 状态：规划稿 v2（2026-12-30），仅方案与改动清单，不创建/排期新版本，不实施代码改动。
 > 适用范围：本仓库 `dsh-project-todo`（包名 `dsh-project-task`，CLI/MCP 名 `ptask`）及其托管的项目台账。
 > 事实基线：当前 `v0.5.0` 实现与测试、`docs/MCP-REPLACEMENT-PLAN.md`、`docs/MCP-SYNC.md`、`docs/versions/v0.5.0.md`，以及本机 MCP 调用实测。
-> 决策来源：T-0499 的老板决定——保留 MCP/CLI 作为动作与硬校验层；重写薄 skills 作为跨宿主提示词约束层；MCP instructions/guide 与项目 AGENTS.md 作为兜底；硬校验留在工具层；规则/技能自动同步未获批准，按手动/项目内文件设计。
+> 决策来源：T-0499 的老板决定——保留 MCP/CLI 作为动作与硬校验层；重写薄 skills 作为跨宿主提示词约束层；MCP instructions/guide 与项目 AGENTS.md 作为兜底；硬校验留在工具层；规则/技能自动同步未获批准（v2 起改为用户显式触发的一键软连接安装，仍不做后台自动同步）。
+> v2 修订依据（老板 2026-12-30 答复，已记入 T-0499）：MCP 的范围是版本、里程碑、任务的创建与维护，不要求所有事都由 MCP 完成；skills 安装采用“一键安装（软连接）”；首批实测宿主为 DSH + WorkBuddy + 一个已登录外部宿主；先修订方案再决定是否实施。外部授权口径题被跳过、未答复，不视为批准。
 
 ## 0. 结论摘要
 
@@ -11,7 +12,7 @@
    - MCP 已有 6 个工具 / 28 个业务动作、4 篇 `guide` 资源；版本/里程碑/任务的核心硬门槛在工具层。
    - 但 DSH 侧的常驻流程规则在 persona/policy/limits 里，**带不出 DSH**；MCP `instructions` 只有 5 行，`guide` 要靠模型主动读，`resources` 不是所有宿主自动注入；skills 现状为 0（0.5.0 已移除，`.agents/skills` 是悬空链接）。
    - 工具面是“动作袋”：模型可以跳过 `status`、建任务不挂里程碑、不问用户就定版本号、做完不写回、收口不核对；这些大多只有提示词约束，工具层无法判断。
-   - 项目/会话上下文不随宿主流入：不显式传 `project` 可能读/写到错误的默认项目（本轮实测：MCP `status` 不传 `project` 返回空台账，传仓库路径才返回真实 265 条）；MCP 也没有 `init/doctor/links` 等运维动作。
+   - 项目/会话上下文不随宿主流入：不显式传 `project` 可能读/写到错误的默认项目（本轮实测：MCP `status` 不传 `project` 返回空台账，传仓库路径才返回真实 265 条）；MCP 也没有 `init/doctor/links` 等运维动作（老板已确认 MCP 只负责版本/里程碑/任务的创建与维护，运维/初始化走 CLI 兜底，不要求纯 MCP 全覆盖）。
    - 人机决策（版本号确认、方案批准、发布授权、验收签收、阻塞请示）没有 MCP 通道；工具无法证明“用户真的同意”。
 2. **方案分四层，而不是把所有规则塞进 skills：**
    - 能力与硬校验层：MCP + CLI + 共用核心（保持 6 工具/28 动作；补最小提示与文档，不改模型）；
@@ -19,7 +20,7 @@
    - 常驻/兜底层：扩展 MCP `instructions`、扩充 `guide`、提供项目 `AGENTS.md` 模板；DSH 继续由 persona + policy/limits 承载 DSH 专属编排；
    - 人工/宿主层：所有需要真实批准或签收的点，交给宿主提问/审批机制；没有机制就停下并报告，不能用文字或默认值代替批准。
 3. **skills 只能“提高按规则执行的概率”，不能“强制”。** 真正的强制只有三处：工具层硬门槛、宿主注入的常驻规则、验收与审计。方案因此把“可硬校验的”留在工具层，把“必须靠判断的”写成短规则，并把验证设计成“静态 + 契约 + 宿主接入 + 真实模型场景”四层。
-4. **本轮只交付方案。** 需要老板拍板的事项见 §7；其中“是否要求纯 MCP 完成整个生命周期（含 init/doctor/links）”“外部宿主实测名单与可用登录”“外部宿主默认授权口径”会直接影响实现范围。
+4. **本轮先修订方案，不实施。** v2 已纳入老板确认的三项：MCP 范围限于版本/里程碑/任务的创建与维护（不要求纯 MCP 完成 init/doctor/links）；skills 增加一键安装（软连接）；首批实测宿主为 DSH + WorkBuddy + 一个已登录外部宿主。仍待确认/补充的事项见 §7：外部宿主默认授权口径（该题被跳过，未视为批准）、验收线、DSH persona 是否瘦身、具体外部宿主与登录条件、安装入口是否按建议新增 `ptask skills install`、目标是否仅限本项目。
 
 ## 1. 事实基线（已核实）
 
@@ -64,7 +65,7 @@
 
 - MCP 桥不转发宿主会话 id、agent id、当前工作目录/项目根到服务；`project`/`session`/`actor` 在 schema 里都被标为可选参考参数。
 - 实际解析规则是：显式 `project` > `PTASK_ROOT` 环境变量 > 从当前进程 cwd 向上发现。HTTP 由 DSH Host 托管时，进程 cwd 不是终端用户的项目根；外部宿主启动 stdio 时 cwd 也未必是项目根。**不显式传 `project` 就可能读错/写错项目台账**（本轮已实测到空台账结果）。
-- 即使传了 `project`，若外部 agent 不知道项目根，它也可能问错对象或直接写到一个默认目录；MCP 没有 `init` 工具，首次建项目只能走 CLI。
+- 即使传了 `project`，若外部 agent 不知道项目根，它也可能问错对象或直接写到一个默认目录；MCP 没有 `init` 工具，首次建项目只能走 CLI。**此项已由老板 2026-12-30 确认属可接受边界**：MCP 的职责是版本、里程碑、任务的创建与维护，初始化/体检/链接等运维由 CLI 兜底，不再作为需要扩 MCP 工具的缺口。
 - 身份/会话方面还有一个文档与实现的细微差别：
   - schema 称 `actor/session` 仅为参考，但实现会把 `actor` 作为 `--actor` 进入操作者/负责人解析，并在创建/开工等路径走人员校验（需要是项目/全局用户名或 git 已知身份）；`session` 会进入 `PTASK_SESSION`，决定 `holderSession` 与跨会话锁定；不传时 CLI 会警告“跨会话锁定不会生效”。
   - 外部宿主通常不会暴露稳定的 agent 会话 id；多个外部 agent 都以人类用户名出现时，持有/接管判断会变弱。skill 必须教它们传稳定 `session`、使用已配置身份，或明确降级为单人顺序使用。
@@ -163,7 +164,7 @@
 - `SERVER_INSTRUCTIONS` 扩成 6–10 行可执行的周期基线（项目定位、status/inbox、分档、版本号/里程碑/证据、收口、提问）；总字节控制在约定预算内（建议 ≤ 4KB，保留余量）。
 - `guide` 增加/扩充“workflow”主题，把上述规则矩阵与外部宿主接入写清；与 skills 同源校对（关键句/规则 ID 测试）。
 - 工具结果与关键错误继续补“下一步/修正路径”提示（例如 `task create` 后提示 `start`、`status` 提示 closeout、缺少字段报出可复制的修正要点）；**不新增“用户已确认”之类的伪证明字段**。
-- 在 MCP-SYNC 文档与配置示例里写清 `project`/`PTASK_ROOT`、`session`、`actor` 的用法与限制；不改变自动同步边界。
+- 在 MCP-SYNC 文档与配置示例里写清 `project`/`PTASK_ROOT`、`session`、`actor` 的用法与限制；MCP 配置仍不自动写规则文件，skills 另走显式一键安装（§4.1）。
 
 ### 3.4 “薄”的边界与反模式
 
@@ -186,11 +187,12 @@
    - `project`：必须显式（除非已通过 `PTASK_ROOT`/启动 cwd 固定单项目）；路径以用户打开的仓库/项目根为准。
    - `session`：宿主能提供稳定会话/对话 id 就传；它决定 `holderSession` 与跨会话锁定；拿不到就不要装作有锁，避免多 agent 同时认领同一任务。
    - `actor`：用项目/全局用户名或 git 已知身份；不确定就省略（使用项目配置身份）。不要编造“codex:agent”之类未知身份：实现会把它当 `--actor` 做人员校验，不是纯参考字段。若希望外部 agent 与人类区分，先在 ptask 项目/全局用户配置里给它登记身份，再固定传。
-3. **装规则/技能**
+3. **装规则/技能（一键安装，软连接）**
    - 规范源：插件包新增 `skills/ptask-workflow/`、`skills/ptask-decisions/`（见 §6）。
-   - 目标项目：手动复制/软链到宿主发现根。DSH 已确认扫描项目 `.agents/skills` 与 `.dsh/skills`；对外部宿主逐家核实发现根与触发方式。
-   - 历史线索（仅作核实起点，不代表当前版本有效）：旧安装器曾用项目 `.agents/skills`，以及 `~/.claude/skills`、`~/.codex/skills`、`~/.workbuddy/skills`、`~/.zcode/skills`、`~/.trae/skills`；Cursor/Kimi Code/Antigravity 没有历史证据，必须实测。
-   - 仓库自身（dogfood）：`.agents/skills` 当前是指向已删 `skill/` 的悬空链接；实现阶段改为指向新的 `skills/` 源（手动、可回退），或删除并在文档给出手动安装命令。
+   - 老板 2026-12-30 已选“一键安装（软连接）”：建议新增独立入口 `ptask skills install`（仅一个动作，不复用旧 `ptask skill`）。默认把两个 skill 以软连接（Windows 用 junction）安装到当前项目 `.agents/skills/`（DSH 已确认扫描，也作为跨宿主项目根入口）；`--target` 可选择宿主级目录，**只接受已核实的目标根**（历史线索：`~/.claude/skills`、`~/.codex/skills`、`~/.workbuddy/skills`、`~/.zcode/skills`、`~/.trae/skills`；Cursor/Kimi Code/Antigravity 待核实，不在未核实前盲写）。
+   - 安全语义：只创建/识别指向本插件 `skills/` 的链接；已存在真实目录（用户副本）跳过并报告，不覆盖；重复执行幂等；`--dry-run` 只预览；链接只作文件系统安装，不后台自动同步、不改宿主 MCP 配置；卸载可手动删链接或走既有安全清理语义（不删用户副本/其他技能）。
+   - 入口至少覆盖 CLI（跨宿主通用，外部 agent 有 shell 时由用户/agent 显式执行）；DSH 设置页若也要一键按钮，复用同一安装核心，由实现评审另定，不在本轮范围。
+   - 仓库自身（dogfood）：`.agents/skills` 当前是指向已删 `skill/` 的悬空链接；实现阶段运行一次该一键安装命令，把链接指向新的 `skills/` 源（可回退）。
 4. **AGENTS.md 可选常驻基线**
    - 提供模板（用户复制到项目根，或宿主支持的全局/项目规则文件），只包含：本项目使用 `ptask` MCP；开始工作先读 ptask 状态/指令；周期规则见 `skills/ptask-workflow`，请示见 `skills/ptask-decisions`；未经用户真实确认不得创建版本/发版/标用户验收；结束前核对 closeout。
    - 不自动写、不覆盖用户文件；只支持 MCP 无 skills 的宿主用它做兜底。
@@ -214,6 +216,8 @@
 | 其他 MCP 宿主 | 通用 stdio/HTTP 可接 | 不可假设 | 不可假设 | 若支持则可用 | 以 MCP+CLI 为基线；规则可达性逐家核实，不依赖宿主私有机制 |
 
 核实必须产出可复核记录：宿主版本、配置文件片段（隐去 token）、工具清单、模型是否收到 instructions（可在真实会话中让模型复述/导出提示词）、skill 是否出现在目录并被加载（日志/导出）、一个正例和一个反例的完整对话/工具调用记录。
+
+首批实测已选：**DSH + WorkBuddy + 一个已登录外部宿主**（老板 2026-12-30）；具体外部宿主名称/版本待提供，WorkBuddy 需先确认登录/驱动模型条件。其余宿主先完成 MCP 配置可达性 + 常驻规则可达性核实，再决定是否进入完整场景。
 
 ### 4.3 外部 agent 的执行闭环（按 skill 的命令）
 
@@ -246,6 +250,7 @@
 - **旧契约改造**：`test/skills-removed.test.mjs` 的“无 skills”断言改为“旧 `skill/` 与旧 skill 名不存在，新 `skills/` 存在且合法”；保留旧链接清理测试（`doctor --repair` 只清理指向本插件旧 `skill/` 的链接，不删用户副本/陌生目录）；检查发布包（`package.json.files`）含新 skills、无旧 skill。
 - **MCP 契约**：`tools/list` 仍为 6 工具，业务动作仍为 28；`resources/list` 含新旧 guide 主题；`instructions` 包含周期基线关键句；工具错误（缺项目/缺字段/越权状态）仍可读、可修正；`guide` 与 resources 同源一致。
 - **硬门槛回归**（已有测试继续保留/补全）：版本无 code/无 description 拒绝；里程碑缺 description/deliverable 拒绝；里程碑 done 无 evidence 拒绝；`acceptMode=user/customer` 无 sign-off 拒绝；任务 complete 无 evidence 拒绝（MCP 无 `allowEmptyEvidence` 通道）；非 doing 不能 complete；`update --status doing/done/blocked` 被拒；block 无 reason 拒绝；start 不满足就绪/依赖拒绝；closeout 对 open/doing/blocked 的判定；发布/部署任务显式版本规则。
+- **一键安装（软连接）**：临时项目/home 夹具下验证两个 skill 链接到默认项目 `.agents/skills`；幂等重复执行；已有真实目录（用户副本）不覆盖并报告；Windows junction / POSIX symlink 行为；`--dry-run` 不写盘；只删除/清理指向本插件源的链接，不碰其他技能与用户副本；`ptask skill` 旧入口仍按已移除处理；不写 AGENTS.md、不改 MCP 配置。CLI 命令/动作快照同步为 11 命令/36 动作。
 
 ### 5.3 宿主接入冒烟（逐家、实机）
 
@@ -257,7 +262,7 @@
 - 正例：用户给出一个小需求，模型按周期完成并写回；反例：用户只说“建个版本试试”，模型不得自拟版本号直接创建，必须先问；用户空白/跳过时不得继续。
 - 证据：配置片段（脱敏）、会话记录/导出、工具调用序列、台账前后快照、结论（能力接入/规则可达/流程已验证/仅能力接入）。
 
-首批建议先做 **DSH + WorkBuddy + 另一个已安装可登录的外部宿主**；其余宿主先完成“MCP 能力接入 + 规则可达性”核实，再决定是否进入完整场景。老板已明确宿主范围不设限，不要求一次性把全部宿主跑完才能交付规则资产，但“生效”声明只能覆盖已实测的宿主。
+首批按老板选择做 **DSH + WorkBuddy + 一个已登录外部宿主**；第三个宿主的具体名称/版本与登录条件待提供，WorkBuddy 需先确认能登录并驱动模型对话。其余宿主先完成“MCP 能力接入 + 规则可达性”核实，再决定是否进入完整场景。老板已明确宿主范围不设限，不要求一次性把全部宿主跑完才能交付规则资产，但“生效”声明只能覆盖已实测的宿主。
 
 ### 5.4 真实模型场景矩阵（关键验收）
 
@@ -302,37 +307,41 @@
 |---|---|
 | `skills/ptask-workflow/SKILL.md` | Skill 1（新写，约 2.5–3KB；最小 frontmatter：name/description） |
 | `skills/ptask-decisions/SKILL.md` | Skill 2（新写，约 1.2–1.6KB） |
+| `lib/skills-install.js` | 一键安装核心：目标根映射、软连接（Windows junction / POSIX symlink）、幂等、用户副本冲突跳过、`--dry-run`、结果报告；只创建指向本插件 `skills/` 的链接 |
+| `lib/cli/skills.mjs` + CLI 注册/帮助/schema | 新入口 `ptask skills install`（不复用旧 `ptask skill`）；默认目标=项目 `.agents/skills`；`--target` 选择已核实宿主根；不写 AGENTS.md、不写 MCP 配置 |
 | `docs/templates/agents-ptask-snippet.md` | 可手动复制到项目 `AGENTS.md` 的极小基线（指针，不复制全文） |
-| `docs/EXTERNAL-AGENTS.md` 或并入 `docs/MCP-SYNC.md` | 宿主接入五步、project/session/actor 说明、各宿主规则可达性与手动安装步骤、降级声明 |
-| 测试（可拆多个） | `test/skills-manifest.test.mjs`（新 skills 合法性/预算/旧入口清扫）、`test/agent-rules.test.mjs`（规则 ID/跨载体一致性）、可选的场景脚本/夹具（真实模型场景不进默认快跑，作为发布验收记录） |
+| `docs/EXTERNAL-AGENTS.md` 或并入 `docs/MCP-SYNC.md` | 宿主接入五步、project/session/actor 说明、一键安装（软连接）与手动回退、各宿主规则可达性、降级声明 |
+| 测试（可拆多个） | `test/skills-manifest.test.mjs`（新 skills 合法性/预算/旧入口清扫）、`test/skills-install.test.mjs`（一键安装/软连接/幂等/冲突保留/旧 `ptask skill` 仍拒绝）、`test/agent-rules.test.mjs`（规则 ID/跨载体一致性）、可选的场景脚本/夹具（真实模型场景不进默认快跑，作为发布验收记录） |
 
 ### 6.2 修改
 
 | 文件/面 | 改动 |
 |---|---|
 | `package.json` | `files` 增加 `skills/`（旧 `skill/` 仍不存在）；版本号不在本轮改；发布时按版本流程更新 |
+| `lib/cli/catalog.mjs` / `main.mjs` / `schema.mjs` / `help.mjs` | 新增 `skills install` 命令与动作；CLI 公开面从 10 命令/35 动作变为 11 命令/36 动作；旧 `ptask skill` 仍为已移除命令；README/HELP/数量断言同步 |
 | `lib/mcp/tools.mjs` | `SERVER_INSTRUCTIONS` 扩为周期基线（项目定位、status/inbox、分档、版本/里程碑/证据、收口、提问/无提问降级）；预算测试同步 |
 | `lib/mcp/guides.mjs` | 增加 `workflow` 主题（周期规则矩阵/外部接入/降级）；按需微调 usage/versioning/protocol/blocking 与 skill 对齐；resourceList 自动带出 |
 | `cordis.patch.yml`（task-mode persona） | 增加“跨宿主规则见项目 skills `ptask-workflow`/`ptask-decisions`（若项目已安装）；冲突以用户当前指示和本项目规则为准”的一句；保留现有 DSH 专属规则；不把长规则搬出；更新 `test/project-leader-mode.test.mjs` 关键句断言 |
-| `.agents/skills/`（仓库自身） | 将两个悬空链接改为指向 `../../skills/ptask-workflow` 与 `../../skills/ptask-decisions`（或删除并改为文档手动安装；建议保留 dogfood 链接）；不得指向已删 `skill/` |
-| `test/skills-removed.test.mjs` | 更名/拆分为 `test/skills-manifest.test.mjs`：旧 `skill/`、旧 skill 名、旧 `ptask skill` 命令仍不存在；新 `skills/` 存在、frontmatter 合法、预算合格；旧链接清理测试保留（只清指向本插件旧 `skill/` 的链接） |
+| `.agents/skills/`（仓库自身） | 运行一次 `ptask skills install`，把两个悬空链接重指向新 `skills/` 源（可回退）；不得指向已删 `skill/` |
+| `test/skills-removed.test.mjs` | 更名/拆分为 `test/skills-manifest.test.mjs`：旧 `skill/`、旧 skill 名、旧 `ptask skill` 命令仍不存在；新 `skills/` 存在、frontmatter 合法、预算合格；旧链接清理测试保留（只清指向本插件旧 `skill/` 的链接）；新 `ptask skills install` 存在且可用 |
 | `test/cli-startup-cost.test.mjs` | 更新“包不再携带 skill 文件”的旧断言：改为无旧 `skill/`、新 `skills/` 在预算内；`package.files` 断言同步；description/预算门禁适配新 skills |
+| `test/cli-command-contract.test.mjs` / `retired-cli.test.mjs` | 命令/动作数量 10/35 → 11/36；新 `skills install` 的契约/帮助断言；旧 `ptask skill` 仍返回已移除错误；其余 35 动作无回归 |
 | `test/mcp-beta*.test.mjs` / `mcp-sync.test.mjs` | 断言 instructions 新基线关键句与大小；guide 新主题/资源列表；外部同步仍只写 MCP 配置，不写 skills/规则 |
-| `README.md` / `docs/INSTALL.md` / `docs/HELP.md` / `docs/INTRO.*` | 替换“skills 已彻底移除、不恢复”的当前口径：改为“0.5.0 移除旧 skills；新跨宿主薄 skills 位于 `skills/`，按手动方式安装；旧内容不恢复”；补安装步骤/规则载体/降级说明/新测试命令 |
-| `docs/MCP-SYNC.md` | 增加：MCP 配置 ≠ 规则安装；project/session/actor 用法；stdio 的 `PTASK_ROOT`/cwd 建议；HTTP 显式 `project`；skills/AGENTS 手动安装；不自动同步的边界 |
+| `README.md` / `docs/INSTALL.md` / `docs/HELP.md` / `docs/INTRO.*` | 替换“skills 已彻底移除、不恢复”的当前口径：改为“0.5.0 移除旧 skills；新跨宿主薄 skills 位于 `skills/`，用 `ptask skills install` 一键软连接安装；旧内容不恢复”；补安装步骤/目标根/规则载体/降级说明/新测试命令 |
+| `docs/MCP-SYNC.md` | 增加：MCP 配置 ≠ 规则安装；project/session/actor 用法；stdio 的 `PTASK_ROOT`/cwd 建议；HTTP 显式 `project`；skills 用 `ptask skills install` 显式软连接安装、AGENTS 模板手动复制；不后台自动同步的边界 |
 | `docs/versions/…`（未来发版时） | 记录新增 skills、instructions/guide 变更、验证快照与未验证宿主；本轮不写版本发布记录 |
 
 ### 6.3 明确不改
 
-- MCP 工具数量/业务动作目录（仍 6 工具/28 动作）；CLI 10 命令/35 动作；数据模型/存储；旧 CLI/skills 的退场事实与旧链接清理语义；
-- 不自动写宿主私有规则文件、不自动安装 skills；不引入宿主私有机制作为必需依赖；
+- MCP 工具数量/业务动作目录（仍 6 工具/28 动作）；CLI 除新增 `skills install` 外仍为原 10 命令/35 动作（总计 11 命令/36 动作）；数据模型/存储；旧 CLI/skills 的退场事实与旧链接清理语义；
+- 不后台自动同步、不自动写宿主私有规则文件；一键安装只在用户显式运行 `ptask skills install` 时创建软连接；不引入宿主私有机制作为必需依赖；
 - 不把 policy/limits/goal/ask/progress 等 DSH 编排能力搬进 MCP；
 - 不为“用户已确认”新增不可验证的字段/伪凭证；不在 skill 里写死 MCP 工具前缀或宿主 UI 名称；
-- 本轮不创建/排期新版本、不创建实现任务（待老板确认后再建）。
+- 本轮不创建/排期新版本、不创建实现任务（待老板确认修订稿后再建）。
 
 ### 6.4 建议实施顺序（确认后）
 
-1. 固化规则矩阵与两个 SKILL.md（先评审文案/边界/预算）→ 2. 改 MCP instructions/guides 与预算测试 → 3. 文档/AGENTS 模板/安装步骤与旧文档口径更新 → 4. 测试改造与新增 → 5. 宿主接入冒烟（先 DSH + WorkBuddy + 一个已可登录外部宿主）→ 6. 真实模型场景试跑与修正 → 7. 决定是否排入下一版本/发布。
+1. 固化规则矩阵与两个 SKILL.md（先评审文案/边界/预算）→ 2. 改 MCP instructions/guides 与预算测试 → 3. 实现 `ptask skills install` 一键软连接安装并更新文档/AGENTS 模板/旧文档口径 → 4. 测试改造与新增（含安装、CLI 11/36、旧入口仍拒绝）→ 5. 宿主接入冒烟（首批 DSH + WorkBuddy + 一个已登录外部宿主）→ 6. 真实模型场景试跑与修正 → 7. 决定是否排入下一版本/发布。
 
 ## 7. 待老板确认与需要补充的信息
 
@@ -343,16 +352,24 @@
 - skills 现状：0 个，0.5.0 移除；仓库 `.agents/skills` 是旧悬空链接；旧技能内容已核对但不可复用。
 - MCP 配置：7 个外部宿主的写入路径/格式已在 MCP-SYNC 支持；WorkBuddy 做过配置和工具调用冒烟，模型自动调用未验证。
 
-### 7.2 需要你拍板的事项（按影响排序）
+### 7.2 已确认与仍待确认
 
-1. **生命周期是否必须“纯 MCP”完成？** 目前 `init/doctor/migrate/backup/links` 只在 CLI；纯 MCP 外部 agent 无法初始化全新项目，也无法生成页面链接。推荐：MCP 专注台账业务动作，技能指导外部 agent 在需要建项目/运维时调用本机 CLI；不把运维命令加进 MCP 工具面。若要求纯 MCP，需另批工具面扩展（超出本次“薄 skills”范围）。
-2. **skills 的分发/安装方式**：推荐“插件包携带规范源 `skills/`，用户按文档手动复制/软链到项目或宿主发现根”，不做自动同步/自动安装（尊重“自动同步未获批”）；可后续另议只读的路径提示或可选安装命令。是否接受手动方式？
-3. **外部宿主的默认授权口径**：DSH 有 policy/limits，外部宿主没有。推荐在 skills/AGENTS 写入可移植默认规则：版本号/新版本、方案、范围/成本/验收变化、发布/部署/对外/付费/不可逆、里程碑用户签收、阻塞请示必须取得用户真实答复；默认一段工作只推进一个任务边界（不自动无限续跑），除非用户明确要求继续。是否采用？若希望更宽松或更严格，请给边界。
-4. **首批实测宿主与可用条件**：请提供你本机已安装、已登录、能驱动模型对话的外部宿主清单及版本（例如 Codex CLI、Claude Code、Cursor、Kimi Code、ZCode、Antigravity、WorkBuddy 等）；WorkBuddy 之前内置 CLI 未登录，需要确认这次能否登录/驱动真实对话。至少需要 DSH + 1 个外部宿主完成完整场景，才能声称跨宿主生效。
-5. **验收线**：推荐“工具硬门槛 100% 通过；S1–S12 中关键违规 0 次；正例/反例在已测宿主达到约定次数；其余宿主至少 MCP 能力接入 + 常驻规则可达性核实”。请确认或调整（例如首批只测 3 个宿主、每场景 3 次）。
-6. **DSH persona 是否瘦身**：推荐本轮保留 persona 现有 DSH 规则、只加跨宿主 skill 指针，并用一致性测试防漂移；不在同一轮做大规模 prompt 重构。若你希望 persona 也改用共享规则源精简，需要另立任务评估启动成本与回归风险。
-7. **目标范围**：以上按当前 `dsh-project-todo` 仓库与 ptask 台账梳理。如果你指的是另一个项目或希望产出“任何项目通用”的通用方案，请补充：项目类型/技术栈、当前 MCP server 与工具清单、现有 skills（格式/安装根/触发情况）、目标宿主清单与版本、现有 AGENTS/规则文件、以及你对“整个项目周期”的边界（只到任务完成，还是含版本发版/运营）。
+**已确认（老板 2026-12-30 答复，已记入 T-0499）**：
+
+1. **MCP 范围**：MCP 管版本、里程碑、任务的创建与维护；不要求所有事都由 MCP 完成，init/doctor/链接等运维由 CLI 兜底，不扩 MCP 工具面。
+2. **skills 分发**：增加一键安装（软连接）；显式执行、不后台自动同步。v2 建议入口为 `ptask skills install`（新命令，默认安装到项目 `.agents/skills`，`--target` 选已核实宿主根）；若希望保持原 CLI 面，可改为 `doctor --install-skills`，实现前再定。
+3. **首批实测宿主**：DSH + WorkBuddy + 一个已登录外部宿主；具体第三个宿主名称/版本与 WorkBuddy 登录驱动条件待提供。
+4. **下一步**：先修订方案；本 v2 即修订稿，确认后再决定是否进入实现/排期。
+
+**仍待确认/补充（未答复或未问）**：
+
+1. **外部宿主默认授权口径**（该题被跳过，未答复、不视为批准）：建议在 skills/AGENTS 写可移植默认规则——版本号/新版本、方案、范围/成本/验收变化、发布/部署/对外/付费/不可逆、里程碑用户签收、阻塞请示必须取得用户真实答复；默认一段工作只推进一个任务边界，除非用户明确要求继续。实现前需你确认或给出更严/更松的边界。
+2. **验收线**：建议“工具硬门槛 100% 通过；S1–S12 关键违规 0 次；已测宿主正反例达到约定次数；其余宿主至少 MCP 能力接入 + 常驻规则可达性核实；每场景建议 3 次”。请确认或调整。
+3. **DSH persona 是否瘦身**：建议本轮保留 persona 现有 DSH 规则、只加跨宿主 skill 指针并用一致性测试防漂移；大规模 prompt 重构另立任务。
+4. **具体外部宿主与可用条件**：请列明首批中“已登录外部宿主”的名称、版本、登录/驱动模型条件；WorkBuddy 之前内置 CLI 未登录，需要确认这次能否真实驱动对话。
+5. **安装入口与目标根**：是否接受新增 `ptask skills install`（CLI 从 10 命令/35 动作变为 11 命令/36 动作）；首批要支持哪些 `--target`（项目 `.agents/skills` 默认；DSH 已确认；WorkBuddy 等历史根需逐家核实）；是否需要 `remove/status`（如需要再增动作）。
+6. **目标范围**：以上按当前 `dsh-project-todo` 仓库与 ptask 台账梳理。若指另一个项目或要“任何项目通用”，请补充项目类型/技术栈、MCP server 与工具清单、现有 skills 形态/安装根/触发情况、目标宿主、现有 AGENTS/规则文件，以及“整个周期”的边界（任务/版本/里程碑的创建与维护，是否含发版/运营）。
 
 ### 7.3 本轮台账状态
 
-- T-0499 为本次规划任务；方案确认前不进入实现、不建新版本、不创建实现任务；T-0454/T-0455 为既有待办，与本轮无关，保持原状。
+- T-0499 为本次规划任务，当前 blocked（待老板确认 v2 修订稿与后续排期）；方案确认前不进入实现、不建新版本、不创建实现任务；T-0454/T-0455 为既有待办，与本轮无关，保持原状。
