@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 /**
- * Full test runner: non-browser test files run in parallel workers, while
- * browser-* acceptance files run serially (a headless browser plus local
- * detail service per file must not contend; see test-support/browser.mjs).
+ * Test runner with a separate real-browser layer.
  *
- *   node tools/run-full-tests.mjs            # all test files (npm run test:full)
- *   node tools/run-full-tests.mjs --fast     # non-browser tests only
- *   node tools/run-full-tests.mjs --browser  # browser-* tests only
+ *   node tools/run-full-tests.mjs            # FULL = all non-browser test files (browser tests excluded)
+ *   node tools/run-full-tests.mjs --browser  # only real-browser groups (serial; explicit, only when necessary)
+ *   node tools/run-full-tests.mjs --all      # non-browser full + browser groups (explicit, rare)
  *   node tools/run-full-tests.mjs --dry-run  # print the plan, run nothing
+ *
+ * Policy: real-browser tests are NOT part of the full test run; they run only
+ * when real rendering/interaction is genuinely required. `--fast` is kept as
+ * a backwards-compatible alias of the full non-browser run.
  *
  * PTASK_TEST_JOBS overrides the non-browser worker count (default: 4).
  */
 import { spawnSync } from 'node:child_process'
-import { readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,7 +22,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const TEST_DIR = path.join(ROOT, 'test')
 const flags = new Set(process.argv.slice(2))
-const mode = flags.has('--fast') ? 'fast' : flags.has('--browser') ? 'browser' : 'all'
+const mode = flags.has('--browser') ? 'browser' : flags.has('--all') ? 'all' : 'full'
 const dryRun = flags.has('--dry-run')
 
 function collectTests(dir, prefix = 'test') {
@@ -33,15 +35,20 @@ function collectTests(dir, prefix = 'test') {
 }
 
 const files = collectTests(TEST_DIR)
-const browser = files.filter((file) => path.basename(file).startsWith('browser-'))
+// Browser layer = files named browser-* OR files that import the real-browser
+// driver. Content detection keeps stray browser tests out of the full run.
+const browser = files.filter((file) => {
+  if (path.basename(file).startsWith('browser-')) return true
+  try { return /test-support\/browser\.mjs|launchBrowser|findBrowser/.test(readFileSync(path.join(ROOT, file), 'utf8')) } catch { return false }
+})
 const fast = files.filter((file) => !browser.includes(file))
 const cpus = typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length
 const fastJobs = Math.max(2, Math.min(Number(process.env.PTASK_TEST_JOBS) || 4, cpus, Math.max(fast.length, 2)))
 const groups = []
-if (mode === 'fast' || mode === 'all') groups.push({ label: 'non-browser', files: fast, concurrency: fastJobs })
+if (mode === 'full' || mode === 'all') groups.push({ label: 'full (non-browser)', files: fast, concurrency: fastJobs })
 if (mode === 'browser' || mode === 'all') groups.push({ label: 'browser', files: browser, concurrency: 1 })
 
-console.log(`[run-full-tests] ${files.length} test files: ${fast.length} non-browser, ${browser.length} browser` )
+console.log(`[run-full-tests] ${files.length} test files: ${fast.length} non-browser (full scope), ${browser.length} browser (separate layer, excluded from full)` )
 for (const group of groups) console.log(`[run-full-tests] ${group.label}: ${group.files.length} files, concurrency ${group.concurrency}`)
 if (dryRun) process.exit(0)
 

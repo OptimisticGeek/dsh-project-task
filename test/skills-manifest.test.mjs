@@ -30,7 +30,7 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
   const body = match[2].trim()
   assert.match(front, /^name: ptask-workflow$/m)
   assert.match(front, /^version: \d+\.\d+\.\d+$/m)
-  assert.match(front, /^version: 0\.5\.6$/m, 'skill version is bumped for the doc-writing caveat and draft-readiness clauses')
+  assert.match(front, /^version: 0\.5\.8$/m, 'skill version is bumped for the browser-excluded full-test rule')
   const description = front.match(/^description:\s*"?(.*?)"?$/m)
   assert.ok(description, 'description is present')
   assert.ok(description[1].length <= 60, `description stays short (${description[1].length} chars)`)
@@ -54,13 +54,13 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
   }
 
   assert.ok(body.includes('8. **测试**'), 'skill adds the testing rule as rule 8')
-  for (const phrase of ['references/testing.md', '小改只跑相关测试', '大改集成时全量一次', '子代理已测且未变更不重跑', '发版前必须全量测试通过']) {
+  for (const phrase of ['references/testing.md', '按改动选测', '浏览器层独立', '不计入全量', '非必要不用', '全量（不含浏览器）只在发版/里程碑验收/用户要求时', '子代理已测未变不重跑', '发版前必须全量测试通过']) {
     assert.ok(body.includes(phrase), `rule 8 keeps testing constraint: ${phrase}`)
   }
   assert.ok(existsSync(TESTING_REF), 'skills/ptask-workflow/references/testing.md ships with the skill')
   const testingRef = readFileSync(TESTING_REF, 'utf8')
   assert.doesNotMatch(testingRef, /MCP|mcp|project-task-board|boss-communication|SuperAgent/, 'testing reference stays CLI-only too')
-  for (const phrase of ['跨项目通用', 'T0', 'T1', 'T2', 'T3', '子代理', '不重跑', '发版前硬门槛', '发版、发布、部署、对外交付之前', '全量测试', '没有自动化全量测试', '不得假设通过']) {
+  for (const phrase of ['跨项目通用', 'T0', 'T1', 'T2', 'T3', '子代理', '不重跑', '发版前硬门槛', '发版、发布、部署、对外交付之前', '全量测试', '没有自动化全量测试', '不得假设通过', '真实浏览器测试的使用规则', '触发条件', '反例', '日常不默认跑浏览器层', '范围不明', '不要默认全量', '不包含真实浏览器', '不计入全量']) {
     assert.ok(testingRef.includes(phrase), `testing reference keeps: ${phrase}`)
   }
 

@@ -119,8 +119,9 @@ ptask doctor
 | 文档 | 用途 |
 |---|---|
 | [使用帮助](docs/HELP.md) | 面向人和代理的日常用法、证据与排障 |
-| [测试与验证策略](docs/TESTING.md) | 按改动范围分级（T0 文档 / T1 单点 / T2 跨模块 / T3 大改）、子代理测试证据复用规则、`npm run test:scope` 工具；小改只跑直接相关测试，大改只在集成阶段全量一次 |
-| [跨项目测试分级细则](skills/ptask-workflow/references/testing.md) | 随 `ptask-workflow` skill 分发给其他项目/外部 agent：T0–T3 分级、子代理证据复用、**发版前必须全量测试通过**的硬门槛与证据格式 |
+| [测试与验证策略](docs/TESTING.md) | 按改动范围分级（T0 文档 / T1 单点 / T2 跨模块 / T3 大改）、子代理测试证据复用规则、`npm run test:scope` 工具；只跑与改动关联的非浏览器测试，真实浏览器独立分层、默认不跑，全量只在发版/里程碑验收/用户要求时 |
+| [真实浏览器测试清单与取舍](docs/BROWSER-TESTS.md) | 浏览器层 30 个旧文件合并为 6 个组（53 个用例）、哪些必须真实浏览器、哪些已改轻量或删除、浏览器不计入全量的执行边界 |
+| [跨项目测试分级细则](skills/ptask-workflow/references/testing.md) | 随 `ptask-workflow` skill 分发给其他项目/外部 agent：T0–T3 分级、子代理证据复用、真实浏览器触发条件/反例/编写与执行规则、**发版前必须全量测试通过**的硬门槛与证据格式 |
 | [版本规则与版本说明](docs/VERSIONING.md) | 版本号规则（`v{x.y.z}`、`v0.1.0` 基线、项目 `versioning` 配置）、里程碑级版本文档与版本说明写法、发版汇总与归档恢复、与 `done --version` 的区别 |
 | [文档写作细则](skills/ptask-workflow/references/doc-writing.md) | 五类文档职责/篇幅、硬规则、模板、错误→正确示例与输出前自检（写文档前先读） |
 | [项目进度页与协作规则](docs/PROJECT-LEADER.md) | 进度页与自动打开、协作/请示/收口规则、子代理分工、文档节奏与 git 分支关系 |
@@ -149,4 +150,4 @@ ptask doctor
 npm test
 ```
 
-`npm test` 只运行 CLI/skill 契约、启动预算与 skill 安装的快速核心回归；发版前需要完整覆盖时再运行 `npm run test:full`（完整全量：非浏览器用例并行、真实浏览器用例串行，含 137 个测试文件约 500 个用例）。日常开发只跑受影响文件的针对性测试；需分段运行时可用 `npm run test:fast`（非浏览器）与 `npm run test:browser`（真实浏览器）。源码可用，许可证为 **MIT + NO CLAUDE License 1.0（MITNC-1.0）**，并非 OSI 开源许可；权利范围、排除方与历史版本见 [LICENSE](LICENSE)。
+`npm test` 只运行 CLI/skill 契约、启动预算与 skill 安装的快速核心回归；日常开发按改动选测：`npm run test:scope` 查看映射（非浏览器测试 + 关联浏览器组，后者默认不跑）、`npm run test:scope -- --run` 只跑映射的非浏览器测试、`npm run test:scope -- --browser` 仅在真实渲染/交互必要时显式跑关联浏览器组。`npm run test:full` 是全量测试 = 108 个非浏览器文件（并行，约 2–3 分钟，**不含真实浏览器**），只在发版前、里程碑验收、用户明确要求时执行；浏览器层单独用 `npm run test:browser`（6 个组，串行，按需，不计入全量）；`npm run test:all` 显式两者都跑。源码可用，许可证为 **MIT + NO CLAUDE License 1.0（MITNC-1.0）**，并非 OSI 开源许可；权利范围、排除方与历史版本见 [LICENSE](LICENSE)。

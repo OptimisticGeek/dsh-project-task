@@ -1,7 +1,7 @@
 ---
 name: ptask-workflow
-version: 0.5.6
-description: "用 ptask 管理版本、里程碑、任务时加载：先查状态，先问再建，真实写回与收口。"
+version: 0.5.8
+description: "开发/任务/待办/进度/版本/里程碑管理时加载：ptask 台账、建任务、写回与收口。"
 ---
 
 # ptask 周期约束
@@ -14,6 +14,6 @@ description: "用 ptask 管理版本、里程碑、任务时加载：先查状�
 4. **任务与写回**：真做才 `task start <id>`；`task note <id> --kind progress` 写状态/结果/下一步/卡点；被卡 `task block <id> --reason "..." --waiting-on ...` 并请示；否则 handoff/release；不抢持有、不留无进展 doing。决策点（问答、发版/回滚）当场写回；长静默每约 30 分钟写回或心跳。
 5. **完成**：只从 doing 完成；`task complete <id> --evidence "..." --version <标签/哈希>`；证据=摘要+验证/文件/命令/提交；不编造、不绕过硬校验。
 6. **收口**：结束前 `status --closeout` 核对 open/doing；逐项 done/block/handoff；blocked 逐条给原因/等待对象并请示；汇报分本轮完成/待阻塞/遗留；未验证明说。
-7. **文档**：先读 `references/doc-writing.md`；只写最终态、整篇重写、禁追加 `--append`；同一事实只写一次（目标 `description`、结果版本文档、明细 `doneEvidence`）；按模板与篇幅自检。
-8. **测试**：小改只跑相关测试，大改集成时全量一次；子代理已测且未变更不重跑；发版前必须全量测试通过；见 `references/testing.md`。
+7. **文档**：先读 `references/doc-writing.md`；只写最终态、整篇重写、禁追加 `--append`；同一事实只写一次（目标/结果/明细各一处）；按模板与篇幅自检。
+8. **测试**：按改动选测；浏览器层独立、不计入全量、非必要不用、日常不跑；全量（不含浏览器）只在发版/里程碑验收/用户要求时；子代理已测未变不重跑；发版前必须全量测试通过；见 `references/testing.md`。
 9. **验收与并行**：开发/自测≠验收；验收独立、对照用户原话与 goal、覆盖用户可见面；测试通过≠验收通过≠用户签收；见 `references/acceptance.md`、`team-parallel.md`。
