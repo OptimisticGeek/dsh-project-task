@@ -103,3 +103,34 @@ test('milestone help lists the link action', async () => {
     assert.ok(help.stdout.includes('link'))
   })
 })
+
+test('starting a task whose hard dependency is unfinished names the soft-dependency remedy', async () => {
+  await withRoot(async (root) => {
+    assert.equal(run(root, ['init']).status, 0)
+    const dep = json(root, ['task', 'create', '--title', '依赖任务'])
+    const depId = dep.data.task.id
+    const target = json(root, ['task', 'create', '--title', '契约任务', '--blocked-by', depId])
+    const targetId = target.data.task.id
+    const started = json(root, ['task', 'start', targetId])
+    assert.equal(started.status, 10) // NOT_READY
+    assert.ok(
+      started.stderr.includes(`dependency update ${targetId} --blocked-by ${depId} --dep-type soft`),
+      'message names the dependency update remedy: ' + started.stderr,
+    )
+  })
+})
+
+test('a soft dependency does not block start; start help names the soft semantics', async () => {
+  await withRoot(async (root) => {
+    assert.equal(run(root, ['init']).status, 0)
+    const dep = json(root, ['task', 'create', '--title', '契约依赖'])
+    const depId = dep.data.task.id
+    const target = json(root, ['task', 'create', '--title', '契约先行', '--blocked-by', depId, '--dep-type', 'soft'])
+    const targetId = target.data.task.id
+    const started = json(root, ['task', 'start', targetId])
+    assert.equal(started.status, 0, started.stderr)
+    const help = run(root, ['task', 'start', '--help'])
+    assert.equal(help.status, 0)
+    assert.ok(help.stdout.includes('soft'), 'start help mentions soft dependencies')
+  })
+})

@@ -1,6 +1,6 @@
 ---
 name: ptask-workflow
-version: 0.5.4
+version: 0.5.5
 description: "用 ptask 管理版本、里程碑、任务时加载：先查状态，先问再建，真实写回与收口。"
 ---
 
@@ -8,11 +8,12 @@ description: "用 ptask 管理版本、里程碑、任务时加载：先查状�
 
 用 `ptask` CLI 管理版本/里程碑/任务，参数以 `--help` 为准。
 
-1. **启动**：项目根（`--root`）执行；先 `status`/`inbox list`/`task list --ready`；找任务用 task list --query；无项目先问；运维 `init`/`doctor`。
-2. **先问再建**：新版本号先 `version suggest` 给候选，用户选定后才 `version create`；复杂需求先方案后建项；发版/部署/对外/付费/不可逆、用户验收须真实答复；沉默/跳过/超时不算同意。
-3. **版本与里程碑**：版本写目标/范围/验收；建里程碑先 `milestone list` 查重，能复用不新建；新建说清交付物与判定，填 `description`/`deliverable`；不为单任务/反馈建；用户验收用 `--accept-mode user`/`customer`；任务全完成≠验收；关闭需 `--evidence`，用户验收另需 `--sign-off`。
-4. **任务与写回**：真做才 `task start <id>`；`task note <id> --kind progress "..."` 写状态/结果/下一步/卡点；被卡 `task block <id> --reason "..." --waiting-on ... --owner ...` 并请示；否则 `handoff`/`release`；不抢持有、不留无进展 doing。决策点（问答含超时、发版/回滚、进入等待）当场写回勿压到回合末；长静默作业约每 30 分钟写回或心跳（CLI 滞后提醒）。
+1. **启动**：项目根；先 `status`/`inbox list`/`task list --ready`；检索用 task list --query；无项目先问。
+2. **先问再建**：新版本号先 `version suggest` 给候选，用户选定后才 `version create`；复杂需求先方案后建项；发版/部署/对外/付费/不可逆、用户验收须真实答复；沉默/超时不算同意。
+3. **版本与里程碑**：版本写目标/范围/验收；建里程碑先 `milestone list` 查重，能复用不新建；新建填 `description`/`deliverable`；不为单任务建；用户验收用 `--accept-mode user`/`customer`；任务全完成≠验收；关闭需 `--evidence`，用户验收另需 `--sign-off`。
+4. **任务与写回**：真做才 `task start <id>`；`task note <id> --kind progress` 写状态/结果/下一步/卡点；被卡 `task block <id> --reason "..." --waiting-on ...` 并请示；否则 handoff/release；不抢持有、不留无进展 doing。决策点（问答、发版/回滚）当场写回；长静默每约 30 分钟写回或心跳。
 5. **完成**：只从 doing 完成；`task complete <id> --evidence "..." --version <标签/哈希>`；证据=摘要+验证/文件/命令/提交；不编造、不绕过硬校验。
-6. **收口**：结束前 `ptask status --closeout` 核对 open/doing；逐项 done/block/handoff；blocked 逐条给原因/等待对象/推荐并请示；汇报分"本轮完成/待外部阻塞/遗留待办"，未验证/未完成明说。
-7. **文档**：写文档前先读 `references/doc-writing.md`；只写最终态、整篇重写、禁追加 `--append`；同一事实只写一次（目标 `description`、结果版本文档、明细 `doneEvidence`）；按模板与篇幅自检。
+6. **收口**：结束前 `status --closeout` 核对 open/doing；逐项 done/block/handoff；blocked 逐条给原因/等待对象并请示；汇报分本轮完成/待阻塞/遗留；未验证明说。
+7. **文档**：先读 `references/doc-writing.md`；只写最终态、整篇重写、禁追加 `--append`；同一事实只写一次（目标 `description`、结果版本文档、明细 `doneEvidence`）；按模板与篇幅自检。
 8. **测试**：小改只跑相关测试，大改集成时全量一次；子代理已测且未变更不重跑；发版前必须全量测试通过；见 `references/testing.md`。
+9. **验收与并行**：开发/自测≠验收；验收独立、对照用户原话与 goal、覆盖用户可见面；测试通过≠验收通过≠用户签收；见 `references/acceptance.md`、`team-parallel.md`。
