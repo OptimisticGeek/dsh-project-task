@@ -28,7 +28,9 @@
   },
   "scripts": {
     "test": "node --test test/cli-command-contract.test.mjs test/cli-startup-cost.test.mjs test/skills-manifest.test.mjs test/skills-install.test.mjs",
-    "test:full": "node --test --test-concurrency=1",
+    "test:fast": "node tools/run-full-tests.mjs --fast",
+    "test:browser": "node tools/run-full-tests.mjs --browser",
+    "test:full": "node tools/run-full-tests.mjs",
     "test:scope": "node tools/test-scope.mjs",
     "test:scope:run": "node tools/test-scope.mjs --run"
   },

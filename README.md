@@ -149,4 +149,4 @@ ptask doctor
 npm test
 ```
 
-`npm test` 只运行 CLI/skill 契约、启动预算与 skill 安装的快速核心回归；发版前需要完整覆盖时再运行 `npm run test:full`（串行全量，含真实浏览器用例，耗时较长）。日常开发只跑受影响文件的针对性测试。源码可用，许可证为 **MIT + NO CLAUDE License 1.0（MITNC-1.0）**，并非 OSI 开源许可；权利范围、排除方与历史版本见 [LICENSE](LICENSE)。
+`npm test` 只运行 CLI/skill 契约、启动预算与 skill 安装的快速核心回归；发版前需要完整覆盖时再运行 `npm run test:full`（完整全量：非浏览器用例并行、真实浏览器用例串行，含 137 个测试文件约 500 个用例）。日常开发只跑受影响文件的针对性测试；需分段运行时可用 `npm run test:fast`（非浏览器）与 `npm run test:browser`（真实浏览器）。源码可用，许可证为 **MIT + NO CLAUDE License 1.0（MITNC-1.0）**，并非 OSI 开源许可；权利范围、排除方与历史版本见 [LICENSE](LICENSE)。
