@@ -69,7 +69,7 @@
 - **同一事实只写一次**：预期目标在台账 `description`/`deliverable`/`criteria`；里程碑结果在里程碑版本文档；版本结论在版本说明；验证明细在任务 `doneEvidence` 或提交记录。上层只写一句话结论级摘要，不复制下层段落、清单或例子。
 - **只在验收 / 发版 / 最终结果变化时重写，不逐任务追加**：任务完成只更新任务台账最终态，不写版本文档；里程碑验收时整篇重写该里程碑的版本文档（模式 A）；版本发版前整篇重写版本说明（模式 B）。
 - **证据分层**：版本文档与版本说明只写用户可复核的入口、命令与结论（1–2 条）；测试日志、断言、计数、文件清单、源码路径/函数/表名、提交哈希、临时目录、PID/端口只留 `doneEvidence` 或提交记录。
-- **验收与发版前校验**：`ptask version lint [code] [--all] [--json]` 只读校验版本文档篇幅（模式 A 硬上限 500 字、模式 B 硬上限 800 字）、固定二级标题与过程词；默认校验 active 版本，有 error 时退出码 1。发版前先处理告警；`version compile` 不带 `--notes-file` 只是机械草稿，禁止直接发布。写作标准与模板见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)。
+- **验收与发版前校验**：`ptask version lint [code] [--all] [--json]` 只读校验版本文档篇幅（模式 A 硬上限 500 字、模式 B 硬上限 800 字）、固定二级标题与过程词；默认校验 active 版本，有 error 时退出码 1。发版前先处理告警；`version compile` 不带 `--notes-file` 只是机械草稿，禁止直接发布，进度页按「自动草稿 · 未定稿（禁止发布）」展示且不计入发版就绪（发版核对给「版本说明还是机械草稿，尚未定稿」）。写作标准与模板见 [doc-writing.md](../skills/ptask-workflow/references/doc-writing.md)。
 
 ### 2.5 版本、里程碑与需求池要点
 

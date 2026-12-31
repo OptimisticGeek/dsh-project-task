@@ -149,6 +149,7 @@ test('real browser: 版本 tab lists versions, marks the active one, renders not
     assert.equal('smallVersions' in projected.docs, false, 'legacy task-level smallVersions is no longer projected')
     assert.equal('smallVersions' in projected.docs.archived, false)
     assert.equal(projected.docs.notes.content.includes('<script>window.__ptaskXss = true</script>'), true)
+    assert.equal(projected.docs.notes.draft, false, 'human-written notes are not marked as an auto draft')
     assert.equal(projected.docs.milestoneDocs.length, 4)
     assert.deepEqual(projected.docs.milestoneDocs.map((doc) => doc.milestoneCode), [defaultMilestone.code, msA.code, msB.code, 'M-9999'].sort(), 'active milestone documents are ordered by milestone code')
     const docByCode = Object.fromEntries(projected.docs.milestoneDocs.map((doc) => [doc.milestoneCode, doc]))
@@ -873,6 +874,7 @@ test('real browser: a released version shows archived milestone version document
     assert.ok(version.releasedAt, 'releasedAt is recorded')
     assert.equal(api.currentVersion, null, 'no active version after release')
     assert.equal(version.releaseCheck.ready, true, 'all tasks done, milestone accepted, notes present')
+    assert.equal(version.docs.notes.draft, false, 'human-final notes are not marked as an auto draft')
     assert.equal('smallVersions' in version.docs, false, 'legacy smallVersions is gone from the payload')
     assert.equal(version.docs.milestoneDocs.length, 0, 'active milestone documents are empty after release')
     assert.equal(version.docs.archived.exists, true)
@@ -1012,6 +1014,228 @@ test('real browser: a released version shows archived milestone version document
     assert.equal(emptyView.ctxVersionHidden, true)
     await page2.screenshot(path.join(shots, 'versions-empty-no-version.png'))
     await page2.close()
+  } finally {
+    if (browser) await browser.close().catch(() => {})
+    if (started) await started.close().catch(() => {})
+    if (previousDb === undefined) delete process.env.PTASK_DB_PATH
+    else process.env.PTASK_DB_PATH = previousDb
+    await cleanupWorld(world)
+  }
+})
+
+
+test('real browser: mechanical draft version notes are marked as an un-finalized draft and never count as release-ready; human-final notes render normally and are ready', { skip: !findBrowser() && 'no Chromium-family browser installed' }, async () => {
+  const world = await makeWorld()
+  let started = null
+  let browser = null
+  const previousDb = process.env.PTASK_DB_PATH
+  try {
+    process.env.PTASK_DB_PATH = path.join(world.home, '.config', 'ptask', 'ptask.sqlite')
+    const setupProject = async (name, versionCode, milestoneName, taskTitle) => {
+      const root = await initProject(world, name)
+      const run = (args, label) => json(runCli(world, root, [...args, '--by', 'tester', '--json']), label || args.join(' '))
+      run(['version', 'create', versionCode, '--name', `${versionCode} 版本`, '--description', '版本说明草稿与定稿的页面表达验收', '--activate'], `create ${versionCode}`)
+      const milestone = run(['milestone', 'create', '--name', milestoneName, '--description', '版本交付验收', '--deliverable', '可验收的版本交付物'], `milestone ${versionCode}`).milestone
+      const taskId = run(['create', '--title', taskTitle, '--priority', 'P1', '--milestone', milestone.code], `task ${versionCode}`).task.id
+      run(['start', taskId], `start ${versionCode}`)
+      run(['done', taskId, '--version', versionCode, '--evidence', '版本说明草稿与定稿验证通过'], `done ${versionCode}`)
+      run(['milestone', 'update', milestone.code, '--status', 'done', '--evidence', '交付物与验证记录已核对', '--sign-off', '老板'], `accept ${versionCode}`)
+      return { root, run }
+    }
+
+    // Project A: everything delivered except that the notes are the real
+    // mechanical draft output (banner + machine marker + body).
+    const draftProject = await setupProject('browser-progress-versions-draft', 'v3.0.0', '草稿版交付', '完成草稿版交付')
+    const draftNotes = [
+      '> ⚠ 机械草稿，禁止直接发布。本文件由 ptask version compile 自动生成（未经人工定稿）；请按 ptask-workflow skill 的 references/doc-writing.md 整篇重写后，用 --notes-file 定稿。',
+      '',
+      '<!-- ptask:version-notes v3.0.0 -->',
+      '# v3.0.0 版本说明',
+      '',
+      '## 主要变更',
+      '',
+      '- 自动汇总的草稿要点：进度页区分草稿与定稿',
+    ].join('\n')
+    const draftVersionsDir = path.join(draftProject.root, 'docs', 'versions')
+    await mkdir(draftVersionsDir, { recursive: true })
+    await writeFile(path.join(draftVersionsDir, 'v3.0.0.md'), draftNotes, 'utf8')
+
+    // Project B: the same delivered state with human-final notes.
+    const finalProject = await setupProject('browser-progress-versions-final', 'v3.1.0', '定稿版交付', '完成定稿版交付')
+    const finalNotes = [
+      '# v3.1.0 版本说明',
+      '',
+      '这是**人工定稿**的版本说明。',
+      '',
+      '## 交付',
+      '',
+      '- 草稿与定稿在页面上清晰区分',
+    ].join('\n')
+    const finalVersionsDir = path.join(finalProject.root, 'docs', 'versions')
+    await mkdir(finalVersionsDir, { recursive: true })
+    await writeFile(path.join(finalVersionsDir, 'v3.1.0.md'), finalNotes, 'utf8')
+
+    const registry = await readRegistry(world)
+    const projectIdOf = (projectName) => {
+      const entry = Object.entries(registry.projects).find(([, item]) => item.name === projectName)
+      assert.ok(entry, `registry entry for ${projectName}`)
+      return entry[0]
+    }
+    const draftId = projectIdOf('browser-progress-versions-draft')
+    const finalId = projectIdOf('browser-progress-versions-final')
+
+    // Start the read-only server only after the fixtures are on disk so the
+    // first /api/progress responses are not served from the short cache.
+    const port = await freePort()
+    started = await startDetailServer({ home: world.home, port })
+    const origin = `http://127.0.0.1:${port}`
+    const draftApi = await (await fetch(`${origin}/api/progress?id=${encodeURIComponent(draftId)}`)).json()
+    const draftVersion = draftApi.versions.find((entry) => entry.code === 'v3.0.0')
+    assert.equal(draftVersion.docs.notes.draft, true, 'API marks the compiled notes as a draft')
+    assert.equal(draftVersion.releaseCheck.ready, false, 'a draft must never make the version release-ready')
+    assert.equal(draftVersion.releaseCheck.notesPresent, false, 'a draft is not finalized notes')
+    assert.deepEqual(draftVersion.releaseCheck.reasons, ['版本说明还是机械草稿，尚未定稿'], 'API explains the draft gap')
+
+    const finalApi = await (await fetch(`${origin}/api/progress?id=${encodeURIComponent(finalId)}`)).json()
+    const finalVersion = finalApi.versions.find((entry) => entry.code === 'v3.1.0')
+    assert.equal(finalVersion.docs.notes.draft, false, 'human-final notes are not a draft')
+    assert.equal(finalVersion.releaseCheck.ready, true, 'human-final notes keep the delivered version ready')
+    assert.equal(finalVersion.releaseCheck.notesPresent, true)
+
+    const shots = shotDir()
+    await mkdir(shots, { recursive: true })
+    browser = await launchBrowser({ width: 1024, height: 1200, language: 'zh-CN' })
+    const page = await browser.newPage()
+    await page.setViewport(1024, 1200)
+
+    // --- Draft notes: versions tab ---
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(draftId)}&view=versions`)
+    await page.waitFor("document.getElementById('versionDetailCode')?.textContent === 'v3.0.0' && document.querySelector('.ver-notes')", { label: 'draft version detail rendered' })
+    const draftView = await page.evaluate(`(() => {
+      const text = (selector) => [...document.querySelectorAll(selector)].map((node) => node.innerText.replace(/\\s+/g, ' ').trim());
+      const notes = document.querySelector('.ver-notes');
+      return {
+        pageText: document.body.innerText,
+        panelHtml: document.getElementById('viewPanel')?.innerHTML || '',
+        notesText: notes?.innerText.replace(/\\s+/g, ' ').trim() || '',
+        notesHtml: notes?.innerHTML || '',
+        draftBadge: document.querySelector('.ver-notes__draft-badge')?.textContent || '',
+        draftHint: document.querySelector('.ver-notes__draft-hint')?.textContent || '',
+        mdHeadings: text('.ver-notes .md-h'),
+        mdItems: text('.ver-notes .md-li'),
+        mdQuotes: document.querySelectorAll('.ver-notes .md-quote').length,
+        verdict: document.querySelector('.ver-verdict')?.textContent || '',
+        checkItems: [...document.querySelectorAll('.ver-check__item')].map((row) => ({
+          text: row.innerText.replace(/\\s+/g, ' ').trim(),
+          cls: row.className,
+          state: row.querySelector('.ver-check__state')?.textContent || '',
+          detail: row.querySelector('.ver-check__detail')?.textContent || '',
+        })),
+        reasons: text('.ver-reasons__list li'),
+      };
+    })()`)
+    assert.equal(draftView.draftBadge, '自动草稿 · 未定稿（禁止发布）', 'draft notes carry a clear non-alarming draft badge')
+    assert.match(draftView.draftHint, /当前为自动草稿，尚未定稿；请按文档写作规则整篇重写并用 --notes-file 定稿/, 'draft notes carry a finalization hint')
+    assert.ok(draftView.mdHeadings.includes('v3.0.0 版本说明'), 'the draft body heading still renders')
+    assert.ok(draftView.mdItems.some((line) => line.includes('自动汇总的草稿要点：进度页区分草稿与定稿')), 'the draft body renders below the notice')
+    assert.equal(draftView.mdQuotes, 0, 'the draft banner blockquote is stripped, never rendered as body text')
+    assert.equal(draftView.pageText.includes('机械草稿，禁止直接发布'), false, 'raw draft banner text never appears on the page')
+    assert.equal(draftView.pageText.includes('ptask:version-notes'), false, 'the machine marker never appears as page text')
+    assert.equal(draftView.notesHtml.includes('机械草稿'), false, 'the notes block never exposes the raw draft banner')
+    assert.equal(draftView.notesHtml.includes('ptask:version-notes'), false, 'the notes block never exposes the machine marker')
+    assert.equal(draftView.panelHtml.includes('机械草稿，禁止直接发布'), false, 'no draft banner text leaks into the rendered panel')
+    assert.equal(draftView.panelHtml.includes('ptask:version-notes'), false, 'no machine marker leaks into the rendered panel')
+    assert.equal(draftView.verdict, '综合结论：未就绪', 'a draft cannot produce a ready verdict')
+    const draftNotesCheck = draftView.checkItems[3]
+    assert.match(draftNotesCheck.text, /版本说明已就绪/, 'the notes checklist row stays visible')
+    assert.equal(draftNotesCheck.state, '待处理', 'the notes checklist row is not marked passed for a draft')
+    assert.equal(draftNotesCheck.cls.includes('is-ok'), false, 'the notes checklist row is not is-ok for a draft')
+    assert.equal(draftNotesCheck.cls.includes('is-wait'), true)
+    assert.match(draftNotesCheck.detail, /当前为自动草稿，尚未定稿；请按文档写作规则整篇重写并用 --notes-file 定稿/, 'the checklist explains the draft state')
+    assert.equal(draftNotesCheck.text.includes('版本说明已存在'), false, 'a draft is not described as ready notes')
+    assert.deepEqual(draftView.reasons, ['版本说明还是机械草稿，尚未定稿'], 'the draft reason is listed')
+    await page.screenshot(path.join(shots, 'versions-draft-notes.png'))
+
+    // --- Draft notes: overview cockpit ---
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(draftId)}&view=progress`)
+    await page.waitFor("document.querySelector('.sec-overview-dashboard .ov-card--ready') && document.querySelector('.ov-risk-row--notes')", { label: 'draft overview with notes risk rendered' })
+    const draftOverview = await page.evaluate(`(() => {
+      const text = (selector) => [...document.querySelectorAll(selector)].map((node) => node.innerText.replace(/\\s+/g, ' ').trim());
+      return {
+        pageText: document.body.innerText,
+        readyAria: document.querySelector('.ov-ready .ov-gauge')?.getAttribute('aria-label') || '',
+        readyValue: document.querySelector('.ov-ready .ov-gauge__value')?.textContent || '',
+        readyVerdict: document.querySelector('.ov-ready__verdict')?.textContent || '',
+        checks: [...document.querySelectorAll('.ov-check__item')].map((node) => ({ cls: node.className, text: node.innerText.replace(/\\s+/g, ' ').trim() })),
+        riskRows: [...document.querySelectorAll('.ov-risk-row--notes')].map((node) => node.innerText.replace(/\\s+/g, ' ').trim()),
+        riskText: text('.ov-risk-row--notes .ov-risk__text'),
+        riskAction: document.querySelector('.ov-risk-row--notes .ov-risk__action')?.textContent || '',
+      };
+    })()`)
+    assert.equal(draftOverview.pageText.includes('机械草稿，禁止直接发布'), false, 'the overview never shows the raw draft banner')
+    assert.equal(draftOverview.pageText.includes('ptask:version-notes'), false, 'the overview never shows the machine marker')
+    assert.equal(draftOverview.checks.length, 4)
+    assert.equal(draftOverview.checks[3].cls.includes('is-ok'), false, 'the readiness gauge does not count a draft as ready notes')
+    assert.equal(draftOverview.checks[3].cls.includes('is-wait'), true)
+    assert.equal(draftOverview.readyAria, '发版就绪 75%：3/4 项检查通过', 'the readiness gauge drops to 3/4 for a draft')
+    assert.equal(draftOverview.readyValue, '75%')
+    assert.match(draftOverview.readyVerdict, /还差 1 项检查/)
+    assert.equal(draftOverview.riskRows.length, 1, 'the draft notes are listed as an attention item')
+    assert.ok(draftOverview.riskText.some((line) => line.includes('版本说明还是机械草稿，尚未定稿')), 'the risk row says the notes are a draft, not missing')
+    assert.equal(draftOverview.riskText.some((line) => line.includes('版本说明尚未填写')), false, 'a draft is not reported as missing notes')
+    assert.equal(draftOverview.riskAction, '去版本页完善')
+
+    // --- Human-final notes: versions tab and overview stay ready ---
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(finalId)}&view=versions`)
+    await page.waitFor("document.getElementById('versionDetailCode')?.textContent === 'v3.1.0' && document.querySelector('.ver-notes')", { label: 'final version detail rendered' })
+    const finalView = await page.evaluate(`(() => {
+      const text = (selector) => [...document.querySelectorAll(selector)].map((node) => node.innerText.replace(/\\s+/g, ' ').trim());
+      const notes = document.querySelector('.ver-notes');
+      return {
+        notesText: notes?.innerText.replace(/\\s+/g, ' ').trim() || '',
+        draftBadge: document.querySelector('.ver-notes__draft-badge')?.textContent || '',
+        draftHint: document.querySelector('.ver-notes__draft-hint')?.textContent || '',
+        mdStrong: text('.ver-notes .md-strong'),
+        mdItems: text('.ver-notes .md-li'),
+        verdict: document.querySelector('.ver-verdict')?.textContent || '',
+        checkItems: [...document.querySelectorAll('.ver-check__item')].map((row) => ({
+          text: row.innerText.replace(/\\s+/g, ' ').trim(),
+          cls: row.className,
+          state: row.querySelector('.ver-check__state')?.textContent || '',
+          detail: row.querySelector('.ver-check__detail')?.textContent || '',
+        })),
+        reasons: text('.ver-reasons__list li'),
+      };
+    })()`)
+    assert.equal(finalView.draftBadge, '', 'human-final notes carry no draft badge')
+    assert.equal(finalView.draftHint, '', 'human-final notes carry no draft hint')
+    assert.ok(finalView.notesText.includes('人工定稿的版本说明'), 'human-final notes render their body normally')
+    assert.ok(finalView.mdStrong.includes('人工定稿'), 'inline Markdown still renders for final notes')
+    assert.ok(finalView.mdItems.some((line) => line.includes('草稿与定稿在页面上清晰区分')), 'final notes lists render')
+    assert.equal(finalView.verdict, '综合结论：可发版', 'human-final notes keep the version release-ready')
+    assert.deepEqual(finalView.checkItems.map((item) => item.state), ['通过', '通过', '通过', '通过'])
+    assert.ok(finalView.checkItems.every((item) => item.cls.includes('is-ok')), 'every checklist row passes for final notes')
+    assert.match(finalView.checkItems[3].text, /版本说明已就绪.*通过.*版本说明已存在/, 'final notes read as ready notes')
+    assert.deepEqual(finalView.reasons, [], 'no reasons remain for human-final notes')
+
+    await page.goto(`${origin}/progress?id=${encodeURIComponent(finalId)}&view=progress`)
+    await page.waitFor("document.querySelector('.sec-overview-dashboard .ov-card--ready') && document.querySelector('.ov-card--attention .ov-empty-note')", { label: 'final overview all clear' })
+    const finalOverview = await page.evaluate(`(() => ({
+      readyAria: document.querySelector('.ov-ready .ov-gauge')?.getAttribute('aria-label') || '',
+      readyValue: document.querySelector('.ov-ready .ov-gauge__value')?.textContent || '',
+      readyVerdict: document.querySelector('.ov-ready__verdict')?.textContent || '',
+      checks: [...document.querySelectorAll('.ov-check__item')].map((node) => ({ cls: node.className, text: node.innerText.replace(/\\s+/g, ' ').trim() })),
+      attentionMeta: document.querySelector('.ov-card--attention .ov-card__meta')?.textContent || '',
+      empty: document.querySelector('.ov-card--attention .ov-empty-note')?.textContent || '',
+      notesRiskRows: document.querySelectorAll('.ov-risk-row--notes').length,
+    }))()`)
+    assert.equal(finalOverview.readyAria, '发版就绪 100%：4/4 项检查通过', 'human-final notes restore the full readiness gauge')
+    assert.equal(finalOverview.readyValue, '100%')
+    assert.match(finalOverview.readyVerdict, /全部检查通过，可以发版/)
+    assert.ok(finalOverview.checks.every((item) => item.cls.includes('is-ok')), 'all four readiness checks pass for final notes')
+    assert.equal(finalOverview.attentionMeta, '全部正常')
+    assert.equal(finalOverview.notesRiskRows, 0, 'final notes are not listed as an attention risk')
+    assert.match(finalOverview.empty, /全部就绪，可以发版/)
   } finally {
     if (browser) await browser.close().catch(() => {})
     if (started) await started.close().catch(() => {})

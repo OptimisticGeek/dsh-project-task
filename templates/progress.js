@@ -273,7 +273,9 @@
     '任务都已完成、但还没有验收确认的里程碑数量应为 0；这类里程碑需要先完成验收。': 'Milestones whose tasks are done but not yet accepted should be 0; accept them first.',
     '版本说明是否就绪': 'Version notes ready', '版本说明已存在': 'Version notes exist',
     '版本说明已就绪': 'Version notes ready',
-    '版本说明文档 docs/versions/{version}.md 已存在且内容非空，发版时作为对外说明。': 'The version notes file docs/versions/{version}.md exists and is non-empty; it serves as the public release notes.',
+    '自动草稿 · 未定稿（禁止发布）': 'Auto draft · not finalized (do not publish)',
+    '当前为自动草稿，尚未定稿；请按文档写作规则整篇重写并用 --notes-file 定稿': 'This is an auto-generated draft and not finalized yet; rewrite it according to the documentation rules and finalize it with --notes-file.',
+    '版本说明文档 docs/versions/{version}.md 已存在、内容非空且已人工定稿（非机械草稿），发版时作为对外说明。': 'The version notes file docs/versions/{version}.md exists, is non-empty and human-finalized (not an auto draft); it serves as the public release notes.',
     '已满足': 'Met', '未满足': 'Not met', '通过': 'Passed', '待处理': 'Needs action', '未就绪原因': 'Why not ready',
     '可以发版': 'Ready to release', '暂未就绪，见下方原因': 'Not ready yet — see reasons below',
     '版本已发版': 'Version released',
@@ -351,6 +353,7 @@
     '任务全部完成，等待验收确认': 'All tasks done; awaiting acceptance confirmation',
     '进行中但长期无写回': 'In progress with no write-back for a long time',
     '版本说明尚未填写': 'Version notes not written yet',
+    '版本说明还是机械草稿，尚未定稿': 'Version notes are still a mechanical draft and not finalized',
     '去版本页完善': 'Complete on version page',
   }
   function t(zh, subs) {
@@ -890,10 +893,23 @@
   }
   function emptyDocs() {
     return {
-      notes: { exists: false, fileName: '', content: '', updatedAt: null },
+      notes: { exists: false, fileName: '', content: '', updatedAt: null, draft: false },
       milestoneDocs: [],
       archived: { exists: false, dir: '', archivedAt: null, milestoneDocs: [] },
     }
+  }
+  // 自动草稿检测：后端会给出 notes.draft；内容里的机器标记或首行草稿横幅兜底，旧数据也能识别。
+  // 正文里引用草稿标签（如说明页面不再显示该横幅）不算草稿。
+  function notesContentIsDraft(content) {
+    var text = typeof content === 'string' ? content : ''
+    if (text.indexOf('<!-- ptask:version-notes ') !== -1) return true
+    var lines = text.replace(/\r\n?/g, '\n').split('\n')
+    for (var i = 0; i < lines.length; i += 1) {
+      var line = lines[i].trim()
+      if (!line) continue
+      return line.indexOf('> ⚠ 机械草稿，禁止直接发布') === 0 || line.indexOf('机械草稿，禁止直接发布') === 0
+    }
+    return false
   }
   // 里程碑版本文档（docs.milestoneDocs / docs.archived.milestoneDocs）：
   // 一份文档对应一个里程碑编码 M-xxxx；旧的任务级 smallVersions 字段被忽略。
@@ -926,6 +942,7 @@
       out.notes.fileName = docs.notes.fileName ? String(docs.notes.fileName) : ''
       out.notes.content = typeof docs.notes.content === 'string' ? docs.notes.content : ''
       out.notes.updatedAt = docs.notes.updatedAt || null
+      out.notes.draft = out.notes.exists === true && (docs.notes.draft === true || notesContentIsDraft(out.notes.content))
     }
     if (Array.isArray(docs.milestoneDocs)) {
       out.milestoneDocs = docs.milestoneDocs.map(normalizeMilestoneDoc).filter(Boolean)
@@ -949,6 +966,8 @@
     var awaiting = Math.max(0, Number(v && v.awaitingAcceptanceCount) || 0)
     var docs = docsOf(v)
     var notesPresent = !!(docs.notes.exists && String(docs.notes.content || '').trim())
+    var notesDraft = notesPresent && docs.notes.draft === true
+    var notesReady = notesPresent && !notesDraft
     var tasksCleared = total > 0 && done >= total
     var milestonesAccepted = msTotal > 0 && msDone >= msTotal
     var reasons = []
@@ -963,13 +982,15 @@
     }
     if (awaiting > 0 && milestonesAccepted) reasons.push(t('还有 {n} 个里程碑等待验收确认', { n: awaiting }))
     if (!notesPresent) reasons.push(t('版本说明还没有写好'))
+    else if (notesDraft) reasons.push(t('版本说明还是机械草稿，尚未定稿'))
     return {
-      ready: tasksCleared && milestonesAccepted && awaiting === 0 && notesPresent,
+      ready: tasksCleared && milestonesAccepted && awaiting === 0 && notesReady,
       tasksCleared: tasksCleared,
       milestonesAccepted: milestonesAccepted,
       awaitingAcceptance: awaiting > 0,
       awaitingCount: awaiting,
-      notesPresent: notesPresent,
+      notesPresent: notesReady,
+      notesDraft: notesDraft,
       reasons: reasons,
       derived: true,
     }
@@ -987,14 +1008,21 @@
         awaitingFlag = awaitingRaw === true
         awaitingCount = Math.max(0, Number(v && v.awaitingAcceptanceCount) || (awaitingFlag ? 1 : 0))
       }
+      var docs = docsOf(v)
+      var notesDraft = rc.notesDraft === true || (docs.notes.exists === true && !!String(docs.notes.content || '').trim() && docs.notes.draft === true)
+      var notesPresent = rc.notesPresent === true && !notesDraft
+      var reasons = Array.isArray(rc.reasons) ? rc.reasons.map(function (r) { return String(r) }).filter(Boolean) : []
+      var draftReason = t('版本说明还是机械草稿，尚未定稿')
+      if (notesDraft && reasons.indexOf(draftReason) === -1 && reasons.indexOf('版本说明还是机械草稿，尚未定稿') === -1) reasons.push(draftReason)
       return {
-        ready: rc.ready === true,
+        ready: rc.ready === true && !notesDraft,
         tasksCleared: rc.tasksCleared === true,
         milestonesAccepted: rc.milestonesAccepted === true,
         awaitingAcceptance: awaitingFlag,
         awaitingCount: awaitingCount,
-        notesPresent: rc.notesPresent === true,
-        reasons: Array.isArray(rc.reasons) ? rc.reasons.map(function (r) { return String(r) }).filter(Boolean) : [],
+        notesPresent: notesPresent,
+        notesDraft: notesDraft,
+        reasons: reasons,
         derived: false,
       }
     }
@@ -1641,6 +1669,8 @@
     function closeList() { listEl = null; listType = '' }
     for (var i = 0; i < lines.length; i += 1) {
       var line = lines[i].replace(/\s+$/, '')
+      // 独立的 HTML 注释是机器标记，不作为正文显示。
+      if (/^\s*<!--.*-->\s*$/.test(line)) continue
       if (!line.trim()) { flushPara(); closeList(); continue }
       var heading = line.match(/^(#{1,6})\s+(.*)$/)
       if (heading) {
@@ -1858,7 +1888,10 @@
     title.id = 'verNotesTitle'
     head.append(title)
     var content = String(docs.notes.content || '')
-    if (docs.notes.exists && content.trim()) {
+    var hasNotes = docs.notes.exists && content.trim()
+    var draft = hasNotes && docs.notes.draft === true
+    if (draft) head.append(make('span', 'ver-block__meta ver-notes__draft-badge', t('自动草稿 · 未定稿（禁止发布）')))
+    if (hasNotes) {
       var bits = []
       if (docs.notes.fileName) bits.push(docs.notes.fileName)
       if (docs.notes.updatedAt) bits.push(t('更新 {at}', { at: formatWhen(docs.notes.updatedAt) }))
@@ -1869,9 +1902,10 @@
       }
     }
     sec.append(head)
-    if (docs.notes.exists && content.trim()) {
+    if (hasNotes) {
+      if (draft) sec.append(make('p', 'ver-notes__hint ver-notes__draft-hint', t('当前为自动草稿，尚未定稿；请按文档写作规则整篇重写并用 --notes-file 定稿')))
       var body = make('div', 'md-body ver-notes__body')
-      renderMarkdown(body, content)
+      renderMarkdown(body, draft ? stripVersionNotesDraftScaffold(content) : content)
       sec.append(body)
     } else {
       sec.append(make('div', 'ver-empty ver-empty--inline', t('本版本还没有版本说明')))
@@ -1879,6 +1913,21 @@
     }
     sec.append(make('p', 'ver-notes__hint ver-notes__source', t('版本说明由里程碑版本文档汇总或人工定稿，不读取 Git 提交记录。')))
     return sec
+  }
+
+  // 自动草稿的可见横幅与机器标记只用于机器识别，不进入页面正文。
+  function stripVersionNotesDraftScaffold(source) {
+    return String(source === undefined || source === null ? '' : source)
+      .replace(/\r\n?/g, '\n')
+      .split('\n')
+      .filter(function (line) {
+        var trimmed = line.trim()
+        if (/^<!--\s*ptask:version-notes\b.*-->\s*$/.test(trimmed)) return false
+        if (trimmed.indexOf('机械草稿，禁止直接发布') !== -1) return false
+        return true
+      })
+      .join('\n')
+      .replace(/^(?:[ \t]*\n)+/, '')
   }
 
   function renderReleaseCheck(v) {
@@ -1910,7 +1959,12 @@
     var msDone = Math.max(0, Number(v.doneMilestoneCount) || 0)
     checkItem(t('里程碑已全部验收'), rc.milestonesAccepted, msTotal > 0 ? t('已验收 {done}/{total}', { done: msDone, total: msTotal }) : t('还没有里程碑'), t('版本下的每个里程碑都已验收关闭并留有验收证据。'))
     checkItem(t('没有待验收的里程碑'), !rc.awaitingAcceptance, rc.awaitingAcceptance ? t('还有 {n} 个里程碑待验收确认', { n: rc.awaitingCount }) : t('没有等待验收确认的里程碑'), t('任务都已完成、但还没有验收确认的里程碑数量应为 0；这类里程碑需要先完成验收。'))
-    checkItem(t('版本说明已就绪'), rc.notesPresent, rc.notesPresent ? t('版本说明已存在') : t('本版本还没有版本说明'), t('版本说明文档 docs/versions/{version}.md 已存在且内容非空，发版时作为对外说明。', { version: displayVersion(v.code) }))
+    var notesDetail = rc.notesPresent
+      ? t('版本说明已存在')
+      : (rc.notesDraft === true
+        ? t('当前为自动草稿，尚未定稿；请按文档写作规则整篇重写并用 --notes-file 定稿')
+        : t('本版本还没有版本说明'))
+    checkItem(t('版本说明已就绪'), rc.notesPresent, notesDetail, t('版本说明文档 docs/versions/{version}.md 已存在、内容非空且已人工定稿（非机械草稿），发版时作为对外说明。', { version: displayVersion(v.code) }))
     sec.append(ul)
     if (rc.reasons.length) {
       var reasons = make('div', 'ver-reasons')
@@ -3738,7 +3792,7 @@
       items.push({ kind: 'stale', task: task })
     })
     var rc = releaseCheckOf(v)
-    if (!rc.notesPresent) items.push({ kind: 'notes' })
+    if (!rc.notesPresent) items.push({ kind: 'notes', draft: rc.notesDraft === true })
     var card = make('div', 'ov-card ov-card--wide ov-card--attention')
     var head = make('div', 'ov-card__head')
     head.append(make('h3', 'ov-card__title', t('待处理与风险')))
@@ -3775,7 +3829,7 @@
         li.append(make('span', 'ov-risk__why', t('进行中但长期无写回')))
       } else if (item.kind === 'notes') {
         li.append(make('span', 'ov-risk__tag is-wait', t('版本说明')))
-        li.append(make('span', 'ov-risk__text', t('版本说明尚未填写')))
+        li.append(make('span', 'ov-risk__text', item.draft ? t('版本说明还是机械草稿，尚未定稿') : t('版本说明尚未填写')))
         var go = make('button', 'ov-risk__action', t('去版本页完善'))
         go.type = 'button'
         go.addEventListener('click', function () { openVersion(v.code) })
@@ -4045,7 +4099,7 @@
           v.progress && v.progress.done, v.progress && v.progress.total,
           v.doneMilestoneCount, v.milestoneCount, v.awaitingAcceptanceCount,
           rc ? [rc.ready, rc.tasksCleared, rc.milestonesAccepted, rc.awaitingAcceptance, rc.notesPresent, (rc.reasons || []).join('|')] : null,
-          notes.exists, notes.updatedAt || null, String(notes.content || '').length,
+          notes.exists, notes.draft === true, notes.updatedAt || null, String(notes.content || '').length,
           milestoneDocs.map(function (s) { return [s.milestoneCode || '', s.fileName, s.updatedAt || null, s.title || '', String(s.content || '').length, s.milestoneFound === true, s.milestoneName || '', s.milestoneLabel || '', s.milestoneStatus || ''] }),
           archived.exists, archived.archivedAt || null,
           archDocs.map(function (s) { return [s.milestoneCode || '', s.fileName, s.title || '', s.archivedAt || null] }),

@@ -14,6 +14,7 @@ import {
   enrichVersion,
   enrichVersions,
   notesPresentOf,
+  notesDraftOf,
   projectVersionDocs,
   releaseCheckOf,
 } from '../lib/progress-versions.js'
@@ -25,6 +26,27 @@ const CONFIG = {
   version: { auto: false, require: false, gitDir: '' },
   context: { maxDecisions: 50, maxOpenLoops: 20 },
 }
+
+// 人工定稿正文（不得包含草稿横幅或机器标记）。
+const FINAL_NOTES = [
+  '# v0.1.0 版本说明',
+  '',
+  '## 主要变更',
+  '',
+  '- 新增版本数据投影与进度页发版核对',
+  '',
+  '## 使用与验证',
+  '',
+  '- 单元测试与真实浏览器验证通过',
+].join('\n')
+
+const CUSTOM_FINAL_NOTES = [
+  '# v0.3.0 版本说明',
+  '',
+  '## 主要变更',
+  '',
+  '- 自定义版本目录',
+].join('\n')
 
 async function withRoot(run) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-progress-versions-'))
@@ -118,6 +140,22 @@ test('releaseCheckOf：任务清空、里程碑验收、待验收与版本说明
   assert.equal(noNotes.notesPresent, false)
   assert.deepEqual(noNotes.reasons, ['版本说明尚未填写'], '缺少版本说明时给出原因')
 
+  const draftNotes = releaseCheckOf(releaseInput(), true, true)
+  assert.deepEqual(draftNotes, {
+    ready: false,
+    tasksCleared: true,
+    milestonesAccepted: true,
+    awaitingAcceptance: false,
+    notesPresent: false,
+    reasons: ['版本说明还是机械草稿，尚未定稿'],
+  }, '版本说明是机械草稿时不就绪并给出草稿原因')
+  assert.deepEqual(Object.keys(draftNotes), ['ready', 'tasksCleared', 'milestonesAccepted', 'awaitingAcceptance', 'notesPresent', 'reasons'], '草稿分支同样保持六字段契约')
+  assert.equal(releaseCheckOf(releaseInput(), true, false).ready, true, '显式非草稿与旧两参数调用保持就绪')
+  const missingDespiteDraftFlag = releaseCheckOf(releaseInput(), false, true)
+  assert.equal(missingDespiteDraftFlag.ready, false)
+  assert.equal(missingDespiteDraftFlag.notesPresent, false)
+  assert.deepEqual(missingDespiteDraftFlag.reasons, ['版本说明尚未填写'], '缺少说明时按尚未填写给原因，草稿标记不覆盖缺失')
+
   const bothGaps = releaseCheckOf(releaseInput({ progress: { done: 0, total: 2 }, awaitingAcceptanceCount: 1, doneMilestoneCount: 1 }), false)
   assert.deepEqual(bothGaps.reasons, ['任务尚未全部完成（0/2）', '还有 1 个里程碑待验收', '版本说明尚未填写'], '多项缺口同时列出')
 
@@ -175,6 +213,7 @@ test('projectVersionDocs：里程碑匹配、内容裁剪、归档投影、旧 s
   assert.equal('smallVersions' in docs, false, '投影结果不含 smallVersions 字段')
   assert.equal('smallVersions' in docs.archived, false, '归档投影不含 smallVersions 字段')
   assert.equal(docs.notes.exists, true)
+  assert.equal(docs.notes.draft, false, '无草稿标记/横幅的人工正文不标记为草稿')
   assert.equal(docs.notes.title, 'v0.1.0 版本说明')
   assert.equal(docs.notes.fileName, 'v0.1.0.md')
   assert.equal(docs.notes.updatedAt, at)
@@ -242,8 +281,28 @@ test('projectVersionDocs：里程碑匹配、内容裁剪、归档投影、旧 s
 
   // 不存在的说明：即使 raw 带了残留 content 也不外泄。
   const hidden = projectVersionDocs({ notes: { exists: false, content: '不应出现', fileName: 'v0.2.0.md' }, milestoneDocs: [], archived: { exists: false } }, milestones)
-  assert.deepEqual(hidden.notes, { exists: false, fileName: 'v0.2.0.md', title: '', content: '', updatedAt: null, truncated: false })
+  assert.deepEqual(hidden.notes, { exists: false, fileName: 'v0.2.0.md', title: '', content: '', updatedAt: null, truncated: false, draft: false })
   assert.deepEqual(hidden.archived, { exists: false, dir: '', archivedAt: null, milestoneDocs: [] })
+
+  // 草稿投影：notes.draft=true 或正文带机器标记/草稿横幅任一命中即标记草稿；说明不存在时不标记。
+  const draftRaw = (patch = {}) => ({
+    notes: { exists: true, fileName: 'v0.1.0.md', title: 'v0.1.0 版本说明', content: '# v0.1.0 版本说明\n', draft: true, ...patch },
+    milestoneDocs: [],
+    archived: { exists: false },
+  })
+  assert.equal(projectVersionDocs(draftRaw(), milestones).notes.draft, true, 'notes.draft=true 投影为草稿')
+  assert.equal(
+    projectVersionDocs(draftRaw({ draft: undefined, content: `${VERSION_NOTES_DRAFT_BANNER}\n\n<!-- ptask:version-notes v0.1.0 -->\n# v0.1.0 版本说明` }), milestones).notes.draft,
+    true,
+    '缺 draft 字段时按草稿横幅/机器标记识别',
+  )
+  assert.equal(
+    projectVersionDocs(draftRaw({ draft: false, content: '<!-- ptask:version-notes v0.1.0 -->\n# v0.1.0 版本说明' }), milestones).notes.draft,
+    true,
+    'draft=false 但正文带机器标记仍识别为草稿',
+  )
+  assert.equal(projectVersionDocs(draftRaw({ draft: true, exists: false }), milestones).notes.draft, false, '说明不存在时不标记草稿')
+  assert.equal(projectVersionDocs(draftRaw({ draft: false, content: '# v0.1.0 版本说明\n\n人工定稿正文' }), milestones).notes.draft, false, '人工定稿正文不标记草稿')
 
   // 畸形输入与不安全归档目录：降级为空结构，绝不返回绝对路径或 ..
   const broken = projectVersionDocs(
@@ -281,6 +340,8 @@ test('projectVersionDocs：里程碑匹配、内容裁剪、归档投影、旧 s
   const viewEmpty = emptyVersionDocs('v0.1.0')
   assert.equal('smallVersions' in rawEmpty, false, 'emptyRawVersionDocs 不再含 smallVersions')
   assert.equal('smallVersions' in viewEmpty, false, 'emptyVersionDocs 不再含 smallVersions')
+  assert.equal(rawEmpty.notes.draft, false, 'emptyRawVersionDocs 的 notes 带 draft=false')
+  assert.equal(viewEmpty.notes.draft, false, 'emptyVersionDocs 的 notes 带 draft=false')
   assert.deepEqual(rawEmpty.milestoneDocs, [])
   assert.deepEqual(rawEmpty.archived, { exists: false, dir: '', archivedAt: null, milestoneDocs: [] })
   assert.deepEqual(viewEmpty.milestoneDocs, [])
@@ -290,11 +351,27 @@ test('projectVersionDocs：里程碑匹配、内容裁剪、归档投影、旧 s
 
 test('notesPresentOf：仅当说明存在且有非空白正文时为 true', () => {
   assert.equal(notesPresentOf({ notes: { exists: true, content: '# v0.1.0 版本说明\n正文' } }), true)
+  assert.equal(notesPresentOf({ notes: { exists: true, content: `${VERSION_NOTES_DRAFT_BANNER}\n\n<!-- ptask:version-notes v0.1.0 -->\n# v0.1.0 版本说明` } }), true, '自动草稿仍算已存在（草稿状态由 notesDraftOf 区分）')
   assert.equal(notesPresentOf({ notes: { exists: true, content: '  \n\t ' } }), false, '只有空白不算已填写')
   assert.equal(notesPresentOf({ notes: { exists: false, content: '# 不存在的说明' } }), false, '文件不存在时不算已填写')
   assert.equal(notesPresentOf({ notes: { exists: true, content: '' } }), false)
   assert.equal(notesPresentOf(null), false)
   assert.equal(notesPresentOf({}), false)
+})
+
+test('notesDraftOf：draft 字段或正文标记/横幅识别自动草稿，人工定稿与缺失不算草稿', () => {
+  const draftBody = `${VERSION_NOTES_DRAFT_BANNER}\n\n<!-- ptask:version-notes v0.1.0 -->\n# v0.1.0 版本说明\n\n## 主要变更\n\n- 自动汇总`
+  assert.equal(notesDraftOf({ notes: { exists: true, content: draftBody } }), true, '带横幅与机器标记的自动草稿')
+  assert.equal(notesDraftOf({ notes: { exists: true, content: '# v0.1.0 版本说明\n\n<!-- ptask:version-notes v0.1.0 -->\n正文' } }), true, '仅机器标记也可识别')
+  assert.equal(notesDraftOf({ notes: { exists: true, content: `> ⚠ 机械草稿，禁止直接发布。本文件由 ptask version compile 自动生成\n\n# v0.1.0 版本说明` } }), true, '仅首行草稿横幅也可识别')
+  assert.equal(notesDraftOf({ notes: { exists: true, content: '# v0.1.0 版本说明\n\n页面不再显示「机械草稿，禁止直接发布」横幅。' } }), false, '人工定稿正文引用草稿标签不误判为草稿')
+  assert.equal(notesDraftOf({ notes: { exists: true, draft: true, content: '# v0.1.0 版本说明\n\n已人工重写但字段仍标草稿' } }), true, 'draft 字段优先')
+  assert.equal(notesDraftOf({ notes: { exists: true, draft: false, content: '# v0.1.0 版本说明\n\n人工定稿正文' } }), false, '人工定稿不是草稿')
+  assert.equal(notesDraftOf({ notes: { exists: true, content: '# v0.1.0 版本说明\n\n人工定稿正文' } }), false, '缺 draft 字段时按正文判断')
+  assert.equal(notesDraftOf({ notes: { exists: false, content: draftBody } }), true, '残留草稿正文仍可识别（是否已填写由 notesPresentOf 判断）')
+  assert.equal(notesDraftOf(null), false)
+  assert.equal(notesDraftOf({}), false)
+  assert.equal(notesDraftOf({ notes: { exists: true, content: '' } }), false)
 })
 
 test('enrichVersion：保留现有字段并附带里程碑 docs/releaseCheck；忽略任务匹配、读取失败优雅降级', async () => {
@@ -323,8 +400,10 @@ test('enrichVersion：保留现有字段并附带里程碑 docs/releaseCheck；�
     assert.equal(enriched.code, 'v0.1.0')
     assert.equal(enriched.name, '首发版本')
     assert.equal(enriched.customField, '保留的现有字段', '现有字段原样保留')
-    assert.equal(enriched.releaseCheck.ready, true)
-    assert.equal(enriched.releaseCheck.notesPresent, true)
+    assert.equal(enriched.releaseCheck.ready, false, '机械草稿不能算发版就绪')
+    assert.equal(enriched.releaseCheck.notesPresent, false, '草稿时 notesPresent 表示已定稿的说明')
+    assert.deepEqual(enriched.releaseCheck.reasons, ['版本说明还是机械草稿，尚未定稿'], '草稿给出定稿原因')
+    assert.equal(enriched.docs.notes.draft, true, '投影 notes.draft 标记自动草稿')
     assert.equal(enriched.docs.notes.exists, true)
     assert.equal(enriched.docs.notes.fileName, 'v0.1.0.md')
     assert.equal(enriched.docs.notes.title, 'v0.1.0 版本说明')
@@ -344,6 +423,18 @@ test('enrichVersion：保留现有字段并附带里程碑 docs/releaseCheck；�
     assert.equal(enriched.docs.archived.dir, 'docs/versions/archive/v0.1.0')
     assert.deepEqual(enriched.docs.archived.milestoneDocs, [])
     assertNoRootLeak(enriched, root)
+
+    // 人工定稿（--notes-file 路径）后：草稿标记消失，ready 才为 true。
+    compileVersionNotes(root, undefined, 'v0.1.0', { notesContent: FINAL_NOTES })
+    const finalized = enrichVersion(base, { root, config: undefined, milestones })
+    assert.equal(finalized.releaseCheck.ready, true, '人工定稿后发版核对就绪')
+    assert.equal(finalized.releaseCheck.notesPresent, true)
+    assert.deepEqual(finalized.releaseCheck.reasons, [])
+    assert.equal(finalized.docs.notes.draft, false, '人工定稿不再标记草稿')
+    assert.equal(finalized.docs.notes.content.includes('机械草稿，禁止直接发布'), false, '人工定稿不带草稿横幅')
+    assert.equal(finalized.docs.notes.content.includes('ptask:version-notes'), false, '人工定稿不带机器标记')
+    assert.ok(finalized.docs.notes.content.includes('新增版本数据投影'))
+    assertNoRootLeak(finalized, root)
 
     // boardTasks 仅为兼容而接受并被忽略：不传 milestones 时找不到里程碑（不再按任务匹配）。
     const withoutMilestones = enrichVersion(base, { root, config: undefined, boardTasks: [{ id: 'T-0001', title: '版本文档库', status: 'done' }] })
@@ -449,7 +540,7 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
       reasons: ['还有 1 个里程碑待验收', '版本说明尚未填写'],
     }, '初始发版核对：待验收 + 缺版本说明')
     assert.deepEqual(version.docs, {
-      notes: { exists: false, fileName: 'v0.1.0.md', title: '', content: '', updatedAt: null, truncated: false },
+      notes: { exists: false, fileName: 'v0.1.0.md', title: '', content: '', updatedAt: null, truncated: false, draft: false },
       milestoneDocs: [],
       archived: { exists: false, dir: 'docs/versions/archive/v0.1.0', archivedAt: null, milestoneDocs: [] },
     }, '无文档时返回里程碑级空结构')
@@ -478,6 +569,7 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
     const withDoc = await buildProgressView(root, CONFIG, { projectId: 'prj_versions', reclaim: { enabled: false } })
     const docView = withDoc.versions[0].docs
     assert.equal(docView.notes.exists, false)
+    assert.equal(docView.notes.draft, false)
     assert.equal(docView.milestoneDocs.length, 1)
     const liveDoc = docView.milestoneDocs[0]
     assert.equal(liveDoc.milestoneCode, milestoneCode)
@@ -495,11 +587,12 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
     assert.equal(withDoc.versions[0].releaseCheck.reasons.includes('版本说明尚未填写'), true)
     assertNoRootLeak(withDoc.versions, root)
 
-    // 编译版本说明：notesPresent 变 true，剩余原因只有待验收；精简三节输出。
+    // 编译版本说明：自动草稿不算已定稿，notesPresent 仍为 false，原因含草稿未定稿；四节输出。
     compileVersionNotes(root, CONFIG, 'v0.1.0')
     const withNotes = await buildProgressView(root, CONFIG, { projectId: 'prj_versions', reclaim: { enabled: false } })
     const notes = withNotes.versions[0].docs.notes
     assert.equal(notes.exists, true)
+    assert.equal(notes.draft, true, '自动汇总的版本说明标记为草稿')
     assert.equal(notes.fileName, 'v0.1.0.md')
     assert.equal(notes.title, 'v0.1.0 版本说明')
     assert.equal(notes.truncated, false)
@@ -514,15 +607,31 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
       tasksCleared: true,
       milestonesAccepted: false,
       awaitingAcceptance: true,
-      notesPresent: true,
-      reasons: ['还有 1 个里程碑待验收'],
-    }, '有版本说明后待验收成为唯一原因')
+      notesPresent: false,
+      reasons: ['还有 1 个里程碑待验收', '版本说明还是机械草稿，尚未定稿'],
+    }, '自动草稿不计入 notesPresent，并给出待定稿原因')
 
     // 逐项验收里程碑（附证据与签收）后 ready 变 true。
     for (const code of [milestoneCode]) {
       await call({ action: 'milestone_update', code, status: 'done', evidence: `${code} 验收证据：交付物已核对`, signOff: '老板确认验收通过' })
     }
+    const draftAcceptedView = await buildProgressView(root, CONFIG, { projectId: 'prj_versions', reclaim: { enabled: false } })
+    assert.deepEqual(draftAcceptedView.versions[0].releaseCheck, {
+      ready: false,
+      tasksCleared: true,
+      milestonesAccepted: true,
+      awaitingAcceptance: false,
+      notesPresent: false,
+      reasons: ['版本说明还是机械草稿，尚未定稿'],
+    }, '机械草稿即使其他检查全过也不就绪')
+    assert.equal(draftAcceptedView.versions[0].docs.notes.draft, true)
+    assert.equal(draftAcceptedView.currentVersion.releaseCheck.ready, false)
+    assert.equal(draftAcceptedView.currentVersion.releaseCheck.notesPresent, false)
+
+    // 人工定稿（--notes-file 路径）后 ready 才变 true。
+    compileVersionNotes(root, CONFIG, 'v0.1.0', { notesContent: FINAL_NOTES })
     const readyView = await buildProgressView(root, CONFIG, { projectId: 'prj_versions', reclaim: { enabled: false } })
+    assert.equal(readyView.versions[0].docs.notes.draft, false, '人工定稿不再标记草稿')
     assert.deepEqual(readyView.versions[0].releaseCheck, {
       ready: true,
       tasksCleared: true,
@@ -530,7 +639,7 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
       awaitingAcceptance: false,
       notesPresent: true,
       reasons: [],
-    }, '任务清空、里程碑全部验收、版本说明非空时 ready 为 true')
+    }, '任务清空、里程碑全部验收、版本说明已人工定稿时 ready 为 true')
     assert.equal(readyView.currentVersion.releaseCheck.ready, true)
     assert.equal(readyView.versions[0].doneMilestoneCount, 1)
     assert.equal(readyView.versions[0].awaitingAcceptanceCount, 0)
@@ -556,6 +665,7 @@ test('buildProgressView：真实版本/里程碑/任务投影里程碑文档、r
     assert.equal(archivedDoc.milestoneStatus, 'done', '验收后归档的里程碑状态为 done')
     assert.ok(archivedDoc.content.includes('新增版本数据投影'))
     assert.equal(releasedVersion.docs.notes.exists, true, '归档不删除版本说明')
+    assert.equal(releasedVersion.docs.notes.draft, false)
     assert.equal(releasedVersion.releaseCheck.ready, true, '归档里程碑文档后发版核对仍就绪')
     assert.equal(releasedVersion.releaseCheck.notesPresent, true)
     assert.equal(releasedView.currentVersion.code, 'v0.1.0')
@@ -587,7 +697,7 @@ test('buildProgressView：空版本、无激活版本、长文档裁剪、缺失
     assert.equal(planned.status, 'planning')
     assert.equal(planned.active, false)
     assert.deepEqual(planned.docs, {
-      notes: { exists: false, fileName: 'v0.2.0.md', title: '', content: '', updatedAt: null, truncated: false },
+      notes: { exists: false, fileName: 'v0.2.0.md', title: '', content: '', updatedAt: null, truncated: false, draft: false },
       milestoneDocs: [],
       archived: { exists: false, dir: 'docs/versions/archive/v0.2.0', archivedAt: null, milestoneDocs: [] },
     }, '空版本仍返回完整空 docs 结构')
@@ -613,6 +723,7 @@ test('buildProgressView：空版本、无激活版本、长文档裁剪、缺失
     const longDocs = longView.versions[0].docs
     assert.equal(longDocs.notes.exists, true)
     assert.equal(longDocs.notes.truncated, true, '超长版本说明标记 truncated')
+    assert.equal(longDocs.notes.draft, false, '人工定稿（notesContent）不标记草稿')
     assert.equal(longDocs.notes.content.length, VERSION_DOC_CONTENT_MAX, '版本说明正文裁剪到 20000 字符')
     assert.equal(longDocs.notes.title, 'v0.2.0 版本说明')
     assert.equal(longView.versions[0].releaseCheck.notesPresent, true, 'notesPresent 以裁剪前的非空说明为准')
@@ -641,7 +752,7 @@ test('buildProgressView：空版本、无激活版本、长文档裁剪、缺失
       title: '自定义目录',
       content: '## 关键变更\n- 自定义版本目录',
     })
-    compileVersionNotes(root, customConfig, 'v0.3.0')
+    compileVersionNotes(root, customConfig, 'v0.3.0', { notesContent: CUSTOM_FINAL_NOTES })
     archiveMilestoneDocs(root, customConfig, 'v0.3.0', { now: '2026-12-28T14:00:00.000Z' })
     const customBase = {
       code: 'v0.3.0',
@@ -655,6 +766,7 @@ test('buildProgressView：空版本、无激活版本、长文档裁剪、缺失
     const customMilestones = [{ code: 'M-0001', name: '自定义里程碑', label: 'v0.3.0-M1', status: 'done' }]
     const customEnriched = enrichVersion(customBase, { root, config: customConfig, milestones: customMilestones })
     assert.equal(customEnriched.docs.notes.exists, true, '遵循 versioning.notesDir 读取版本说明')
+    assert.equal(customEnriched.docs.notes.draft, false, '人工定稿不标记草稿')
     assert.equal(customEnriched.docs.notes.fileName, 'v0.3.0.md')
     assert.equal(customEnriched.docs.notes.title, 'v0.3.0 版本说明')
     assert.ok(customEnriched.docs.notes.content.includes('- 自定义版本目录'))

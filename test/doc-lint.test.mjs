@@ -81,6 +81,11 @@ test('fixed headings are required and unknown level-2 headings are rejected', ()
   // A heading inside a fenced code block does not satisfy the structure.
   const fenced = lintVersionDocText('# v0.9.0-M1\n\n\`\`\`md\n## 关键变更\n## 验证\n## 注意\n\`\`\`\n\n正文\n', 'milestone')
   assert.ok(codes(fenced).includes('missing-heading'))
+  // 注意 is optional: a milestone document with only 关键变更/验证 passes.
+  const noCaveats = lintVersionDocText('# v0.9.0-M1 无注意事项\n\n## 关键变更\n- x\n\n## 验证\n- x\n', 'milestone')
+  assert.deepEqual(codes(noCaveats), [], '省略可选的 注意 小节不应报 missing-heading')
+  const onlyCaveatMissing = lintVersionDocText('# v0.9.0-M1\n\n## 关键变更\n- x\n', 'milestone')
+  assert.ok(codes(onlyCaveatMissing).includes('missing-heading'), '仍要求 关键变更 与 验证')
 })
 
 test('length: over target is a warning, over hard cap is an error', () => {

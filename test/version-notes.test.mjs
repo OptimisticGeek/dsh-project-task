@@ -15,6 +15,7 @@ import {
   archiveMilestoneDocs,
   compileVersionNotes,
   firstH1,
+  isDraftNotesContent,
   isDraftVersionNotes,
   milestoneDocFileName,
   milestoneDocFreshness,
@@ -84,6 +85,7 @@ test('导出契约：里程碑级常量与函数存在，旧任务级导出已�
     'VERSION_NOTES_MARKER_PREFIX',
     'VERSION_NOTES_DRAFT_LABEL',
     'VERSION_NOTES_DRAFT_BANNER',
+    'isDraftNotesContent',
     'isDraftVersionNotes',
     'versionNotesDraftWarning',
     'notesDirs',
@@ -368,7 +370,8 @@ test('readVersionDocs：读取版本说明与里程碑文档、忽略旧 _T- 与
     assert.equal(docs.notes.title, 'v0.1.0 版本说明', 'notes.title 取首个一级标题')
     assert.equal(docs.notes.content, '# v0.1.0 版本说明\n\n人工整理的版本说明\n')
     assert.ok(isoString(docs.notes.updatedAt), 'notes.updatedAt 为 ISO 字符串')
-    assert.equal(new Set(Object.keys(docs.notes)).size, 5, 'notes 只含契约字段')
+    assert.equal(docs.notes.draft, false, '人工版本说明不是草稿')
+    assert.equal(new Set(Object.keys(docs.notes)).size, 6, 'notes 只含契约字段（含 draft 标记）')
 
     assert.deepEqual(Object.keys(docs).sort(), ['archived', 'code', 'milestoneDocs', 'notes'], '顶层只含里程碑级字段')
     assert.deepEqual(docs.milestoneDocs.map((item) => item.milestoneCode), ['M-0002', 'M-0031'], '只匹配当前版本的里程碑文档并按编码升序')
@@ -394,7 +397,7 @@ test('readVersionDocs：读取版本说明与里程碑文档、忽略旧 _T- 与
     const missing = readVersionDocs(root, undefined, 'v9.9.9')
     assert.deepEqual(missing, {
       code: 'v9.9.9',
-      notes: { exists: false, fileName: 'v9.9.9.md', title: '', content: '', updatedAt: null },
+      notes: { exists: false, fileName: 'v9.9.9.md', title: '', content: '', updatedAt: null, draft: false },
       milestoneDocs: [],
       archived: { exists: false, dir: 'docs/versions/archive/v9.9.9', archivedAt: null, milestoneDocs: [] },
     }, '不存在的版本返回空结构')
@@ -526,7 +529,7 @@ test('readTextCapped：BOM 去除、UTF-8 边界安全截断', async () => {
   })
 })
 
-test('compileVersionNotes：汇总里程碑文档为精简三节，按小节聚合去重且不输出文件/编码', async () => {
+test('compileVersionNotes：汇总里程碑文档为四节（本版重点/主要变更/使用与验证/注意事项），按小节聚合去重且不输出文件/编码', async () => {
   await withRoot(async (root) => {
     writeVersionNote(root, undefined, {
       versionCode: 'v0.1.0',
@@ -552,6 +555,7 @@ test('compileVersionNotes：汇总里程碑文档为精简三节，按小节聚�
       milestoneLabel: 'v0.1.0-M23',
       title: '进度页投影',
       content: [
+        '> 一句话结果：本版交付可验收',
         '开头的摘要段落',
         '## 关键变更',
         '- 版本说明自动汇总',
@@ -596,7 +600,7 @@ test('compileVersionNotes：汇总里程碑文档为精简三节，按小节聚�
     assert.equal(head[2], markerOf('v0.1.0'), '草稿标识仍保留自动生成标记（重编译可识别）')
     assert.equal(head[3], '# v0.1.0 版本说明', '自动标记后为版本说明一级标题')
     assert.equal(head[4], '')
-    assert.equal(head[5], '## 主要变更')
+    assert.equal(head[5], '## 本版重点', '一句话结果/前置摘要归入本版重点，不落入注意事项')
     assert.equal(compiled.warnings.length, 1, '仅未知二级标题产生告警')
     assert.match(compiled.warnings[0], /未识别标题「自定义小节名」/)
     assert.match(compiled.warnings[0], /已归入其他\/注意事项/)
@@ -605,13 +609,13 @@ test('compileVersionNotes：汇总里程碑文档为精简三节，按小节聚�
     assert.equal(content.includes('fallback'), false, '已有里程碑文档时不使用 fallbackText')
     assert.equal(content.includes('不应被汇总的旧任务内容'), false, '旧 _T- 文件不参与汇总')
 
-    const order = ['## 主要变更', '## 使用与验证', '## 注意事项'].map((heading) => content.indexOf(heading))
-    assert.ok(order.every((index) => index > 0), '三个精简小节按固定顺序出现')
-    assert.deepEqual([...order].sort((left, right) => left - right), order, '小节顺序固定为 主要变更 → 使用与验证 → 注意事项')
+    const order = ['## 本版重点', '## 主要变更', '## 使用与验证', '## 注意事项'].map((heading) => content.indexOf(heading))
+    assert.ok(order.every((index) => index > 0), '四个精简小节按固定顺序出现')
+    assert.deepEqual([...order].sort((left, right) => left - right), order, '小节顺序固定为 本版重点 → 主要变更 → 使用与验证 → 注意事项')
     assert.deepEqual(
       content.split('\n').filter((line) => line.startsWith('## ')),
-      ['## 主要变更', '## 使用与验证', '## 注意事项'],
-      '汇总结果只保留三个输出小节标题，不保留任何来源小节标题',
+      ['## 本版重点', '## 主要变更', '## 使用与验证', '## 注意事项'],
+      '汇总结果只保留四个输出小节标题，不保留任何来源小节标题',
     )
 
     const section = (name) => {
@@ -637,11 +641,15 @@ test('compileVersionNotes：汇总里程碑文档为精简三节，按小节聚�
     assert.ok(usage.includes('- 结果别名归入使用与验证'), '结果与验证别名归入使用与验证')
     assert.ok(usage.indexOf('- 页面空态验证') < usage.indexOf('正文段落说明'), '保持原来的行顺序')
 
+    const highlights = section('本版重点')
+    assert.match(highlights, /- 本版交付可验收/, '一句话结果去掉标签后归入本版重点列表')
+    assert.ok(highlights.includes('开头的摘要段落'), '首个二级标题前的前置摘要归入本版重点')
     const notes = section('注意事项')
     assert.match(notes, /- 旧 _T- 文档不再读取\n- 仅测试使用临时目录\n/, '注意与其他小节合并到注意事项')
     assert.equal(countOf(notes, '- 旧 _T- 文档不再读取'), 1, '注意/其他合并后跨小节重复行只保留一次')
     assert.equal(countOf(notes, '- 无'), 1)
-    assert.ok(notes.includes('开头的摘要段落'), '无小节正文归入注意事项')
+    assert.equal(notes.includes('开头的摘要段落'), false, '前置摘要不再污染注意事项')
+    assert.equal(notes.includes('本版交付可验收'), false, '一句话结果不再进入注意事项')
     assert.ok(notes.includes('- 注意项的重复行只保留一次'))
     assert.ok(notes.includes('- 未知标题归入注意事项'), '未知 ## 小节归入其他再进注意事项')
     assert.equal(notes.includes('## 自定义小节名'), false, '原小节标题不进入汇总正文')
@@ -875,7 +883,37 @@ test('compileVersionNotes：无里程碑文档无文档时用 fallbackText 生�
   })
 })
 
-test('isDraftVersionNotes / versionNotesDraftWarning：自动草稿可识别并告警，人工定稿不告警', async () => {
+test('compileVersionNotes：仅带草稿横幅（无机器标记）的现有文件仍视为草稿，正文引用草稿标签的人工定稿不被误判', async () => {
+  await withRoot(async (root) => {
+    const versionsDir = path.join(root, 'docs', 'versions')
+    await mkdir(versionsDir, { recursive: true })
+    const notesFile = path.join(versionsDir, 'v0.8.0.md')
+    await writeFile(notesFile, `${VERSION_NOTES_DRAFT_BANNER}\n\n# v0.8.0 版本说明\n\n## 主要变更\n\n- 旧草稿\n`, 'utf8')
+    const kept = compileVersionNotes(root, undefined, 'v0.8.0')
+    assert.equal(kept.written, false)
+    assert.equal(kept.source, 'existing')
+    assert.equal(kept.draft, true, '仅横幅也识别为自动草稿，不冒充人工定稿')
+    const finalized = compileVersionNotes(root, undefined, 'v0.8.0', { notesContent: '# v0.8.0 版本说明\n\n人工定稿正文。\n' })
+    assert.equal(finalized.source, 'manual')
+    assert.equal(finalized.draft, false)
+
+    const quoted = '# v0.9.0 版本说明\n\n页面不再显示「机械草稿，禁止直接发布」横幅；本文件是人工定稿。\n'
+    await writeFile(path.join(versionsDir, 'v0.9.0.md'), quoted, 'utf8')
+    const keptHuman = compileVersionNotes(root, undefined, 'v0.9.0')
+    assert.equal(keptHuman.source, 'existing')
+    assert.equal(keptHuman.draft, false, '人工定稿正文引用草稿标签不误判为草稿')
+    assert.equal(keptHuman.content, quoted)
+  })
+})
+
+test('isDraftNotesContent / isDraftVersionNotes / versionNotesDraftWarning：自动草稿可识别并告警，人工定稿不告警', async () => {
+  assert.equal(isDraftNotesContent(`${VERSION_NOTES_DRAFT_BANNER}\n\n<!-- ptask:version-notes v0.1.0 -->\n# v0.1.0 版本说明`), true, '草稿横幅/标记识别为草稿')
+  assert.equal(isDraftNotesContent('<!-- ptask:version-notes v0.1.0 -->'), true, '仅机器标记也识别为草稿')
+  assert.equal(isDraftNotesContent(`${VERSION_NOTES_DRAFT_BANNER}\n# v0.1.0 版本说明`), true, '仅首行草稿横幅也识别为草稿')
+  assert.equal(isDraftNotesContent('# v0.1.0 版本说明\n\n人工定稿正文\n'), false, '人工定稿不识别为草稿')
+  assert.equal(isDraftNotesContent('# v0.1.0 版本说明\n\n页面不再显示「机械草稿，禁止直接发布」横幅。\n'), false, '正文引用草稿标签不误判为草稿')
+  assert.equal(isDraftNotesContent(''), false)
+  assert.equal(isDraftNotesContent(null), false)
   assert.equal(isDraftVersionNotes({ source: 'compiled', draft: true }), true)
   assert.equal(isDraftVersionNotes({ source: 'fallback' }), true, '旧结果仅凭 source 也能识别草稿')
   assert.equal(isDraftVersionNotes({ source: 'existing', draft: true }), true, '保留的旧自动文档仍是草稿')
@@ -1027,6 +1065,7 @@ test('archiveMilestoneDocs：先复制校验再删活动里程碑文档、写 ma
     const after = readVersionDocs(root, undefined, 'v0.1.0')
     assert.equal(after.notes.exists, true)
     assert.equal(after.notes.content, notesContent)
+    assert.equal(after.notes.draft, false, '人工定稿读取为非草稿')
     assert.deepEqual(after.milestoneDocs, [], '归档后活动里程碑文档为空')
     assert.equal(after.archived.exists, true)
     assert.equal(after.archived.dir, 'docs/versions/archive/v0.1.0')
@@ -1166,6 +1205,7 @@ test('自定义 notesDir/archiveDir：读写、编译、归档与读取全程遵
     const docs = readVersionDocs(root, config, 'v0.1.0')
     assert.equal(docs.notes.exists, true)
     assert.equal(docs.notes.fileName, 'v0.1.0.md')
+    assert.equal(docs.notes.draft, true, '自动汇总的版本说明读取为草稿')
     assert.equal(docs.milestoneDocs.length, 0)
     assert.equal(docs.archived.exists, true)
     assert.equal(docs.archived.dir, 'docs/releases/archive/v0.1.0')
