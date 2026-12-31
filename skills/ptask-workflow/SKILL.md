@@ -1,6 +1,6 @@
 ---
 name: ptask-workflow
-version: 0.6.1
+version: 0.5.2
 description: "ptask 项目开发生命周期协调：用 版本→里程碑→任务 管立项、任务推进、阻塞、交接、验收与发版，让人和 Agent 跨会话共享真实状态。Use when the user wants to 建版本、规划里程碑、推进/交接/接管任务、处理阻塞、释放占用、验收、关闭里程碑、补验收证据、签收、发版、写版本说明或 changelog、查看版本/里程碑进度、或继续上次工作；先跑 ptask status / ptask task list --ready。纯查询或一次性只读检查不加载。"
 ---
 

@@ -30,7 +30,7 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
   const body = match[2].trim()
   assert.match(front, /^name: ptask-workflow$/m)
   assert.match(front, /^version: \d+\.\d+\.\d+$/m)
-  assert.match(front, /^version: 0\.6\.1$/m, 'skill version is bumped for the lifecycle trigger expansion')
+  assert.match(front, /^version: 0\.5\.2$/m, 'skill version matches the project version v0.5.2')
   const description = front.match(/^description:\s*"?(.*?)"?$/m)
   assert.ok(description, 'description is present')
   assert.ok(description[1].length <= 320, `description stays within 320 chars (${description[1].length} chars)`)
