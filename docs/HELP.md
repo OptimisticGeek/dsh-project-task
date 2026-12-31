@@ -1,8 +1,17 @@
 # ptask 使用帮助（0.5.0）
 
-> 公开 CLI 为 **10 个顶层命令 / 36 个动作**（含只读文档校验 `ptask version lint`）；`ptask <命令> --help` 或 `ptask --help --all` 查看全部动作。旧 CLI、旧 skills、任务模式预设与负责人策略、Git 管理入口已移除；新 skill 用 `ptask skills install` 安装。
+> 公开 CLI 为 **10 个顶层命令 / 38 个动作**（含只读文档校验 `ptask version lint`）；`ptask <命令> --help` 或 `ptask --help --all` 查看全部动作。旧 CLI、旧 skills、任务模式预设与负责人策略、Git 管理入口已移除；新 skill 用 `ptask skills install` 安装。
 >
 > **文档纪律**：任务/里程碑/版本文档只写最终状态，更新一律整篇重写，禁用 `--append`，只在验收/发版/最终结果变化时重写、不逐任务追加；写前先读 skill 的 [文档写作细则](../skills/ptask-workflow/references/doc-writing.md)。
+
+## 0. 定位与分档
+
+ptask 是项目级开发协调工具：用「版本 → 里程碑 → 任务」把立项、推进、阻塞、交接、验收和发版串起来，让人和 Agent 跨会话共享同一份真实状态。**它不是每个动作的入场券**，按复杂度分档：
+
+- 纯查询 / 解释 / 一次性只读检查：直接做，不建项，也不需要加载 skill。
+- 轻量快车道：清晰、低风险、一次可完成的小改动 → 先做再补记（`task complete --backfill`）或直接说明。
+- 标准协作：跨多步、跨会话、需要接手 → 轻量拆分，建/领任务，按检查点写回进度与证据。
+- 复杂受控：需求模糊、影响重大或不可逆 → 先提方案，用户确认后再建项开发。
 
 ## 1. 边界
 
@@ -68,7 +77,7 @@ ptask backup import backup.json
 ptask skills install                       # 以链接安装 ptask-workflow 到当前项目 .agents/skills（优先符号链接，Windows 无权限时 junction）
 ```
 
-- 唯一 skill：`skills/ptask-workflow/SKILL.md`（CLI-only，正文 1,199 字，frontmatter `version: 0.5.1`；写文档前读 `references/doc-writing.md`，只写最终态、整篇重写、禁用 `--append`、不逐任务追加）。`ptask skills install` 默认以链接安装到当前项目 `.agents/skills/ptask-workflow`：优先目录符号链接，Windows 无管理员/开发者模式时无法创建符号链接，会回退为 NTFS 目录联接（junction）并明确报告；不复制、不硬链接，源码改动通过链接立即生效；幂等；已有同名副本、旧版本或指向别处的链接会覆盖更新为指向插件源码的链接。
+- 唯一 skill：`skills/ptask-workflow/SKILL.md`（CLI-only，正文 1,199 字，frontmatter `version: 0.6.0`；写文档前读 `references/doc-writing.md`，只写最终态、整篇重写、禁用 `--append`、不逐任务追加）。`ptask skills install` 默认以链接安装到当前项目 `.agents/skills/ptask-workflow`：优先目录符号链接，Windows 无管理员/开发者模式时无法创建符号链接，会回退为 NTFS 目录联接（junction）并明确报告；不复制、不硬链接，源码改动通过链接立即生效；幂等；已有同名副本、旧版本或指向别处的链接会覆盖更新为指向插件源码的链接。
 - 插件设置页独立「技能」标签页的「技能一键安装 / 更新」：`GET /settings/skills` 按固定常用 agent 目录清单逐个检测（不遍历用户目录），未安装的 agent 不显示；当前项目目标仅在所选项目已初始化且 `.agents/skills` 存在时显示。每个目标区分未安装、已安装（链接）、版本不一致（需更新/覆盖）、副本（非链接，需转换）、链接指向别处（需重链），并返回当前/已安装版本号与一句话安装提示词。界面按「未安装 / 已安装」折叠分组：只有链接指向插件源码且 `SKILL.md` 版本与当前 skill 版本一致的项归入「已安装」；未安装、版本不一致、副本、他处链接与同名文件冲突归入「未安装」；默认有未安装项时展开「未安装」、折叠「已安装」，全部已安装时反之。`POST /settings/skills/install` 一键安装/更新到全部显示目标，已有副本/旧版本/他处链接覆盖为链接；同名非目录文件跳过不删除。「复制 Skill 命令」复制一句话提示词，让当前 agent 将插件 `skills/` 下每个 skill 子目录以目录软链接安装到其用户级 skills 目录，替换同名旧链接、跳过同名非目录文件，不改源目录、不删其他 skill，完成后确认各 `SKILL.md` 可读并告知安装路径。
 - 旧顶层短命令（`start`、`done`、`show`、`closeout`、`policy`、`worktree`、`admin`、`skill`、`daemon`、`progress`、`version prompt` 等）会返回“已移除”与迁移提示；新 skill 用 `ptask skills install`。
 - MCP 已整体移除：不再有 `ptask mcp serve`、MCP 设置页/同步/工具与 guide 资源；外部 agent 通过 `ptask` CLI + skill 接入（需能执行 shell/CLI）。

@@ -2,7 +2,7 @@
   "name": "dsh-project-task",
   "version": "0.5.0",
   "type": "module",
-  "description": "DeepSeek Harness 任务插件：版本/里程碑/任务层级、默认 v{x.y.z} 版本规范与里程碑级版本文档/发版说明归档、依赖与就绪、可配置用户名、原生侧栏详情链接；项目 docs/ptask Markdown 为事实源（SQLite 仅作索引/缓存）、显式 JSON 备份；Web 进度页 + 全局 ptask CLI + 内置纯 JS Excel 导出",
+  "description": "DeepSeek Harness 项目级开发协调插件（ptask）：用 版本 → 里程碑 → 任务 一条主线管理立项、推进、阻塞、交接、验收与发版；跨会话共享同一份真实状态，项目 docs/ptask Markdown 为事实源（SQLite 仅索引/缓存）；DSH 只读进度/详情页 + 全局 ptask CLI + ptask-workflow 技能 + 内置纯 JS Excel 导出",
   "license": "SEE LICENSE IN LICENSE",
   "author": "OptimisticGeek",
   "keywords": [

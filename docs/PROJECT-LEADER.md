@@ -1,6 +1,6 @@
 # 项目进度页与协作规则
 
-> 定位：ptask 把项目任务台账延伸到项目推进、验收与协作。本文只写现行规则；**任务模式预设、授权档位/负责人策略（policy、limits、权限）与 SuperAgent 多主会话派工已随 0.5.0 移除**，历史实施记录保留在 [ITERATIONS 历史档案](ITERATIONS.md) 与各版本迭代说明中。
+> 定位：ptask 是项目级开发协调工具，用「版本 → 里程碑 → 任务」把项目推进、验收与协作串起来。本文只写现行规则；**任务模式预设、授权档位/负责人策略（policy、limits、权限）与 SuperAgent 多主会话派工已随 0.5.0 移除**，历史实施记录保留在 [ITERATIONS 历史档案](ITERATIONS.md) 与各版本迭代说明中。
 > 相关文档：[使用帮助](HELP.md)、[版本规则与版本说明](VERSIONING.md)、[文档写作细则](../skills/ptask-workflow/references/doc-writing.md)。
 
 ## 1. 项目进度页
