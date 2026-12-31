@@ -1,6 +1,6 @@
 # ptask 使用帮助（0.5.0）
 
-> 公开 CLI 为 **10 个顶层命令 / 38 个动作**（含只读文档校验 `ptask version lint`）；`ptask <命令> --help` 或 `ptask --help --all` 查看全部动作。旧 CLI、旧 skills、任务模式预设与负责人策略、Git 管理入口已移除；新 skill 用 `ptask skills install` 安装。
+> 公开 CLI 为 **10 个顶层命令 / 38 个动作**（含只读文档校验 `ptask version lint`）；`ptask <命令> --help` 或 `ptask --help --all` 查看全部动作；完整参数速查见 [CLI 参考](CLI.md)。旧 CLI、旧 skills、任务模式预设与负责人策略、Git 管理入口已移除；新 skill 用 `ptask skills install` 安装。
 >
 > **文档纪律**：任务/里程碑/版本文档只写最终状态，更新一律整篇重写，禁用 `--append`，只在验收/发版/最终结果变化时重写、不逐任务追加；写前先读 skill 的 [文档写作细则](../skills/ptask-workflow/references/doc-writing.md)。
 
