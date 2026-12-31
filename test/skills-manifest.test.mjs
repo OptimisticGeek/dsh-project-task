@@ -30,10 +30,13 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
   const body = match[2].trim()
   assert.match(front, /^name: ptask-workflow$/m)
   assert.match(front, /^version: \d+\.\d+\.\d+$/m)
-  assert.match(front, /^version: 0\.5\.8$/m, 'skill version is bumped for the browser-excluded full-test rule')
+  assert.match(front, /^version: 0\.5\.9$/m, 'skill version is bumped for the complete trigger description')
   const description = front.match(/^description:\s*"?(.*?)"?$/m)
   assert.ok(description, 'description is present')
-  assert.ok(description[1].length <= 60, `description stays short (${description[1].length} chars)`)
+  assert.ok(description[1].length <= 200, `description stays within 200 chars (${description[1].length} chars)`)
+  for (const phrase of ['ptask 项目台账工作流', '写代码', '改代码', '修 bug', '任务', '待办', '进度', '版本', '里程碑', '验收', '交付', '继续上次工作']) {
+    assert.ok(description[1].includes(phrase), `description names what it does and when to load: ${phrase}`)
+  }
   assert.ok(body.length <= 1200, `skill body stays thin (${body.length} chars)`)
   assert.doesNotMatch(content, /MCP|mcp|project-task-board|boss-communication|SuperAgent/, 'new skill is CLI-only and does not revive old skills')
   for (const phrase of ['version suggest', 'milestone list', '--accept-mode', '--evidence', '--sign-off', 'task complete', '--closeout']) {
