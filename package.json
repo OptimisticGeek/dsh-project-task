@@ -27,7 +27,7 @@
     "dsh": ">=0.1.5-rc.2"
   },
   "scripts": {
-    "test": "node --test test/cli-command-contract.test.mjs test/cli-startup-cost.test.mjs test/skills-manifest.test.mjs test/skills-install.test.mjs",
+    "test": "node --test test/cli-command-contract.test.mjs test/cli-startup-cost.test.mjs test/skills-manifest.test.mjs test/skills-install.test.mjs test/cli-params-file.test.mjs",
     "test:browser": "node tools/run-full-tests.mjs --browser",
     "test:all": "node tools/run-full-tests.mjs --all",
     "test:full": "node tools/run-full-tests.mjs",
