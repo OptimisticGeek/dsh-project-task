@@ -39,9 +39,9 @@ async function withRoot(runTest) {
   }
 }
 
-test('the CLI catalog is exactly 10 commands and 38 actions', () => {
-  assert.equal(COMMAND_COUNT, 10)
-  assert.equal(ACTION_COUNT, 38) // T-0552: milestone link
+test('the CLI catalog is exactly 10 commands and 41 actions', () => {
+assert.equal(COMMAND_COUNT, 10)
+  assert.equal(ACTION_COUNT, 41) // T-0574: migrate 子命令面恢复（files/org-v2/version-v0.1.0/default-done，净增 3）；T-0552: milestone link
   assert.deepEqual(COMMANDS.map((command) => command.name), ['status', 'task', 'version', 'milestone', 'inbox', 'init', 'doctor', 'migrate', 'backup', 'skills'])
   assert.deepEqual(
     ACTIONS.filter((entry) => entry.command === 'task').map((entry) => entry.action),
