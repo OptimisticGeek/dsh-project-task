@@ -37,7 +37,8 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
   for (const phrase of ['ptask 项目开发生命周期协调', '版本→里程碑→任务', '建版本', '里程碑', '推进', '阻塞', '交接', '验收', '发版', '继续上次工作', 'ptask status', 'task list --ready', '纯查询', '不加载', '接管', '释放占用', '关闭里程碑', '验收证据', '签收', '版本说明', 'changelog', '版本/里程碑进度']) {
     assert.ok(description[1].includes(phrase), `description names the lifecycle, triggers and boundary: ${phrase}`)
   }
-  assert.ok(body.length <= 1320, `skill body stays thin (${body.length} chars)`)
+  // T-0575: 规则 10 实战守则指针入正文，细节在 references/ops-practice.md；上限相应放宽。
+  assert.ok(body.length <= 1500, `skill body stays thin (${body.length} chars)`)
   assert.ok(body.includes('纯查询/解释/一次性只读检查不加载本技能'), 'skill body carries the routing boundary hint')
   for (const phrase of ['status --sessions', 'task start <id> --takeover', '进度页/看板以 `status` 为准']) {
     assert.ok(body.includes(phrase), `skill body routes the takeover/progress scenarios: ${phrase}`)
