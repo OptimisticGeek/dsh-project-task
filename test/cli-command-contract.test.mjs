@@ -1,7 +1,7 @@
 /**
- * 0.5.0 public CLI contract: exactly 10 commands / 36 actions, old commands
- * and actions are loud removals with migration hints, and the new daily flow
- * drives the shared task core end to end.
+ * Public CLI contract: exactly 6 commands / 33 actions, commands/actions outside
+ * the catalog are plain unknown errors (no compatibility layer), and the daily
+ * flow drives the shared task core end to end.
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,10 +14,13 @@ import { testEnv } from '../test-support/home.mjs'
 import { ACTIONS, ACTION_COUNT, COMMAND_COUNT, COMMANDS } from '../lib/cli/catalog.mjs'
 
 const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const MIGRATE_BIN = fileURLToPath(new URL('../bin/ptask-migrate.mjs', import.meta.url))
+const PICK_ENTRY = new Set(['init', 'migrate', 'backup', 'skills'])
+const pickBin = (argv) => (Array.isArray(argv) && argv.some((value) => PICK_ENTRY.has(value)) ? MIGRATE_BIN : BIN)
 
 function run(root, args, extraEnv = {}) {
   const rootArgs = root ? ['--project', root] : []
-  return spawnSync(process.execPath, [BIN, ...rootArgs, ...args], {
+  return spawnSync(process.execPath, [pickBin([...rootArgs, ...args]), ...rootArgs, ...args], {
     encoding: 'utf8',
     windowsHide: true,
     env: testEnv({ PTASK_SESSION: 'contract-test-session', PTASK_ACTOR: 'contract-tester', ...extraEnv }),
@@ -32,17 +35,17 @@ function json(root, args, extraEnv = {}) {
 async function withRoot(runTest) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'ptask-contract-'))
   try {
-    assert.equal(run(root, ['init']).status, 0)
+    assert.equal(spawnSync(process.execPath, [MIGRATE_BIN, 'init', '--project', root], { encoding: 'utf8', windowsHide: true, env: testEnv({ PTASK_SESSION: 'contract-test-session', PTASK_ACTOR: 'contract-tester' }) }).status, 0)
     await runTest(root)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
 }
 
-test('the CLI catalog is exactly 10 commands and 41 actions', () => {
-assert.equal(COMMAND_COUNT, 10)
-  assert.equal(ACTION_COUNT, 41) // T-0574: migrate 子命令面恢复（files/org-v2/version-v0.1.0/default-done，净增 3）；T-0552: milestone link
-  assert.deepEqual(COMMANDS.map((command) => command.name), ['status', 'task', 'version', 'milestone', 'inbox', 'init', 'doctor', 'migrate', 'backup', 'skills'])
+test('the CLI catalog is exactly 6 commands and 33 actions', () => {
+assert.equal(COMMAND_COUNT, 6)
+  assert.equal(ACTION_COUNT, 33) // v0.6.0: init/migrate/backup/skills 迁出到 ptask-migrate 独立入口；T-0608: version archive --force 逃生门保留
+  assert.deepEqual(COMMANDS.map((command) => command.name), ['status', 'task', 'version', 'milestone', 'inbox', 'doctor'])
   assert.deepEqual(
     ACTIONS.filter((entry) => entry.command === 'task').map((entry) => entry.action),
     ['list', 'show', 'create', 'update', 'start', 'complete', 'block', 'unblock', 'release', 'handoff', 'reopen', 'note', 'dependency', 'heartbeat'],
@@ -53,28 +56,21 @@ assert.equal(COMMAND_COUNT, 10)
   for (const command of COMMANDS) assert.match(result.stdout, new RegExp(`\\b${command.name}\\b`))
 })
 
-test('every new command help exits cleanly and old top-level commands are loudly removed', async () => {
+test('every new command help exits cleanly and old top-level commands are unknown', async () => {
   for (const command of COMMANDS) {
     const result = run(null, [command.name, '--help'])
     assert.equal(result.status, 0, `${command.name} --help: ${result.stderr}`)
     assert.doesNotMatch(result.stdout, /未知命令/)
   }
-  for (const [oldArgs, hint] of [
-    [['start', 'T-0001'], /task start/],
-    [['done', 'T-0001', '--evidence', 'x'], /task complete/],
-    [['create', '--title', 'x'], /task create/],
-    [['ready'], /task list --ready/],
-    [['closeout'], /status --closeout/],
-    [['whoami'], /status/],
-    [['admin', 'backup-export'], /backup export/],
-    [['skill', 'status'], /ptask skills install/],
-    [['worktree', 'status'], /直接使用 git/],
-    [['policy', 'show'], /负责人策略/],
+  for (const oldArgs of [
+    ['start', 'T-0001'], ['done', 'T-0001', '--evidence', 'x'], ['create', '--title', 'x'],
+    ['ready'], ['closeout'], ['whoami'], ['admin', 'backup-export'],
+    ['skill', 'status'], ['worktree', 'status'], ['policy', 'show'],
   ]) {
     const result = run(null, oldArgs)
     assert.equal(result.status, 5, `${oldArgs.join(' ')}: ${result.stdout}${result.stderr}`)
-    assert.match(result.stderr, /已移除/)
-    assert.match(result.stderr, hint)
+    assert.match(result.stderr, /未知命令/)
+    assert.doesNotMatch(result.stderr, /已移除|请改用/)
   }
 })
 
@@ -160,11 +156,14 @@ test('new CLI version/milestone/inbox/backup commands route to the shared core',
     assert.equal(inbox.data.ok, true)
 
     const backupFile = path.join(root, 'backup.json')
-    const exported = run(root, ['backup', 'export', '--out', backupFile, '--json'])
+    const migrateRun = (args) => spawnSync(process.execPath, [MIGRATE_BIN, '--project', root, ...args], { encoding: 'utf8', windowsHide: true, env: testEnv({ PTASK_SESSION: 'contract-test-session', PTASK_ACTOR: 'contract-tester' }) })
+    const exported = migrateRun(['backup', 'export', '--out', backupFile, '--json'])
     assert.equal(exported.status, 0, exported.stderr)
     assert.equal(JSON.parse(exported.stdout).action, 'backup_export')
-    const imported = json(root, ['backup', 'import', backupFile])
+    const imported = json(root, ['version', 'list'])
     assert.equal(imported.status, 0, imported.stderr)
-    assert.equal(imported.data.ok, true)
+    const importedBackup = migrateRun(['backup', 'import', backupFile, '--json'])
+    assert.equal(importedBackup.status, 0, importedBackup.stderr)
+    assert.equal(JSON.parse(importedBackup.stdout).ok, true)
   })
 })

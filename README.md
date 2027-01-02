@@ -40,7 +40,7 @@ ptask **不强制**你为每个动作建项。是否登记、走多重的流程�
 - **里程碑**：版本内可验收的交付检查点，必须写明目标与交付物；不为单任务建。
 - **任务**：最小可执行单元，直接挂里程碑；没想清楚的想法先放「需求池」，迭代时再认领。
 - **任务全完成 ≠ 验收**：里程碑要对照交付物与验收标准逐项核验并附证据；需要你签收的，必须你确认后才关闭。
-- 阶段层已弃用；旧数据由 Agent 运行 `ptask migrate` 迁移。
+- 项目台账落在 `docs/ptask/` 的 Markdown；初始化用 `ptask-migrate init`，已有 SQLite 台账用 `ptask-migrate files` 迁移。
 
 ## 人和 Agent 怎么分工
 
@@ -51,7 +51,7 @@ ptask **不强制**你为每个动作建项。是否登记、走多重的流程�
 | **事实源** | `docs/ptask/` 下的 Markdown | 唯一事实源，人类可读、可 diff、可审计 |
 | **索引** | SQLite | 缓存/查询索引，不作为唯一事实 |
 
-Agent 在背后执行经验证的 CLI（完整命令与参数见 [CLI 参考](docs/CLI.md)），但那是它的执行接口，不是你需要背的操作。
+Agent 在背后执行经验证的 CLI（入口与约定见 [CLI 速查](docs/CLI.md)，分命令文档在 [ptask-workflow 技能](skills/ptask-workflow/SKILL.md) 内），但那是它的执行接口，不是你需要背的操作。
 
 ## 什么时候 Agent 会停下来问你
 
@@ -102,7 +102,8 @@ dsh plugin --profile desktop add github:OptimisticGeek/dsh-project-task
 ```
 
 - 要求：Node.js ≥ 24（内置 `node:sqlite`，无需原生依赖）、DSH ≥ 0.1.5-rc.2。
-- 技能 `ptask-workflow`：在插件设置页「技能」一键安装/更新，或在项目内运行 `ptask skills install`。
+- 技能 `ptask-workflow`：在插件设置页「技能」一键安装/更新，或在项目内运行 `ptask-migrate skills install`。
+- CLI 入口：`ptask`（日常协调）、`ptask-doc`（版本文档索引）、`ptask-migrate`（初始化/迁移/备份/技能/升级）、`ptask-web`（只读进度服务）。
 - 本地源码开发：`dsh plugin --profile desktop add /absolute/path/to/dsh-project-task`，或 `npm link && ptask doctor`。更多见 [安装与兼容性](docs/INSTALL.md)。
 
 ## 生命周期一览
@@ -120,7 +121,7 @@ dsh plugin --profile desktop add github:OptimisticGeek/dsh-project-task
 
 | 文档 | 内容 |
 |---|---|
-| [CLI 参考](docs/CLI.md) | 完整命令、参数、退出码（面向 Agent 与高级用户） |
+| [CLI 速查](docs/CLI.md) | 4 个入口、全局约定与退出码；分命令文档在技能内 |
 | [使用帮助](docs/HELP.md) | 日常用法、写回、证据与排障 |
 | [安装与兼容性](docs/INSTALL.md) | 环境矩阵、安装、技能安装与升级 |
 | [版本规则与版本说明](docs/VERSIONING.md) | 版本号、里程碑/版本文档、发版与归档 |

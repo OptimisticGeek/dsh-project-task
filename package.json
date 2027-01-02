@@ -32,10 +32,14 @@
     "test:all": "node tools/run-full-tests.mjs --all",
     "test:full": "node tools/run-full-tests.mjs",
     "test:scope": "node tools/test-scope.mjs",
-    "test:scope:run": "node tools/test-scope.mjs --run"
+    "test:scope:run": "node tools/test-scope.mjs --run",
+    "test:concurrency": "node tools/concurrency-acceptance.mjs"
   },
   "bin": {
-    "ptask": "./bin/ptask.mjs"
+    "ptask": "./bin/ptask.mjs",
+    "ptask-doc": "./bin/ptask-doc.mjs",
+    "ptask-migrate": "./bin/ptask-migrate.mjs",
+    "ptask-web": "./bin/ptask-web.mjs"
   },
   "exports": {
     ".": "./index.js",

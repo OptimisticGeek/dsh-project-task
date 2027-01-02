@@ -50,7 +50,7 @@ test('settings UI and progress page carry no version-notes prompt copy', () => {
   }
 })
 
-test('CLI version prompt is reported as removed and points at the skill doc-writing reference', () => {
+test('CLI version prompt is an unknown action (no compatibility alias)', () => {
   const result = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'ptask.mjs'), 'version', 'prompt'], {
     cwd: ROOT,
     encoding: 'utf8',
@@ -59,7 +59,7 @@ test('CLI version prompt is reported as removed and points at the skill doc-writ
   })
   assert.equal(result.status, 5, result.stderr || result.stdout)
   const output = result.stdout + result.stderr
-  assert.match(output, /已移除/)
-  assert.match(output, /ptask-workflow/)
+  assert.match(output, /未知 version 子命令：prompt/)
+  assert.doesNotMatch(output, /已移除|请改用/)
   assert.equal(output.includes('DSH 插件设置'), false, 'removed prompt no longer points at a settings UI')
 })

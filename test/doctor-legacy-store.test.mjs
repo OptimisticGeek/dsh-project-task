@@ -13,9 +13,12 @@ import { testEnv } from '../test-support/home.mjs'
 import { findLegacyStoreFiles, archiveLegacyStoreFiles } from '../lib/fs-store.js'
 
 const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const MIGRATE_BIN = fileURLToPath(new URL('../bin/ptask-migrate.mjs', import.meta.url))
+const PICK_ENTRY = new Set(['init', 'migrate', 'backup', 'skills'])
+const pickBin = (argv) => (Array.isArray(argv) && argv.some((value) => PICK_ENTRY.has(value)) ? MIGRATE_BIN : BIN)
 
 function run(root, args) {
-  return spawnSync(process.execPath, [BIN, "--root", root, ...args], {
+  return spawnSync(process.execPath, [args[0] === 'init' ? MIGRATE_BIN : BIN, "--root", root, ...args], {
     cwd: root, encoding: "utf8", windowsHide: true,
     env: { ...testEnv(), PTASK_SESSION: "t0546-session", PTASK_RECLAIM: "0" },
   })

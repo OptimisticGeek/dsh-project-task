@@ -14,10 +14,13 @@ import { testEnv } from '../test-support/home.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BIN = path.join(ROOT, 'bin', 'ptask.mjs')
+const MIGRATE_BIN = path.join(ROOT, 'bin', 'ptask-migrate.mjs')
+const PICK_ENTRY = new Set(['init', 'migrate', 'backup', 'skills'])
+const pickBin = (argv) => (Array.isArray(argv) && argv.some((value) => PICK_ENTRY.has(value)) ? MIGRATE_BIN : BIN)
 const read = (relative) => readFileSync(path.join(ROOT, relative), 'utf8')
 
 function run(root, args) {
-  return spawnSync(process.execPath, [BIN, '--project', root, ...args], {
+  return spawnSync(process.execPath, [pickBin(args), '--project', root, ...args], {
     cwd: root,
     encoding: 'utf8',
     windowsHide: true,
@@ -119,11 +122,11 @@ test('version note and compile outputs remind the writer to rewrite the whole do
     assert.match(compiledText.stdout, /整篇重写/)
     assert.match(compiledText.stdout, /不追加/)
 
-    // version prompt is a removed command; it points at the skill, not a settings page.
+    // version prompt is not a command anymore: plain unknown action, no compatibility hint.
     const removed = run(root, ['version', 'prompt'])
     assert.equal(removed.status, 5)
-    assert.match(removed.stderr, /已移除/)
-    assert.match(removed.stderr, /ptask-workflow/)
+    assert.match(removed.stderr, /未知 version 子命令：prompt/)
+    assert.doesNotMatch(removed.stderr, /已移除|请改用/)
     const help = run(root, ['version', '--help'])
     assert.equal(help.status, 0, help.stderr)
     assert.equal(/^\s*prompt\b/m.test(help.stdout), false, 'version help does not advertise the removed prompt action')

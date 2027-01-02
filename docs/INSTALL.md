@@ -48,7 +48,7 @@ ptask doctor
 0.5.0 的旧 skills 保持退场；新方案只提供 1 个薄 skill `ptask-workflow`：
 
 ```bash
-ptask skills install
+ptask-migrate skills install
 ```
 
 默认以链接安装到当前项目 `.agents/skills/ptask-workflow`：优先目录符号链接；Windows 未开启开发者模式或非管理员时无法创建真正的符号链接（会报 EPERM），程序会先说明并回退为 NTFS 目录联接（junction）——两者都是指向插件源码的目录链接，不复制、不硬链接，改源码立即生效；幂等。已有同名副本、旧版本或指向其他位置的链接会覆盖更新为指向插件源码的链接。
@@ -61,18 +61,18 @@ ptask skills install
 
 DSH 的 skill 是**按需加载**的：会话开始只把 skill 目录（名称 + description）放进上下文，是否调用 `skill` 工具由模型判断；`/名字` 是用户显式调用。所以“装到任意项目”不等于“每个会话都会用”。要让 `ptask-workflow` 在任意项目、任意新会话稳定触发，分两层做：
 
-1. **用户级安装 skill**（一次，所有项目可见）：`ptask skills install` / 设置页「技能」标签页会检测并链接到 `~/.dsh/skills/ptask-workflow` 与 `~/.agents/skills/ptask-workflow`（已安装的 DSH 目标会在列表里）；也可在任意项目安装到 `<项目>/.agents/skills` 随项目走。
+1. **用户级安装 skill**（一次，所有项目可见）：`ptask-migrate skills install` / 设置页「技能」标签页会检测并链接到 `~/.dsh/skills/ptask-workflow` 与 `~/.agents/skills/ptask-workflow`（已安装的 DSH 目标会在列表里）；也可在任意项目安装到 `<项目>/.agents/skills` 随项目走。
 2. **用户全局指令**（关键）：DSH 每个会话首请求都会自动加载 `$DSH_HOME/AGENTS.md`（本机 `C:\Users\<你>\.dsh\AGENTS.md`），其次 `<agentsHome>/AGENTS.md`（`~/.agents/AGENTS.md`），再加载项目 `AGENTS.md` 链。把下面的触发规则写进用户全局 `AGENTS.md`（一次），即可跨项目生效：
 
 ```markdown
 - 只要会话涉及开发、改代码、修 bug、任务/待办管理、进度/版本/里程碑/验收：开始动手前先用 skill 工具加载 `ptask-workflow` 并按其规则执行。
-- 按 `ptask-workflow`：先运行 `ptask status` 查台账；若当前目录还不是 ptask 项目，先询问用户是否初始化（`ptask init`）再创建/领取任务；未建任务不要直接开始开发。
+- 按 `ptask-workflow`：先运行 `ptask status` 查台账；若当前目录还不是 ptask 项目，先询问用户是否初始化（`ptask-migrate init`）再创建/领取任务；未建任务不要直接开始开发。
 - 仅在问答/闲聊/纯只读查看等不产生任务工作的场景不必加载。
 ```
 
 也可在项目 `AGENTS.md` 写同样的 2–3 行（随仓库分享，团队/CI 一致）；单个会话里可输入 `/ptask-workflow` 显式注入。没有用户全局指令时，即使 skill 已全局安装，模型仍可能只根据目录摘要选择不加载，任务就可能没有创建——这不是安装失败，而是缺少触发规则。
 
-验证方法：在任意**新**项目目录开一个新会话，问「帮我实现 X」；若会话先加载 `ptask-workflow` 并运行 `ptask status` / 询问是否 `ptask init`，说明全局指令已生效。
+验证方法：在任意**新**项目目录开一个新会话，问「帮我实现 X」；若会话先加载 `ptask-workflow` 并运行 `ptask status` / 询问是否 `ptask-migrate init`，说明全局指令已生效。
 
 ## 3. 自检
 

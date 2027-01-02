@@ -19,6 +19,15 @@ async function runDirect(argv) {
 
 async function boot() {
   const argv = process.argv.slice(2)
+  // T-0602: register this CLI process for doctor's aged-CLI diagnostics.
+  try {
+    const { registerProcess, daemonRuntimeDir } = await import('../lib/daemon/protocol.mjs')
+    if (argv[0] !== 'daemon') {
+      registerProcess(daemonRuntimeDir(process.env), 'client', process.pid, {
+        startedAt: new Date().toISOString(), command: argv.slice(0, 2).join(' '), cwd: process.cwd(),
+      })
+    }
+  } catch { /* registry is advisory */ }
   try {
     const { dispatch } = await import('../lib/daemon/client.mjs')
     if (await dispatch(argv)) return

@@ -179,7 +179,7 @@ test('real browser: live overview renders the current-version cockpit (readiness
 
     let view = await snapshot()
     // T-0405: 拍板 tab badge counts all blocked items (widened aggregation).
-    assert.deepEqual(view.tabs, ['总览', '版本', '需求池', '协作', '拍板2'])
+    assert.deepEqual(view.tabs, ['总览', '版本', '需求池', '协作', '拍板2', '分支'])
     assert.deepEqual(view.sections, ['当前版本驾驶舱', '正在做', '接下来', '近期完成'])
     assert.match(view.counts, /1 进行中/, 'the doing group is counted first')
     assert.match(view.counts, /2 待开始/)

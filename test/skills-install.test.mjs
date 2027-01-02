@@ -9,7 +9,7 @@ import { testEnv } from '../test-support/home.mjs'
 import { SKILL_VERSION, detectedSkillTargets, installSkills, skillInstallCommand, skillStatus } from '../lib/skills-install.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const BIN = path.join(ROOT, 'bin', 'ptask.mjs')
+const BIN = path.join(ROOT, 'bin', 'ptask-migrate.mjs')
 const SOURCE = path.join(ROOT, 'skills', 'ptask-workflow')
 const SOURCE_TEXT = readFileSync(path.join(SOURCE, 'SKILL.md'), 'utf8')
 

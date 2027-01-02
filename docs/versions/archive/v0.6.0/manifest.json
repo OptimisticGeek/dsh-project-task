@@ -1,0 +1,42 @@
+{
+  "version": "v0.6.0",
+  "archivedAt": "2027-01-02T07:21:52.327Z",
+  "notesFile": "v0.6.0.md",
+  "files": [
+    {
+      "milestoneCode": "M-0077",
+      "fileName": "v0.6.0_M-0077.md",
+      "archivedAs": "v0.6.0_M-0077.md",
+      "archivedAt": "2027-01-02T05:52:45.372Z",
+      "bytes": 588
+    },
+    {
+      "milestoneCode": "M-0078",
+      "fileName": "v0.6.0_M-0078.md",
+      "archivedAs": "v0.6.0_M-0078.md",
+      "archivedAt": "2027-01-02T05:52:45.372Z",
+      "bytes": 596
+    },
+    {
+      "milestoneCode": "M-0079",
+      "fileName": "v0.6.0_M-0079.md",
+      "archivedAs": "v0.6.0_M-0079.md",
+      "archivedAt": "2027-01-02T05:52:45.372Z",
+      "bytes": 569
+    },
+    {
+      "milestoneCode": "M-0080",
+      "fileName": "v0.6.0_M-0080.md",
+      "archivedAs": "v0.6.0_M-0080.md",
+      "archivedAt": "2027-01-02T07:21:52.327Z",
+      "bytes": 612
+    },
+    {
+      "milestoneCode": "M-0081",
+      "fileName": "v0.6.0_M-0081.md",
+      "archivedAs": "v0.6.0_M-0081.md",
+      "archivedAt": "2027-01-02T05:52:45.372Z",
+      "bytes": 532
+    }
+  ]
+}

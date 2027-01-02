@@ -13,9 +13,12 @@ import { fileURLToPath } from 'node:url'
 import { testEnv } from '../test-support/home.mjs'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BIN = path.join(ROOT, 'bin', 'ptask.mjs')
+const MIGRATE_BIN = path.join(ROOT, 'bin', 'ptask-migrate.mjs')
+const PICK_ENTRY = new Set(['init', 'migrate', 'backup', 'skills'])
+const pickBin = (argv) => (Array.isArray(argv) && argv.some((value) => PICK_ENTRY.has(value)) ? MIGRATE_BIN : BIN)
 function run(root, args, extraEnv = {}) {
   const rootArgs = root ? ['--project', root] : []
-  return spawnSync(process.execPath, [BIN, ...rootArgs, ...args], {
+  return spawnSync(process.execPath, [pickBin([...rootArgs, ...args]), ...rootArgs, ...args], {
     encoding: 'utf8',
     windowsHide: true,
     env: testEnv({ PTASK_SESSION: 'params-file-test-session', PTASK_ACTOR: 'params-tester', ...extraEnv }),

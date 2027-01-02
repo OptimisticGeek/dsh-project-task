@@ -10,6 +10,9 @@ import { cleanupLegacySkillLinks } from '../lib/skill-links.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BIN = path.join(ROOT, 'bin', 'ptask.mjs')
+const MIGRATE_BIN = path.join(ROOT, 'bin', 'ptask-migrate.mjs')
+const PICK_ENTRY = new Set(['init', 'migrate', 'backup', 'skills'])
+const pickBin = (argv) => (Array.isArray(argv) && argv.some((value) => PICK_ENTRY.has(value)) ? MIGRATE_BIN : BIN)
 const SKILL = path.join(ROOT, 'skills', 'ptask-workflow', 'SKILL.md')
 const DOC_WRITING = path.join(ROOT, 'skills', 'ptask-workflow', 'references', 'doc-writing.md')
 const TESTING_REF = path.join(ROOT, 'skills', 'ptask-workflow', 'references', 'testing.md')
@@ -97,14 +100,14 @@ test('the new skill manifest is valid and thin; old skills and MCP stay retired'
     cwd: ROOT, env: testEnv({ PTASK_ACTOR: 'tester', PTASK_SESSION: 'skills-manifest' }), encoding: 'utf8', windowsHide: true,
   })
   assert.equal(result.status, 5)
-  assert.match(result.stderr, /已移除/)
-  assert.match(result.stderr, /ptask skills install/)
+  assert.match(result.stderr, /未知命令：skill/)
+  assert.doesNotMatch(result.stderr, /已移除|请改用/)
 })
 
 test('the doc-writing reference is readable through the installed skill directory link', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'ptask-skill-refs-'))
   try {
-    const result = spawnSync(process.execPath, [BIN, 'skills', 'install', '--project', root, '--json'], {
+    const result = spawnSync(process.execPath, [MIGRATE_BIN, 'skills', 'install', '--project', root, '--json'], {
       cwd: ROOT, env: testEnv({ PTASK_SESSION: 'skills-manifest' }), encoding: 'utf8', windowsHide: true,
     })
     assert.equal(result.status, 0, result.stderr || result.stdout)

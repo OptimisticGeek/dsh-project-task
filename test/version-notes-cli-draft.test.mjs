@@ -15,9 +15,12 @@ import { testEnv } from '../test-support/home.mjs'
 import { VERSION_NOTES_DRAFT_BANNER, VERSION_NOTES_DRAFT_LABEL } from '../lib/version-notes.js'
 
 const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const MIGRATE_BIN = fileURLToPath(new URL('../bin/ptask-migrate.mjs', import.meta.url))
+const PICK_ENTRY = new Set(['init', 'migrate', 'backup', 'skills'])
+const pickBin = (argv) => (Array.isArray(argv) && argv.some((value) => PICK_ENTRY.has(value)) ? MIGRATE_BIN : BIN)
 
 function run(root, args) {
-  return spawnSync(process.execPath, [BIN, '--project', root, ...args], {
+  return spawnSync(process.execPath, [pickBin(args), '--project', root, ...args], {
     cwd: root,
     encoding: 'utf8',
     windowsHide: true,

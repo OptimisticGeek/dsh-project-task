@@ -18,10 +18,13 @@ import { projectExists } from '../lib/database.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BIN = path.join(ROOT, 'bin', 'ptask.mjs')
+const MIGRATE_BIN = path.join(ROOT, 'bin', 'ptask-migrate.mjs')
+const PICK_ENTRY = new Set(['init', 'migrate', 'backup', 'skills'])
+const pickBin = (argv) => (Array.isArray(argv) && argv.some((value) => PICK_ENTRY.has(value)) ? MIGRATE_BIN : BIN)
 const POINTER_MARKERS = ['ptask-workflow', '只写最终态', '整篇重写', 'ptask status --closeout', 'create_goal', '无人值守']
 
 function cli(root, args) {
-  const result = spawnSync(process.execPath, [BIN, '--project', root, ...args], {
+  const result = spawnSync(process.execPath, [pickBin(args), '--project', root, ...args], {
     cwd: root,
     encoding: 'utf8',
     windowsHide: true,

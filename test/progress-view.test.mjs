@@ -70,7 +70,8 @@ test('progress page assets are self-contained, read-mostly (two restricted write
   assert.match(js, /本机进度服务暂时不可用，请点「重试」/, 'progress read errors use a friendly message')
   assert.doesNotMatch(js, /showError\(t\('暂时读不到最新进度'\), \(error && error\.message/, 'raw fetch error text is not shown to the user')
   assert.match(js, /textContent/); assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
-  assert.doesNotMatch(js, /d\.branch|branchGraph|ctx-branch|renderBranchPanel|错分支写入会被 ptask 拒绝|未绑定分支/, 'Git branch rendering is removed from the progress page')
+  assert.match(js, /\/api\/branches/, 'v0.5.3 branch tab is backed by the read-only branches API')
+  assert.doesNotMatch(js, /错分支写入会被 ptask 拒绝|未绑定分支/, 'legacy branch warnings stay removed from the progress page')
   assert.doesNotMatch(html + js + css, /branch-warn/)
   // 总览是当前版本驾驶舱：四张图形卡（发版就绪度、燃尽图、里程碑推进、待处理与风险）；
   // 「任务构成」图已移除，燃尽图使用页面内 SVG 绘制；旧版里程碑折叠列表已移除，

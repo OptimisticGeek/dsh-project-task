@@ -44,8 +44,8 @@ test('the task-mode leader-policy CLI is removed with its policy module', async 
     for (const argv of [['policy', 'show'], ['policy', 'show', '--brief'], ['policy', 'set', 'milestone-chooser'], ['policy', 'profiles']]) {
       const result = run(root, argv)
       assert.equal(result.status, 5, `${argv.join(' ')}: ${result.stdout}${result.stderr}`)
-      assert.match(result.stderr, /已移除/)
-      assert.match(result.stderr, /负责人策略/)
+      assert.match(result.stderr, /policy/)
+      assert.match(result.stderr, /已移除|未知命令/)
     }
   })
 })
@@ -100,6 +100,7 @@ test('MCP is removed from the shipped CLI and package, so no MCP prompt/schema s
   assert.equal(pkg.files.some((entry) => String(entry).toLowerCase().includes('mcp')), false, 'package files no longer mention MCP')
   const names = COMMANDS.map((command) => command.name)
   assert.equal(names.includes('mcp'), false, 'mcp command is removed')
-  assert.ok(names.includes('skills'), 'skills command is present')
+  assert.equal(names.includes('skills'), false, 'skills install moved to ptask-migrate')
+  assert.ok(pkg.bin && pkg.bin['ptask-migrate'], 'ptask-migrate entry is shipped')
   assert.equal(Object.prototype.hasOwnProperty.call(pkg.dependencies || {}, 'smol-toml'), false, 'MCP-only dependency is removed')
 })

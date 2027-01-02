@@ -72,7 +72,7 @@ test('real browser: decision card chips and the awaiting-decision aggregation', 
     const decisionBadge = await page.evaluate("document.querySelector('#viewTab-decision .tab-badge')?.textContent || null")
     assert.equal(decisionBadge, '2', 'the 待拍板 tab carries a count badge for non-healthy items (T-0398)')
     assert.equal(await page.evaluate("document.querySelector('#viewTab-decision .tab-badge')?.className.includes('tab-badge--amber')"), true, 'decision badge is amber')
-    assert.equal(await page.evaluate("Boolean(document.querySelector('#viewTab-branches'))"), false, 'the Git branch perspective is removed')
+    assert.equal(await page.evaluate("Boolean(document.querySelector('#viewTab-branches'))"), true, 'the Git branch perspective is available again (restored in v0.5.3)')
     const title = await page.evaluate(`document.querySelector('.sec-awaiting .sec-title').textContent`)
     assert.match(title, /待你拍板 \(2\)/, 'section title counts both items')
     const sectionRows = await page.evaluate(`Array.from(document.querySelectorAll('.sec-awaiting .adec-row')).map((row) => row.textContent)`)

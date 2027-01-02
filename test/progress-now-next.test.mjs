@@ -65,7 +65,7 @@ test('progress page merges 进度 into 总览 and isolates 需求池: action que
   assert.ok(coordinationBody.includes("renderNext(c, 'handoff')"), 'coordination frames ready tasks as work to pick up')
   assert.equal(coordinationBody.includes('renderBranchPanel'), false, 'branch status is not repeated in coordination')
   const viewsBody = js.match(/var VIEWS = \[([\s\S]*?)\n  \]/)?.[1] || ''
-  assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'versions', 'pool', 'coordination', 'decision'])
+  assert.deepEqual([...viewsBody.matchAll(/key: '([^']+)'/g)].map((match) => match[1]), ['overview', 'versions', 'pool', 'coordination', 'decision', 'branches'])
   assert.equal(/function render(?:Outcome|Delivery|Execution)\(/.test(js), false, 'overlapping perspective renderers were removed')
   // 总览驾驶舱：四张图形卡（发版就绪度、燃尽图、里程碑推进、待处理与风险），数据来自当前版本；不含重复的版本里程碑折叠列表。
   const dashboardBody = js.match(/function renderOverviewDashboard\(c\) \{([\s\S]*?)\n  \}/)?.[1] || ''

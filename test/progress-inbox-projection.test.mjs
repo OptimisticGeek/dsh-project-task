@@ -15,6 +15,9 @@ import { fileURLToPath } from 'node:url'
 import { buildProgressView } from '../lib/progress-data.js'
 
 const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const MIGRATE_BIN = fileURLToPath(new URL('../bin/ptask-migrate.mjs', import.meta.url))
+const PICK_ENTRY = new Set(['init', 'migrate', 'backup', 'skills'])
+const pickBin = (argv) => (Array.isArray(argv) && argv.some((value) => PICK_ENTRY.has(value)) ? MIGRATE_BIN : BIN)
 const CONFIG = {
   batch: { claimLimit: 3 },
   history: { enabled: true },
@@ -23,7 +26,7 @@ const CONFIG = {
 }
 
 function cli(root, args, label) {
-  const result = spawnSync(process.execPath, [BIN, '--root', root, ...args, '--json'], {
+  const result = spawnSync(process.execPath, [pickBin(args), '--root', root, ...args, '--json'], {
     cwd: root,
     encoding: 'utf8',
     windowsHide: true,

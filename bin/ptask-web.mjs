@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 /**
- * Internal detached entry for the read-only detail service.
+ * Internal detached entry for the read-only progress/detail HTTP service.
  *
- * This is not a public `ptask` command: the `detail serve` entry was removed with
- * the 0.5.0 CLI cleanup. `lib/cli/detail.mjs` spawns this file for warm-up and
- * link generation.
+ * `lib/cli/detail.mjs` spawns this file (detached, loopback-only) on warm-up and
+ * link generation; it stays resident and serves /progress, /detail and /api/*.
  */
 import '../lib/quiet-sqlite-warning.js'
 import { parseArgs } from '../lib/cli/args.mjs'

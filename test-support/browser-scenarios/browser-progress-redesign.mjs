@@ -187,7 +187,7 @@ test('real browser: isolated 需求池 tab, current-version cockpit overview (no
     })()`)
 
     // 3/4: tabs, merged 总览, no duplicate blocks.
-    assert.deepEqual(roots.tabs.map((tab) => tab.label), ['总览', '版本', '需求池', '协作', '拍板1'], '进度 is merged into 总览 and 需求池 is an independent tab; Git 分支 view is removed')
+    assert.deepEqual(roots.tabs.map((tab) => tab.label), ['总览', '版本', '需求池', '协作', '拍板1', '分支'], '进度 is merged into 总览, 需求池 is an independent tab, and the read-only 分支 view is present')
     assert.equal(roots.tabs.some((tab) => tab.key === 'progress'), false, 'no standalone 进度 tab remains')
     assert.equal(roots.tabs.find((tab) => tab.key === 'decision').badge, '1', 'decision badge counts only the version blocked task, not the demand-pool blocked item')
     assert.deepEqual(roots.overviewSections, ['当前版本驾驶舱', '正在做', '接下来', '近期完成'], 'the overview leads with the current-version cockpit, then action queues and recent work')

@@ -18,9 +18,12 @@ import { staleDoingTasks, buildWritebackAdvisory, writebackReminder } from '../l
 import { configFor, normalizeConfig, KNOWN_CONFIG_KEYS, configIssues } from '../lib/config.js'
 
 const BIN = fileURLToPath(new URL('../bin/ptask.mjs', import.meta.url))
+const MIGRATE_BIN = fileURLToPath(new URL('../bin/ptask-migrate.mjs', import.meta.url))
+const PICK_ENTRY = new Set(['init', 'migrate', 'backup', 'skills'])
+const pickBin = (argv) => (Array.isArray(argv) && argv.some((value) => PICK_ENTRY.has(value)) ? MIGRATE_BIN : BIN)
 
 function runCli(root, args, extraEnv = {}) {
-  return spawnSync(process.execPath, [BIN, '--root', root, ...args], {
+  return spawnSync(process.execPath, [pickBin(args), '--root', root, ...args], {
     cwd: root,
     env: testEnv({ PTASK_RECLAIM: '0', ...extraEnv }),
     encoding: 'utf8',

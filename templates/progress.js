@@ -213,6 +213,36 @@
     '到「拍板」tab 用选项一键回复': 'Answer with an option on the 拍板 tab',
     '默认': 'default',
     '待拍板': 'Decisions', '分支': 'Branches', '{n} 项待处理': '{n} items need attention',
+    '只读视图；未自动 fetch，推送状态基于本地远端引用。': 'Read-only view; no auto fetch, push state comes from local remote refs.',
+    '已推送远程': 'Pushed to remote', '未推送 {n} 个提交': '{n} unpushed commits', '无远端': 'No remote',
+    '多远程：{list}': 'Multiple remotes: {list}',
+    '判定规则：主分支 upstream > 远程 HEAD 指向主分支 > 唯一持有该分支的远程；多个时优先 origin、否则按名称排序取首；候选见提示': 'Rules: main upstream > remote HEAD pointing at main > the only remote holding it; on ties prefer origin then alphabetical; candidates in tooltip',
+    '正在读取分支视图…': 'Loading branch view…', '分支视图读取失败': 'Branch view failed to load',
+    '当前项目目录不是 git 仓库，或 git 不可用；分支视图不可用。': 'Not a git repository, or git unavailable; branch view unavailable.',
+    '已合并': 'Merged', 'squash 合并': 'Squash-merged', '补丁等价': 'Patch-equivalent', '未合并': 'Unmerged',
+    '除主分支外没有本地分支。': 'No local branches besides main.',
+    '未合并任务': 'Unmerged tasks', '没有未合并的已完成任务。': 'No unmerged done tasks.',
+    '无法对应': 'Unmapped', '所有分支提交都能对应到任务。': 'Every branch commit maps to a task.',
+    '仅显示前 20 条，共 {n} 条。': 'Showing the first 20 of {n}.',
+    '无提交记录的已完成任务：{ids}': 'Done tasks without a commit: {ids}',
+    '分支：只读查看分支合并状态、任务关联与主分支推送状态': 'Branches: read-only merge state, task links and push state',
+    '推送状态': 'Push state', '查看 {n} 个未推送提交': 'View {n} unpushed commits',
+    '仅显示前 50 条，共 {n} 条。': 'Showing the first 50 of {n}.',
+    '已并入主分支，任务历史见主分支。': 'Merged into main; task history lives on main.',
+    '另有 {n} 项': '{n} more',
+    '无法对应的提交 · {n}': 'Unmapped commits · {n}', '所有分支提交都能对应到任务。': 'Every branch commit maps to a task.',
+    '无提交记录的已完成任务 · {n}': 'Done tasks without commit · {n}', '所有已完成任务都有提交记录。': 'Every done task has a commit record.',
+    '未合并分支 {n} · 未合并任务 {m}': 'Unmerged branches {n} · unmerged tasks {m}',
+    '未合并 {a} · 未落地任务 {b} · 未推送 {c}': 'Unmerged {a} · unlanded tasks {b} · unpushed {c}',
+    '未推送 {n} · 落后 {m}': 'Unpushed {n} · behind {m}', '未落地任务': 'Unlanded tasks',
+    '主分支未推送提交 · {n}': 'Unpushed commits on main · {n}', '未发版版本：{codes}': 'Unreleased versions: {codes}',
+    '直接命中 · {n}': 'Direct hits · {n}', '时间推定': 'Time-inferred', '待确认': 'Needs confirmation',
+    '未对应已完成任务 · {n}': 'Unmatched done tasks · {n}', '另有 {n} 个工作树': '{n} more worktrees',
+    '更多': 'More', '收起': 'Collapse', '待确认 · {n} 项': 'Needs confirmation · {n} task(s)',
+    '已并入其他分支': 'Merged into another branch', '独立分支': 'Independent branch',
+    '独立分支 {a} · 未落地任务 {b} · 未推送 {c}': 'Independent {a} · unlanded tasks {b} · unpushed {c}',
+    '下一步': 'Next',
+    '有未合并任务但无未合并分支。': 'Unmerged tasks exist but no unmerged branch.',
     '暂无待拍板事项——全部健康。': 'Nothing awaiting a decision — all healthy.',
     '暂无分支状态——仓库未扫描或无分支。': 'No branch status yet — repo not scanned or no branches.',
     '共 {n} 条': '{n} total', '未读 {n} 条': '{n} unread', '已读 {n} 条': '{n} read', '完成 {n} 条': '{n} done',
@@ -414,6 +444,7 @@
     { key: 'pool', label: '需求池', title: '需求池：暂不归属版本的临时想法、临时需求、创意与搁置项；不计入版本进度' },
     { key: 'coordination', label: '协作', title: '协作视角：面向协调者与值班接手人，重点看谁在推进、哪些可接手、哪些待协调或核验' },
     { key: 'decision', label: '拍板', title: '拍板：等你裁决的事项与推荐选项；仅在有非健康条目时显示角标' },
+    { key: 'branches', label: '分支', title: '分支：只读查看分支合并状态、任务关联与主分支推送状态' },
   ]
   var requestedView = params.get('view') || 'overview'
   // 「进度」与「总览」已融合：旧链接的 view=progress 落到总览。
@@ -3970,6 +4001,276 @@
     }
     return sec
   }
+  // v0.5.3 (T-0579/T-0581): read-only branches tab scoped to NOT-LANDED work,
+  // multi-repo aware: one block per nested git repo (path header), each with
+  // its own status bar and sections; single-repo projects render as before.
+  // Data from /api/branches on demand (tab open + 15s), never from the 3-4s poll.
+  var branchState = { at: 0, data: null, pending: false, error: '' }
+  var branchRetry = 0
+  function fetchBranches() {
+    if (branchState.pending) return
+    branchState.pending = true
+    fetch('/api/branches?id=' + encodeURIComponent(state.selected), { cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (response) {
+        return response.json().catch(function () { return null }).then(function (data) { return { ok: response.ok, data: data } })
+      })
+      .then(function (result) {
+        branchState.pending = false
+        if (result.ok && result.data && result.data.pending && !(result.data.repos || []).length) {
+          // Cold start: the server computes in the background; poll for the view.
+          if (branchRetry < 10) {
+            branchRetry += 1
+            branchState.at = Date.now()
+            setTimeout(fetchBranches, 1000)
+            return
+          }
+          branchState.error = t('分支视图读取失败')
+        } else if (!result.ok || !result.data || result.data.available === false) {
+          // available:false is an expected degradation (e.g. not a git repo) that
+          // renderBranches explains with localized copy; a raw reason code must
+          // not leak into the error line.
+          branchState.error = result.ok && result.data && result.data.available === false
+            ? ''
+            : (result.data && result.data.reason ? String(result.data.reason) : '') || t('分支视图读取失败')
+          branchState.data = result.data || null
+        } else {
+          branchRetry = 0
+          branchState.error = ''
+          branchState.data = result.data
+        }
+        branchState.at = Date.now()
+        render()
+      })
+      .catch(function () {
+        branchState.pending = false
+        branchState.error = t('分支视图读取失败')
+        branchState.at = Date.now()
+        render()
+      })
+  }
+  function branchChip(state) {
+    if (state === 'merged') return { cls: 'chip--done', label: t('已合并') }
+    if (state === 'merged_elsewhere') return { cls: 'chip--done', label: t('已并入其他分支') }
+    if (state === 'patch_equivalent') return { cls: 'chip--patch', label: t('补丁等价') }
+    return { cls: 'chip--blocked', label: t('独立分支') }
+  }
+  function taskLink(tid, hot) {
+    var link = make('a', 'chip branch-task-chip' + (hot ? ' branch-task-chip--hot' : ''), tid)
+    link.href = detailUrl(tid)
+    link.target = '_blank'
+    link.rel = 'noopener'
+    return link
+  }
+  // Delivery content renders as one truncated line; 更多 expands fully, again
+  // collapses (toggle), so rows never dump long commit text.
+  function deliveryBlock(text) {
+    var wrap = make('div', 'branch-delivery-wrap')
+    wrap.append(make('div', 'branch-delivery', text || ''))
+    var btn = make('button', 'branch-more-btn', t('更多'))
+    btn.type = 'button'
+    btn.addEventListener('click', function () {
+      var open = wrap.classList.toggle('is-open')
+      btn.textContent = open ? t('收起') : t('更多')
+    })
+    wrap.append(btn)
+    return wrap
+  }
+  function renderRepoBlock(repo, withHeader) {
+    var wrap = make('div', 'branch-repo')
+    if (withHeader) {
+      wrap.classList.add('branch-repo--panel')
+      var rh = make('div', 'branch-repo-head')
+      rh.append(make('span', 'branch-repo-name', repo.path || '.'))
+      if (repo.worktrees) rh.append(make('span', 'branch-repo-wt', t('另有 {n} 个工作树', { n: repo.worktrees })))
+      wrap.append(rh)
+    }
+    var main = repo.main || {}
+    var branches = repo.branches || []
+    var unlanded = repo.unlandedTasks || []
+    // Only independent branches (not merged into anything) are shown; merged,
+    // merged-elsewhere and patch-equivalent branches are landed and hidden.
+    var independentBranches = branches.filter(function (b) { return b.state === 'independent' })
+    var attention = independentBranches.length + unlanded.length + (main.ahead || 0)
+    var status = make('div', 'branch-status')
+    var srow = make('div', 'branch-status-row')
+    var pushed = !main.remote
+      ? t('无远端')
+      : main.ahead > 0 || main.behind > 0
+        ? t('未推送 {n} · 落后 {m}', { n: main.ahead, m: main.behind })
+        : t('已推送远程')
+    srow.append(make('span', 'chip ' + (!main.remote ? 'chip--open' : main.ahead > 0 || main.behind > 0 ? 'chip--stale' : 'chip--done'), pushed))
+    srow.append(make('span', 'branch-push-route', (main.name || 'main') + ' → ' + (main.remote || '—')))
+    if (main.remoteAmbiguous) {
+      var rnote = make('span', 'branch-remote-note', t('多远程：{list}', { list: (main.remoteCandidates || []).join(', ') }))
+      rnote.title = t('判定规则：主分支 upstream > 远程 HEAD 指向主分支 > 唯一持有该分支的远程；多个时优先 origin、否则按名称排序取首；候选见提示')
+      srow.append(rnote)
+    }
+    // Attention chip only when there is something to act on; a clean repo says
+    // nothing extra (the push chip already states 已推送远程 / 无远端).
+    if (attention > 0) {
+      srow.append(make('span', 'branch-status-sep', '·'))
+      srow.append(make('span', 'chip chip--stale', t('独立分支 {a} · 未落地任务 {b} · 未推送 {c}', { a: independentBranches.length, b: unlanded.length, c: main.ahead || 0 })))
+    }
+    status.append(srow)
+    var unpushed = main.unpushed || []
+    if (unpushed.length) {
+      var det = make('details', 'branch-disclosure branch-disclosure--inset')
+      det.append(make('summary', null, t('查看 {n} 个未推送提交', { n: unpushed.length })))
+      var ul = make('ul', 'branch-mono-list')
+      unpushed.slice(0, 50).forEach(function (u) { ul.append(make('li', null, u.hash + '  ' + u.subject)) })
+      det.append(ul)
+      var hint = make('div', 'branch-hint')
+      hint.append(make('span', null, t('下一步')))
+      hint.append(make('code', null, 'git push origin ' + (main.name || 'main')))
+      det.append(hint)
+      status.append(det)
+    }
+    wrap.append(status)
+    function branchCard(b) {
+      var card = make('div', 'branch-card' + (b.state === 'merged' ? ' branch-card--dim' : ''))
+      var head = make('div', 'branch-card-head')
+      head.append(make('span', 'branch-name', b.name))
+      var chip = branchChip(b.state)
+      head.append(make('span', 'chip ' + chip.cls, chip.label))
+      head.append(make('span', 'branch-tip', b.tip))
+      // Same time-chip convention as the rest of the page: .chip pill wrapping
+      // a <time> element with the shared formatWhen (昨天 20:33 / dayTime fallback).
+      if (b.lastAt) {
+        var when = make('time', 'chip branch-date', formatWhen(b.lastAt))
+        when.title = b.lastAt
+        head.append(when)
+      }
+      card.append(head)
+      var tasks = b.tasks || []
+      if (tasks.length) {
+        var tlist = make('div', 'branch-tasklist')
+        tasks.slice(0, 6).forEach(function (tk) {
+          var tid = tk && tk.id ? tk.id : tk
+          var trow = make('div', 'branch-task-line')
+          trow.append(taskLink(tid, unlanded.some(function (u) { return u.id === tid })))
+          if (tk && tk.title) trow.append(make('span', 'branch-task-title', tk.title))
+          tlist.append(trow)
+        })
+        if (tasks.length > 6) tlist.append(make('span', 'branch-more', t('另有 {n} 项', { n: tasks.length - 6 })))
+        card.append(tlist)
+      }
+      if (b.state === 'independent') {
+        var hint2 = make('div', 'branch-hint')
+        hint2.append(make('span', null, t('下一步')))
+        hint2.append(make('code', null, 'git merge ' + b.name))
+        card.append(hint2)
+      }
+      return card
+    }
+    independentBranches.forEach(function (b) { wrap.append(branchCard(b)) })
+    if (unlanded.length) {
+      var um = make('div', 'branches-section')
+      um.append(make('h3', 'sec-title branches-sub', t('未落地任务')))
+      unlanded.forEach(function (u) {
+        var row = make('div', 'branch-um-row')
+        var head = make('div', 'branch-row-head')
+        head.append(taskLink(u.id, true))
+        if (u.title) head.append(make('span', 'branch-task-title', u.title))
+        row.append(head)
+        row.append(deliveryBlock(u.commit + (u.onBranches && u.onBranches.length ? ' · ' + u.onBranches.join(', ') : '')))
+        um.append(row)
+      })
+      wrap.append(um)
+    }
+    // correspondence, basis-distinct
+    // Landed (merged + pushed) tasks and commits are not shown at all; the
+    // correspondence area only carries not-landed evidence.
+    var links = repo.taskLinks || []
+    var timeM = links.filter(function (l) { return l.basis === 'time' })
+    var amb = repo.ambiguousGroups || []
+    timeM.forEach(function (l) {
+      var row = make('div', 'branch-um-row branch-um-row--time')
+      var head = make('div', 'branch-row-head')
+      head.append(taskLink(l.id, false))
+      if (l.title) head.append(make('span', 'branch-task-title', l.title))
+      head.append(make('span', 'chip chip--patch', t('时间推定')))
+      row.append(head)
+      row.append(deliveryBlock(l.commit + ' ' + (l.subject || '')))
+      wrap.append(row)
+    })
+    amb.forEach(function (g) {
+      var row = make('div', 'branch-um-row branch-um-row--amb')
+      var head = make('div', 'branch-row-head')
+      head.append(make('span', 'chip chip--stale', t('待确认 · {n} 项', { n: (g.tasks || []).length })))
+      ;(g.tasks || []).forEach(function (tk) {
+        head.append(taskLink(tk.id, false))
+        if (tk.title) head.append(make('span', 'branch-task-title', tk.title))
+      })
+      row.append(head)
+      row.append(deliveryBlock((g.candidates || []).map(function (x) { return x.hash + ' ' + x.subject }).join('  ｜  ')))
+      wrap.append(row)
+    })
+    // Merged branches are landed work: not shown at all (the branch area lists
+    // only unmerged branches; fully-merged repos show just the status bar).
+    var cw = repo.commitWithoutTask || []
+    if (cw.length) {
+      var d1 = make('details', 'branch-disclosure')
+      d1.append(make('summary', null, t('无法对应的提交 · {n}', { n: cw.length })))
+      var ul1 = make('ul', 'branch-mono-list')
+      cw.slice(0, 50).forEach(function (x) { ul1.append(make('li', null, x.hash + '  ' + x.subject + (x.milestone ? '  · ' + x.milestone : '') + (x.branches && x.branches.length ? '  · ' + x.branches.join(', ') : ''))) })
+      if (cw.length > 50) ul1.append(make('li', null, t('仅显示前 50 条，共 {n} 条。', { n: cw.length })))
+      d1.append(ul1)
+      wrap.append(d1)
+    }
+    return wrap
+  }
+  function renderBranches(c) {
+    var sec = make('div', 'branches-view')
+    if (state.view === 'branches' && !branchState.pending && Date.now() - branchState.at > 15000) fetchBranches()
+    if (!branchState.data) {
+      if (branchState.error) {
+        sec.append(make('p', 'branches-error', branchState.error))
+        return sec
+      }
+      // Show the layout shell immediately; the async update fills it in place.
+      var skel = make('div', 'branch-skel')
+      skel.append(make('div', 'branch-skel-bar'))
+      skel.append(make('div', 'branch-skel-card'))
+      skel.append(make('div', 'branch-skel-card'))
+      sec.append(skel)
+      sec.append(make('p', 'branches-note', t('正在读取分支视图…')))
+      return sec
+    }
+    if (branchState.error) sec.append(make('p', 'branches-error', branchState.error))
+    var data = branchState.data
+    if (!data || data.available === false) {
+      sec.append(make('p', 'branches-note', t('当前项目目录不是 git 仓库，或 git 不可用；分支视图不可用。')))
+      return sec
+    }
+    var head = make('div', 'sec-head')
+    head.append(make('h2', 'sec-title', t('分支')))
+    head.append(make('span', 'branches-note', t('只读视图；未自动 fetch，推送状态基于本地远端引用。')))
+    sec.append(head)
+    var pv = data.pendingVersions || []
+    if (pv.length) sec.append(make('p', 'branch-versions', t('未发版版本：{codes}', { codes: pv.join(', ') })))
+    var repos = Array.isArray(data.repos) && data.repos.length
+      ? data.repos
+      : [{ path: '.', name: 'main', main: data.main, branches: data.branches, unlandedTasks: data.unlandedTasks, taskLinks: data.taskLinks, ambiguousTasks: data.ambiguousTasks, commitWithoutTask: data.commitWithoutTask }]
+    if (repos.length > 1) {
+      // Repo index row (old 0.4.x ctx-branches parity): one chip per repo.
+      var idx = make('div', 'branch-index')
+      repos.forEach(function (repo) {
+        var m = repo.main || {}
+        var hot = (repo.branches || []).some(function (b) { return b.state === 'independent' }) || (repo.unlandedTasks || []).length > 0 || (m.ahead || 0) > 0 || (m.behind || 0) > 0
+        var chip = make('span', 'branch-index-chip' + (hot ? ' branch-index-chip--hot' : ''))
+        chip.append(make('span', 'branch-index-path', repo.path || '.'))
+        chip.append(make('span', 'branch-index-sep', '·'))
+        chip.append(make('span', 'branch-index-main', m.name || 'main'))
+        if (repo.worktrees) chip.append(make('span', 'branch-index-wt', t('另有 {n} 个工作树', { n: repo.worktrees })))
+        idx.append(chip)
+      })
+      sec.append(idx)
+    }
+    repos.forEach(function (repo) { sec.append(renderRepoBlock(repo, repos.length > 1)) })
+    // Unmatched done tasks are ledger-hygiene debt, not branch information:
+    // not shown on this tab at all.
+    return sec
+  }
   function syncUrl() {
     try {
       var url = new URL(location.href)
@@ -4057,6 +4358,7 @@
     else if (state.view === 'versions') panel.append(renderVersions(c))
     else if (state.view === 'pool') panel.append(renderPool(c))
     else if (state.view === 'decision') panel.append(renderDecision(c))
+    else if (state.view === 'branches') panel.append(renderBranches(c))
     else panel.append(renderOverview(c))
     return panel
   }

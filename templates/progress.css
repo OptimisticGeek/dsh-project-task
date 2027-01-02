@@ -1117,3 +1117,105 @@ a.pool-row .t-title { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
   }
 }
 /* tokens:end */
+/* ===== v0.5.3 分支 tab（只读投影；T-0581 多仓 + 未落地范围） ===== */
+.branches-view { display: flex; flex-direction: column; gap: var(--space-3); }
+.branches-note { font-size: var(--type-sm); color: var(--muted); margin: 0; }
+.branches-error { font-size: var(--type-sm); color: var(--red); margin: 0; }
+.branch-repo { display: flex; flex-direction: column; gap: var(--space-3); }
+.branch-repo--panel { border-top: 1px solid var(--line); padding-top: var(--space-4); }
+.branch-repo-head {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px;
+  margin-bottom: var(--space-1); min-width: 0;
+}
+.branch-repo-name {
+  margin: 0; min-width: 0; color: var(--text); font-size: var(--type-md);
+  font-weight: 700; line-height: 1.45; overflow-wrap: anywhere;
+  font-family: var(--p-mono);
+}
+.branch-repo-wt { font-size: var(--type-xs); color: var(--muted); }
+.branch-index { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.branch-index-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px;
+  border: 1px solid var(--line); border-radius: var(--radius-pill);
+  background: var(--surface); font-size: var(--type-xs);
+}
+.branch-index-chip--hot { border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); }
+.branch-index-path { font-family: var(--p-mono); font-weight: 650; color: var(--text); }
+.branch-index-sep { color: var(--muted); opacity: .6; }
+.branch-index-main { font-family: var(--p-mono); color: var(--accent); }
+.branch-index-wt { color: var(--muted); }
+.branch-status {
+  display: flex; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  background: var(--p-hero-grad); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--p-card-shadow);
+}
+.branch-status-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.branch-push-route { font-family: var(--p-mono); font-size: var(--type-sm); color: var(--muted); }
+.branch-status-sep { color: var(--line); }
+.branch-versions { margin: 0; font-size: var(--type-xs); color: var(--muted); }
+.branch-card {
+  display: flex; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.branch-card--dim { opacity: .75; }
+.branch-card-head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.branch-name { font-family: var(--p-mono); font-size: var(--type-md); font-weight: 600; }
+.branch-tip { font-family: var(--p-mono); font-size: var(--type-xs); color: var(--muted); margin-left: auto; }
+.branch-date { font-family: var(--p-mono); font-size: var(--type-xs); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.branch-remote-note { font-size: var(--type-xs); color: var(--amber); white-space: nowrap; }
+.branch-tasks { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
+a.branch-task-chip { text-decoration: none; }
+a.branch-task-chip:hover { text-decoration: underline; }
+.branch-task-chip { font-family: var(--p-mono); font-size: var(--type-xs); padding: 1px 7px; }
+.branch-task-chip--hot { color: var(--red); background: var(--red-soft); }
+.branch-more { font-size: var(--type-xs); color: var(--muted); }
+.chip--squash { color: var(--violet); background: var(--violet-soft); }
+.chip--patch { color: var(--accent); background: var(--accent-soft); }
+.branch-hint { display: flex; align-items: center; gap: var(--space-2); font-size: var(--type-xs); color: var(--muted); }
+.branch-hint code {
+  font-family: var(--p-mono); font-size: var(--type-xs); color: var(--text);
+  background: var(--surface-soft); border: 1px solid var(--line);
+  padding: 1px 7px; border-radius: var(--radius-xs);
+}
+.branches-section { display: flex; flex-direction: column; gap: var(--space-2); }
+.branches-sub { font-size: var(--type-md); margin: var(--space-2) 0 0; }
+.branch-um-row {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--red);
+  border-radius: var(--radius-xs); font-size: var(--type-sm);
+}
+.branch-row-head { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; flex-wrap: wrap; }
+.branch-tasklist { display: flex; flex-direction: column; gap: 2px; }
+.branch-task-line { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.branch-task-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: var(--type-sm); }
+.branch-delivery-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; }
+.branch-delivery { font-family: var(--p-mono); font-size: var(--type-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.branch-delivery-wrap.is-open .branch-delivery { white-space: normal; overflow: visible; }
+.branch-more-btn { align-self: flex-start; background: none; border: none; padding: 0; color: var(--accent); font-size: var(--type-xs); cursor: pointer; }
+.branch-more-btn:hover { text-decoration: underline; }
+.branch-um-row--time { border-left-color: var(--accent); }
+.branch-um-row--amb { border-left-color: var(--amber); }
+.branch-task-link { color: var(--accent); text-decoration: none; font-family: var(--p-mono); }
+.branch-task-link:hover { text-decoration: underline; }
+.branch-disclosure { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; }
+.branch-disclosure--inset { border: 0; background: transparent; border-radius: 0; }
+.branch-disclosure > summary {
+  cursor: pointer; padding: var(--space-2) var(--space-4);
+  font-size: var(--type-sm); color: var(--muted); list-style-position: inside;
+}
+.branch-disclosure > summary:hover { color: var(--text); }
+.branch-disclosure[open] > summary { border-bottom: 1px solid var(--line); color: var(--text); }
+.branch-mono-list {
+  margin: 0; padding: var(--space-2) var(--space-4) var(--space-3) var(--space-7);
+  font-family: var(--p-mono); font-size: var(--type-xs); color: var(--muted);
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: 320px; overflow-y: auto;
+}
+.branch-mono-list li { overflow-wrap: anywhere; }
+.branch-skel { display: flex; flex-direction: column; gap: var(--space-3); }
+.branch-skel-bar { height: 64px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+.branch-skel-card { height: 52px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--line); opacity: .7; }
